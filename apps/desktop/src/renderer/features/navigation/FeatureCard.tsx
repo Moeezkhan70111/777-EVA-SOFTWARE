@@ -56,7 +56,7 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({ item, feature, onSelec
   return (
     <button
       type="button"
-      className={`feature-card feature-card--${feature.theme}`}
+      className={`feature-card feature-card--${feature.theme}${feature.tint ? ` feature-card--${feature.tint}` : ""}`}
       aria-describedby={lineId}
       onClick={() => onSelect(item.route)}
       data-testid={`nav-tile-${item.route}`}

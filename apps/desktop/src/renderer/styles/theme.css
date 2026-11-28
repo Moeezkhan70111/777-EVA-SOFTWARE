@@ -140,6 +140,17 @@
   --dash-card-wave:     #DFEAFD;
   --dash-card-shadow:   0 2px 6px rgba(8, 119, 232, 0.08), 0 16px 36px rgba(8, 119, 232, 0.14);
   --dash-card-lift:     0 4px 10px rgba(8, 119, 232, 0.10), 0 22px 44px rgba(8, 119, 232, 0.20);
+  /* The mint Dashboard card (Salaries, owner's design 29 Nov 2026): the sky card's layout in green. */
+  --dash-mint-start:    #F4FAF6;
+  --dash-mint-mid:      #ECF6F0;
+  --dash-mint-end:      #E3F2E8;
+  --dash-mint-wave:     #DAEFE1;
+  --dash-mint-ink:      #0E4F26;
+  --dash-mint-accent:   #1B8A34;
+  --dash-mint-go-start: #3CAE3F;
+  --dash-mint-go-end:   #137A2B;
+  --dash-mint-shadow:   0 2px 6px rgba(21, 122, 44, 0.08), 0 16px 36px rgba(21, 122, 44, 0.14);
+  --dash-mint-lift:     0 4px 10px rgba(21, 122, 44, 0.10), 0 22px 44px rgba(21, 122, 44, 0.20);
   /* The Upper Stock matrix: its head, the size and total cells, and the fields above it. */
   --us-head:            #E8EEF7;
   --us-size:            #F1F5FB;
@@ -7869,6 +7880,19 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   width: 48px; height: 48px; background: var(--white); box-shadow: 0 4px 12px rgba(8, 119, 232, 0.16);
 }
 .feature-card--sky .feature-card-go svg { width: 22px; height: 22px; }
+
+/* The mint card (Salaries): the sky card's layout, its own green tokens. A filled green arrow, as in the design. */
+.feature-card--sky.feature-card--mint {
+  --dash-card-start: var(--dash-mint-start); --dash-card-mid: var(--dash-mint-mid); --dash-card-end: var(--dash-mint-end);
+  --dash-card-wave: var(--dash-mint-wave); --dash-card-shadow: var(--dash-mint-shadow); --dash-card-lift: var(--dash-mint-lift);
+  --fc-accent: var(--dash-mint-accent); --fc-ink: var(--dash-mint-ink); --fc-title-accent: var(--dash-mint-ink);
+}
+.feature-card--mint .feature-card-badge { color: var(--dash-mint-accent); box-shadow: 0 0 0 1px var(--white), 0 6px 14px rgba(21, 122, 44, 0.12); }
+.feature-card--sky.feature-card--mint .feature-card-go {
+  background: linear-gradient(145deg, var(--dash-mint-go-start), var(--dash-mint-go-end)); color: var(--white);
+  box-shadow: 0 6px 16px rgba(21, 122, 44, 0.28);
+}
+.feature-card--sky.feature-card--mint:hover .feature-card-go { background: var(--dash-mint-go-end); }
 
 /* With no sidebar (a store operator) the page area is a full-screen one that does not scroll: these
    two pages scroll themselves, and clear the floating profile pill. */

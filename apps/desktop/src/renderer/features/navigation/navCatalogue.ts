@@ -38,6 +38,9 @@ export type NavSectionId = keyof typeof copy.nav.sections;
 /** Colour family of a large dashboard card. Mapped to theme tokens in theme.css (R3). */
 export type FeatureTheme = "blue" | "green" | "sky";
 
+/** A Dashboard card's own colour on the sky card's layout (owner, 29 Nov 2026: the Salaries card in green). */
+export type FeatureTint = "mint";
+
 /** What a page needs to be drawn as a large dashboard card. */
 export interface FeatureCardSpec {
   artwork: string;
@@ -46,6 +49,8 @@ export interface FeatureCardSpec {
   artworkHasScene?: boolean;
   /** A small icon tile in the card's corner. */
   badge?: NavIconId;
+  /** The sky card in another colour: same layout, its own tokens (theme.css, .feature-card--mint). */
+  tint?: FeatureTint;
   /** One of the Dashboard's own cards. Everything else opens from the sidebar (HomePage). */
   onDashboard?: boolean;
   /**
@@ -259,7 +264,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       // A Dashboard card (owner, 27 Nov 2026): employees and their monthly salaries.
       {
         ...item("salaries", t.salaries, "salary"),
-        feature: { artwork: SALARIES_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "salary", onDashboard: true },
+        feature: { artwork: SALARIES_ARTWORK_URL, theme: "sky", tint: "mint", artworkHasScene: true, badge: "salary", onDashboard: true },
       },
     ],
   },

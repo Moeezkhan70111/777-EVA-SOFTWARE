@@ -181,7 +181,9 @@ describe("HomePage — the Dashboard's own cards", () => {
     render(<HomePage user={user(["salaries"])} onNavigate={onNavigate} />);
     expect(cardNames()).toEqual(["nav-tile-salaries"]);
     const card = screen.getByRole("button", { name: "Salaries" });
-    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/billing/salaries.svg");
+    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/billing/salaries.png");
+    // The owner's design, 29 Nov 2026: the sky card's layout in green.
+    expect(card).toHaveClass("feature-card--sky", "feature-card--mint");
     fireEvent.click(card);
     expect(onNavigate).toHaveBeenLastCalledWith("salaries");
   });
