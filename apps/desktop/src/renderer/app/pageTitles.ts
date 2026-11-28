@@ -64,6 +64,7 @@ export const PAGE_TITLES: Record<AppRoute, string> = {
   "party-claims": copy.nav.items.partyClaims.label,
   salaries: copy.nav.items.salaries.label,
   "cash-voucher-form": "Cash Voucher",
+  "claim-voucher": "Claim Voucher",
   "cash-voucher-list": "Cash Vouchers",
   profile: "Profile",
   "change-password": "Change Password",

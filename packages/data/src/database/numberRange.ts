@@ -191,6 +191,7 @@ export interface NumberSite {
 }
 
 export const NUMBER_SITES = {
+  // Cash vouchers and customers' claims (kind CLAIM, local 127) are one voucher book: voucher_number is UNIQUE.
   cashVoucher: { table: "cash_vouchers", column: "voucher_number", parse: { kind: "INT" }, noun: "cash voucher numbers", origin: "origin_device_id", travelsAs: "CASH_VOUCHER" },
   saleVoucher: { table: "sale_vouchers", column: "voucher_number", parse: { kind: "INT" }, noun: "sale voucher numbers", external: true, origin: "origin_device_id", travelsAs: "SALE_VOUCHER" },
   purchaseVoucher: { table: "purchase_vouchers", column: "voucher_number", parse: { kind: "INT" }, noun: "purchase voucher numbers", external: true, origin: "origin_device_id", travelsAs: "PURCHASE_VOUCHER" },

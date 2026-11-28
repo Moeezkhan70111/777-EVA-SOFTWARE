@@ -249,7 +249,11 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
     table: "cash_vouchers",
     localColumns: ["request_fingerprint"],
     references: [partyRef("party_id")],
-    children: [{ table: "cash_voucher_lines", parentColumn: "voucher_id", references: [partyRef("party_id")] }],
+    children: [
+      { table: "cash_voucher_lines", parentColumn: "voucher_id", references: [partyRef("party_id")] },
+      // A claim voucher's lines (local 127, 28 Nov 2026): the article size each names, as it was.
+      { table: "cash_voucher_claim_items", parentColumn: "voucher_id", references: [{ column: "article_size_id", table: "article_sizes", record: SYNC_AGGREGATE.ARTICLE_SIZE }] },
+    ],
   },
   // A Stock Adjustment document (docs/46). Each line names the movement it made; the movement travels on its own.
   [SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT]: {

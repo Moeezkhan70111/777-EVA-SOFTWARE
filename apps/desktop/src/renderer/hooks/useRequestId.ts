@@ -98,4 +98,5 @@ export const REQUEST_STORAGE_KEY = {
   GATEPASS: "erp.pendingRequest.gatepass",
   SALE_VOUCHER: "erp.pendingRequest.saleVoucher",
   CASH_VOUCHER: "erp.pendingRequest.cashVoucher",
+  CLAIM_VOUCHER: "erp.pendingRequest.claimVoucher",
 } as const;

@@ -37,6 +37,8 @@ const GUARDED_MODULES = [
   "partyClaims",
   // Salaries (27 Nov 2026): an employee is written under the accounts lease.
   "salaries",
+  // A customer's claim voucher (28 Nov 2026): a cash voucher of kind CLAIM, under the accounts lease.
+  "claimVouchers",
 ];
 
 /** Channels these modules register that only read. Checked by hand, one by one. */
@@ -94,6 +96,8 @@ const READS = new Set([
   "listPartyClaimRequests", "getPartyClaimRequest",
   // salaries
   "listEmployees", "getEmployee",
+  // claimVouchers: the sizes, a line's prices and a saved claim only read
+  "listClaimArticleSizes", "getClaimPrices", "getClaimVoucher", "getClaimVoucherByNumber",
   // customerOrders
   "getCustomerOrder", "getCustomerOrderArticle", "listPendingOrderParties", "listPendingOrderLines",
   // manualProduction

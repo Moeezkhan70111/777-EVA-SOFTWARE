@@ -167,6 +167,9 @@ export const cashMethods = {
     }
   ): void {
     refuseTestFinancialDocument(this.db, "cash_vouchers", voucherId, "This cash voucher");
+    // A claim's amount is its lines' (local 127): it is cancelled and made again, never edited as cash.
+    const kind = this.db.prepare("SELECT voucher_kind FROM cash_vouchers WHERE id = ?").get(voucherId) as { voucher_kind?: string } | undefined;
+    if (kind?.voucher_kind === "CLAIM") throw new Error("This is a claim voucher. Open it from Claim Voucher: a claim is cancelled and made again, not edited here.");
     const now = new Date().toISOString();
     const updates: string[] = ["updated_at = ?"];
     const values: Array<string | number> = [now];
@@ -237,6 +240,8 @@ export const cashMethods = {
     receiptAmount: number;
     paymentAmount: number;
     status: string;
+    /** CASH, or CLAIM for a customer's claim (local 127). */
+    voucherKind: string;
     createdAt: string;
     updatedAt: string;
     lines?: Array<{ partyId: string; partyName: string; description: string; modeOfTransfer: string; bankAccountTitle: string; chequeNumber: string; chequeDate: string; onlineFrom: string; onlineTo: string; referenceNo: string; receiptAmount: number; paymentAmount: number }>;
@@ -264,6 +269,7 @@ export const cashMethods = {
       receiptAmount: fromPaisa(Number(row.receipt_amount_paisa ?? 0)),
       paymentAmount: fromPaisa(Number(row.payment_amount_paisa ?? 0)),
       status: String(row.status ?? "ACTIVE"),
+      voucherKind: String(row.voucher_kind ?? "CASH"),
       createdAt: String(row.created_at ?? ""),
       updatedAt: String(row.updated_at ?? ""),
       lines: lines.map((line) => ({ partyId: String(line.party_id ?? ""), partyName: String(line.party_name ?? ""), description: String(line.description ?? ""), modeOfTransfer: String(line.mode_of_transfer ?? ""), bankAccountTitle: String(line.bank_account_title ?? ""), chequeNumber: String(line.cheque_number ?? ""), chequeDate: String(line.cheque_date ?? ""), onlineFrom: String(line.online_from ?? ""), onlineTo: String(line.online_to ?? ""), referenceNo: String(line.reference_no ?? ""), receiptAmount: fromPaisa(Number(line.receipt_amount_paisa ?? 0)), paymentAmount: fromPaisa(Number(line.payment_amount_paisa ?? 0)) })),
@@ -281,6 +287,8 @@ export const cashMethods = {
     receiptAmount: number;
     paymentAmount: number;
     status: string;
+    /** CASH, or CLAIM for a customer's claim (local 127). */
+    voucherKind: string;
     createdAt: string;
     updatedAt: string;
     lines?: Array<{ partyId: string; partyName: string; description: string; modeOfTransfer: string; bankAccountTitle: string; chequeNumber: string; chequeDate: string; onlineFrom: string; onlineTo: string; referenceNo: string; receiptAmount: number; paymentAmount: number }>;
@@ -290,7 +298,7 @@ export const cashMethods = {
         `SELECT cv.*, p.party_name
          FROM cash_vouchers cv
          JOIN parties p ON p.id = cv.party_id
-         WHERE cv.voucher_number = ? AND cv.deleted_at IS NULL`
+         WHERE cv.voucher_number = ? AND cv.deleted_at IS NULL AND cv.voucher_kind = 'CASH'`
       )
       .get(voucherNumber) as Record<string, unknown> | undefined;
 
@@ -308,6 +316,7 @@ export const cashMethods = {
       receiptAmount: fromPaisa(Number(row.receipt_amount_paisa ?? 0)),
       paymentAmount: fromPaisa(Number(row.payment_amount_paisa ?? 0)),
       status: String(row.status ?? "ACTIVE"),
+      voucherKind: String(row.voucher_kind ?? "CASH"),
       createdAt: String(row.created_at ?? ""),
       updatedAt: String(row.updated_at ?? ""),
       lines: lines.map((line) => ({ partyId: String(line.party_id ?? ""), partyName: String(line.party_name ?? ""), description: String(line.description ?? ""), modeOfTransfer: String(line.mode_of_transfer ?? ""), bankAccountTitle: String(line.bank_account_title ?? ""), chequeNumber: String(line.cheque_number ?? ""), chequeDate: String(line.cheque_date ?? ""), onlineFrom: String(line.online_from ?? ""), onlineTo: String(line.online_to ?? ""), referenceNo: String(line.reference_no ?? ""), receiptAmount: fromPaisa(Number(line.receipt_amount_paisa ?? 0)), paymentAmount: fromPaisa(Number(line.payment_amount_paisa ?? 0)) })),
@@ -336,7 +345,8 @@ export const cashMethods = {
     const pageSize = query.pageSize ?? 20;
     const offset = (page - 1) * pageSize;
 
-    const where: string[] = ["cv.deleted_at IS NULL"];
+    // A customer's claim is a cash voucher of kind CLAIM (local 127): it has its own screen and list.
+    const where: string[] = ["cv.deleted_at IS NULL", "cv.voucher_kind = 'CASH'"];
     const values: Array<string | number> = [];
 
     if (query.search?.trim()) {

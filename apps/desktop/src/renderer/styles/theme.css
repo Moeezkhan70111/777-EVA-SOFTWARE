@@ -12055,3 +12055,47 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .dp-range-row label { display: grid; gap: 6px; }
 .dp-remove { min-width: 44px; min-height: 48px; padding: 0; font-size: 1.3rem; }
 @media (prefers-reduced-motion: reduce) { .dp-page .sa-toggle-btn, .dp-card { transition: none; } }
+
+/* Claim Voucher (features/claimVoucher, owner 28 Nov 2026: "in the style of cash voucher"): the Cash Voucher's top bar,
+   cards and table (.cash-voucher-*, .cash-party-table), with numbers right-aligned in tabular figures and one primary
+   action, Save, on the right of the bar. */
+.claim-page { display: flex; flex-direction: column; min-height: 100%; background: var(--surface-2); }
+.claim-topbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; flex-shrink: 0; }
+.claim-crumb { font-size: 0.8rem; }
+.claim-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--chrome-ink); }
+.claim-topbar-gap { flex: 1; }
+.claim-open { display: flex; align-items: center; gap: var(--space-2); }
+.claim-open input { width: 7rem; min-height: 40px; padding: 0 10px; border-radius: var(--radius-md); font-variant-numeric: tabular-nums; }
+.claim-bar-btn { min-height: 40px; padding: 0 14px; border-radius: var(--radius-md); font-weight: 700; cursor: pointer; }
+.cash-voucher-topbar .claim-bar-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.cash-voucher-topbar .claim-bar-danger { background: var(--white) !important; color: var(--err) !important; border-color: var(--err) !important; }
+.claim-body { display: flex; flex-direction: column; }
+.claim-head-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.claim-field { display: grid; gap: var(--space-1); min-width: 0; }
+.claim-field label, .claim-label { font-size: 0.75rem; font-weight: 700; color: var(--neutral-600); }
+.claim-field--wide { grid-column: span 2; }
+.claim-balance { font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.claim-table th:nth-child(1) { width: 3rem; }
+.claim-table th:nth-child(3) { width: 6.5rem; }
+.claim-table th:nth-child(4), .claim-table th:nth-child(5) { width: 9rem; }
+.claim-table th:nth-child(6) { width: 9rem; text-align: right; }
+.claim-table th:nth-child(7) { width: 3.5rem; }
+.claim-table td:nth-child(n+3) input { text-align: right; font-variant-numeric: tabular-nums; }
+.claim-table td.claim-amount, .claim-table td.claim-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.claim-total td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.claim-line.has-error input { border-color: var(--err) !important; }
+.claim-line-problem td { padding-top: 0; color: var(--err); font-size: 0.78rem; font-weight: 600; }
+.claim-formula { margin: var(--space-3) 0 0; }
+.claim-blocker { margin: var(--space-2) 0 0; color: var(--warning-strong); font-size: 0.85rem; font-weight: 700; }
+.claim-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); }
+.claim-facts dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.claim-facts dd { margin: var(--space-1) 0 0; font-weight: 700; color: var(--chrome-ink); }
+@media (max-width: 768px) {
+  .claim-head-grid, .claim-facts { grid-template-columns: 1fr; }
+  .claim-field--wide { grid-column: auto; }
+  .claim-table-wrap { overflow-x: auto; }
+  .claim-table { min-width: 44rem; }
+}
+/* Only Save is the bar's primary: Open and + New are plain (Von Restorff), and the number box has a visible edge. */
+.cash-voucher-topbar .claim-bar-btn:not(.claim-bar-primary):not(.claim-bar-danger) { background: var(--white) !important; color: var(--chrome-ink) !important; border-color: var(--line-grey-60) !important; }
+.cash-voucher-topbar .claim-open input { border-color: var(--line-grey-60) !important; }

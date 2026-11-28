@@ -892,3 +892,26 @@ test("cash voucher and hand-typed bill: two connections each saving under one re
     }
   });
 });
+
+// Owner, 28 Nov 2026: a customer's claim voucher, (rate − less) × pairs. A cash voucher of kind CLAIM (local 127): it
+// travels inside its CASH_VOUCHER record, lines and all, and every computer credits the customer the same.
+test("a claim voucher credits the customer once, travels with its lines, and both computers agree", async () => {
+  await withOffice(async (office) => {
+    const { a, b, cloud } = office;
+    a.db.createPartyArticleDiscount({ partyId: office.customer, article: "SK6", discountPerPair: 30 });
+    const prices = a.db.getClaimPrices(office.customer, office.sku);
+    assert.deepEqual(prices, { ratePaisa: 55_000, lessPaisa: 3_000 });
+    const saved = a.db.createClaimVoucher({
+      requestId: crypto.randomUUID(), partyId: office.customer, voucherDate: "2026-11-28", remarks: "torn straps",
+      items: [{ articleSizeId: office.sku, pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 }],
+    });
+    assert.equal(balanceOf(a, office), -1_040, "(550 − 30) × 2 off what the customer owes");
+    await passAll(cloud, a, b);
+    assert.equal(balanceOf(b, office), -1_040, "the other computer agrees");
+    const there = b.db.getClaimVoucher(saved.id);
+    assert.equal(there?.totalPaisa, 104_000);
+    assert.deepEqual(there?.items.map((item) => [item.article, item.size, item.pairs, item.amountPaisa]), [["SK6", "7/10", 2, 104_000]]);
+    assert.equal(b.db.listCashVouchers().rows.length, 0, "not a cash voucher on the other computer either");
+    assertSameEverywhere(office);
+  });
+});

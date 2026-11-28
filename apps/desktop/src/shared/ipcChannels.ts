@@ -462,6 +462,12 @@ export const IPC = {
   // Cash vouchers
   getNextCashVoucherNumber: "erp:get-next-cash-voucher-number",
   createCashVoucher: "erp:create-cash-voucher",
+  // A customer's claim voucher (28 Nov 2026, local 127).
+  listClaimArticleSizes: "erp:list-claim-article-sizes",
+  getClaimPrices: "erp:get-claim-prices",
+  getClaimVoucher: "erp:get-claim-voucher",
+  getClaimVoucherByNumber: "erp:get-claim-voucher-by-number",
+  createClaimVoucher: "erp:create-claim-voucher",
   findCashVoucherByRequest: "erp:find-cash-voucher-by-request",
   updateCashVoucher: "erp:update-cash-voucher",
   getCashVoucher: "erp:get-cash-voucher",

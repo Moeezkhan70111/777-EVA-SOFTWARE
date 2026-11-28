@@ -448,6 +448,11 @@ contextBridge.exposeInMainWorld("desktop", {
     // Cash Voucher Management
     getNextCashVoucherNumber: () => ipcRenderer.invoke(IPC.getNextCashVoucherNumber),
     createCashVoucher: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.createCashVoucher, input),
+    listClaimArticleSizes: () => ipcRenderer.invoke(IPC.listClaimArticleSizes),
+    getClaimPrices: (partyId: string, articleSizeId: string) => ipcRenderer.invoke(IPC.getClaimPrices, partyId, articleSizeId),
+    getClaimVoucher: (id: string) => ipcRenderer.invoke(IPC.getClaimVoucher, id),
+    getClaimVoucherByNumber: (voucherNumber: number) => ipcRenderer.invoke(IPC.getClaimVoucherByNumber, voucherNumber),
+    createClaimVoucher: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.createClaimVoucher, input),
     findCashVoucherByRequest: (requestId: string) => ipcRenderer.invoke(IPC.findCashVoucherByRequest, requestId),
     updateCashVoucher: (voucherId: string, input: Record<string, unknown>) => ipcRenderer.invoke(IPC.updateCashVoucher, voucherId, input),
     getCashVoucher: (id: string) => ipcRenderer.invoke(IPC.getCashVoucher, id),

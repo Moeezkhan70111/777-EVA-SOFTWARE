@@ -75,6 +75,7 @@ import { cartonStockDocumentMethods, type CartonStockDocumentMethods } from "./d
 import { articleColorRemovalMethods, type ArticleColorRemovalMethods } from "./database/articleColorRemoval.js";
 import { articleColorRequestMethods, type ArticleColorRequestMethods } from "./database/articleColorRequests.js";
 import { employeeMethods, type EmployeeMethods } from "./database/employees.js";
+import { claimVoucherMethods, type ClaimVoucherMethods } from "./database/claimVouchers.js";
 import { handVoucherMethods, type HandVoucherMethods } from "./database/handVouchers.js";
 import { ledgerArchiveMethods, type LedgerArchiveMethods } from "./database/ledgerArchive.js";
 import { partyOpeningBalanceMethods, type PartyOpeningBalanceMethods } from "./database/partyOpeningBalances.js";
@@ -1760,6 +1761,7 @@ export interface SqliteDatabase
     ArticleColorRemovalMethods,
     ArticleColorRequestMethods,
     EmployeeMethods,
+    ClaimVoucherMethods,
     HandVoucherMethods,
     LedgerArchiveMethods,
     PartyOpeningBalanceMethods,
@@ -1827,6 +1829,7 @@ Object.assign(
   articleColorRemovalMethods,
   articleColorRequestMethods,
   employeeMethods,
+  claimVoucherMethods,
   handVoucherMethods,
   ledgerArchiveMethods,
   partyOpeningBalanceMethods,

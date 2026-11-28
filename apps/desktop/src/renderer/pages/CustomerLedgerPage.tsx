@@ -70,7 +70,9 @@ export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNaviga
   };
   const editVoucher = () => {
     if (!detail) return;
-    const target = detail.type === "SALE" ? "sale-voucher-form" : "cash-voucher-form";
+    // A customer's claim is a cash voucher of kind CLAIM (local 127): it opens in Claim Voucher, never the cash form.
+    const claim = "voucherKind" in detail.voucher && detail.voucher.voucherKind === "CLAIM";
+    const target = detail.type === "SALE" ? "sale-voucher-form" : claim ? "claim-voucher" : "cash-voucher-form";
     setDetail(null);
     onNavigate(target, detail.voucher.id);
   };

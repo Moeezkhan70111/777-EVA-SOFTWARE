@@ -38,6 +38,7 @@ import { registerLedgerArchiveHandlers } from "./ledgerArchive";
 import { registerPartyOpeningBalanceHandlers } from "./partyOpeningBalances";
 import { registerPartyClaimHandlers } from "./partyClaims";
 import { registerSalaryHandlers } from "./salaries";
+import { registerClaimVoucherHandlers } from "./claimVouchers";
 import { registerCustomerOrderHandlers } from "./customerOrders";
 import { registerDataChangeTraceHandler } from "./dataChangeTrace";
 
@@ -87,6 +88,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerPartyOpeningBalanceHandlers({ ...ctx, announce });
   registerPartyClaimHandlers({ ...ctx, announce });
   registerSalaryHandlers({ ...ctx, announce });
+  registerClaimVoucherHandlers({ ...ctx, announce });
   registerCustomerOrderHandlers(ctx);
   registerDataChangeTraceHandler(ctx);
 }

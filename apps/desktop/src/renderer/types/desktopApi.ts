@@ -1733,6 +1733,42 @@ export interface PurchaseVoucherListRow {
   createdAt: string;
 }
 
+/** One line of a customer's claim voucher (local 127): every figure in paisa. */
+export interface ClaimItem {
+  articleSizeId: string | null;
+  article: string;
+  size: string;
+  pairs: number;
+  ratePaisa: number;
+  lessPaisa: number;
+  amountPaisa: number;
+}
+
+/** A customer's claim voucher: (rate − less) × pairs on each line, credited to the customer. */
+export interface ClaimVoucher {
+  id: string;
+  voucherNumber: number;
+  partyId: string;
+  partyName: string;
+  voucherDate: string;
+  remarks: string;
+  status: string;
+  totalPaisa: number;
+  items: ClaimItem[];
+}
+
+/** An article in one size, as a claim line chooses it. */
+export interface ClaimArticleSize {
+  id: string;
+  article: string;
+  size: string;
+  groupName: string | null;
+  sellingPricePaisa: number | null;
+}
+
+/** A read the main process answers, or refuses in words. */
+export type ClaimRead<T> = { accepted: true; value: T } | { accepted: false; reason: string };
+
 export interface CashVoucher {
   id: string;
   voucherNumber: number;
@@ -1743,6 +1779,8 @@ export interface CashVoucher {
   description: string;
   receiptAmount: number;
   paymentAmount: number;
+  /** CASH, or CLAIM for a customer's claim (local 127): a claim opens in Claim Voucher, never in the cash form. */
+  voucherKind?: string;
   lines?: Array<{
     partyId: string;
     partyName: string;
@@ -2706,6 +2744,14 @@ export interface DesktopApi {
     { accepted: true; voucherId: string; voucherNumber: string; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
   >;
   findCashVoucherByRequest(requestId: string): Promise<SavedRequestAnswer>;
+  // A customer's claim voucher (28 Nov 2026): reads answer { accepted, value } so a refusal is told in words.
+  listClaimArticleSizes(): Promise<ClaimRead<ClaimArticleSize[]>>;
+  getClaimPrices(partyId: string, articleSizeId: string): Promise<ClaimRead<{ ratePaisa: number | null; lessPaisa: number }>>;
+  getClaimVoucher(id: string): Promise<ClaimRead<ClaimVoucher | null>>;
+  getClaimVoucherByNumber(voucherNumber: number): Promise<ClaimRead<ClaimVoucher | null>>;
+  createClaimVoucher(input: Record<string, unknown>): Promise<
+    { accepted: true; id: string; voucherNumber: number; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
+  >;
   updateCashVoucher(voucherId: string, input: Record<string, unknown>): Promise<{ accepted: boolean; reason?: string }>;
   getCashVoucher(id: string): Promise<CashVoucher | null>;
   getCashVoucherByNumber(voucherNumber: number): Promise<CashVoucher | null>;

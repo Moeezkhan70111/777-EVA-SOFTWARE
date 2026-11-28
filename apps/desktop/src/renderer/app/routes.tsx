@@ -80,6 +80,8 @@ export const APP_ROUTES = [
   "salaries",
   "cash-voucher-list",
   "cash-voucher-form",
+  // A customer's claim: (rate − less) × pairs, credited to the customer (28 Nov 2026).
+  "claim-voucher",
   "profile",
   "change-password",
   "settings",
