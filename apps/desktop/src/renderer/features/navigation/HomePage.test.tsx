@@ -167,7 +167,7 @@ describe("HomePage — the Dashboard's own cards", () => {
     const view = render(<HomePage user={user(["customer-balance"])} onNavigate={onNavigate} />);
     expect(cardNames()).toEqual(["nav-tile-customer-balance"]);
     const card = screen.getByRole("button", { name: "Customer Balance" });
-    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/billing/customer-balance.svg");
+    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/billing/customer-balance.png");
     fireEvent.click(card);
     expect(onNavigate).toHaveBeenLastCalledWith("customer-balance");
     view.unmount();
@@ -194,7 +194,7 @@ describe("HomePage — the Dashboard's own cards", () => {
     render(<HomePage user={user(["orders-enter"])} onNavigate={onNavigate} />);
     expect(cardNames()).toEqual(["nav-tile-orders-entry"]);
     const card = screen.getByRole("button", { name: "Enter Orders" });
-    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/orders/enter-orders.svg");
+    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/orders/enter-orders.png");
     fireEvent.click(card);
     expect(onNavigate).toHaveBeenLastCalledWith("orders-entry");
   });
@@ -204,7 +204,7 @@ describe("HomePage — the Dashboard's own cards", () => {
     render(<HomePage user={user(["pending-orders"])} onNavigate={onNavigate} />);
     expect(cardNames()).toEqual(["nav-tile-pending-orders"]);
     const card = screen.getByRole("button", { name: "Pending Orders" });
-    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/orders/pending-orders.svg");
+    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/orders/pending-orders.png");
     fireEvent.click(card);
     expect(onNavigate).toHaveBeenLastCalledWith("pending-orders");
   });

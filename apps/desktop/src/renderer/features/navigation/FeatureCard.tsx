@@ -62,7 +62,7 @@ export const FeatureCard: React.FC<FeatureCardProps> = ({ item, feature, onSelec
       data-testid={`nav-tile-${item.route}`}
     >
       {feature.badge ? (
-        <span className="feature-card-badge" aria-hidden="true">
+        <span className="feature-card-badge" data-badge={feature.badge} aria-hidden="true">
           {NAV_ICONS[feature.badge]}
         </span>
       ) : null}

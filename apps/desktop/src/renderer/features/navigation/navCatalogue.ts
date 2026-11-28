@@ -39,7 +39,7 @@ export type NavSectionId = keyof typeof copy.nav.sections;
 export type FeatureTheme = "blue" | "green" | "sky";
 
 /** A Dashboard card's own colour on the sky card's layout (owner, 29 Nov 2026: the Salaries card in green). */
-export type FeatureTint = "mint";
+export type FeatureTint = "mint" | "ocean";
 
 /** What a page needs to be drawn as a large dashboard card. */
 export interface FeatureCardSpec {
@@ -73,7 +73,9 @@ export type NavIconId =
   | "stock" | "history" | "daily" | "party" | "product" | "qr" | "cash" | "ledger"
   | "balance" | "purchase" | "settings" | "health" | "logs" | "machine" | "upper" | "dana"
   | "ragzine" | "pvc" | "pasting"
-  | "order" | "pending" | "salary";
+  | "order" | "pending" | "salary"
+  // The Dashboard cards' own badges (owner's designs, 29 Nov 2026).
+  | "balanceCard" | "pendingCard" | "orderCard" | "factoryCard";
 
 export interface NavItem {
   route: AppRoute;
@@ -194,7 +196,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       // A Dashboard card (owner, 14 Nov 2026): the day's production, clearly, for anyone given Daily Production.
       {
         ...item("daily-production", t.dailyProduction, "daily"),
-        feature: { artwork: DAILY_PRODUCTION_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "daily", onDashboard: true, pageTone: "daily" },
+        feature: { artwork: DAILY_PRODUCTION_ARTWORK_URL, theme: "sky", tint: "ocean", artworkHasScene: true, badge: "factoryCard", onDashboard: true, pageTone: "daily" },
       },
       item("scan-production", t.scanProduction, "daily"),
       item("daily-dispatch", t.dailyDispatch, "daily"),
@@ -212,12 +214,12 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       // A Dashboard card (owner, 24 Nov 2026): writing an order, beside Pending Orders and in its colours.
       {
         ...item("orders-entry", t.ordersEntry, "order"),
-        feature: { artwork: ENTER_ORDERS_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "order", onDashboard: true, pageTone: "orders" },
+        feature: { artwork: ENTER_ORDERS_ARTWORK_URL, theme: "sky", tint: "ocean", artworkHasScene: true, badge: "orderCard", onDashboard: true, pageTone: "orders" },
       },
       // A Dashboard card: what each party is still owed, for anyone given Pending Orders. Its page wears amber.
       {
         ...item("pending-orders", t.pendingOrders, "pending"),
-        feature: { artwork: PENDING_ORDERS_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "pending", onDashboard: true, pageTone: "orders" },
+        feature: { artwork: PENDING_ORDERS_ARTWORK_URL, theme: "sky", tint: "ocean", artworkHasScene: true, badge: "pendingCard", onDashboard: true, pageTone: "orders" },
       },
     ],
   },
@@ -253,7 +255,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       // only where the vouchers are (hiddenRoutes) and to whoever may open it.
       {
         ...item("customer-balance", t.customerBalance, "balance"),
-        feature: { artwork: CUSTOMER_BALANCE_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "balance", onDashboard: true },
+        feature: { artwork: CUSTOMER_BALANCE_ARTWORK_URL, theme: "sky", tint: "ocean", artworkHasScene: true, badge: "balanceCard", onDashboard: true },
       },
       item("purchase-voucher-form", t.purchaseVoucherForm, "purchase"),
       item("purchase-voucher-list", t.purchaseVoucherList, "history"),

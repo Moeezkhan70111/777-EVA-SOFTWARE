@@ -16,6 +16,15 @@ const Svg = ({ children }: { children: React.ReactNode }) => (
 const LAYERS_ICON = <Svg><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></Svg>;
 
 export const NAV_ICONS: Record<NavIconId, React.ReactNode> = {
+  // The Dashboard cards' own badges (owner's designs, 29 Nov 2026).
+  // a customer and their coins
+  balanceCard: <Svg><circle cx="13" cy="7" r="3.5" /><path d="M8.5 16.5a5.5 5.5 0 0 1 10.5 1.5v1h-6" /><ellipse cx="7" cy="15" rx="4" ry="1.8" /><path d="M3 15v3.5c0 1 1.8 1.8 4 1.8s4-.8 4-1.8V15" /></Svg>,
+  // a cart, and a red clock: still waiting
+  pendingCard: <Svg><path d="M2.5 3h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h6.4" /><path d="M5.4 6.5H19l-.9 4" /><circle cx="9" cy="19.5" r="1.4" /><circle className="nav-accent-alert" cx="17.5" cy="16.5" r="4.5" /><path className="nav-accent-alert" d="M17.5 14.3v2.4l1.6 1" /></Svg>,
+  // a cart, and a green +: a new order
+  orderCard: <Svg><path d="M2.5 3h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h6.4" /><path d="M5.4 6.5H19l-.9 4" /><circle cx="9" cy="19.5" r="1.4" /><circle className="nav-accent-ok nav-accent-fill" cx="17.5" cy="16.5" r="4.5" /><path className="nav-accent-on" d="M17.5 14.3v4.4M15.3 16.5h4.4" /></Svg>,
+  // a factory
+  factoryCard: <Svg><path d="M3 21V11l5 3V11l5 3V11l5 3V4h3v17Z" /><path d="M7 17h2M12 17h2M17 17h1" /></Svg>,
   // layout-dashboard
   dashboard: <Svg><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></Svg>,
   // briefcase

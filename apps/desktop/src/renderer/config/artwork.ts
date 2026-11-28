@@ -36,25 +36,29 @@ export const CARTON_STOCK_ARTWORK_URL = "./assets/stock/carton-stock.png";
  * The Daily Production card (14 Nov 2026): a production sheet with its day's bars, a machine and a finished 777
  * carton. Drawn as a vector (SVG) in the cards' sky palette, so it stays sharp; the card draws its cloud and sparks.
  */
-export const DAILY_PRODUCTION_ARTWORK_URL = "./assets/production/daily-production.svg";
+// Since 29 Nov 2026 the owner's own design (the machine line and the day's sheet), cut from their card like Carton Stock.
+export const DAILY_PRODUCTION_ARTWORK_URL = "./assets/production/daily-production.png";
 
 /**
  * The Pending Orders card (docs/52): a party's order sheet with lines ticked off by gatepasses and lines still waiting,
  * two 777 cartons and an amber hourglass for what is owed. Drawn as a vector (SVG) in the sky cards' palette, like
  * Daily Production; it carries its own ground, so the card draws no cloud.
  */
-export const PENDING_ORDERS_ARTWORK_URL = "./assets/orders/pending-orders.svg";
+// Since 29 Nov 2026 the owner's own design (cartons, a red clock, every line waiting), cut from their card.
+export const PENDING_ORDERS_ARTWORK_URL = "./assets/orders/pending-orders.png";
 /**
  * The Enter Orders card (owner, 24 Nov 2026): an order sheet being written line by line, a pen on the line being typed,
  * two 777 cartons and a blue "+" for a new order. A vector (SVG) drawn like Pending Orders, carrying its own ground.
  */
-export const ENTER_ORDERS_ARTWORK_URL = "./assets/orders/enter-orders.svg";
+// Since 29 Nov 2026 the owner's own design (quantities being set, a pen, Add Order), cut from their card.
+export const ENTER_ORDERS_ARTWORK_URL = "./assets/orders/enter-orders.png";
 /**
  * The Customer Balance card (owner, 25 Nov 2026): a customer balance sheet with what each owes and the total in
  * rupees, a balance scale weighing what is owed against what is received, a stack of coins and a blue rupee badge.
  * A vector (SVG) drawn like Enter Orders and Pending Orders, carrying its own ground.
  */
-export const CUSTOMER_BALANCE_ARTWORK_URL = "./assets/billing/customer-balance.svg";
+// Since 29 Nov 2026 the owner's own design (the balance sheet, a calculator, a rising chart), cut from their card.
+export const CUSTOMER_BALANCE_ARTWORK_URL = "./assets/billing/customer-balance.png";
 /**
  * The Salaries card (owner's design, 29 Nov 2026): a pay envelope with notes, a calendar with the day ticked, a stack of
  * rupee coins and an employee's salary sheet. Cut from the owner's card with the card surface made transparent, like
