@@ -28,3 +28,4 @@ export * from "./accountsClient.js";
 export * from "./testOnlyBackend.js";
 export * from "./outboxSync.js";
 export * from "./scheduler.js";
+export * from "./pictureStore.js";

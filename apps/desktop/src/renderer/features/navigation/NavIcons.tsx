@@ -23,6 +23,8 @@ export const NAV_ICONS: Record<NavIconId, React.ReactNode> = {
   pendingCard: <Svg><path d="M2.5 3h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h6.4" /><path d="M5.4 6.5H19l-.9 4" /><circle cx="9" cy="19.5" r="1.4" /><circle className="nav-accent-alert" cx="17.5" cy="16.5" r="4.5" /><path className="nav-accent-alert" d="M17.5 14.3v2.4l1.6 1" /></Svg>,
   // a cart, and a green +: a new order
   orderCard: <Svg><path d="M2.5 3h2.2l2.1 10.2a1.6 1.6 0 0 0 1.6 1.3h6.4" /><path d="M5.4 6.5H19l-.9 4" /><circle cx="9" cy="19.5" r="1.4" /><circle className="nav-accent-ok nav-accent-fill" cx="17.5" cy="16.5" r="4.5" /><path className="nav-accent-on" d="M17.5 14.3v4.4M15.3 16.5h4.4" /></Svg>,
+  // image: a picture (the Pictures page)
+  picture: <Svg><rect width="18" height="18" x="3" y="3" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></Svg>,
   // a factory
   factoryCard: <Svg><path d="M3 21V11l5 3V11l5 3V11l5 3V4h3v17Z" /><path d="M7 17h2M12 17h2M17 17h1" /></Svg>,
   // layout-dashboard

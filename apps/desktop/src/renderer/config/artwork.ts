@@ -65,3 +65,5 @@ export const CUSTOMER_BALANCE_ARTWORK_URL = "./assets/billing/customer-balance.p
  * Carton Stock, so it sits on the live (mint) card.
  */
 export const SALARIES_ARTWORK_URL = "./assets/billing/salaries.png";
+/** The Pictures card (29 Nov 2026): a poster, a rate list and a photo, and a magnifier, in the blue cards' palette. */
+export const PICTURES_ARTWORK_URL = "./assets/pictures/pictures.svg";

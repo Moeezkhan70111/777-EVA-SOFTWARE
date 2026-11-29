@@ -115,6 +115,8 @@ changes would have to discard data to succeed, and they are written to fail inst
 
 `044_employee_records.up.sql` follows `043` (it needs `011` and `013`): employees and their monthly salaries (`EMPLOYEE`, under ACCOUNTS), from the Salaries page (owner, 27 Nov 2026; local 124). Rows only, as `036`. Until it is applied an employee waits on PC1 as UNKNOWN_RECORD_TYPE and nothing else is held up. Applied to production 28 Nov 2026 (not to TEST).
 
+`045_pictures.up.sql` follows `044` (it needs `011`, `013` and the `device_accounts` and `domain_leases` tables): the Pictures page (owner, 29 Nov 2026; local 128). The `PICTURE` record under MASTER_DATA (rows, as `036`), and the private storage bucket `pictures` for its files (15 MB, JPEG/PNG/WEBP) with three policies: every active device account reads; only the device holding MASTER_DATA uploads or replaces; nobody deletes. Until it is applied a picture waits on PC1 as UNKNOWN_RECORD_TYPE and its files are not uploaded. Not applied yet.
+
 **Reverse in the opposite order: `044` → `043` → `042` → `041` → `040` → `039` → `038` → `037` → `036` → `035` → `034` → `033` → `032` → `031` → `030` → `029` → `028` → `027` → `026` → `025` → `024` → `023` → `022` → `021` → `020` → `019` → `018` → … → `003` → `002`.** Each down file's header
 says what reversing it costs: `018`'s re-opens the PC2/PC3 failure, for example. Reversing `005`
 re-opens the cross-factory read, and reversing `006` re-opens unbound access, re-enables any

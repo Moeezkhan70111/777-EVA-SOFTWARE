@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { SqliteDatabase } from "./sqliteDatabase.js";
+import { PictureRefused } from "./database/pictures.js";
+
+// The Pictures page (owner, 29 Nov 2026): a picture is named and given a kind (With rate, Without rate, Poster), found by
+// name, renamed, removed (marked, never deleted), and this computer notes which pictures' files it has uploaded.
+
+function fixture() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "erp-pictures-"));
+  const db = new SqliteDatabase({ dbPath: path.join(dir, "pictures.db"), schemaPath: path.resolve(process.cwd(), "src/local-schema.sql") });
+  return { db, cleanup: () => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
+}
+
+const sha = "a".repeat(64);
+const picture = (name: string, kind: "WITH_RATE" | "WITHOUT_RATE" | "POSTER") => ({
+  id: crypto.randomUUID(), name, kind, mimeType: "image/jpeg" as const, sizeBytes: 120_000, width: 1200, height: 900, sha256: sha,
+});
+
+test("a picture is kept with its name, kind and file paths, found by name and by kind, newest first", () => {
+  const f = fixture();
+  try {
+    const first = f.db.addPicture(picture("  evr gents   rate list ", "WITH_RATE"), "owner");
+    assert.equal(first.name, "evr gents rate list");
+    assert.equal(first.filePath, `${first.id}.jpg`);
+    assert.equal(first.thumbPath, `${first.id}.thumb.jpg`);
+    f.db.addPicture(picture("EVR LADIES", "WITHOUT_RATE"), "owner");
+    f.db.addPicture(picture("EID POSTER", "POSTER"), "owner");
+    assert.equal(f.db.listPictures().length, 3);
+    assert.deepEqual(f.db.listPictures({ kind: "POSTER" }).map((p) => p.name), ["EID POSTER"]);
+    assert.deepEqual(f.db.listPictures({ search: "EVR" }).map((p) => p.name).sort(), ["EVR LADIES", "evr gents rate list"]);
+    assert.deepEqual(f.db.listPictures({ search: "evr", kind: "WITH_RATE" }).map((p) => p.name), ["evr gents rate list"]);
+  } finally { f.cleanup(); }
+});
+
+test("a picture is refused, in words, with no name, a wrong kind or type, or too large", () => {
+  const f = fixture();
+  try {
+    assert.throws(() => f.db.addPicture(picture("  ", "POSTER"), null), /picture's name/);
+    assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), kind: "OTHER" as never }, null), /With rate, Without rate or Poster/);
+    assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), mimeType: "image/gif" as never }, null), /JPG, PNG or WEBP/);
+    assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), sizeBytes: 16 * 1024 * 1024 }, null), /larger than 15 MB/);
+    assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), id: "not-an-id" }, null), PictureRefused);
+    assert.equal(f.db.listPictures().length, 0);
+  } finally { f.cleanup(); }
+});
+
+test("renamed in place, removed by marking, and the uploads noted once", () => {
+  const f = fixture();
+  try {
+    const added = f.db.addPicture(picture("OLD NAME", "POSTER"), "owner");
+    assert.equal(f.db.renamePicture(added.id, "NEW NAME").name, "NEW NAME");
+    assert.throws(() => f.db.renamePicture(added.id, " "), /picture's name/);
+    assert.deepEqual(f.db.picturesToUpload().map((p) => p.id), [added.id]);
+    f.db.markPictureUploaded(added.id);
+    f.db.markPictureUploaded(added.id);
+    assert.deepEqual(f.db.picturesToUpload(), []);
+    f.db.removePicture(added.id, "owner");
+    assert.equal(f.db.getPicture(added.id), null);
+    assert.equal(f.db.listPictures().length, 0);
+    assert.equal(Number((f.db.db.prepare("SELECT COUNT(*) AS n FROM pictures WHERE deleted_at IS NOT NULL").get() as { n: number }).n), 1, "the row stays");
+    assert.throws(() => f.db.removePicture(added.id, "owner"), /no longer here/);
+  } finally { f.cleanup(); }
+});

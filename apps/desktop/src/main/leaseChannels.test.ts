@@ -39,6 +39,8 @@ const GUARDED_MODULES = [
   "salaries",
   // A customer's claim voucher (28 Nov 2026): a cash voucher of kind CLAIM, under the accounts lease.
   "claimVouchers",
+  // Pictures (29 Nov 2026): added, renamed and removed under the master-data lease.
+  "pictures",
 ];
 
 /** Channels these modules register that only read. Checked by hand, one by one. */
@@ -98,6 +100,8 @@ const READS = new Set([
   "listEmployees", "getEmployee",
   // claimVouchers: the sizes, a line's prices and a saved claim only read
   "listClaimArticleSizes", "getClaimPrices", "getClaimVoucher", "getClaimVoucherByNumber",
+  // pictures: the list and a picture's file only read
+  "listPictures", "getPictureImage",
   // customerOrders
   "getCustomerOrder", "getCustomerOrderArticle", "listPendingOrderParties", "listPendingOrderLines",
   // manualProduction

@@ -184,6 +184,10 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   // ── Cash vouchers: they replicate now, so one computer writes them (docs/43) ──
   [IPC.createCashVoucher]: ACCOUNTS,
   [IPC.createClaimVoucher]: ACCOUNTS,
+  // Pictures are added where Product Master is written (29 Nov 2026).
+  [IPC.addPicture]: MASTER,
+  [IPC.renamePicture]: MASTER,
+  [IPC.removePicture]: MASTER,
   [IPC.updateCashVoucher]: ACCOUNTS,
   [IPC.deleteCashVoucher]: ACCOUNTS,
   // An imported old ledger is accounts work, and travels under the accounts lease (docs/50). It is never accounting.

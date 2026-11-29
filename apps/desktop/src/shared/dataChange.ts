@@ -32,6 +32,8 @@ export const DATA_KIND = {
   SYNC: "SYNC",
   /** Employees and their salaries (the Salaries page). */
   SALARIES: "SALARIES",
+  /** The Pictures page: a picture added, renamed or removed, or its file arrived (29 Nov 2026). */
+  PICTURES: "PICTURES",
 } as const;
 
 export type DataKind = (typeof DATA_KIND)[keyof typeof DATA_KIND];
@@ -132,6 +134,7 @@ const KIND_OF_TYPE: Readonly<Record<string, DataKind>> = {
   ARTICLE_COLOR_REQUEST: DATA_KIND.PRODUCTS,
   // An employee added on the accounts computer: the Salaries page reloads.
   EMPLOYEE: DATA_KIND.SALARIES,
+  PICTURE: DATA_KIND.PICTURES,
 };
 
 /**

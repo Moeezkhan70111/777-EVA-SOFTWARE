@@ -12136,3 +12136,80 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* Only Save is the bar's primary: Open and + New are plain (Von Restorff), and the number box has a visible edge. */
 .cash-voucher-topbar .claim-bar-btn:not(.claim-bar-primary):not(.claim-bar-danger) { background: var(--white) !important; color: var(--chrome-ink) !important; border-color: var(--line-grey-60) !important; }
 .cash-voucher-topbar .claim-open input { border-color: var(--line-grey-60) !important; }
+
+/* ── Pictures (features/pictures, owner 29 Nov 2026) ─────────────────────────
+   Search and the kind filters on one row, then the thumbnails in a grid that fits from 360px up. A tile is one big
+   button (Fitts), its kind written on it, never shown by colour alone (R18). The viewer covers the window. */
+.pic-tools { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: 0 0 var(--space-4); }
+.pic-search { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 18rem; min-height: 44px; padding: 0 var(--space-3);
+  border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-muted); }
+.pic-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--sp-navy); }
+.pic-search:focus-within { border-color: var(--sp-navy); box-shadow: 0 0 0 3px var(--sp-ground); }
+.pic-filters { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.pic-filter { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); cursor: pointer;
+  border: 1px solid var(--sp-line); border-radius: 999px; background: var(--white); color: var(--sp-navy); font: inherit; font-weight: 700; }
+.pic-filter:hover { background: var(--sp-ground); }
+.pic-filter.is-on { border-color: var(--sp-navy); background: var(--sp-navy); color: var(--white); }
+.pic-filter:focus-visible { outline: 3px solid var(--sp-navy); outline-offset: 2px; }
+.pic-filter-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--sp-ground); color: var(--sp-navy); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-align: center; }
+.pic-filter.is-on .pic-filter-count { background: var(--white); }
+.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--space-4); }
+.pic-tile { display: grid; gap: var(--space-2); padding: var(--space-2); text-align: left; cursor: pointer; font: inherit;
+  border: 1px solid var(--sp-line); border-radius: var(--radius-lg); background: var(--white); color: var(--sp-navy);
+  box-shadow: var(--shadow-sm); transition: box-shadow .18s ease, transform .18s var(--ease-out-expo); }
+.pic-tile:hover { box-shadow: var(--shadow-lg); transform: translateY(-2px); }
+.pic-tile:focus-visible { outline: 3px solid var(--sp-navy); outline-offset: 2px; }
+.pic-tile--ghost { min-height: 230px; cursor: default; background: var(--sp-ground); box-shadow: none; }
+.pic-tile-frame { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-md); background: var(--sp-ground); }
+.pic-tile-frame img { width: 100%; height: 100%; object-fit: cover; }
+.pic-tile-wait { font-size: 0.8rem; color: var(--sp-muted); }
+.pic-tile-skeleton { position: absolute; inset: 0; background: var(--sp-ground); }
+.pic-tile-name { padding: 0 var(--space-1) var(--space-1); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.pic-kind { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; background: var(--white); color: var(--sp-navy); box-shadow: var(--shadow-sm); }
+.pic-kind--with_rate { color: var(--feature-green-ink); }
+.pic-kind--poster { color: var(--err); }
+@media (prefers-reduced-motion: reduce) { .pic-tile { transition: none; } .pic-tile:hover { transform: none; } }
+
+/* Upload: the preview beside the name and the kind. */
+.pic-upload { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.pic-upload-drop { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4); border: 2px dashed var(--sp-line); border-radius: var(--radius-lg); background: var(--sp-ground); text-align: center; }
+.pic-upload-drop img { max-width: 100%; max-height: 12rem; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
+.pic-upload-fields { display: grid; gap: var(--space-4); }
+.pic-kind-pick { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.pic-kind-pick legend { margin-bottom: var(--space-2); font-weight: 700; }
+.pic-kind-option { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); cursor: pointer; border: 1px solid var(--sp-line); border-radius: 999px; font-weight: 700; }
+.pic-kind-option.is-on { border-color: var(--sp-navy); background: var(--sp-ground); }
+@media (max-width: 640px) { .pic-upload { grid-template-columns: 1fr; } }
+
+/* The viewer, in the app's own look (owner, 29 Nov 2026: "the opening of image does not goes according to theme"): the
+   page's ground over the whole window, a white bar with the name and the app's buttons (.doc-themed .btn), and the
+   picture on a white card, the round arrows white like the Dashboard's. */
+.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto 1fr;
+  background: linear-gradient(115deg, var(--dash-card-start) 0%, var(--dash-card-mid) 55%, var(--dash-card-end) 100%); color: var(--sp-navy); }
+.pic-view-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-5); background: var(--white); border-bottom: 1px solid var(--sp-line); box-shadow: var(--sp-card-shadow); }
+.pic-view-title { display: grid; gap: 2px; min-width: 0; }
+.pic-view-title strong { font-size: 1.1rem; font-weight: 800; color: var(--sp-navy); overflow-wrap: anywhere; }
+.pic-view-title span { font-size: 0.8rem; color: var(--sp-muted); }
+.pic-view-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.pic-view .pic-view-btn { min-width: 44px; padding: 0 var(--space-3); }
+.pic-view .pic-view-btn:disabled { opacity: 0.45; cursor: default; }
+.pic-view-close { font-size: 1.3rem; line-height: 1; }
+.pic-view-zoom { min-width: 3.5em; text-align: center; font-weight: 700; color: var(--sp-navy-2); font-variant-numeric: tabular-nums; }
+.pic-view-rename { display: flex; gap: var(--space-2); }
+.pic-view-rename input { min-height: 44px; width: 16rem; max-width: 50vw; padding: 0 var(--space-3); border: 1px solid var(--sp-line);
+  border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); font: inherit; }
+.pic-view-rename input:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.pic-view-stage { position: relative; display: grid; place-items: center; overflow: hidden; touch-action: none; padding: var(--space-5); }
+.pic-view-stage img { max-width: 92%; max-height: 90%; object-fit: contain; transform-origin: center; user-select: none;
+  padding: var(--space-2); border: 1px solid var(--white); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--dash-card-shadow); }
+.pic-view-stage img.is-zoomed { cursor: grab; }
+.pic-view-stage img.is-zoomed:active { cursor: grabbing; }
+.pic-view-wait { color: var(--sp-muted); font-weight: 600; }
+.pic-view-nav { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  cursor: pointer; border: 1px solid var(--sp-line); background: var(--white); color: var(--sp-mode-on-start); font-size: 1.9rem; line-height: 1;
+  box-shadow: 0 4px 12px rgba(8, 119, 232, 0.16); }
+.pic-view-nav:hover { background: var(--sp-blue-soft); }
+.pic-view-nav:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.pic-view-prev { left: var(--space-5); }
+.pic-view-next { right: var(--space-5); }

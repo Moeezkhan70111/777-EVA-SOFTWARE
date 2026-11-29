@@ -151,10 +151,10 @@ describe("HomePage — the Dashboard's own cards", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Your pages are in the sidebar");
   });
 
-  it("shows an administrator Carton Stock first, then both stock cards, Daily Production, Enter Orders, Pending Orders, Customer Balance and Salaries, and Carton Stock opens its page", () => {
+  it("shows an administrator Carton Stock first, then both stock cards, Daily Production, Enter Orders, Pending Orders, Customer Balance, Salaries and Pictures, and Carton Stock opens its page", () => {
     const onNavigate = vi.fn();
     render(<HomePage user={user([], "ADMIN")} onNavigate={onNavigate} />);
-    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-upper-stock", "nav-tile-dana-stock", "nav-tile-daily-production", "nav-tile-orders-entry", "nav-tile-pending-orders", "nav-tile-customer-balance", "nav-tile-salaries"]);
+    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-upper-stock", "nav-tile-dana-stock", "nav-tile-daily-production", "nav-tile-orders-entry", "nav-tile-pending-orders", "nav-tile-customer-balance", "nav-tile-salaries", "nav-tile-pictures"]);
     const card = screen.getByRole("button", { name: "Carton Stock" });
     expect(card.querySelector("img")).toHaveAttribute("src", "./assets/stock/carton-stock.png");
     fireEvent.click(card);
@@ -186,6 +186,17 @@ describe("HomePage — the Dashboard's own cards", () => {
     expect(card).toHaveClass("feature-card--sky", "feature-card--mint");
     fireEvent.click(card);
     expect(onNavigate).toHaveBeenLastCalledWith("salaries");
+  });
+
+  // Owner, 29 Nov 2026: "make a card named pictures".
+  it("shows the Pictures card, with its own picture, to someone given Pictures, and it opens the page", () => {
+    const onNavigate = vi.fn();
+    render(<HomePage user={user(["pictures"])} onNavigate={onNavigate} />);
+    expect(cardNames()).toEqual(["nav-tile-pictures"]);
+    const card = screen.getByRole("button", { name: "Pictures" });
+    expect(card.querySelector("img")).toHaveAttribute("src", "./assets/pictures/pictures.svg");
+    fireEvent.click(card);
+    expect(onNavigate).toHaveBeenLastCalledWith("pictures");
   });
 
   // Owner, 24 Nov 2026: Enter Orders is a Dashboard card too, beside Pending Orders.

@@ -35,6 +35,9 @@ const NOT_MASTER: Readonly<Record<string, readonly string[]>> = {
   "The Product Master computer's own note of which colour requests it dealt with (local 121): never travels": [
     "article_color_request_results",
   ],
+  "Which pictures' files this computer has put in the cloud's picture store (local 128): never travels": [
+    "picture_uploads",
+  ],
   "Installation identity, provisioned per computer and mirrored by the owner, not replicated as master data": [
     "factories", "workstations", "devices", "operators",
   ],

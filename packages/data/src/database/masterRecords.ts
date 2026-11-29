@@ -50,6 +50,7 @@ export type MasterRecordType =
   | typeof SYNC_AGGREGATE.CUSTOMER_ORDER
   | typeof SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST
   | typeof SYNC_AGGREGATE.EMPLOYEE
+  | typeof SYNC_AGGREGATE.PICTURE
   | typeof SYNC_AGGREGATE.GATEPASS_ORDER_ALLOCATION;
 
 /** A column naming another record that must be on this computer before this row can be written. */
@@ -133,6 +134,8 @@ export const MASTER_RECORD_TYPES: readonly MasterRecordType[] = [
   SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST,
   // Names nothing: an employee stands on their own.
   SYNC_AGGREGATE.EMPLOYEE,
+  // Names nothing: a picture stands on its own. Its file travels beside it (the cloud's picture store).
+  SYNC_AGGREGATE.PICTURE,
 ];
 
 export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>> = {
@@ -351,6 +354,7 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
   [SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST]: { table: "article_color_requests" },
   // An employee and their monthly salary (Salaries page, employees.ts).
   [SYNC_AGGREGATE.EMPLOYEE]: { table: "employees", children: [{ table: "employee_salary_changes", parentColumn: "employee_id" }] },
+  [SYNC_AGGREGATE.PICTURE]: { table: "pictures" },
 };
 
 export const isMasterRecordType = (value: string): value is MasterRecordType =>

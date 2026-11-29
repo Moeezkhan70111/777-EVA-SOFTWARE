@@ -1,0 +1,42 @@
+// THE PICTURES PAGE (owner, 29 Nov 2026: "make a card named pictures. inside that make a way to upload an image. set its
+// name. add a search bar to search that image. make filters buttons for (With rate, without rate, Posters)"). One set of
+// rules for the upload dialog and for the database, which checks again.
+
+/** What a picture is: a rate list with rates, one without, or a poster. */
+export const PICTURE_KIND = { WITH_RATE: "WITH_RATE", WITHOUT_RATE: "WITHOUT_RATE", POSTER: "POSTER" } as const;
+export type PictureKind = (typeof PICTURE_KIND)[keyof typeof PICTURE_KIND];
+export const PICTURE_KINDS: readonly PictureKind[] = [PICTURE_KIND.WITH_RATE, PICTURE_KIND.WITHOUT_RATE, PICTURE_KIND.POSTER];
+
+/** The files a picture may be, and the extension each is kept under. */
+export const PICTURE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+export type PictureMimeType = keyof typeof PICTURE_TYPES;
+
+export const PICTURE_NAME_MAX = 80;
+/** 15 MB: a phone photo or a printed poster's file, never a video or a whole catalogue. */
+export const PICTURE_MAX_BYTES = 15 * 1024 * 1024;
+/** The thumbnail's longest side, in pixels: sharp in the grid, small to load. */
+export const PICTURE_THUMB_SIDE = 480;
+
+export const isPictureKind = (value: unknown): value is PictureKind => PICTURE_KINDS.includes(value as PictureKind);
+export const isPictureType = (value: unknown): value is PictureMimeType => typeof value === "string" && value in PICTURE_TYPES;
+
+/** A picture's name as kept: trimmed, single spaces. */
+export const cleanPictureName = (raw: string): string => String(raw ?? "").trim().replace(/\s+/g, " ");
+
+/** Why a picture cannot be added, in words, or null. */
+export const pictureProblem = (input: { name: string; kind: unknown; mimeType: unknown; sizeBytes: number }): string | null => {
+  const name = cleanPictureName(input.name);
+  if (!name) return "Type the picture's name.";
+  if (name.length > PICTURE_NAME_MAX) return `A name is at most ${PICTURE_NAME_MAX} letters.`;
+  if (!isPictureKind(input.kind)) return "Choose what the picture is: With rate, Without rate or Poster.";
+  if (!isPictureType(input.mimeType)) return "Choose a JPG, PNG or WEBP picture.";
+  if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) return "That file is empty.";
+  if (input.sizeBytes > PICTURE_MAX_BYTES) return "That picture is larger than 15 MB. Choose a smaller one.";
+  return null;
+};
+
+/** Where a picture's file and thumbnail are kept, in the cloud's store and in each computer's data folder. */
+export const picturePaths = (id: string, mimeType: PictureMimeType): { file: string; thumb: string } => ({
+  file: `${id}.${PICTURE_TYPES[mimeType]}`,
+  thumb: `${id}.thumb.jpg`,
+});

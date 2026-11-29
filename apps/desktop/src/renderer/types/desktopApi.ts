@@ -1769,6 +1769,22 @@ export interface ClaimArticleSize {
 /** A read the main process answers, or refuses in words. */
 export type ClaimRead<T> = { accepted: true; value: T } | { accepted: false; reason: string };
 
+/** What a picture is (the Pictures page, 29 Nov 2026). */
+export type PictureKind = "WITH_RATE" | "WITHOUT_RATE" | "POSTER";
+
+/** One picture's record. Its files are fetched one at a time (getPictureImage). */
+export interface Picture {
+  id: string;
+  name: string;
+  kind: PictureKind;
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
 export interface CashVoucher {
   id: string;
   voucherNumber: number;
@@ -2749,6 +2765,13 @@ export interface DesktopApi {
   getClaimPrices(partyId: string, articleSizeId: string): Promise<ClaimRead<{ ratePaisa: number | null; lessPaisa: number }>>;
   getClaimVoucher(id: string): Promise<ClaimRead<ClaimVoucher | null>>;
   getClaimVoucherByNumber(voucherNumber: number): Promise<ClaimRead<ClaimVoucher | null>>;
+  // The Pictures page (29 Nov 2026): reads and writes answer { accepted, value } or a reason in words.
+  listPictures(query: { search?: string; kind?: PictureKind | null }): Promise<ClaimRead<Picture[]>>;
+  /** The thumbnail or the full file as a data URL; null while the file is still on its way to this computer. */
+  getPictureImage(id: string, size: "thumb" | "full"): Promise<ClaimRead<string | null>>;
+  addPicture(input: { name: string; kind: PictureKind; mimeType: string; dataUrl: string; thumbDataUrl: string; width: number; height: number }): Promise<ClaimRead<Picture>>;
+  renamePicture(id: string, name: string): Promise<ClaimRead<Picture>>;
+  removePicture(id: string): Promise<ClaimRead<void>>;
   createClaimVoucher(input: Record<string, unknown>): Promise<
     { accepted: true; id: string; voucherNumber: number; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
   >;

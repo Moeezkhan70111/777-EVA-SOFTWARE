@@ -132,6 +132,9 @@ export const SYNC_AGGREGATE = {
   ARTICLE_COLOR_REQUEST: "ARTICLE_COLOR_REQUEST",
   /** One employee and their monthly salary (Salaries page, local 124, cloud 044). It moves no stock, cash or ledger. */
   EMPLOYEE: "EMPLOYEE",
+  /** One picture of the Pictures page (local 128, cloud 045): its name, kind and where its file is in the cloud's picture
+   * store. The file itself is uploaded and downloaded beside the record (pictureFiles in the desktop). */
+  PICTURE: "PICTURE",
   /**
    * One raw-material stock movement, as stored, with the change it made to its material's balance
    * (balanceDelta). Append-only: captured when inserted (masterCapture.ts, EVENT_CAPTURE), applied
@@ -203,6 +206,8 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   [SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST]: LEASE_DOMAIN.ORDERS,
   // Salaries are accounts work, written where cash vouchers are (owner, 27 Nov 2026).
   [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.ACCOUNTS,
+  // Added where Product Master is written (owner, 29 Nov 2026: the Pictures page), and seen everywhere.
+  [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.CASH_VOUCHER]: LEASE_DOMAIN.ACCOUNTS,
   // Imported on the computer that writes cash vouchers: the archive belongs to the accounts, not to master data.
   [SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT]: LEASE_DOMAIN.ACCOUNTS,

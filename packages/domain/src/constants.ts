@@ -100,6 +100,9 @@ export const PERMISSION = {
   /** The Salaries page: employees and their monthly salaries (owner, 27 Nov 2026). Adding one is written where the
    *  accounts are (the ACCOUNTS lease, PC1). */
   SALARIES: "salaries",
+  /** The Pictures page: rate lists and posters, searched and shown on every computer; added, renamed and removed where
+   *  Product Master is written (the MASTER_DATA lease, PC1) (owner, 29 Nov 2026). */
+  PICTURES: "pictures",
   SETTINGS: "settings",
   HEALTH: "health",
   LOGS: "logs",

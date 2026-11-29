@@ -82,6 +82,8 @@ export const APP_ROUTES = [
   "cash-voucher-form",
   // A customer's claim: (rate − less) × pairs, credited to the customer (28 Nov 2026).
   "claim-voucher",
+  // Rate lists and posters, on every computer (29 Nov 2026).
+  "pictures",
   "profile",
   "change-password",
   "settings",

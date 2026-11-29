@@ -118,6 +118,7 @@ export const NAV_PERMISSION_MODULES = [
       ["cash-voucher-form", "Cash Voucher"],
       ["cash-voucher-list", "Cash Voucher List"],
       ["claim-voucher", "Claim Voucher"],
+      ["pictures", "Pictures"],
       ["customer-ledger", "Customer Ledger"],
       ["customer-balance", "Customer Balance"],
       ["purchase-voucher-form", "Purchase Bill"],

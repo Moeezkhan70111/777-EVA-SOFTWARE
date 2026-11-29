@@ -46,6 +46,7 @@ import { HttpError, readServiceError, redactSecrets, requestJson, type JsonRespo
 import type { FailureKind } from "./outboxQueue.js";
 import { asRow } from "./sqlPort.js";
 import type { SupabaseDeviceAuth } from "./supabaseAuth.js";
+import { PictureStore } from "./pictureStore.js";
 import type { SyncAck, SyncChange, SyncPullTransport, SyncTransport } from "./transport.js";
 import { SyncTransportError } from "./transport.js";
 
@@ -195,6 +196,11 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
    */
   accessToken(): Promise<string> {
     return this.options.auth.accessToken();
+  }
+
+  /** The cloud's picture store (cloud 045), signed in as this same computer (the Pictures page, 29 Nov 2026). */
+  pictureStore(): PictureStore {
+    return new PictureStore({ url: this.options.url, anonKey: this.options.anonKey, auth: this.options.auth, timeoutMs: this.options.timeoutMs });
   }
 
   // ─── The claim ────────────────────────────────────────────────────────────

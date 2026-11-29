@@ -66,6 +66,7 @@ import { SalariesPage } from "../features/salaries/SalariesPage";
 import { SupplierBalancePage } from "../pages/SupplierBalancePage";
 import { CashVoucherFormPage } from "../pages/CashVoucherFormPage";
 import { ClaimVoucherPage } from "../features/claimVoucher/ClaimVoucherPage";
+import { PicturesPage } from "../features/pictures/PicturesPage";
 import { CashVoucherListPage } from "../pages/CashVoucherListPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { HealthPage } from "../pages/HealthPage";
@@ -716,6 +717,8 @@ export const App = () => {
         );
       case "claim-voucher":
         return <ClaimVoucherPage voucherId={selectedProductId} />;
+      case "pictures":
+        return <PicturesPage />;
       case "purchase-voucher-list":
         return (
           <PurchaseVoucherListPage

@@ -1,0 +1,119 @@
+// THE PICTURES PAGE (owner, 29 Nov 2026), local 128. A picture's record: its name, kind and file facts, written on the
+// computer that writes Product Master (MASTER_DATA) and travelling as the PICTURE leased record. The files are not here:
+// the desktop keeps them in the data folder and moves them through the cloud's picture store (pictureFiles.ts). This
+// module says which pictures this computer still has to upload, and keeps that note (picture_uploads, never travels).
+//
+// These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
+
+import { cleanPictureName, picturePaths, pictureProblem, type PictureKind, type PictureMimeType } from "@erp/domain";
+import type { SqliteDatabase } from "../sqliteDatabase.js";
+
+type Row = Record<string, unknown>;
+
+/** Refused in words: the upload dialog shows the reason as it is. */
+export class PictureRefused extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PictureRefused";
+  }
+}
+
+export interface PictureRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: PictureKind;
+  readonly mimeType: PictureMimeType;
+  readonly sizeBytes: number;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly sha256: string;
+  readonly filePath: string;
+  readonly thumbPath: string;
+  readonly createdBy: string | null;
+  readonly createdAt: string;
+}
+
+export interface NewPicture {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: PictureKind;
+  readonly mimeType: PictureMimeType;
+  readonly sizeBytes: number;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly sha256: string;
+}
+
+const COLUMNS = "id, name, kind, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at";
+
+const toRecord = (row: Row): PictureRecord => ({
+  id: String(row.id), name: String(row.name), kind: String(row.kind) as PictureKind, mimeType: String(row.mime_type) as PictureMimeType,
+  sizeBytes: Number(row.size_bytes), width: row.width == null ? null : Number(row.width), height: row.height == null ? null : Number(row.height),
+  sha256: String(row.sha256), filePath: String(row.file_path), thumbPath: String(row.thumb_path),
+  createdBy: row.created_by == null ? null : String(row.created_by), createdAt: String(row.created_at),
+});
+
+export const pictureMethods = {
+  /** Adds a picture's record. Its files are already in the data folder: the caller wrote them first. */
+  addPicture(this: SqliteDatabase, input: NewPicture, actor: string | null): PictureRecord {
+    const problem = pictureProblem(input);
+    if (problem) throw new PictureRefused(problem);
+    if (!/^[0-9a-f-]{36}$/.test(input.id)) throw new PictureRefused("This picture could not be identified. Nothing was saved.");
+    if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new PictureRefused("This picture could not be read. Nothing was saved.");
+    const paths = picturePaths(input.id, input.mimeType);
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO pictures (id, name, kind, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(input.id, cleanPictureName(input.name), input.kind, input.mimeType, input.sizeBytes, input.width, input.height, input.sha256, paths.file, paths.thumb, actor, now, now);
+    return this.getPicture(input.id) as PictureRecord;
+  },
+
+  getPicture(this: SqliteDatabase, id: string): PictureRecord | null {
+    const row = this.db.prepare(`SELECT ${COLUMNS} FROM pictures WHERE id = ? AND deleted_at IS NULL`).get(id) as Row | undefined;
+    return row ? toRecord(row) : null;
+  },
+
+  /** Every picture, newest first: all, or one kind, and by name when searched. */
+  listPictures(this: SqliteDatabase, query: { search?: string; kind?: PictureKind | null } = {}): PictureRecord[] {
+    const where = ["deleted_at IS NULL"];
+    const values: string[] = [];
+    if (query.kind) { where.push("kind = ?"); values.push(query.kind); }
+    const search = cleanPictureName(query.search ?? "");
+    if (search) { where.push("name LIKE ? COLLATE NOCASE"); values.push(`%${search}%`); }
+    const rows = this.db.prepare(`SELECT ${COLUMNS} FROM pictures WHERE ${where.join(" AND ")} ORDER BY created_at DESC, name`).all(...values) as Row[];
+    return rows.map(toRecord);
+  },
+
+  renamePicture(this: SqliteDatabase, id: string, name: string): PictureRecord {
+    const current = this.getPicture(id);
+    if (!current) throw new PictureRefused("That picture is no longer here.");
+    const problem = pictureProblem({ ...current, name });
+    if (problem) throw new PictureRefused(problem);
+    this.db.prepare("UPDATE pictures SET name = ?, updated_at = ? WHERE id = ?").run(cleanPictureName(name), new Date().toISOString(), id);
+    return this.getPicture(id) as PictureRecord;
+  },
+
+  /** Takes a picture off the page everywhere. The record is marked, never deleted, and its files stay. */
+  removePicture(this: SqliteDatabase, id: string, actor: string | null): void {
+    if (!this.getPicture(id)) throw new PictureRefused("That picture is no longer here.");
+    const now = new Date().toISOString();
+    this.db.prepare("UPDATE pictures SET deleted_at = ?, deleted_by = ?, updated_at = ? WHERE id = ?").run(now, actor, now, id);
+  },
+
+  /** Pictures whose files this computer has not yet put in the cloud's store. */
+  picturesToUpload(this: SqliteDatabase): PictureRecord[] {
+    const rows = this.db
+      .prepare(`SELECT ${COLUMNS} FROM pictures p WHERE p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM picture_uploads u WHERE u.picture_id = p.id) ORDER BY created_at`)
+      .all() as Row[];
+    return rows.map(toRecord);
+  },
+
+  markPictureUploaded(this: SqliteDatabase, id: string): void {
+    this.db.prepare("INSERT OR IGNORE INTO picture_uploads (picture_id, uploaded_at) VALUES (?, ?)").run(id, new Date().toISOString());
+  },
+};
+
+export type PictureMethods = typeof pictureMethods;

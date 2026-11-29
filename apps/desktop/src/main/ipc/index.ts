@@ -39,6 +39,7 @@ import { registerPartyOpeningBalanceHandlers } from "./partyOpeningBalances";
 import { registerPartyClaimHandlers } from "./partyClaims";
 import { registerSalaryHandlers } from "./salaries";
 import { registerClaimVoucherHandlers } from "./claimVouchers";
+import { registerPictureHandlers } from "./pictures";
 import { registerCustomerOrderHandlers } from "./customerOrders";
 import { registerDataChangeTraceHandler } from "./dataChangeTrace";
 
@@ -89,6 +90,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerPartyClaimHandlers({ ...ctx, announce });
   registerSalaryHandlers({ ...ctx, announce });
   registerClaimVoucherHandlers({ ...ctx, announce });
+  registerPictureHandlers({ ...ctx, dataRoot: ctx.paths.dataRoot, announce });
   registerCustomerOrderHandlers(ctx);
   registerDataChangeTraceHandler(ctx);
 }

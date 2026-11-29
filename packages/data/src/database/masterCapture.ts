@@ -130,6 +130,8 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
   { table: "employees", record: SYNC_AGGREGATE.EMPLOYEE, recordId: `${ROW}.id` },
   // Its salary history (local 126): a new line is a new revision of the employee.
   { table: "employee_salary_changes", record: SYNC_AGGREGATE.EMPLOYEE, recordId: `${ROW}.employee_id` },
+  // A picture of the Pictures page (local 128).
+  { table: "pictures", record: SYNC_AGGREGATE.PICTURE, recordId: `${ROW}.id` },
 ];
 
 /**

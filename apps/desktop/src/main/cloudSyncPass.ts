@@ -25,6 +25,8 @@
 // WHAT THE CALLER GETS BACK: counts, and the service's own already-scrubbed reason. Never a
 // token, never the key, never the password.
 
+import type { PictureStore } from "@erp/sync";
+import { syncPictureFiles } from "./pictureFiles";
 import { app } from "electron";
 import type { SqliteDatabase, StructuredLogger, SyncRunOutcome, SyncRunTrigger } from "@erp/data";
 import type { DeviceSyncHealth, LastReport, SupabaseSyncTransport, SyncPassResult } from "@erp/sync";
@@ -219,6 +221,25 @@ function applyColourRequests(db: SqliteDatabase, logger: StructuredLogger, devic
       message: `Colours asked for from Enter Orders could not be added: ${error instanceof Error ? error.message : String(error)}. Tried again at the next pass.`,
     });
     return 0;
+  }
+}
+
+/**
+ * THE PICTURES' FILES (Pictures page, 29 Nov 2026): this computer's new pictures up to the cloud's picture store, other
+ * computers' pictures down (pictureFiles.ts). Never throws: a file that cannot move now moves at a later pass.
+ */
+async function movePictureFiles(db: SqliteDatabase, store: () => PictureStore, dataRoot: string, logger: StructuredLogger, deviceId: string): Promise<void> {
+  try {
+    const moved = await syncPictureFiles(db, store(), dataRoot);
+    if (moved.downloaded > 0 || moved.uploaded > 0) {
+      logger.log({ module: "sync", severity: "INFO", operation: "picture-files", deviceId, message: `Pictures: ${String(moved.uploaded)} uploaded, ${String(moved.downloaded)} downloaded.` });
+    }
+    if (moved.downloaded > 0) announceDataChanged([DATA_KIND.PICTURES]);
+    if (moved.failed.length > 0) {
+      logger.log({ module: "sync", severity: "WARNING", operation: "picture-files", deviceId, message: `Pictures not moved yet (tried again at the next pass): ${moved.failed.slice(0, 3).join("; ")}` });
+    }
+  } catch (error) {
+    logger.log({ module: "sync", severity: "WARNING", operation: "picture-files", deviceId, message: `Pictures could not be moved this pass: ${error instanceof Error ? error.message : String(error)}` });
   }
 }
 
@@ -588,6 +609,8 @@ export async function runCloudSyncPass(
         message: `Change ${announced?.id ?? "-"}: applied ${pulled.applied} of ${pulled.fetched} read (log ${pulled.from + 1}..${pulled.cursor}: ${(pulled.appliedTypes ?? []).join(", ") || "nothing new"}); told ${announced?.windows ?? 0} window(s): ${kinds.join(", ")}.`,
       });
     }
+    // Asked for inside movePictureFiles, so a store that cannot be had never breaks the pass.
+    await movePictureFiles(db, () => transport.pictureStore(), dataRoot, logger, deviceId);
     if (pulled.restartedForProject) {
       logger.log({
         module: "sync",

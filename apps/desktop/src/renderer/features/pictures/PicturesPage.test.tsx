@@ -1,0 +1,88 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { copy } from "../../config/copy";
+import { NotificationsProvider } from "../../state/NotificationsContext";
+import type { Picture } from "../../types/desktopApi";
+import { PicturesPage } from "./PicturesPage";
+
+// Owner, 29 Nov 2026: "make a card named pictures. inside that make a way to upload an image. set its name. add a search
+// bar to search that image. make filters buttons for (With rate, without rate, Posters) user can click on image to
+// magnify it".
+
+vi.mock("./imageFile", async (original) => ({
+  ...(await original<typeof import("./imageFile")>()),
+  readChosenPicture: vi.fn(async () => ({
+    dataUrl: "data:image/png;base64,AAA=", thumbDataUrl: "data:image/jpeg;base64,BBB=", mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, suggestedName: "EVR GENTS",
+  })),
+}));
+
+const words = copy.pictures;
+const picture = (id: string, name: string, kind: Picture["kind"]): Picture => ({ id, name, kind, mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, createdBy: "owner", createdAt: `2026-11-29T0${id}:00:00.000Z` });
+const ROWS = [picture("1", "EVR GENTS RATE LIST", "WITH_RATE"), picture("2", "EVR LADIES", "WITHOUT_RATE"), picture("3", "EID POSTER", "POSTER")];
+
+let api: Record<string, ReturnType<typeof vi.fn>>;
+
+const show = (writes = true) => {
+  api = {
+    listPictures: vi.fn(async ({ search }: { search?: string }) => ({ accepted: true, value: ROWS.filter((row) => !search || row.name.includes(search.toUpperCase())) })),
+    getPictureImage: vi.fn(async (_id: string, size: string) => ({ accepted: true, value: `data:image/jpeg;base64,${size}` })),
+    addPicture: vi.fn(async (input: { name: string; kind: Picture["kind"] }) => ({ accepted: true, value: picture("9", input.name, input.kind) })),
+    renamePicture: vi.fn(async (id: string, name: string) => ({ accepted: true, value: { ...ROWS.find((row) => row.id === id), name } })),
+    removePicture: vi.fn(async () => ({ accepted: true, value: undefined })),
+    getWriteLeases: vi.fn(async () => [{ domain: "MASTER_DATA", canWrite: writes, reason: writes ? null : "HELD_ELSEWHERE", holderLabel: writes ? null : "PC 1" }]),
+  };
+  Object.defineProperty(window, "desktop", { value: { versions: {}, api }, configurable: true });
+  render(<NotificationsProvider><PicturesPage /></NotificationsProvider>);
+};
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("Pictures", () => {
+  it("shows every picture, counts each kind on its filter, and filters and searches", async () => {
+    show();
+    expect(await screen.findByRole("button", { name: words.open("EID POSTER") })).toBeInTheDocument();
+    const filters = screen.getByRole("radiogroup", { name: words.filters });
+    expect(within(filters).getByRole("radio", { name: /All\s*3/ })).toBeChecked();
+    fireEvent.click(within(filters).getByRole("radio", { name: /Posters\s*1/ }));
+    expect(screen.getAllByRole("button", { name: /^Open / }).map((tile) => tile.getAttribute("aria-label"))).toEqual([words.open("EID POSTER")]);
+    fireEvent.click(within(filters).getByRole("radio", { name: /All/ }));
+    fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "evr" } });
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(2));
+  });
+
+  it("opens a picture large, zooms, moves to the next one, and closes with Escape", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: words.open("EVR GENTS RATE LIST") }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("EVR GENTS RATE LIST") });
+    expect(await within(viewer).findByRole("img", { name: "EVR GENTS RATE LIST" })).toHaveAttribute("src", "data:image/jpeg;base64,full");
+    fireEvent.click(within(viewer).getByRole("button", { name: words.zoomIn }));
+    expect(within(viewer).getByText("150%")).toBeInTheDocument();
+    fireEvent.click(within(viewer).getByRole("button", { name: words.next }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("EVR LADIES") })).toBeInTheDocument();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("uploads a picture with its name and kind", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: words.uploadLabel }));
+    const file = new File([new Uint8Array([1])], "evr_gents.png", { type: "image/png" });
+    await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
+    expect(screen.getByLabelText(words.name)).toHaveValue("EVR GENTS");
+    fireEvent.click(screen.getByRole("radio", { name: words.kind1.POSTER }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
+    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "EVR GENTS", kind: "POSTER", mimeType: "image/png", width: 800, height: 600 }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows pictures where they are not written, with no upload and no rename or remove", async () => {
+    show(false);
+    expect(await screen.findByRole("button", { name: words.uploadLabel })).toBeDisabled();
+    fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
+    const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).queryByRole("button", { name: words.rename })).toBeNull();
+    expect(within(viewer).queryByRole("button", { name: words.remove })).toBeNull();
+  });
+});

@@ -212,3 +212,24 @@ test("a colour's old product hanging off a size record no longer live is linked 
     assert.equal(pc1.db.fillArticleColourGaps(), 0, "nothing left to fill");
   });
 });
+
+// Owner, 29 Nov 2026: the Pictures page, on every computer. A picture's record is added on PC1 (MASTER_DATA) and reaches
+// PC2 and PC3, its renaming and its removal too. Its files travel beside it (pictureFiles in the desktop).
+test("a picture added on PC1 reaches every computer, renamed and removed there as on PC1", async () => {
+  await withOffice(async (cloud, pc1, pc2, pc3) => {
+    const added = pc1.db.addPicture({ id: crypto.randomUUID(), name: "EVR GENTS RATE LIST", kind: "WITH_RATE", mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, sha256: "b".repeat(64) }, "owner");
+    await passAll(cloud, [pc1, pc2, pc3]);
+    for (const pc of [pc2, pc3]) {
+      const there = pc.db.getPicture(added.id);
+      assert.equal(there?.name, "EVR GENTS RATE LIST", pc.name);
+      assert.equal(there?.filePath, `${added.id}.png`, pc.name);
+      assert.deepEqual(pc.db.picturesToUpload().map((p) => p.id), [added.id], `${pc.name} still has to fetch its files`);
+    }
+    pc1.db.renamePicture(added.id, "EVR GENTS RATES NOV");
+    await passAll(cloud, [pc1, pc2, pc3]);
+    assert.equal(pc3.db.getPicture(added.id)?.name, "EVR GENTS RATES NOV");
+    pc1.db.removePicture(added.id, "owner");
+    await passAll(cloud, [pc1, pc2, pc3]);
+    for (const pc of [pc1, pc2, pc3]) assert.equal(pc.db.listPictures().length, 0, pc.name);
+  });
+});

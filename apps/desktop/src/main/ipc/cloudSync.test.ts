@@ -119,6 +119,10 @@ vi.mock("@erp/sync", () => {
     constructor(options: unknown) {
       built.push({ what: "transport", options: options as Record<string, unknown> });
     }
+    /** The cloud's picture store (Pictures page): nothing to move in these passes. */
+    pictureStore() {
+      return { upload: async () => undefined, download: async () => ({ found: false }) };
+    }
     async claimDevice(request: Record<string, unknown>): Promise<Record<string, unknown>> {
       claimRequests.push(request);
       if (claimThrows !== null) throw claimThrows;
@@ -321,6 +325,8 @@ const buildContext = (): IpcContext => {
       // Colours asked for from Enter Orders: none here (articleColorRequests.ts).
       applyArticleColorRequests: () => 0,
       fillArticleColourGaps: () => 0,
+      // Pictures whose files are still to move (Pictures page): none here.
+      picturesToUpload: () => [],
       // Master records are built before every drain (masterRecords.ts). Recorded, so the order shows.
       buildLeasedRecordRevisions: () => {
         built.push({ what: "master-records" });

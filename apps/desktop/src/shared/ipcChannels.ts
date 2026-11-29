@@ -468,6 +468,12 @@ export const IPC = {
   getClaimVoucher: "erp:get-claim-voucher",
   getClaimVoucherByNumber: "erp:get-claim-voucher-by-number",
   createClaimVoucher: "erp:create-claim-voucher",
+  // The Pictures page (29 Nov 2026, local 128, cloud 045).
+  listPictures: "erp:list-pictures",
+  getPictureImage: "erp:get-picture-image",
+  addPicture: "erp:add-picture",
+  renamePicture: "erp:rename-picture",
+  removePicture: "erp:remove-picture",
   findCashVoucherByRequest: "erp:find-cash-voucher-by-request",
   updateCashVoucher: "erp:update-cash-voucher",
   getCashVoucher: "erp:get-cash-voucher",
