@@ -82,9 +82,11 @@ export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
   useEffect(() => { closeRef.current?.focus(); }, []);
   useEffect(() => { zoom.fit(); }, [picture?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!picture) return null;
+  /** The floating cards of the article: the stage leaves them room (theme.css, .has-strip). */
+  const hasStrip = Boolean(picture.article) && sameArticle.length > 1;
 
   return createPortal(
-    <div className="pic-view doc-themed" role="dialog" aria-modal="true" aria-label={words.viewer(picture.name)}>
+    <div className={hasStrip ? "pic-view doc-themed has-strip" : "pic-view doc-themed"} role="dialog" aria-modal="true" aria-label={words.viewer(picture.name)}>
       <header className="pic-view-bar">
         <div className="pic-view-title">
           <strong>{picture.name}</strong>

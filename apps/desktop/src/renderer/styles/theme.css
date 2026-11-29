@@ -151,6 +151,11 @@
   --dash-mint-go-end:   #137A2B;
   --dash-mint-shadow:   0 2px 6px rgba(21, 122, 44, 0.08), 0 16px 36px rgba(21, 122, 44, 0.14);
   --dash-mint-lift:     0 4px 10px rgba(21, 122, 44, 0.10), 0 22px 44px rgba(21, 122, 44, 0.20);
+  /* The picture viewer's floating cards (Pictures, 29 Nov 2026): frosted glass and a soft lift. */
+  --pic-glass:          rgba(255, 255, 255, 0.62);
+  --pic-glass-line:     rgba(255, 255, 255, 0.85);
+  --pic-float-shadow:   0 6px 18px rgba(12, 27, 56, 0.12), 0 1px 3px rgba(12, 27, 56, 0.08);
+  --pic-float-lift:     0 14px 32px rgba(12, 27, 56, 0.20), 0 2px 6px rgba(12, 27, 56, 0.10);
   /* The Upper Stock matrix: its head, the size and total cells, and the fields above it. */
   --us-head:            #E8EEF7;
   --us-size:            #F1F5FB;
@@ -12185,7 +12190,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    page's ground over the whole window, a white bar with the name and the app's buttons (.doc-themed .btn), and the
    picture on a white card, the round arrows white like the Dashboard's. */
 /* minmax(0, 1fr): the picture's row is the window's height left under the bar, never the picture's own (owner: "its not fitting"). */
-.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr);
   background: linear-gradient(115deg, var(--dash-card-start) 0%, var(--dash-card-mid) 55%, var(--dash-card-end) 100%); color: var(--sp-navy); }
 .pic-view-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-3) var(--space-5); background: var(--white); border-bottom: 1px solid var(--sp-line); box-shadow: var(--sp-card-shadow); }
@@ -12203,11 +12208,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-view-rename input:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
 .pic-view-stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; --pic-gap-y: var(--space-5); --pic-gap-x: calc(var(--space-5) + 64px); }
 /* Pinned to the stage and centred by auto margins, so its limits are the stage's own size, less room for the arrows. */
-.pic-view-stage img { position: absolute; inset: 0; margin: auto; box-sizing: border-box; max-width: calc(100% - 2 * var(--pic-gap-x)); max-height: calc(100% - 2 * var(--pic-gap-y)); width: auto; height: auto; object-fit: contain; transform-origin: center; user-select: none;
+.pic-view-stage img { position: absolute; inset: 0 0 var(--pic-room-bottom, 0px) 0; margin: auto; box-sizing: border-box; max-width: calc(100% - 2 * var(--pic-gap-x)); max-height: calc(100% - 2 * var(--pic-gap-y) - var(--pic-room-bottom, 0px)); width: auto; height: auto; object-fit: contain; transform-origin: center; user-select: none;
   padding: var(--space-2); border: 1px solid var(--white); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--dash-card-shadow); }
 .pic-view-stage img.is-zoomed { cursor: grab; }
 .pic-view-stage img.is-zoomed:active { cursor: grabbing; }
-.pic-view-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--sp-muted); font-weight: 600; }
+.pic-view-wait { position: absolute; inset: 0 0 var(--pic-room-bottom, 0px) 0; display: grid; place-items: center; margin: 0; color: var(--sp-muted); font-weight: 600; }
 .pic-view-nav { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
   cursor: pointer; border: 1px solid var(--sp-line); background: var(--white); color: var(--sp-mode-on-start); font-size: 1.9rem; line-height: 1;
   box-shadow: 0 4px 12px rgba(8, 119, 232, 0.16); }
@@ -12216,16 +12221,28 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-view-prev { left: var(--space-5); }
 .pic-view-next { right: var(--space-5); }
 
-/* More of this article (owner, 29 Nov 2026): a white band along the viewer's foot, the article's pictures in a row, the
-   open one ringed in blue. A row that does not fit scrolls sideways. */
-.pic-strip { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); background: var(--white); border-top: 1px solid var(--sp-line); min-width: 0; }
-.pic-strip-title { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 800; color: var(--sp-navy); }
-.pic-strip-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.8rem; text-align: center; font-variant-numeric: tabular-nums; }
-.pic-strip-row { display: flex; gap: var(--space-2); overflow-x: auto; padding: 4px; min-width: 0; }
-.pic-strip-thumb { flex: 0 0 auto; width: 88px; height: 66px; padding: 0; overflow: hidden; cursor: pointer; border: 2px solid var(--sp-line); border-radius: var(--radius-md); background: var(--sp-ground); }
-.pic-strip-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pic-strip-thumb:hover { border-color: var(--sp-blue-line); }
-.pic-strip-thumb.is-on { border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
-.pic-strip-thumb:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
-.pic-strip-wait { display: block; width: 100%; height: 100%; background: var(--sp-ground); }
+/* More of this article, floating (owner, 29 Nov 2026: "make bg transparent. and selection cards floating in center
+   bottom. make it modern"): no band, nothing behind the cards. Each picture is a small white card with a soft shadow,
+   floating at the bottom centre over the stage; the label is a small frosted pill beside them. A card lifts on hover;
+   the open one stands taller with a blue ring. The stage leaves the room they take, so they never cover the picture. */
+.pic-view.has-strip { --pic-room-bottom: 128px; }
+.pic-strip { position: absolute; left: 50%; bottom: var(--space-5); transform: translateX(-50%); z-index: 2;
+  display: flex; align-items: center; gap: var(--space-3); max-width: calc(100% - 2 * var(--space-5)); background: transparent; pointer-events: none; }
+.pic-strip > * { pointer-events: auto; }
+.pic-strip-title { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-2); padding: 8px 14px; border-radius: 999px;
+  background: var(--pic-glass); border: 1px solid var(--pic-glass-line); box-shadow: var(--pic-float-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  font-size: 0.85rem; font-weight: 800; color: var(--sp-navy); white-space: nowrap; }
+.pic-strip-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--sp-mode-on-start); color: var(--white); font-size: 0.75rem; text-align: center; font-variant-numeric: tabular-nums; }
+/* No scroll box (it painted a pale panel behind the cards): more cards than fit wrap into a row above. */
+.pic-strip-row { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-items: flex-end; gap: var(--space-3); padding: 12px 6px 8px; min-width: 0; }
+.pic-strip-thumb { position: relative; flex: 0 0 auto; width: 84px; height: 64px; padding: 3px; overflow: hidden; cursor: pointer;
+  border: 0; border-radius: 14px; background: var(--white); box-shadow: var(--pic-float-shadow);
+  transition: transform .2s var(--ease-out-expo), box-shadow .2s ease, width .2s var(--ease-out-expo), height .2s var(--ease-out-expo); }
+.pic-strip-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 11px; }
+.pic-strip-thumb:hover { transform: translateY(-4px); box-shadow: var(--pic-float-lift); }
+.pic-strip-thumb.is-on { width: 104px; height: 78px; box-shadow: 0 0 0 3px var(--sp-mode-on-start), var(--pic-float-lift); }
+.pic-strip-thumb:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 3px; }
+.pic-strip-wait { display: block; width: 100%; height: 100%; border-radius: 11px; background: var(--sp-ground); }
+@media (prefers-reduced-motion: reduce) { .pic-strip-thumb { transition: none; } .pic-strip-thumb:hover { transform: none; } }
 .pic-tile-article { padding: 0 var(--space-1) var(--space-1); margin-top: -4px; font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); }
