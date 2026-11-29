@@ -12184,7 +12184,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* The viewer, in the app's own look (owner, 29 Nov 2026: "the opening of image does not goes according to theme"): the
    page's ground over the whole window, a white bar with the name and the app's buttons (.doc-themed .btn), and the
    picture on a white card, the round arrows white like the Dashboard's. */
-.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto 1fr;
+/* minmax(0, 1fr): the picture's row is the window's height left under the bar, never the picture's own (owner: "its not fitting"). */
+.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr);
   background: linear-gradient(115deg, var(--dash-card-start) 0%, var(--dash-card-mid) 55%, var(--dash-card-end) 100%); color: var(--sp-navy); }
 .pic-view-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-3) var(--space-5); background: var(--white); border-bottom: 1px solid var(--sp-line); box-shadow: var(--sp-card-shadow); }
@@ -12200,12 +12201,13 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-view-rename input { min-height: 44px; width: 16rem; max-width: 50vw; padding: 0 var(--space-3); border: 1px solid var(--sp-line);
   border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); font: inherit; }
 .pic-view-rename input:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
-.pic-view-stage { position: relative; display: grid; place-items: center; overflow: hidden; touch-action: none; padding: var(--space-5); }
-.pic-view-stage img { max-width: 92%; max-height: 90%; object-fit: contain; transform-origin: center; user-select: none;
+.pic-view-stage { position: relative; min-height: 0; overflow: hidden; touch-action: none; --pic-gap-y: var(--space-5); --pic-gap-x: calc(var(--space-5) + 64px); }
+/* Pinned to the stage and centred by auto margins, so its limits are the stage's own size, less room for the arrows. */
+.pic-view-stage img { position: absolute; inset: 0; margin: auto; box-sizing: border-box; max-width: calc(100% - 2 * var(--pic-gap-x)); max-height: calc(100% - 2 * var(--pic-gap-y)); width: auto; height: auto; object-fit: contain; transform-origin: center; user-select: none;
   padding: var(--space-2); border: 1px solid var(--white); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--dash-card-shadow); }
 .pic-view-stage img.is-zoomed { cursor: grab; }
 .pic-view-stage img.is-zoomed:active { cursor: grabbing; }
-.pic-view-wait { color: var(--sp-muted); font-weight: 600; }
+.pic-view-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--sp-muted); font-weight: 600; }
 .pic-view-nav { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
   cursor: pointer; border: 1px solid var(--sp-line); background: var(--white); color: var(--sp-mode-on-start); font-size: 1.9rem; line-height: 1;
   box-shadow: 0 4px 12px rgba(8, 119, 232, 0.16); }
