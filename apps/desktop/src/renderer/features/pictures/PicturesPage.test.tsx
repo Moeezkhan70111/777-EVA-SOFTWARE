@@ -18,14 +18,17 @@ vi.mock("./imageFile", async (original) => ({
 }));
 
 const words = copy.pictures;
-const picture = (id: string, name: string, kind: Picture["kind"]): Picture => ({ id, name, kind, mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, createdBy: "owner", createdAt: `2026-11-29T0${id}:00:00.000Z` });
-const ROWS = [picture("1", "EVR GENTS RATE LIST", "WITH_RATE"), picture("2", "EVR LADIES", "WITHOUT_RATE"), picture("3", "EID POSTER", "POSTER")];
+const picture = (id: string, name: string, kind: Picture["kind"], article: string | null = null): Picture => ({ id, name, kind, article, mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, createdBy: "owner", createdAt: `2026-11-29T0${id}:00:00.000Z` });
+const ROWS = [picture("1", "EVR GENTS RATE LIST", "WITH_RATE"), picture("2", "EVR LADIES", "WITHOUT_RATE"), picture("3", "EID POSTER", "POSTER"),
+  picture("4", "HUGO FRONT", "POSTER", "HUGO"), picture("5", "HUGO SIDE", "WITH_RATE", "HUGO")];
 
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
 const show = (writes = true) => {
   api = {
-    listPictures: vi.fn(async ({ search }: { search?: string }) => ({ accepted: true, value: ROWS.filter((row) => !search || row.name.includes(search.toUpperCase())) })),
+    listPictures: vi.fn(async () => ({ accepted: true, value: ROWS })),
+    listPictureArticles: vi.fn(async () => ({ accepted: true, value: ["HUGO", "SK6"] })),
+    setPictureArticle: vi.fn(async (id: string, article: string) => ({ accepted: true, value: { ...ROWS.find((row) => row.id === id), article: article.toUpperCase() } })),
     getPictureImage: vi.fn(async (_id: string, size: string) => ({ accepted: true, value: `data:image/jpeg;base64,${size}` })),
     addPicture: vi.fn(async (input: { name: string; kind: Picture["kind"] }) => ({ accepted: true, value: picture("9", input.name, input.kind) })),
     renamePicture: vi.fn(async (id: string, name: string) => ({ accepted: true, value: { ...ROWS.find((row) => row.id === id), name } })),
@@ -43,12 +46,37 @@ describe("Pictures", () => {
     show();
     expect(await screen.findByRole("button", { name: words.open("EID POSTER") })).toBeInTheDocument();
     const filters = screen.getByRole("radiogroup", { name: words.filters });
-    expect(within(filters).getByRole("radio", { name: /All\s*3/ })).toBeChecked();
-    fireEvent.click(within(filters).getByRole("radio", { name: /Posters\s*1/ }));
-    expect(screen.getAllByRole("button", { name: /^Open / }).map((tile) => tile.getAttribute("aria-label"))).toEqual([words.open("EID POSTER")]);
+    expect(within(filters).getByRole("radio", { name: /All\s*5/ })).toBeChecked();
+    fireEvent.click(within(filters).getByRole("radio", { name: /Posters\s*2/ }));
+    expect(screen.getAllByRole("button", { name: /^Open / }).map((tile) => tile.getAttribute("aria-label"))).toEqual([words.open("EID POSTER"), words.open("HUGO FRONT")]);
     fireEvent.click(within(filters).getByRole("radio", { name: /All/ }));
     fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "evr" } });
     await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(2));
+  });
+
+  // Owner, 29 Nov 2026: "one article has multiple pictures ... see the other images of same article".
+  it("shows the other pictures of the same article along the foot, even ones the search hides, and opens one", async () => {
+    show();
+    fireEvent.change(await screen.findByRole("searchbox", { name: words.search }), { target: { value: "front" } });
+    fireEvent.click(await screen.findByRole("button", { name: words.open("HUGO FRONT") }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
+    const strip = within(viewer).getByRole("navigation", { name: words.moreOf("HUGO") });
+    expect(within(strip).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO FRONT"), words.open("HUGO SIDE")]);
+    fireEvent.click(within(strip).getByRole("button", { name: words.open("HUGO SIDE") }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: words.previous }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
+  });
+
+  it("gives a picture its article from the viewer", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
+    const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).queryByRole("navigation")).toBeNull();
+    fireEvent.click(within(viewer).getByRole("button", { name: words.setArticle }));
+    fireEvent.change(within(viewer).getByLabelText(words.article), { target: { value: "hugo" } });
+    await act(async () => { fireEvent.click(within(viewer).getByRole("button", { name: words.renameSave })); });
+    expect(api.setPictureArticle).toHaveBeenCalledWith("3", "hugo");
   });
 
   it("opens a picture large, zooms, moves to the next one, and closes with Escape", async () => {
@@ -71,9 +99,10 @@ describe("Pictures", () => {
     const file = new File([new Uint8Array([1])], "evr_gents.png", { type: "image/png" });
     await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
     expect(screen.getByLabelText(words.name)).toHaveValue("EVR GENTS");
+    fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "HUGO" } });
     fireEvent.click(screen.getByRole("radio", { name: words.kind1.POSTER }));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
-    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "EVR GENTS", kind: "POSTER", mimeType: "image/png", width: 800, height: 600 }));
+    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "EVR GENTS", kind: "POSTER", article: "HUGO", mimeType: "image/png", width: 800, height: 600 }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

@@ -23,6 +23,20 @@ export const isPictureType = (value: unknown): value is PictureMimeType => typeo
 /** A picture's name as kept: trimmed, single spaces. */
 export const cleanPictureName = (raw: string): string => String(raw ?? "").trim().replace(/\s+/g, " ");
 
+export const PICTURE_ARTICLE_MAX = 40;
+
+/** The article a picture shows, as kept: trimmed, upper-case, single spaces, or null for none (owner, 29 Nov 2026). */
+export const cleanPictureArticle = (raw: string | null | undefined): string | null => {
+  const article = String(raw ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+  return article === "" ? null : article;
+};
+
+/** Why an article cannot be kept on a picture, in words, or null. */
+export const pictureArticleProblem = (raw: string | null | undefined): string | null => {
+  const article = cleanPictureArticle(raw);
+  return article !== null && article.length > PICTURE_ARTICLE_MAX ? `An article is at most ${PICTURE_ARTICLE_MAX} letters.` : null;
+};
+
 /** Why a picture cannot be added, in words, or null. */
 export const pictureProblem = (input: { name: string; kind: unknown; mimeType: unknown; sizeBytes: number }): string | null => {
   const name = cleanPictureName(input.name);

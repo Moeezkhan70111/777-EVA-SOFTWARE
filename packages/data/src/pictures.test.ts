@@ -12,6 +12,7 @@ import { PictureRefused } from "./database/pictures.js";
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "erp-pictures-"));
   const db = new SqliteDatabase({ dbPath: path.join(dir, "pictures.db"), schemaPath: path.resolve(process.cwd(), "src/local-schema.sql") });
+  db.setNumberBlock(1, "test");
   return { db, cleanup: () => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
 
@@ -45,6 +46,24 @@ test("a picture is refused, in words, with no name, a wrong kind or type, or too
     assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), sizeBytes: 16 * 1024 * 1024 }, null), /larger than 15 MB/);
     assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), id: "not-an-id" }, null), PictureRefused);
     assert.equal(f.db.listPictures().length, 0);
+  } finally { f.cleanup(); }
+});
+
+// Owner, 29 Nov 2026: "one article has multiple pictures ... see the other images of same article".
+test("a picture says which article it shows, kept upper-case; set later or cleared; and found by it", () => {
+  const f = fixture();
+  try {
+    const one = f.db.addPicture({ ...picture("HUGO FRONT", "POSTER"), article: "  hugo " }, "owner");
+    assert.equal(one.article, "HUGO");
+    const two = f.db.addPicture(picture("HUGO SIDE", "WITH_RATE"), "owner");
+    assert.equal(two.article, null);
+    assert.equal(f.db.setPictureArticle(two.id, "Hugo").article, "HUGO");
+    f.db.addPicture(picture("EID SALE", "POSTER"), "owner");
+    assert.deepEqual(f.db.listPictures({ search: "hug" }).map((p) => p.name).sort(), ["HUGO FRONT", "HUGO SIDE"]);
+    assert.equal(f.db.setPictureArticle(two.id, "  ").article, null);
+    assert.throws(() => f.db.setPictureArticle(two.id, "X".repeat(41)), /at most 40/);
+    f.db.createProduct({ article: "SK6", color: "BLACK", size: "7/10", sellingPrice: 530, status: "ACTIVE" });
+    assert.deepEqual(f.db.listPictureArticles(), ["SK6"]);
   } finally { f.cleanup(); }
 });
 

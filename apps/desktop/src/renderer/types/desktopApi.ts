@@ -1777,6 +1777,8 @@ export interface Picture {
   id: string;
   name: string;
   kind: PictureKind;
+  /** The article the picture shows, or null (29 Nov 2026). */
+  article: string | null;
   mimeType: "image/jpeg" | "image/png" | "image/webp";
   sizeBytes: number;
   width: number | null;
@@ -2769,9 +2771,11 @@ export interface DesktopApi {
   listPictures(query: { search?: string; kind?: PictureKind | null }): Promise<ClaimRead<Picture[]>>;
   /** The thumbnail or the full file as a data URL; null while the file is still on its way to this computer. */
   getPictureImage(id: string, size: "thumb" | "full"): Promise<ClaimRead<string | null>>;
-  addPicture(input: { name: string; kind: PictureKind; mimeType: string; dataUrl: string; thumbDataUrl: string; width: number; height: number }): Promise<ClaimRead<Picture>>;
+  addPicture(input: { name: string; kind: PictureKind; article: string; mimeType: string; dataUrl: string; thumbDataUrl: string; width: number; height: number }): Promise<ClaimRead<Picture>>;
   renamePicture(id: string, name: string): Promise<ClaimRead<Picture>>;
   removePicture(id: string): Promise<ClaimRead<void>>;
+  setPictureArticle(id: string, article: string): Promise<ClaimRead<Picture>>;
+  listPictureArticles(): Promise<ClaimRead<string[]>>;
   createClaimVoucher(input: Record<string, unknown>): Promise<
     { accepted: true; id: string; voucherNumber: number; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
   >;

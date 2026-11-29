@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { LEASE_DOMAIN, PICTURE_KIND, PICTURE_KINDS, type PictureKind } from "@erp/domain";
+import { LEASE_DOMAIN, PICTURE_KIND, PICTURE_KINDS, cleanPictureName, type PictureKind } from "@erp/domain";
 import { ReadOnlyNotice } from "../../components/shared/ReadOnlyNotice";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
@@ -11,6 +11,7 @@ import { PictureTile } from "./PictureTile";
 import { PictureViewer } from "./PictureViewer";
 import { UploadPictureDialog } from "./UploadPictureDialog";
 import { usePictures } from "./usePictures";
+import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticles";
 
 // PICTURES (owner, 29 Nov 2026: "make a card named pictures. inside that make a way to upload an image. set its name.
 // add a search bar to search that image. make filters buttons for (With rate, without rate, Posters). user can click on
@@ -24,6 +25,13 @@ import { usePictures } from "./usePictures";
 // anywhere else the page reads and says why it cannot upload (ReadOnlyNotice).
 
 const words = copy.pictures;
+
+/** The pictures whose name or article has the searched text. */
+const matching = (pictures: readonly Picture[], search: string): Picture[] => {
+  const needle = cleanPictureName(search).toUpperCase();
+  if (!needle) return [...pictures];
+  return pictures.filter((picture) => picture.name.toUpperCase().includes(needle) || (picture.article ?? "").includes(needle));
+};
 type Filter = PictureKind | "ALL";
 const FILTERS: readonly Filter[] = ["ALL", ...PICTURE_KINDS];
 
@@ -53,31 +61,46 @@ const usePictureActions = () => {
     else push("error", words.actionFailed, reply.reason);
     return reply.accepted;
   };
-  return { rename, remove, push };
+  const setArticle = async (picture: Picture, article: string): Promise<boolean> => {
+    const reply = await api.setPictureArticle(picture.id, article).catch(() => ({ accepted: false as const, reason: words.actionFailed }));
+    if (reply.accepted) push("success", reply.value.article ? words.articleSetTitle(reply.value.article) : words.articleClearedTitle, "");
+    else push("error", words.actionFailed, reply.reason);
+    return reply.accepted;
+  };
+  return { rename, remove, setArticle, push };
 };
 
 export const PicturesPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
   const [uploading, setUploading] = useState(false);
-  const [open, setOpen] = useState<number | null>(null);
-  const pictures = usePictures(search, null);
+  /** The picture open in the viewer, by id: it may have been opened from its article's strip, outside the list. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Every picture, once: the article strip shows all of an article's pictures, whatever is searched.
+  const pictures = usePictures("", null);
+  const articles = usePictureArticles();
   const lease = useWriteLease(LEASE_DOMAIN.MASTER_DATA);
   const actions = usePictureActions();
   const all = useMemo(() => pictures.rows ?? [], [pictures.rows]);
-  const shown = useMemo(() => (filter === "ALL" ? all : all.filter((picture) => picture.kind === filter)), [all, filter]);
+  const found = useMemo(() => matching(all, search), [all, search]);
+  const shown = useMemo(() => (filter === "ALL" ? found : found.filter((picture) => picture.kind === filter)), [found, filter]);
   const counts = useMemo(() => {
-    const result = { ALL: all.length, WITH_RATE: 0, WITHOUT_RATE: 0, POSTER: 0 } as Record<Filter, number>;
-    for (const picture of all) result[picture.kind] += 1;
+    const result = { ALL: found.length, WITH_RATE: 0, WITHOUT_RATE: 0, POSTER: 0 } as Record<Filter, number>;
+    for (const picture of found) result[picture.kind] += 1;
     return result;
-  }, [all]);
+  }, [found]);
+  const opened = all.find((picture) => picture.id === openId) ?? null;
+  const sameArticle = useMemo(() => (opened?.article ? all.filter((picture) => picture.article === opened.article) : []), [all, opened]);
+  // ‹ › go through the page's list, or through the article's pictures when the open one is not in that list.
+  const steps = opened && !shown.some((picture) => picture.id === opened.id) ? sameArticle : shown;
+  const index = opened ? steps.findIndex((picture) => picture.id === opened.id) : -1;
 
   const body = () => {
     if (pictures.error && pictures.rows === null) return <StateView kind="error" title={words.failed} message={pictures.error} onRetry={pictures.reload} />;
     if (pictures.rows === null) return <div className="pic-grid" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className="pic-tile pic-tile--ghost" />)}</div>;
     if (all.length === 0 && !search.trim()) return <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
     if (shown.length === 0) return <StateView kind="empty" title={words.noMatchTitle} hint={words.noMatchHint} />;
-    return <div className="pic-grid">{shown.map((picture, index) => <PictureTile key={picture.id} picture={picture} onOpen={() => setOpen(index)} />)}</div>;
+    return <div className="pic-grid">{shown.map((picture) => <PictureTile key={picture.id} picture={picture} onOpen={() => setOpenId(picture.id)} />)}</div>;
   };
 
   return (
@@ -98,9 +121,12 @@ export const PicturesPage: React.FC = () => {
         <Filters value={filter} counts={counts} onChange={setFilter} />
       </div>
       {body()}
-      {open !== null && shown[open] ? (
-        <PictureViewer pictures={shown} index={open} canWrite={lease.canWrite} onIndex={setOpen} onClose={() => setOpen(null)}
-          onRename={actions.rename} onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpen(null); })} />
+      <datalist id={PICTURE_ARTICLES_LIST_ID}>{articles.map((article) => <option key={article} value={article} />)}</datalist>
+      {opened && index >= 0 ? (
+        <PictureViewer pictures={steps} index={index} sameArticle={sameArticle} canWrite={lease.canWrite}
+          onIndex={(next) => setOpenId(steps[next]?.id ?? null)} onOpen={setOpenId} onClose={() => setOpenId(null)}
+          onRename={actions.rename} onSetArticle={actions.setArticle}
+          onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpenId(null); })} />
       ) : null}
       {uploading ? (
         <UploadPictureDialog initialKind={filter === "ALL" ? PICTURE_KIND.WITH_RATE : filter} onClose={() => setUploading(false)}

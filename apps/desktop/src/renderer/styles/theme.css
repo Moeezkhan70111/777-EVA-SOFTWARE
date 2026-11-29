@@ -12185,7 +12185,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    page's ground over the whole window, a white bar with the name and the app's buttons (.doc-themed .btn), and the
    picture on a white card, the round arrows white like the Dashboard's. */
 /* minmax(0, 1fr): the picture's row is the window's height left under the bar, never the picture's own (owner: "its not fitting"). */
-.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr);
+.pic-view { position: fixed; inset: 0; z-index: 1000; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
   background: linear-gradient(115deg, var(--dash-card-start) 0%, var(--dash-card-mid) 55%, var(--dash-card-end) 100%); color: var(--sp-navy); }
 .pic-view-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
   padding: var(--space-3) var(--space-5); background: var(--white); border-bottom: 1px solid var(--sp-line); box-shadow: var(--sp-card-shadow); }
@@ -12215,3 +12215,17 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-view-nav:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
 .pic-view-prev { left: var(--space-5); }
 .pic-view-next { right: var(--space-5); }
+
+/* More of this article (owner, 29 Nov 2026): a white band along the viewer's foot, the article's pictures in a row, the
+   open one ringed in blue. A row that does not fit scrolls sideways. */
+.pic-strip { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-5); background: var(--white); border-top: 1px solid var(--sp-line); min-width: 0; }
+.pic-strip-title { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 800; color: var(--sp-navy); }
+.pic-strip-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.8rem; text-align: center; font-variant-numeric: tabular-nums; }
+.pic-strip-row { display: flex; gap: var(--space-2); overflow-x: auto; padding: 4px; min-width: 0; }
+.pic-strip-thumb { flex: 0 0 auto; width: 88px; height: 66px; padding: 0; overflow: hidden; cursor: pointer; border: 2px solid var(--sp-line); border-radius: var(--radius-md); background: var(--sp-ground); }
+.pic-strip-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic-strip-thumb:hover { border-color: var(--sp-blue-line); }
+.pic-strip-thumb.is-on { border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.pic-strip-thumb:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.pic-strip-wait { display: block; width: 100%; height: 100%; background: var(--sp-ground); }
+.pic-tile-article { padding: 0 var(--space-1) var(--space-1); margin-top: -4px; font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); }

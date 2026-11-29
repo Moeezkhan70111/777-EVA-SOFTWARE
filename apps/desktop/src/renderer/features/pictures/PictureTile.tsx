@@ -19,6 +19,7 @@ export const PictureTile: React.FC<{ picture: Picture; onOpen: () => void }> = (
         <span className={`pic-kind pic-kind--${picture.kind.toLowerCase()}`}>{words.kind1[picture.kind]}</span>
       </span>
       <span className="pic-tile-name">{picture.name}</span>
+      {picture.article ? <span className="pic-tile-article">{words.articleButton(picture.article)}</span> : null}
     </button>
   );
 };

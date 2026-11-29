@@ -8,6 +8,8 @@
 //                    written; the files go up to the cloud's picture store at the next sync pass (pictureFiles.ts).
 //   renamePicture,   the same permission and lease. A removed picture is marked, never deleted.
 //   removePicture
+//   setPictureArticle  the same permission and lease: which article a picture shows, or none (local 129).
+//   listPictureArticles  the ERP's articles, offered when a picture's article is chosen. Reads only.
 //
 // Who did it is read here, never from the screen.
 
@@ -118,13 +120,26 @@ export function registerPictureHandlers(ctx: PictureContext): void {
       writePictureFile(dataRoot, paths.file, file);
       writePictureFile(dataRoot, paths.thumb, thumb);
       return db.addPicture({
-        id, name: asString(fields.name), kind: kind as never, mimeType, sizeBytes: file.length,
+        id, name: asString(fields.name), kind: kind as never, article: asString(fields.article), mimeType, sizeBytes: file.length,
         width: whole(fields.width), height: whole(fields.height), sha256: crypto.createHash("sha256").update(file).digest("hex"),
       }, user.username);
     }));
 
   ipcMain.handle(IPC.renamePicture, (event, id?: unknown, name?: unknown) =>
     write(event, "rename-picture", () => db.renamePicture(asString(id), asString(name))));
+
+  ipcMain.handle(IPC.setPictureArticle, (event, id?: unknown, article?: unknown) =>
+    write(event, "set-picture-article", () => db.setPictureArticle(asString(id), asString(article))));
+
+  ipcMain.handle(IPC.listPictureArticles, (event) => {
+    const who = allowed(event);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    try {
+      return { accepted: true, value: db.listPictureArticles() };
+    } catch {
+      return { accepted: false, reason: PICTURE_MESSAGES.NOT_LOADED };
+    }
+  });
 
   ipcMain.handle(IPC.removePicture, (event, id?: unknown) =>
     write(event, "remove-picture", (user) => db.removePicture(asString(id), user.username)));

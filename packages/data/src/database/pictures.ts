@@ -5,7 +5,7 @@
 //
 // These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
 
-import { cleanPictureName, picturePaths, pictureProblem, type PictureKind, type PictureMimeType } from "@erp/domain";
+import { cleanPictureArticle, cleanPictureName, pictureArticleProblem, picturePaths, pictureProblem, type PictureKind, type PictureMimeType } from "@erp/domain";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 
 type Row = Record<string, unknown>;
@@ -22,6 +22,8 @@ export interface PictureRecord {
   readonly id: string;
   readonly name: string;
   readonly kind: PictureKind;
+  /** The article the picture shows, or null (local 129). */
+  readonly article: string | null;
   readonly mimeType: PictureMimeType;
   readonly sizeBytes: number;
   readonly width: number | null;
@@ -37,6 +39,7 @@ export interface NewPicture {
   readonly id: string;
   readonly name: string;
   readonly kind: PictureKind;
+  readonly article?: string | null;
   readonly mimeType: PictureMimeType;
   readonly sizeBytes: number;
   readonly width: number | null;
@@ -44,10 +47,10 @@ export interface NewPicture {
   readonly sha256: string;
 }
 
-const COLUMNS = "id, name, kind, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at";
+const COLUMNS = "id, name, kind, article, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at";
 
 const toRecord = (row: Row): PictureRecord => ({
-  id: String(row.id), name: String(row.name), kind: String(row.kind) as PictureKind, mimeType: String(row.mime_type) as PictureMimeType,
+  id: String(row.id), name: String(row.name), kind: String(row.kind) as PictureKind, article: row.article == null ? null : String(row.article), mimeType: String(row.mime_type) as PictureMimeType,
   sizeBytes: Number(row.size_bytes), width: row.width == null ? null : Number(row.width), height: row.height == null ? null : Number(row.height),
   sha256: String(row.sha256), filePath: String(row.file_path), thumbPath: String(row.thumb_path),
   createdBy: row.created_by == null ? null : String(row.created_by), createdAt: String(row.created_at),
@@ -56,7 +59,7 @@ const toRecord = (row: Row): PictureRecord => ({
 export const pictureMethods = {
   /** Adds a picture's record. Its files are already in the data folder: the caller wrote them first. */
   addPicture(this: SqliteDatabase, input: NewPicture, actor: string | null): PictureRecord {
-    const problem = pictureProblem(input);
+    const problem = pictureProblem(input) ?? pictureArticleProblem(input.article);
     if (problem) throw new PictureRefused(problem);
     if (!/^[0-9a-f-]{36}$/.test(input.id)) throw new PictureRefused("This picture could not be identified. Nothing was saved.");
     if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new PictureRefused("This picture could not be read. Nothing was saved.");
@@ -64,10 +67,10 @@ export const pictureMethods = {
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO pictures (id, name, kind, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO pictures (id, name, kind, article, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(input.id, cleanPictureName(input.name), input.kind, input.mimeType, input.sizeBytes, input.width, input.height, input.sha256, paths.file, paths.thumb, actor, now, now);
+      .run(input.id, cleanPictureName(input.name), input.kind, cleanPictureArticle(input.article), input.mimeType, input.sizeBytes, input.width, input.height, input.sha256, paths.file, paths.thumb, actor, now, now);
     return this.getPicture(input.id) as PictureRecord;
   },
 
@@ -82,7 +85,8 @@ export const pictureMethods = {
     const values: string[] = [];
     if (query.kind) { where.push("kind = ?"); values.push(query.kind); }
     const search = cleanPictureName(query.search ?? "");
-    if (search) { where.push("name LIKE ? COLLATE NOCASE"); values.push(`%${search}%`); }
+    // By name or by article (owner, 29 Nov 2026: an article's pictures are found by its name too).
+    if (search) { where.push("(name LIKE ? COLLATE NOCASE OR article LIKE ? COLLATE NOCASE)"); values.push(`%${search}%`, `%${search}%`); }
     const rows = this.db.prepare(`SELECT ${COLUMNS} FROM pictures WHERE ${where.join(" AND ")} ORDER BY created_at DESC, name`).all(...values) as Row[];
     return rows.map(toRecord);
   },
@@ -94,6 +98,21 @@ export const pictureMethods = {
     if (problem) throw new PictureRefused(problem);
     this.db.prepare("UPDATE pictures SET name = ?, updated_at = ? WHERE id = ?").run(cleanPictureName(name), new Date().toISOString(), id);
     return this.getPicture(id) as PictureRecord;
+  },
+
+  /** Says which article a picture shows, or none (local 129). */
+  setPictureArticle(this: SqliteDatabase, id: string, article: string | null): PictureRecord {
+    if (!this.getPicture(id)) throw new PictureRefused("That picture is no longer here.");
+    const problem = pictureArticleProblem(article);
+    if (problem) throw new PictureRefused(problem);
+    this.db.prepare("UPDATE pictures SET article = ?, updated_at = ? WHERE id = ?").run(cleanPictureArticle(article), new Date().toISOString(), id);
+    return this.getPicture(id) as PictureRecord;
+  },
+
+  /** The articles a picture can be of: every live article in Product Master, A to Z. */
+  listPictureArticles(this: SqliteDatabase): string[] {
+    const rows = this.db.prepare("SELECT DISTINCT article FROM article_sizes WHERE status = 'ACTIVE' AND deleted_at IS NULL ORDER BY article").all() as Row[];
+    return rows.map((row) => String(row.article));
   },
 
   /** Takes a picture off the page everywhere. The record is marked, never deleted, and its files stay. */

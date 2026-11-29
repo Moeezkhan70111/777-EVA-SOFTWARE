@@ -101,7 +101,7 @@ const READS = new Set([
   // claimVouchers: the sizes, a line's prices and a saved claim only read
   "listClaimArticleSizes", "getClaimPrices", "getClaimVoucher", "getClaimVoucherByNumber",
   // pictures: the list and a picture's file only read
-  "listPictures", "getPictureImage",
+  "listPictures", "getPictureImage", "listPictureArticles",
   // customerOrders
   "getCustomerOrder", "getCustomerOrderArticle", "listPendingOrderParties", "listPendingOrderLines",
   // manualProduction
