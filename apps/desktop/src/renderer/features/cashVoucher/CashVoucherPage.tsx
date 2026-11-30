@@ -52,14 +52,19 @@ const Details: React.FC<{ screen: CashVoucherScreen }> = ({ screen }) => (
   </section>
 );
 
-/** One line under the voucher: what Save still needs, or that it is saved; and Delete, apart, for a saved voucher. */
+/**
+ * One line under the voucher: what Save still needs, or that it is saved; and Delete, apart, for a saved voucher. A
+ * blank voucher is no fault (owner, 30 Nov 2026: "Add at least one party line" showed as an error on a new voucher): it
+ * says where to start, in grey; a warning only once something is typed (Save on a blank voucher still says why not).
+ */
 const Status: React.FC<{ screen: CashVoucherScreen }> = ({ screen }) => {
   const saved = Boolean(screen.currentId) && !screen.dirty;
-  const message = screen.problem ?? (saved ? words.savedState : screen.dirty || !screen.currentId ? words.readyState : "");
+  const problem = screen.blank ? null : screen.problem;
+  const message = problem ?? (screen.blank ? words.startHint : saved ? words.savedState : words.readyState);
   return (
     <div className="cv-status">
-      <p className={screen.problem ? "cv-status-text is-warning" : saved ? "cv-status-text is-ok" : "cv-status-text"} role="status">
-        {screen.problem ? `⚠ ${message}` : saved ? `✓ ${message}` : message}
+      <p className={problem ? "cv-status-text is-warning" : saved ? "cv-status-text is-ok" : "cv-status-text"} role="status">
+        {problem ? `⚠ ${message}` : saved ? `✓ ${message}` : message}
       </p>
       {screen.currentId ? <button type="button" className="btn btn-danger cv-delete" onClick={() => void screen.remove()}>{words.delete}</button> : null}
     </div>

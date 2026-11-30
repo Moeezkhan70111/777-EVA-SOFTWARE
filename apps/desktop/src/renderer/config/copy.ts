@@ -163,6 +163,7 @@ export const copy = {
     lineNeeded: "Add at least one party line.",
     fixLines: "Fix the lines marked ⚠ first.",
     readyState: "Not saved yet.",
+    startHint: "Choose a party to start.",
     savedState: "Saved.",
     created: (number: string) => `Cash voucher #${number} created`,
     updated: (number: number) => `Cash voucher #${number} updated`,

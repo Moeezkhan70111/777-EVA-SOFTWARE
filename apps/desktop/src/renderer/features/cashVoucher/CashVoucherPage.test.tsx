@@ -122,6 +122,13 @@ describe("cash voucher: one press of Save is one payment (migration 105)", () =>
 
 // The 30 Nov 2026 redesign: a line says what is wrong in words, and a voucher prints as it was saved.
 describe("cash voucher page", () => {
+  // Owner, 30 Nov 2026: "Add at least one party line" showed as an error on a new voucher.
+  it("a new, blank voucher says where to start, with no warning", async () => {
+    show();
+    expect(await screen.findByText(copy.cashVoucher.startHint)).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(copy.cashVoucher.lineNeeded))).toBeNull();
+  });
+
   it("a line received and paid at once says so and is not sent", async () => {
     const { container } = show();
     await fillReceipt(container);

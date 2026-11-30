@@ -6,7 +6,7 @@ import { useNotifications } from "../../state/NotificationsContext";
 import type { CashVoucher, Party } from "../../types/desktopApi";
 import { toIsoDate } from "../../utils/dates";
 import { openCashVoucherPrintWindow } from "../../utils/cashVoucherPrint";
-import { draftProblem, emptyLine, linesOf, linesToSave, totalsOf, type VoucherLine } from "./cashVoucherDraft";
+import { draftProblem, emptyLine, isStarted, linesOf, linesToSave, totalsOf, type VoucherLine } from "./cashVoucherDraft";
 
 // THE CASH VOUCHER ON SCREEN (30 Nov 2026 redesign): the voucher being written or one opened by its number, and what
 // can be done with it. The business rules are the main process's (ipc/cash.ts, cash.ts); this keeps the old page's
@@ -36,6 +36,8 @@ export const useCashVoucher = (voucherId?: string) => {
   const [dirty, setDirty] = useState(false);
   const totals = useMemo(() => totalsOf(lines), [lines]);
   const problem = useMemo(() => draftProblem(voucherDate, lines), [voucherDate, lines]);
+  /** Nothing typed in any line yet: a new voucher, not a faulty one. */
+  const blank = useMemo(() => !lines.some(isStarted), [lines]);
 
   const balanceOf = async (partyId: string) => {
     if (!partyId) return;
@@ -163,7 +165,7 @@ export const useCashVoucher = (voucherId?: string) => {
   const edit = (change: () => void) => { change(); setDirty(true); };
 
   return {
-    parties, balances, voucherNumber, currentId, voucherDate, remarks, lines, loading, saving, dirty, totals, problem,
+    parties, balances, voucherNumber, currentId, voucherDate, remarks, lines, loading, saving, dirty, totals, problem, blank,
     setVoucherDate: (value: string) => edit(() => setVoucherDate(value)),
     setRemarks: (value: string) => edit(() => setRemarks(value)),
     updateLine: (id: string, change: Partial<VoucherLine>) => edit(() => setLines((current) => current.map((line) => (line.id === id ? { ...line, ...change } : line)))),
