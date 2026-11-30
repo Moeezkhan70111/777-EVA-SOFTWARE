@@ -67,6 +67,7 @@ import { SupplierBalancePage } from "../pages/SupplierBalancePage";
 import { CashVoucherPage } from "../features/cashVoucher/CashVoucherPage";
 import { ClaimVoucherPage } from "../features/claimVoucher/ClaimVoucherPage";
 import { PicturesPage } from "../features/pictures/PicturesPage";
+import { GatepassDispatchPage } from "../features/gatepassDispatch/GatepassDispatchPage";
 import { CashVoucherListPage } from "../pages/CashVoucherListPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { HealthPage } from "../pages/HealthPage";
@@ -508,6 +509,8 @@ export const App = () => {
         );
       case "daily-dispatch":
         return <DailyDispatchPage />;
+      case "gatepass-dispatch":
+        return <GatepassDispatchPage token={sessionToken ?? ""} onOpenGatepass={canOpenRoute(session, "gatepass") && !hiddenRoutes.has("gatepass") ? viewGatepass : undefined} />;
       case "live-dispatch":
         return <LiveDispatchPage />;
       case "dispatch-history":

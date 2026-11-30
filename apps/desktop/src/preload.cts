@@ -350,6 +350,7 @@ contextBridge.exposeInMainWorld("desktop", {
     getGatepassDeliveryProof: (gatepassId: string, opts?: { token?: string }) =>
       ipcRenderer.invoke(IPC.getGatepassDeliveryProof, gatepassId, opts),
     listGatepasses: (query?: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.listGatepasses, query, opts),
+    getGatepassDispatchDay: (date: string, opts?: { token?: string }) => ipcRenderer.invoke(IPC.getGatepassDispatchDay, date, opts),
     cancelGatepass: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.cancelGatepass, input, opts),
     editGatepass: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editGatepass, input, opts),
     deleteGatepass: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.deleteGatepass, input, opts),

@@ -33,6 +33,8 @@ export const APP_ROUTES = [
   // Manual Production: a page of its own since 14 Nov 2026 (it was a QR Generator tab).
   "manual-production",
   "daily-dispatch",
+  // One day's dispatch, as its gatepasses (30 Nov 2026).
+  "gatepass-dispatch",
   "live-dispatch",
   "dispatch-history",
   "live-return",

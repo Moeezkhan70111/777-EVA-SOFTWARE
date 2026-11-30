@@ -9,7 +9,7 @@
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
-import { ACCESS_STATUS, GATEPASS_STATUS, USER_ROLE } from "@erp/domain";
+import { ACCESS_STATUS, GATEPASS_STATUS, PERMISSION, USER_ROLE } from "@erp/domain";
 import { SAVED_REQUEST_KIND, isRequestId } from "@erp/data";
 import fs from "node:fs";
 import path from "node:path";
@@ -295,6 +295,23 @@ export function registerGatepassHandlers(ctx: IpcContext): void {
     const auth = resolveGatepassUser(opts?.token);
     if (!auth.ok) return null;
     return db.getGatepassScanProgress(String(gatepassId ?? ""));
+  });
+
+  // One day's dispatch by gatepass (owner, 30 Nov 2026): the day's gatepasses that went and their cartons by article,
+  // size and colour. Reads only; for whoever is given Daily Dispatch (an administrator always), not every gatepass user.
+  ipcMain.handle(IPC.getGatepassDispatchDay, (_event, date?: unknown, opts?: { token?: string }) => {
+    const token = typeof opts?.token === "string" ? opts.token.trim() : "";
+    const user = token ? db.getUserBySessionToken(token) : null;
+    if (!user || user.accessStatus !== ACCESS_STATUS.APPROVED) return { accepted: false, reason: "Sign in again to see the day's dispatch." };
+    if (user.role !== USER_ROLE.ADMIN && !user.permissions.includes(PERMISSION.DAILY_DISPATCH)) {
+      return { accepted: false, reason: "Your account does not have Daily Dispatch access." };
+    }
+    try {
+      return { accepted: true, value: db.getGatepassDispatchDay(typeof date === "string" ? date : "") };
+    } catch (error) {
+      logger.log({ module: "gatepass", severity: "ERROR", operation: "gatepass-dispatch-day", deviceId, message: error instanceof Error ? error.message : String(error) });
+      return { accepted: false, reason: "The day's dispatch could not be read. Try again." };
+    }
   });
 
   ipcMain.handle(IPC.listGatepasses, (_event, query?: Record<string, unknown>, opts?: { token?: string }) => {

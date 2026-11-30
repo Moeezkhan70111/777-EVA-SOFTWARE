@@ -1,0 +1,40 @@
+import type { ArticleSizeGroup } from "../reports/dailyReport";
+import type { GatepassDispatchDay } from "../../types/desktopApi";
+
+// One day's dispatch by gatepass, shaped for the page and for the daily sheet it prints (dailyReport.ts, shared with
+// Daily Production and the scanning Daily Dispatch): the lines grouped by article and size with their colours under
+// them, and the day's totals. Cartons throughout; dozens only where shown (cartonsToDozens in the shared formatters).
+
+/** The day's lines as the daily sheet groups them: article + size, its colours, its total. */
+export const groupsOf = (lines: GatepassDispatchDay["lines"]): ArticleSizeGroup[] => {
+  const groups = new Map<string, ArticleSizeGroup>();
+  for (const line of lines) {
+    const key = `${line.article}__${line.size}`;
+    const group = groups.get(key) ?? { article: line.article, size: line.size, colors: [], total: 0 };
+    group.colors.push({ color: line.color, quantity: line.cartons });
+    group.total += line.cartons;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+};
+
+export interface DayTotals {
+  readonly cartons: number;
+  readonly gatepasses: number;
+  readonly parties: number;
+  readonly billed: number;
+}
+
+export const totalsOf = (day: GatepassDispatchDay): DayTotals => ({
+  cartons: day.gatepasses.reduce((sum, gatepass) => sum + gatepass.cartons, 0),
+  gatepasses: day.gatepasses.length,
+  parties: new Set(day.gatepasses.map((gatepass) => gatepass.partyName)).size,
+  billed: day.gatepasses.filter((gatepass) => gatepass.billNumber !== null).length,
+});
+
+/** The day before or after a YYYY-MM-DD day, in the calendar (no time zone arithmetic: dates only). */
+export const shiftDay = (day: string, by: number): string => {
+  const [year, month, date] = day.split("-").map(Number);
+  const moved = new Date(Date.UTC(year, month - 1, date + by));
+  return moved.toISOString().slice(0, 10);
+};

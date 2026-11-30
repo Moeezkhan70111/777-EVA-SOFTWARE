@@ -12300,3 +12300,47 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .cv-status-text.is-warning { color: var(--warning-strong); }
 .cv-delete { min-height: 44px; }
 @media (max-width: 768px) { .cv-details-card { grid-template-columns: 1fr; } }
+
+/* ── Gatepass Dispatch (features/gatepassDispatch, owner 30 Nov 2026) ─────────────────────────────────────────────────
+   The day picker beside the title; the day's dozens first and alone in blue (Von Restorff), then the counts; the two
+   tables in their own cards. Figures tabular and right-aligned. Rows do not slide in (they hold buttons). */
+.gd-title { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.gd-daybar { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.gd-step { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control);
+  background: var(--white); color: var(--sp-navy-2); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.gd-step:hover:not(:disabled) { background: var(--sp-blue-soft); }
+.gd-step:disabled { opacity: 0.45; cursor: default; }
+.gd-step:focus-visible, .gd-link:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.gd-date { height: 44px; padding: 0 var(--space-3); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white);
+  color: var(--sp-navy); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gd-date:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.gd-today { min-height: 44px; margin-left: var(--space-1); }
+.gd-body { display: grid; gap: var(--space-4); }
+.gd-figures { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: var(--space-3); margin: 0; }
+.gd-figure { padding: var(--space-4) var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); }
+.gd-figure dt { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); }
+.gd-figure dd { margin: var(--space-1) 0 0; font-size: 1.6rem; font-weight: 800; color: var(--sp-navy); font-variant-numeric: tabular-nums; }
+.gd-figure dd small { font-size: 0.9rem; font-weight: 700; color: var(--sp-muted); }
+.gd-figure--main { border-color: var(--sp-mode-on-start); background: linear-gradient(135deg, var(--sp-mode-on-start), var(--primary-blue)); }
+.gd-figure--main dt, .gd-figure--main dd, .gd-figure--main dd small { color: var(--white); }
+.gd-card { padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); }
+.gd-card-title { margin: 0 0 var(--space-3); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sp-muted); }
+.gd-table-wrap { overflow-x: auto; }
+.gd-table { width: 100%; min-width: 620px; border-collapse: collapse; }
+.gd-table th { padding: 0 var(--space-3) var(--space-2); border-bottom: 1px solid var(--sp-line); text-align: left; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); white-space: nowrap; }
+.gd-table td { padding: var(--space-3); border-bottom: 1px solid var(--sp-line); vertical-align: middle; color: var(--sp-navy); }
+.gd-page tbody tr { animation: none; }
+.gd-table tbody tr:hover td { background: var(--sp-ground); }
+.gd-table .gd-num { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gd-table tfoot td { padding-top: var(--space-3); border-top: 2px solid var(--sp-line); border-bottom: 0; font-weight: 800; }
+.gd-table tfoot .gd-num { font-size: 1.1rem; }
+.gd-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--sp-mode-on-start); font: inherit; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-variant-numeric: tabular-nums; }
+.gd-party { display: block; font-weight: 700; }
+.gd-city { display: block; font-size: 0.8rem; color: var(--sp-muted); }
+.gd-articles { color: var(--sp-navy-2); }
+.gd-bill { font-size: 0.85rem; font-weight: 700; color: var(--sp-muted); white-space: nowrap; }
+.gd-bill.is-billed { color: var(--success-strong); }
+.gd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gd-chip { padding: 4px 10px; border-radius: 999px; background: var(--sp-ground); font-size: 0.8rem; font-weight: 700; color: var(--sp-navy-2); white-space: nowrap; }
+.gd-chip b { font-variant-numeric: tabular-nums; color: var(--sp-navy); }
+@media (max-width: 768px) { .gd-figures { grid-template-columns: repeat(2, 1fr); } }

@@ -77,6 +77,7 @@ import { articleColorRequestMethods, type ArticleColorRequestMethods } from "./d
 import { employeeMethods, type EmployeeMethods } from "./database/employees.js";
 import { claimVoucherMethods, type ClaimVoucherMethods } from "./database/claimVouchers.js";
 import { pictureMethods, type PictureMethods } from "./database/pictures.js";
+import { gatepassDispatchDayMethods, type GatepassDispatchDayMethods } from "./database/gatepassDispatchDay.js";
 import { handVoucherMethods, type HandVoucherMethods } from "./database/handVouchers.js";
 import { ledgerArchiveMethods, type LedgerArchiveMethods } from "./database/ledgerArchive.js";
 import { partyOpeningBalanceMethods, type PartyOpeningBalanceMethods } from "./database/partyOpeningBalances.js";
@@ -1764,6 +1765,7 @@ export interface SqliteDatabase
     EmployeeMethods,
     ClaimVoucherMethods,
     PictureMethods,
+    GatepassDispatchDayMethods,
     HandVoucherMethods,
     LedgerArchiveMethods,
     PartyOpeningBalanceMethods,
@@ -1833,6 +1835,7 @@ Object.assign(
   employeeMethods,
   claimVoucherMethods,
   pictureMethods,
+  gatepassDispatchDayMethods,
   handVoucherMethods,
   ledgerArchiveMethods,
   partyOpeningBalanceMethods,

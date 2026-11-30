@@ -202,6 +202,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       },
       item("scan-production", t.scanProduction, "daily"),
       item("daily-dispatch", t.dailyDispatch, "daily"),
+      item("gatepass-dispatch", t.gatepassDispatch, "daily"),
       item("production-history", t.productionHistory, "history"),
       item("dispatch-history", t.dispatchHistory, "history"),
       item("return-history", t.returnHistory, "history"),

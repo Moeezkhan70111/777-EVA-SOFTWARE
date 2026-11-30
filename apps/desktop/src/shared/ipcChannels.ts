@@ -340,6 +340,7 @@ export const IPC = {
   getGatepass: "erp:get-gatepass",
   getGatepassByNumber: "erp:get-gatepass-by-number",
   listGatepasses: "erp:list-gatepasses",
+  getGatepassDispatchDay: "erp:get-gatepass-dispatch-day",
   countGatepassesByStage: "erp:count-gatepasses-by-stage",
   getGatepassJourney: "erp:get-gatepass-journey",
   getGatepassScanProgress: "erp:get-gatepass-scan-progress",

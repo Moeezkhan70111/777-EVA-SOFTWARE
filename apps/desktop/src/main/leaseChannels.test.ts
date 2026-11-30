@@ -116,7 +116,7 @@ const READS = new Set([
   "getProductionDay", "getProductionDayMark", "getManualProductionArticle",
   // gatepass
   "listGatepassStock", "listGatepassStoreStock", "getGatepass", "getGatepassByNumber", "countGatepassesByStage",
-  "getGatepassJourney", "getGatepassDeliveryProof", "getGatepassScanProgress", "listGatepasses",
+  "getGatepassJourney", "getGatepassDeliveryProof", "getGatepassScanProgress", "listGatepasses", "getGatepassDispatchDay",
 ]);
 
 const channelValue = (name: string): string => {

@@ -79,6 +79,7 @@ export const NAV_PERMISSION_MODULES = [
       ["history", "Stock History"],
       ["daily-production", "Daily Production"],
       ["daily-dispatch", "Daily Dispatch"],
+      ["gatepass-dispatch", "Gatepass Dispatch"],
       ["production-history", "Production History"],
       ["dispatch-history", "Dispatch History"],
       ["return-history", "Return History"],

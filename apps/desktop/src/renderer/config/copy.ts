@@ -119,6 +119,34 @@ export const copy = {
     removedMessage: (sizes: number) => `Taken off ${sizes} ${sizes === 1 ? "size" : "sizes"}.`,
   },
 
+  // Gatepass Dispatch (owner, 30 Nov 2026): one day's dispatch, as its gatepasses.
+  gatepassDispatch: {
+    title: "Gatepass Dispatch",
+    day: "Day",
+    previousDay: "Previous day",
+    nextDay: "Next day",
+    today: "Today",
+    print: "Print / PDF",
+    sheetTitle: "Daily Dispatch by Gatepass",
+    sheetDateLabel: "Dispatch Date",
+    dispatched: "Dispatched",
+    dz: "dz",
+    gatepasses: "Gatepasses",
+    parties: "Parties",
+    billedLabel: "Billed",
+    billedOf: (billed: number, of: number) => `${billed} of ${of}`,
+    gatepassesTitle: "Gatepasses",
+    articlesTitle: "By article",
+    columns: { gatepass: "Gatepass", party: "Party", articles: "Articles", dozens: "Dozens", bill: "Bill", article: "Article · size", colours: "Colours (dozens)" },
+    openGatepass: (code: string) => `Open ${code}`,
+    billed: (number: string) => `Bill ${number}`,
+    notBilled: "Not billed yet",
+    total: "Total",
+    emptyTitle: (day: string) => `No gatepass on ${day}`,
+    emptyHint: "Pick another day, or make a gatepass and it shows here.",
+    failed: "The day's dispatch could not be read. Try again.",
+  },
+
   // The Cash Voucher (30 Nov 2026 redesign, docs/56): receipts from and payments to parties, and its print.
   cashVoucher: {
     title: "Cash Voucher",
@@ -4397,6 +4425,7 @@ export const copy = {
       scanProduction: { label: "Scanned Production", line: "Production recorded by scanning, per day" },
       manualProduction: { label: "Manual Production", line: "Enter each machine's production" },
       dailyDispatch: { label: "Daily Dispatch", line: "Today's dispatch log" },
+      gatepassDispatch: { label: "Gatepass Dispatch", line: "Each day's dispatch, by its gatepasses" },
       productionHistory: { label: "Production History", line: "Full production record" },
       dispatchHistory: { label: "Dispatch History", line: "Full dispatch record" },
       returnHistory: { label: "Return History", line: "Full return record" },

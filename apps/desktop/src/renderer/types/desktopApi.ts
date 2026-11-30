@@ -1766,6 +1766,25 @@ export interface ClaimArticleSize {
   sellingPricePaisa: number | null;
 }
 
+/** One gatepass that went on a day (getGatepassDispatchDay). Quantities in cartons. */
+export interface DispatchGatepass {
+  id: string;
+  gatepassNumber: number;
+  status: string;
+  partyName: string;
+  city: string | null;
+  cartons: number;
+  articles: string[];
+  billNumber: string | null;
+}
+
+/** One day's dispatch by gatepass. */
+export interface GatepassDispatchDay {
+  date: string;
+  gatepasses: DispatchGatepass[];
+  lines: Array<{ article: string; size: string; color: string; cartons: number }>;
+}
+
 /** A read the main process answers, or refuses in words. */
 export type ClaimRead<T> = { accepted: true; value: T } | { accepted: false; reason: string };
 
@@ -2609,6 +2628,8 @@ export interface DesktopApi {
   /** By display number (GP-000123 → 123); null when no such document. */
   getGatepassByNumber(gatepassNumber: number, opts?: { token?: string }): Promise<Gatepass | null>;
   listGatepasses(query?: GatepassListQuery, opts?: { token?: string }): Promise<PagedResult<GatepassListRow>>;
+  /** One day's dispatch by gatepass (30 Nov 2026): the gatepasses that went that day, and their cartons by article, size and colour. */
+  getGatepassDispatchDay(date: string, opts?: { token?: string }): Promise<ClaimRead<GatepassDispatchDay>>;
   /** How many gatepasses sit at each stage, keyed by status. One grouped count, not one query per stage. */
   countGatepassesByStage(opts?: { token?: string }): Promise<Record<string, number>>;
   /** What a Gatepass still needs at the store and at the gate, per line and in total (cartons). */

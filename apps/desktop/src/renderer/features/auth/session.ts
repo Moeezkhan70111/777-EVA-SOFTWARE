@@ -111,6 +111,8 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   "gatepass-store-scan": PERMISSION.STORE_SCANNING,
   "gatepass-dispatch-scan": PERMISSION.LIVE_DISPATCH,
   "daily-dispatch": PERMISSION.DAILY_DISPATCH,
+  // A day's dispatch by its gatepasses (30 Nov 2026): Daily Dispatch's own family, not every gatepass user's.
+  "gatepass-dispatch": PERMISSION.DAILY_DISPATCH,
   "dispatch-history": PERMISSION.DISPATCH_HISTORY,
 
   "live-return": PERMISSION.LIVE_RETURN,
