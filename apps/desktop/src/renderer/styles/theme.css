@@ -12262,6 +12262,10 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   background: var(--white); color: var(--sp-navy); font: inherit; font-size: 1.15rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .cv-number-box:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
 .cv-body { display: grid; gap: var(--space-4); }
+/* No slide-in for the voucher's rows (owner, 30 Nov 2026: "there is nothing showing in dropdown, or it is hiding behind"):
+   .cl-page rows animate a transform, and a transformed row traps the party picker's fixed list inside the table, where
+   the table clips it (docs/56: a transform on a parent traps position: fixed children). */
+.cv-page tbody tr { animation: none; }
 .cv-card { padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); }
 .cv-card-title { margin: 0 0 var(--space-3); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sp-muted); }
 .cv-details-card { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--space-4); align-items: end; }
