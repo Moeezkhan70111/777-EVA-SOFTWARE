@@ -12246,3 +12246,53 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-strip-wait { display: block; width: 100%; height: 100%; border-radius: 11px; background: var(--sp-ground); }
 @media (prefers-reduced-motion: reduce) { .pic-strip-thumb { transition: none; } .pic-strip-thumb:hover { transform: none; } }
 .pic-tile-article { padding: 0 var(--space-1) var(--space-1); margin-top: -4px; font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); }
+
+/* ── Cash Voucher (features/cashVoucher, 30 Nov 2026 redesign, docs/56) ──────────────────────────────────────────────
+   The app's own page (.doc-themed .cl-page): a white card for the voucher's details, one for its party lines, the
+   totals under the amount columns they sum, Save the one primary action. Figures tabular and right-aligned. */
+.cv-title { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.cv-new-badge { padding: 2px 10px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.cv-number { display: inline-flex; align-items: center; gap: 4px; }
+.cv-number-step { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control);
+  background: var(--white); color: var(--sp-navy-2); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.cv-number-step:hover:not(:disabled) { background: var(--sp-blue-soft); }
+.cv-number-step:disabled { opacity: 0.45; cursor: default; }
+.cv-number-step:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.cv-number-box { width: 5.5rem; height: 44px; padding: 0 var(--space-2); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control);
+  background: var(--white); color: var(--sp-navy); font: inherit; font-size: 1.15rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.cv-number-box:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.cv-body { display: grid; gap: var(--space-4); }
+.cv-card { padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); }
+.cv-card-title { margin: 0 0 var(--space-3); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sp-muted); }
+.cv-details-card { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--space-4); align-items: end; }
+.cv-field { display: grid; gap: var(--space-1); min-width: 0; }
+.cv-field label { font-size: 0.8rem; font-weight: 700; color: var(--sp-navy-2); }
+.cv-page .form-input { min-height: 44px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); }
+.cv-page .form-input:focus { outline: 0; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.cv-table-wrap { overflow-x: auto; margin: 0 calc(-1 * var(--space-2)); padding: 0 var(--space-2); }
+.cv-table { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; }
+.cv-table th { padding: 0 var(--space-2) var(--space-2); border-bottom: 1px solid var(--sp-line); text-align: left; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); white-space: nowrap; }
+.cv-table td { padding: var(--space-2); vertical-align: top; }
+.cv-table .cv-no { width: 2.5rem; padding-top: 14px; color: var(--sp-muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cv-table th:nth-child(2) { width: 30%; }
+.cv-table th:nth-child(3) { width: 11rem; }
+.cv-table .cv-num { width: 10.5rem; text-align: right; }
+.cv-amount { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cv-balance { display: block; margin-top: 4px; padding-left: 2px; font-size: 0.78rem; font-weight: 600; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.cv-line.has-error .cv-amount { border-color: var(--err); }
+.cv-remove { width: 44px; height: 44px; border: 0; border-radius: var(--sp-radius-control); background: transparent; color: var(--sp-muted); font-size: 1.3rem; cursor: pointer; }
+.cv-remove:hover { background: var(--err-bg); color: var(--err); }
+.cv-remove:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.cv-details-row td, .cv-problem-row td { padding-top: 0; }
+.cv-details { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3); border-radius: var(--sp-radius-control); background: var(--sp-ground); }
+.cv-detail { display: grid; gap: 4px; flex: 1 1 12rem; font-size: 0.78rem; font-weight: 700; color: var(--sp-navy-2); }
+.cv-problem-row span { font-size: 0.8rem; font-weight: 600; color: var(--err); }
+.cv-total td { padding-top: var(--space-3); border-top: 2px solid var(--sp-line); vertical-align: middle; }
+.cv-total .cv-num { font-size: 1.15rem; font-weight: 800; color: var(--sp-navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cv-add { min-height: 44px; }
+.cv-status { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.cv-status-text { margin: 0; font-weight: 700; color: var(--sp-muted); }
+.cv-status-text.is-ok { color: var(--success-strong); }
+.cv-status-text.is-warning { color: var(--warning-strong); }
+.cv-delete { min-height: 44px; }
+@media (max-width: 768px) { .cv-details-card { grid-template-columns: 1fr; } }

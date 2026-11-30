@@ -1,11 +1,11 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CashVoucherFormPage } from "./CashVoucherFormPage";
-import { NotificationsProvider } from "../state/NotificationsContext";
-import { NotificationCenter } from "../components/layout/NotificationCenter";
-import { copy } from "../config/copy";
-import { REQUEST_STORAGE_KEY } from "../hooks/useRequestId";
+import { CashVoucherPage } from "./CashVoucherPage";
+import { NotificationsProvider } from "../../state/NotificationsContext";
+import { NotificationCenter } from "../../components/layout/NotificationCenter";
+import { copy } from "../../config/copy";
+import { REQUEST_STORAGE_KEY } from "../../hooks/useRequestId";
 
 // ONE PRESS OF SAVE IS ONE PAYMENT (migration 105). The main process decides: it returns the voucher a request id
 // already made (ALREADY_SAVED) or refuses a different one under the same id (REQUEST_CONFLICT). The screen's part:
@@ -30,21 +30,18 @@ let api: ReturnType<typeof makeApi>;
 const show = () =>
   render(
     <NotificationsProvider>
-      <CashVoucherFormPage onNavigate={vi.fn()} />
+      <CashVoucherPage />
       <NotificationCenter />
     </NotificationsProvider>
   );
 
-/** One receipt row: the party and an amount, ready to save. */
-async function fillReceipt(container: HTMLElement, amount = "1000"): Promise<void> {
-  await waitFor(() => expect(container.querySelector(".cash-party-entry-row select option[value='p-1']")).not.toBeNull());
-  await act(async () => {
-    fireEvent.change(container.querySelector(".cash-party-entry-row select") as HTMLSelectElement, { target: { value: "p-1" } });
-  });
-  const amounts = container.querySelectorAll<HTMLInputElement>(".cash-party-entry-row input[type='number']");
-  await act(async () => {
-    fireEvent.change(amounts[0] as HTMLInputElement, { target: { value: amount } });
-  });
+/** One receipt row: the party, chosen from the searchable list, and an amount, ready to save. */
+async function fillReceipt(_container: HTMLElement, amount = "1000"): Promise<void> {
+  const box = await screen.findByRole("combobox", { name: copy.cashVoucher.partyOf(1) });
+  const field = box.closest(".pv-item-combobox") as HTMLElement;
+  await act(async () => { fireEvent.click(within(field).getByRole("button", { name: "Show options" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("option", { name: /MAMA CHAPPAL/ })); });
+  await act(async () => { fireEvent.change(screen.getByLabelText(copy.cashVoucher.receivedOf(1)), { target: { value: amount } }); });
 }
 
 const save = () => act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
@@ -120,5 +117,28 @@ describe("cash voucher: one press of Save is one payment (migration 105)", () =>
     await waitFor(() => expect(api.findCashVoucherByRequest).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(window.localStorage.getItem(REQUEST_STORAGE_KEY.CASH_VOUCHER)).toBeNull());
     expect(screen.queryByText(copy.requests.lastSaveTitle)).not.toBeInTheDocument();
+  });
+});
+
+// The 30 Nov 2026 redesign: a line says what is wrong in words, and a voucher prints as it was saved.
+describe("cash voucher page", () => {
+  it("a line received and paid at once says so and is not sent", async () => {
+    const { container } = show();
+    await fillReceipt(container);
+    await act(async () => { fireEvent.change(screen.getByLabelText(copy.cashVoucher.paidOf(1)), { target: { value: "500" } }); });
+    expect(screen.getAllByText(new RegExp(copy.cashVoucher.oneSideOnly)).length).toBeGreaterThan(0);
+    await save();
+    expect(api.createCashVoucher).not.toHaveBeenCalled();
+  });
+
+  it("totals what is received, and Print waits until the voucher is saved", async () => {
+    const { container } = show();
+    await fillReceipt(container, "1,000.50");
+    expect(screen.getByTestId("cv-received")).toHaveTextContent("1,000.50");
+    expect(screen.getByRole("button", { name: copy.cashVoucher.print })).toBeDisabled();
+    await save();
+    await waitFor(() => expect(api.createCashVoucher).toHaveBeenCalledTimes(1));
+    expect(api.createCashVoucher).toHaveBeenCalledWith(expect.objectContaining({ lines: [expect.objectContaining({ receiptAmount: 1000.5 })] }));
+    expect(screen.getByRole("button", { name: copy.cashVoucher.print })).toBeEnabled();
   });
 });

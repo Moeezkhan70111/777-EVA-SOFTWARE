@@ -6,6 +6,7 @@ import { escapeHtml as e } from "./html";
 import { renderQrSvgMarkup } from "./qrLabels";
 import { formatBookDate, formatDateTime } from "./dates";
 import { loadLogoDataUrl, openPrintDocumentAsync, urduFontFaceCss } from "../platform/print";
+import { LETTERHEAD_CSS, letterheadHtml } from "./printLetterhead";
 
 // THE PRINTED SALE VOUCHER, the bill the party is handed (26 Nov 2026 redesign, docs/56):
 //
@@ -34,10 +35,6 @@ import { loadLogoDataUrl, openPrintDocumentAsync, urduFontFaceCss } from "../pla
 // are literals here, as in every other print-out.
 
 const text = copy.saleVoucherPrint;
-
-/** A map pin and a telephone instead of the words "Address" and "Contact #" (owner, 26 Nov 2026); the words stay for a reader. */
-const PIN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`;
-const PHONE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>`;
 
 /**
  * EVERY PAGE THE SAME (owner, 26 Nov 2026): every printed page carries the whole header (letterhead, details, Bill to,
@@ -76,18 +73,7 @@ const PRINT_STYLES = `
   /* Numbers and articles in Times New Roman (owner, 26 Nov 2026): the table, bill no., date, gatepass and phones. It sits smaller than Segoe UI at the same size, so those figures are a step larger. */
   .company .phones, .meta dd, .grid tbody td { font-family: "Times New Roman", Times, serif; }
 
-  .letterhead { display: flex; justify-content: space-between; align-items: center; gap: 32px; padding: 4px 0 18px; border-bottom: 3px solid #17365d; }
-  .letterhead img { height: 76px; width: auto; }
-  .brand-text { font-size: 22px; font-weight: 900; letter-spacing: .04em; color: #17365d; }
-  .brand-text small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #5e6e8a; }
-  .company { display: grid; grid-template-columns: repeat(4, auto); align-items: start; column-gap: 10px; margin: 0; font-style: normal; font-size: 13px; line-height: 1.5; color: #14213d; }
-  .company dt { padding-top: 1px; color: #17365d; }
-  .company dt svg { display: block; width: 18px; height: 18px; }
-  .company dt:nth-of-type(2) { margin-left: 14px; padding-left: 16px; border-left: 1px solid #c9d3e3; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .company dd { margin: 0; }
-  .company dd span { display: block; }
-  .company .phones { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+${LETTERHEAD_CSS}
 
   .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px 24px; margin-top: 16px; align-items: stretch; }
   .party-box { padding: 12px 16px; border: 1.5px solid #17365d; border-radius: 8px; background: #f3f8ff; }
@@ -276,17 +262,8 @@ const tableHtml = (lines: readonly BillLine[], bill: ReturnType<typeof billOf> |
 /** Builds the printable HTML for a sale voucher. Exported so it can be tested without a window. */
 export const renderSaleVoucherPrintHtml = (voucher: SaleVoucher, options: SaleVoucherPrintOptions = {}): string => {
   const bill = billOf(voucher);
-  const brand = options.logoDataUrl
-    ? `<img src="${options.logoDataUrl}" alt="${e(copy.app.brandLine)}" />`
-    : `<div class="brand-text">${e(copy.app.brandLine)}<small>${e(copy.app.brandSub)}</small></div>`;
   const header = `<header class="page-head">
-    <div class="letterhead">
-      ${brand}
-      <dl class="company">
-        <dt>${PIN_ICON}<span class="sr-only">${e(text.addressLabel)}</span></dt><dd>${copy.app.addressLines.map((line) => `<span>${e(line)}</span>`).join("")}</dd>
-        <dt>${PHONE_ICON}<span class="sr-only">${e(text.contactLabel)}</span></dt><dd class="phones">${copy.app.phones.map((phone) => `<span>${e(phone)}</span>`).join("")}</dd>
-      </dl>
-    </div>
+    ${letterheadHtml(options.logoDataUrl)}
     ${headHtml(voucher)}
     </header>`;
   const printed = e(text.printed(formatDateTime(new Date().toISOString())));

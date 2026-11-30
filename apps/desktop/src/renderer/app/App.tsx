@@ -64,7 +64,7 @@ import { ContractorLedgerPage } from "../features/contractorLedger/ContractorLed
 import { ClaimsPage } from "../features/claims/ClaimsPage";
 import { SalariesPage } from "../features/salaries/SalariesPage";
 import { SupplierBalancePage } from "../pages/SupplierBalancePage";
-import { CashVoucherFormPage } from "../pages/CashVoucherFormPage";
+import { CashVoucherPage } from "../features/cashVoucher/CashVoucherPage";
 import { ClaimVoucherPage } from "../features/claimVoucher/ClaimVoucherPage";
 import { PicturesPage } from "../features/pictures/PicturesPage";
 import { CashVoucherListPage } from "../pages/CashVoucherListPage";
@@ -709,12 +709,7 @@ export const App = () => {
           />
         );
       case "cash-voucher-form":
-        return (
-          <CashVoucherFormPage
-            voucherId={selectedProductId}
-            onNavigate={leaveForm}
-          />
-        );
+        return <CashVoucherPage voucherId={selectedProductId} />;
       case "claim-voucher":
         return <ClaimVoucherPage voucherId={selectedProductId} />;
       case "pictures":
