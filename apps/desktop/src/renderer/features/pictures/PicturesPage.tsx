@@ -7,7 +7,8 @@ import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { useNotifications } from "../../state/NotificationsContext";
 import type { Picture } from "../../types/desktopApi";
 import { useWriteLease } from "../sync/useWriteLease";
-import { PictureTile } from "./PictureTile";
+import { ArticleCard } from "./ArticleCard";
+import { articleCards } from "./articleCards";
 import { PictureViewer } from "./PictureViewer";
 import { UploadPictureDialog } from "./UploadPictureDialog";
 import { usePictures } from "./usePictures";
@@ -19,7 +20,7 @@ import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticl
 //
 //   Pictures                                                   [ + Upload picture ]
 //   [ ⌕ Search by name… ]   ( All 12 ) ( With rate 5 ) ( Without rate 4 ) ( Posters 3 )
-//   ▢ ▢ ▢ ▢ ▢                                    the thumbnails; a click opens the picture large
+//   ▣ ▣ ▣ ▣                one square card per article (ArticleCard); a click opens its gallery
 //
 // Every computer shows them. They are added, renamed and removed where Product Master is written (MASTER_DATA, PC1):
 // anywhere else the page reads and says why it cannot upload (ReadOnlyNotice).
@@ -89,29 +90,18 @@ export const PicturesPage: React.FC = () => {
     for (const picture of found) result[picture.kind] += 1;
     return result;
   }, [found]);
-  // Each article's pictures, whatever is searched: a card of an article with more shows as a stack with the count.
-  const articleCounts = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const picture of all) if (picture.article) result.set(picture.article, (result.get(picture.article) ?? 0) + 1);
-    return result;
-  }, [all]);
+  // One square card per article (owner's card brief, 2 Dec 2026); a click opens the article's gallery on the card's cover.
+  const cards = useMemo(() => articleCards(shown, all, filter), [shown, all, filter]);
   const opened = all.find((picture) => picture.id === openId) ?? null;
-  // The viewer shows a picture among its article's pictures, whatever is searched (owner's design, 2 Dec 2026); a picture
-  // of no article among the page's list.
-  const gallery = useMemo(() => (opened?.article ? all.filter((picture) => picture.article === opened.article) : shown), [all, opened, shown]);
+  // The viewer shows a picture among every picture of its article, whatever is searched; a picture of no article alone.
+  const gallery = useMemo(() => (opened?.article ? all.filter((picture) => picture.article === opened.article) : opened ? [opened] : []), [all, opened]);
 
   const body = () => {
     if (pictures.error && pictures.rows === null) return <StateView kind="error" title={words.failed} message={pictures.error} onRetry={pictures.reload} />;
-    if (pictures.rows === null) return <div className="pic-grid" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className="pic-tile pic-tile--ghost" />)}</div>;
+    if (pictures.rows === null) return <div className="pic-grid" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className="pic-card pic-card--ghost" />)}</div>;
     if (all.length === 0 && !search.trim()) return <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
-    if (shown.length === 0) return <StateView kind="empty" title={words.noMatchTitle} hint={words.noMatchHint} />;
-    return (
-      <div className="pic-grid">
-        {shown.map((picture) => (
-          <PictureTile key={picture.id} picture={picture} articleCount={picture.article ? articleCounts.get(picture.article) ?? 1 : 1} onOpen={() => setOpenId(picture.id)} />
-        ))}
-      </div>
-    );
+    if (cards.length === 0) return <StateView kind="empty" title={words.noMatchTitle} hint={words.noMatchHint} />;
+    return <div className="pic-grid">{cards.map((card) => <ArticleCard key={card.key} card={card} onOpen={() => setOpenId(card.cover.id)} />)}</div>;
   };
 
   return (
@@ -134,7 +124,7 @@ export const PicturesPage: React.FC = () => {
       {body()}
       <datalist id={PICTURE_ARTICLES_LIST_ID}>{articles.map((article) => <option key={article} value={article} />)}</datalist>
       {opened ? (
-        <PictureViewer gallery={gallery.some((picture) => picture.id === opened.id) ? gallery : [opened]} currentId={opened.id} canWrite={lease.canWrite}
+        <PictureViewer gallery={gallery} currentId={opened.id} canWrite={lease.canWrite}
           onOpen={setOpenId} onClose={() => setOpenId(null)} onRename={actions.rename} onSetArticle={actions.setArticle}
           onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpenId(null); })} />
       ) : null}

@@ -43,13 +43,16 @@ const show = (writes = true, rows: Picture[] = ROWS) => {
 beforeEach(() => vi.clearAllMocks());
 
 describe("Pictures", () => {
-  it("shows every picture, counts each kind on its filter, and filters and searches", async () => {
+  // Owner's square card brief, 2 Dec 2026: one card per article, its count every picture of the article.
+  it("shows one card per article with its count, counts each kind on its filter, and filters and searches", async () => {
     show();
-    expect(await screen.findByRole("button", { name: words.open("EID POSTER") })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: words.openArticle("EID POSTER", 1) })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Open / }).map((card) => card.getAttribute("aria-label")))
+      .toEqual([words.openArticle("EVR GENTS RATE LIST", 1), words.openArticle("EVR LADIES", 1), words.openArticle("EID POSTER", 1), words.openArticle("HUGO", 2)]);
     const filters = screen.getByRole("radiogroup", { name: words.filters });
     expect(within(filters).getByRole("radio", { name: /All\s*5/ })).toBeChecked();
     fireEvent.click(within(filters).getByRole("radio", { name: /Posters\s*2/ }));
-    expect(screen.getAllByRole("button", { name: /^Open / }).map((tile) => tile.getAttribute("aria-label"))).toEqual([words.open("EID POSTER"), words.open("HUGO FRONT")]);
+    expect(screen.getAllByRole("button", { name: /^Open / }).map((card) => card.getAttribute("aria-label"))).toEqual([words.openArticle("EID POSTER", 1), words.openArticle("HUGO", 2)]);
     fireEvent.click(within(filters).getByRole("radio", { name: /All/ }));
     fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "evr" } });
     await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(2));
@@ -60,7 +63,7 @@ describe("Pictures", () => {
   it("shows the article's group, colours and gallery, even pictures the search hides, and opens one", async () => {
     show();
     fireEvent.change(await screen.findByRole("searchbox", { name: words.search }), { target: { value: "front" } });
-    fireEvent.click(await screen.findByRole("button", { name: words.open("HUGO FRONT") }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
     const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
     expect(api.getPictureArticleInfo).toHaveBeenCalledWith("HUGO");
     expect(await within(viewer).findByText("EVA SLIPPERS")).toBeInTheDocument();
@@ -88,7 +91,7 @@ describe("Pictures", () => {
     const rows = [picture("1", "HUGO BLACK FRONT", "WITH_RATE", "HUGO"), picture("2", "HUGO BROWN", "WITH_RATE", "HUGO"),
       picture("3", "HUGO BLACK SIDE", "POSTER", "HUGO"), picture("4", "HUGO TOP", "WITH_RATE", "HUGO")];
     show(true, rows);
-    fireEvent.click(await screen.findByRole("button", { name: words.open("HUGO BROWN") }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 4) }));
     const viewer = await screen.findByRole("dialog");
     const colours = await within(viewer).findByRole("radiogroup", { name: words.colours });
     expect(within(colours).getByRole("radio", { name: words.allColours })).toBeChecked();
@@ -107,7 +110,7 @@ describe("Pictures", () => {
 
   it("gives a picture its article from the viewer", async () => {
     show();
-    fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("EID POSTER", 1) }));
     const viewer = await screen.findByRole("dialog");
     fireEvent.click(within(viewer).getByRole("button", { name: words.moreActions }));
     fireEvent.click(within(viewer).getByRole("menuitem", { name: words.setArticle }));
@@ -116,17 +119,18 @@ describe("Pictures", () => {
     expect(api.setPictureArticle).toHaveBeenCalledWith("3", "hugo");
   });
 
-  it("opens a picture large, goes full screen, zooms, moves to the next one, and leaves with Escape", async () => {
+  // A card opens on its cover: with All, the article's first picture that is not a poster.
+  it("opens an article on its cover, goes full screen, zooms, moves to the other picture, and leaves with Escape", async () => {
     show();
-    fireEvent.click(await screen.findByRole("button", { name: words.open("EVR GENTS RATE LIST") }));
-    const viewer = await screen.findByRole("dialog", { name: words.viewer("EVR GENTS RATE LIST") });
-    expect(await within(viewer).findByRole("img", { name: "EVR GENTS RATE LIST" })).toHaveAttribute("src", "data:image/jpeg;base64,full");
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
+    expect(await within(viewer).findByRole("img", { name: "HUGO SIDE" })).toHaveAttribute("src", "data:image/jpeg;base64,full");
     fireEvent.click(within(viewer).getAllByRole("button", { name: words.fullScreen })[0]!);
     expect(within(viewer).queryByRole("complementary")).toBeNull();
     fireEvent.click(within(viewer).getByRole("button", { name: words.zoomIn }));
     expect(within(viewer).getByText("150%")).toBeInTheDocument();
-    fireEvent.click(within(viewer).getByRole("button", { name: words.next }));
-    expect(await screen.findByRole("dialog", { name: words.viewer("EVR LADIES") })).toBeInTheDocument();
+    fireEvent.click(within(viewer).getByRole("button", { name: words.previous }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -151,7 +155,7 @@ describe("Pictures", () => {
   it("shows pictures where they are not written, with no upload and no rename or remove", async () => {
     show(false);
     expect(await screen.findByRole("button", { name: words.uploadLabel })).toBeDisabled();
-    fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("EID POSTER", 1) }));
     const viewer = await screen.findByRole("dialog");
     expect(within(viewer).queryByRole("button", { name: words.moreActions })).toBeNull();
     expect(within(viewer).queryByRole("button", { name: words.rename })).toBeNull();

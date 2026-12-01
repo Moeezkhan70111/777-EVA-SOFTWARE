@@ -253,7 +253,7 @@ export const copy = {
     articlePlaceholder: "e.g. HUGO",
     articleHint: "Pictures of the same article show together when one is opened.",
     setArticle: "Set article",
-    view: "View",
+    openArticle: (title: string, count: number) => `Open ${title}, ${count} ${count === 1 ? "picture" : "pictures"}`,
     // The viewer (owner's design, 2 Dec 2026).
     fullScreen: "View in full screen",
     exitFullScreen: "Leave full screen",
