@@ -460,6 +460,7 @@ contextBridge.exposeInMainWorld("desktop", {
     renamePicture: (id: string, name: string) => ipcRenderer.invoke(IPC.renamePicture, id, name),
     removePicture: (id: string) => ipcRenderer.invoke(IPC.removePicture, id),
     setPictureArticle: (id: string, article: string) => ipcRenderer.invoke(IPC.setPictureArticle, id, article),
+    setPictureThumbnail: (id: string, isThumbnail: boolean) => ipcRenderer.invoke(IPC.setPictureThumbnail, id, isThumbnail),
     listPictureArticles: () => ipcRenderer.invoke(IPC.listPictureArticles),
     getPictureArticleInfo: (article: string) => ipcRenderer.invoke(IPC.getPictureArticleInfo, article),
     findCashVoucherByRequest: (requestId: string) => ipcRenderer.invoke(IPC.findCashVoucherByRequest, requestId),

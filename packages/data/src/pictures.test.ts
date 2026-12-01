@@ -87,3 +87,37 @@ test("renamed in place, removed by marking, and the uploads noted once", () => {
     assert.throws(() => f.db.removePicture(added.id, "owner"), /no longer here/);
   } finally { f.cleanup(); }
 });
+
+// Owner, 2 Dec 2026: "make a way so that i can set an image as a thumbnail and it does not show in image sliders or
+// anywhere else". One thumbnail per article, which needs an article; the old one becomes an ordinary picture again.
+test("an article has at most one thumbnail: set on upload or later, the old one returns with its kind, and it needs an article", () => {
+  const f = fixture();
+  try {
+    const front = f.db.addPicture({ ...picture("HUGO FRONT", "WITH_RATE"), article: "hugo", isThumbnail: true }, "owner");
+    assert.equal(front.isThumbnail, true);
+    const side = f.db.addPicture({ ...picture("HUGO SIDE", "POSTER"), article: "HUGO", isThumbnail: true }, "owner");
+    assert.equal(side.isThumbnail, true);
+    assert.equal(f.db.getPicture(front.id)?.isThumbnail, false);
+    assert.equal(f.db.getPicture(front.id)?.kind, "WITH_RATE");
+
+    assert.equal(f.db.setPictureThumbnail(front.id, true).isThumbnail, true);
+    assert.equal(f.db.getPicture(side.id)?.isThumbnail, false);
+    assert.equal(f.db.setPictureThumbnail(front.id, false).isThumbnail, false);
+    assert.deepEqual(f.db.listPictures().filter((p) => p.isThumbnail), []);
+
+    // A thumbnail needs an article: refused on upload and later; given no article, it stops being one.
+    assert.throws(() => f.db.addPicture({ ...picture("POSTER", "POSTER"), isThumbnail: true }, "owner"), PictureRefused);
+    const plain = f.db.addPicture(picture("EID", "POSTER"), "owner");
+    assert.throws(() => f.db.setPictureThumbnail(plain.id, true), PictureRefused);
+    f.db.setPictureThumbnail(side.id, true);
+    assert.equal(f.db.setPictureArticle(side.id, null).isThumbnail, false);
+
+    // Moved to another article, a thumbnail becomes that article's, and the one there an ordinary picture.
+    const sk6 = f.db.addPicture({ ...picture("SK6", "WITH_RATE"), article: "SK6", isThumbnail: true }, "owner");
+    f.db.setPictureThumbnail(front.id, true);
+    assert.equal(f.db.setPictureArticle(front.id, "sk6").isThumbnail, true);
+    assert.equal(f.db.getPicture(sk6.id)?.isThumbnail, false);
+  } finally {
+    f.cleanup();
+  }
+});

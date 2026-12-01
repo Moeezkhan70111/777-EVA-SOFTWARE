@@ -9,6 +9,7 @@
 //   renamePicture,   the same permission and lease. A removed picture is marked, never deleted.
 //   removePicture
 //   setPictureArticle  the same permission and lease: which article a picture shows, or none (local 129).
+//   setPictureThumbnail  the same permission and lease: the article's thumbnail, shown on its card only (local 130).
 //   listPictureArticles  the ERP's articles, offered when a picture's article is chosen. Reads only.
 //
 // Who did it is read here, never from the screen.
@@ -120,7 +121,7 @@ export function registerPictureHandlers(ctx: PictureContext): void {
       writePictureFile(dataRoot, paths.file, file);
       writePictureFile(dataRoot, paths.thumb, thumb);
       return db.addPicture({
-        id, name: asString(fields.name), kind: kind as never, article: asString(fields.article), mimeType, sizeBytes: file.length,
+        id, name: asString(fields.name), kind: kind as never, article: asString(fields.article), isThumbnail: fields.isThumbnail === true, mimeType, sizeBytes: file.length,
         width: whole(fields.width), height: whole(fields.height), sha256: crypto.createHash("sha256").update(file).digest("hex"),
       }, user.username);
     }));
@@ -130,6 +131,9 @@ export function registerPictureHandlers(ctx: PictureContext): void {
 
   ipcMain.handle(IPC.setPictureArticle, (event, id?: unknown, article?: unknown) =>
     write(event, "set-picture-article", () => db.setPictureArticle(asString(id), asString(article))));
+
+  ipcMain.handle(IPC.setPictureThumbnail, (event, id?: unknown, isThumbnail?: unknown) =>
+    write(event, "set-picture-thumbnail", () => db.setPictureThumbnail(asString(id), isThumbnail === true)));
 
   // The article a picture shows, as Product Master knows it: its group and colours (the viewer's panel). Reads only.
   ipcMain.handle(IPC.getPictureArticleInfo, (event, article?: unknown) => {

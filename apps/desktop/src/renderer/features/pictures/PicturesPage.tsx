@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { LEASE_DOMAIN, PICTURE_KIND, PICTURE_KINDS, cleanPictureName, type PictureKind } from "@erp/domain";
+import { LEASE_DOMAIN, PICTURE_KIND, PICTURE_KINDS } from "@erp/domain";
 import { ReadOnlyNotice } from "../../components/shared/ReadOnlyNotice";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
@@ -8,9 +8,9 @@ import { useNotifications } from "../../state/NotificationsContext";
 import type { Picture } from "../../types/desktopApi";
 import { useWriteLease } from "../sync/useWriteLease";
 import { ArticleCard } from "./ArticleCard";
-import { articleCards } from "./articleCards";
 import { PictureViewer } from "./PictureViewer";
 import { UploadPictureDialog } from "./UploadPictureDialog";
+import { galleryOf, usePictureCards, type PictureFilter } from "./usePictureCards";
 import { usePictures } from "./usePictures";
 import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticles";
 
@@ -27,13 +27,7 @@ import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticl
 
 const words = copy.pictures;
 
-/** The pictures whose name or article has the searched text. */
-const matching = (pictures: readonly Picture[], search: string): Picture[] => {
-  const needle = cleanPictureName(search).toUpperCase();
-  if (!needle) return [...pictures];
-  return pictures.filter((picture) => picture.name.toUpperCase().includes(needle) || (picture.article ?? "").includes(needle));
-};
-type Filter = PictureKind | "ALL";
+type Filter = PictureFilter;
 const FILTERS: readonly Filter[] = ["ALL", ...PICTURE_KINDS];
 
 const Filters: React.FC<{ value: Filter; counts: Record<Filter, number>; onChange: (value: Filter) => void }> = ({ value, counts, onChange }) => (
@@ -68,7 +62,14 @@ const usePictureActions = () => {
     else push("error", words.actionFailed, reply.reason);
     return reply.accepted;
   };
-  return { rename, remove, setArticle, push };
+  const setThumbnail = async (picture: Picture, isThumbnail: boolean): Promise<boolean> => {
+    const reply = await api.setPictureThumbnail(picture.id, isThumbnail).catch(() => ({ accepted: false as const, reason: words.actionFailed }));
+    const article = picture.article ?? "";
+    if (reply.accepted) push("success", isThumbnail ? words.thumbnailSetTitle(article) : words.thumbnailClearedTitle(article), "");
+    else push("error", words.actionFailed, reply.reason);
+    return reply.accepted;
+  };
+  return { rename, remove, setArticle, setThumbnail, push };
 };
 
 export const PicturesPage: React.FC = () => {
@@ -83,25 +84,23 @@ export const PicturesPage: React.FC = () => {
   const lease = useWriteLease(LEASE_DOMAIN.MASTER_DATA);
   const actions = usePictureActions();
   const all = useMemo(() => pictures.rows ?? [], [pictures.rows]);
-  const found = useMemo(() => matching(all, search), [all, search]);
-  const shown = useMemo(() => (filter === "ALL" ? found : found.filter((picture) => picture.kind === filter)), [found, filter]);
-  const counts = useMemo(() => {
-    const result = { ALL: found.length, WITH_RATE: 0, WITHOUT_RATE: 0, POSTER: 0 } as Record<Filter, number>;
-    for (const picture of found) result[picture.kind] += 1;
-    return result;
-  }, [found]);
-  // One square card per article (owner's card brief, 2 Dec 2026); a click opens the article's gallery on the card's cover.
-  const cards = useMemo(() => articleCards(shown, all, filter), [shown, all, filter]);
+  // One square card per article (owner's card brief, 2 Dec 2026); a click opens the article's gallery. Thumbnails are covers only.
+  const { pictures: visible, thumbnails, cards, counts } = usePictureCards(all, search, filter);
   const opened = all.find((picture) => picture.id === openId) ?? null;
-  // The viewer shows a picture among every picture of its article, whatever is searched; a picture of no article alone.
-  const gallery = useMemo(() => (opened?.article ? all.filter((picture) => picture.article === opened.article) : opened ? [opened] : []), [all, opened]);
+  const gallery = useMemo(() => galleryOf(opened, visible), [opened, visible]);
+  // A picture made the thumbnail leaves the viewer: the article's next picture opens, or the viewer closes.
+  const setThumbnail = (picture: Picture, isThumbnail: boolean) =>
+    void actions.setThumbnail(picture, isThumbnail).then((done) => {
+      if (!done || !isThumbnail || picture.id !== openId) return;
+      setOpenId(gallery.find((other) => other.id !== picture.id)?.id ?? null);
+    });
 
   const body = () => {
     if (pictures.error && pictures.rows === null) return <StateView kind="error" title={words.failed} message={pictures.error} onRetry={pictures.reload} />;
     if (pictures.rows === null) return <div className="pic-grid" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className="pic-card pic-card--ghost" />)}</div>;
     if (all.length === 0 && !search.trim()) return <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
     if (cards.length === 0) return <StateView kind="empty" title={words.noMatchTitle} hint={words.noMatchHint} />;
-    return <div className="pic-grid">{cards.map((card) => <ArticleCard key={card.key} card={card} onOpen={() => setOpenId(card.cover.id)} />)}</div>;
+    return <div className="pic-grid">{cards.map((card) => <ArticleCard key={card.key} card={card} onOpen={() => setOpenId(card.opens.id)} />)}</div>;
   };
 
   return (
@@ -124,7 +123,8 @@ export const PicturesPage: React.FC = () => {
       {body()}
       <datalist id={PICTURE_ARTICLES_LIST_ID}>{articles.map((article) => <option key={article} value={article} />)}</datalist>
       {opened ? (
-        <PictureViewer gallery={gallery} currentId={opened.id} canWrite={lease.canWrite}
+        <PictureViewer gallery={gallery} currentId={opened.id} canWrite={lease.canWrite} thumbnail={opened.article ? thumbnails.get(opened.article) ?? null : null}
+          onSetThumbnail={setThumbnail}
           onOpen={setOpenId} onClose={() => setOpenId(null)} onRename={actions.rename} onSetArticle={actions.setArticle}
           onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpenId(null); })} />
       ) : null}

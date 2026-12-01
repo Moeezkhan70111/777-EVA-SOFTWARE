@@ -33,6 +33,9 @@ interface PictureViewerProps {
   gallery: readonly Picture[];
   currentId: string;
   canWrite: boolean;
+  /** The article's thumbnail, never in the gallery: its menu can stop using it (local 130). */
+  thumbnail: Picture | null;
+  onSetThumbnail: (picture: Picture, isThumbnail: boolean) => void;
   onOpen: (id: string) => void;
   onClose: () => void;
   onRename: (picture: Picture, name: string) => Promise<boolean>;
@@ -87,7 +90,7 @@ export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
         <ViewerStage picture={picture} zoom={zoom} fullScreen={fullScreen} hasPrevious={index > 0} hasNext={index >= 0 && index < shown.length - 1}
           onPrevious={() => step(-1)} onNext={() => step(1)} onFullScreen={() => setFullScreen(!fullScreen)} />
         {fullScreen ? null : (
-          <ViewerPanel picture={picture} gallery={gallery} shown={shown} filter={filter} info={info} canWrite={props.canWrite} onFilter={setFilter}
+          <ViewerPanel picture={picture} gallery={gallery} shown={shown} filter={filter} info={info} canWrite={props.canWrite} thumbnail={props.thumbnail} onSetThumbnail={props.onSetThumbnail} onFilter={setFilter}
             onOpen={onOpen} onFullScreen={() => setFullScreen(true)} onClose={onClose} onRename={props.onRename} onSetArticle={props.onSetArticle}
             onRemove={props.onRemove} closeRef={closeRef} />
         )}

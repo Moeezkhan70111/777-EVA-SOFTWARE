@@ -189,6 +189,7 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.renamePicture]: MASTER,
   [IPC.removePicture]: MASTER,
   [IPC.setPictureArticle]: MASTER,
+  [IPC.setPictureThumbnail]: MASTER,
   [IPC.updateCashVoucher]: ACCOUNTS,
   [IPC.deleteCashVoucher]: ACCOUNTS,
   // An imported old ledger is accounts work, and travels under the accounts lease (docs/50). It is never accounting.

@@ -9,7 +9,8 @@ import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
 
 // UPLOAD A PICTURE: choose the file (its preview shows at once), give it a name (the file's own name is offered), say
 // what it is, Upload. The domain's one rule (pictureProblem) says what is wrong in words; the main process checks
-// again, keeps the files and writes the record.
+// again, keeps the files and writes the record. With an article, it can be the article's thumbnail (owner, 2 Dec 2026):
+// the cover of the article's card, shown nowhere else.
 
 const words = copy.pictures;
 
@@ -27,6 +28,8 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
   const [name, setName] = useState("");
   const [kind, setKind] = useState<PictureKind>(initialKind);
   const [article, setArticle] = useState("");
+  const [thumbnail, setThumbnail] = useState(false);
+  const canBeThumbnail = article.trim() !== "";
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const check = chosen ? pictureProblem({ name, kind, mimeType: chosen.mimeType, sizeBytes: chosen.sizeBytes }) ?? pictureArticleProblem(article) : null;
@@ -47,7 +50,7 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
     if (!chosen || check || busy) return;
     setBusy(true);
     setProblem(null);
-    const reply = await api.addPicture({ name, kind, article, mimeType: chosen.mimeType, dataUrl: chosen.dataUrl, thumbDataUrl: chosen.thumbDataUrl, width: chosen.width, height: chosen.height })
+    const reply = await api.addPicture({ name, kind, article, isThumbnail: thumbnail && canBeThumbnail, mimeType: chosen.mimeType, dataUrl: chosen.dataUrl, thumbDataUrl: chosen.thumbDataUrl, width: chosen.width, height: chosen.height })
       .catch(() => ({ accepted: false as const, reason: words.actionFailed }));
     setBusy(false);
     if (reply.accepted) onUploaded(reply.value);
@@ -78,6 +81,14 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
             <input id="picture-article" className="form-input" value={article} maxLength={PICTURE_ARTICLE_MAX} placeholder={words.articlePlaceholder} autoComplete="off"
               list={PICTURE_ARTICLES_LIST_ID} aria-describedby="picture-article-hint" onChange={(event) => setArticle(event.target.value)} />
             <span id="picture-article-hint" className="field-help">{words.articleHint}</span>
+          </div>
+          <div className="form-field pic-thumb-field">
+            <label className={thumbnail && canBeThumbnail ? "pic-kind-option is-on" : "pic-kind-option"}>
+              <input type="checkbox" checked={thumbnail && canBeThumbnail} disabled={!canBeThumbnail} aria-describedby="picture-thumbnail-hint"
+                onChange={(event) => setThumbnail(event.target.checked)} />
+              {words.useAsThumbnail}
+            </label>
+            <span id="picture-thumbnail-hint" className="field-help">{canBeThumbnail ? words.thumbnailHint : words.thumbnailNeedsArticle}</span>
           </div>
           <fieldset className="pic-kind-pick">
             <legend>{words.kind}</legend>

@@ -1798,6 +1798,8 @@ export interface Picture {
   kind: PictureKind;
   /** The article the picture shows, or null (29 Nov 2026). */
   article: string | null;
+  /** Its article's thumbnail: the cover of the article's card, shown nowhere else (2 Dec 2026). */
+  isThumbnail: boolean;
   mimeType: "image/jpeg" | "image/png" | "image/webp";
   sizeBytes: number;
   width: number | null;
@@ -2792,10 +2794,11 @@ export interface DesktopApi {
   listPictures(query: { search?: string; kind?: PictureKind | null }): Promise<ClaimRead<Picture[]>>;
   /** The thumbnail or the full file as a data URL; null while the file is still on its way to this computer. */
   getPictureImage(id: string, size: "thumb" | "full"): Promise<ClaimRead<string | null>>;
-  addPicture(input: { name: string; kind: PictureKind; article: string; mimeType: string; dataUrl: string; thumbDataUrl: string; width: number; height: number }): Promise<ClaimRead<Picture>>;
+  addPicture(input: { name: string; kind: PictureKind; article: string; isThumbnail: boolean; mimeType: string; dataUrl: string; thumbDataUrl: string; width: number; height: number }): Promise<ClaimRead<Picture>>;
   renamePicture(id: string, name: string): Promise<ClaimRead<Picture>>;
   removePicture(id: string): Promise<ClaimRead<void>>;
   setPictureArticle(id: string, article: string): Promise<ClaimRead<Picture>>;
+  setPictureThumbnail(id: string, isThumbnail: boolean): Promise<ClaimRead<Picture>>;
   listPictureArticles(): Promise<ClaimRead<string[]>>;
   /** An article's group and colours from Product Master, for the picture viewer's panel. */
   getPictureArticleInfo(article: string): Promise<ClaimRead<{ groupName: string | null; colours: string[] }>>;

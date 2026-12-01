@@ -476,6 +476,7 @@ export const IPC = {
   renamePicture: "erp:rename-picture",
   removePicture: "erp:remove-picture",
   setPictureArticle: "erp:set-picture-article",
+  setPictureThumbnail: "erp:set-picture-thumbnail",
   listPictureArticles: "erp:list-picture-articles",
   getPictureArticleInfo: "erp:get-picture-article-info",
   findCashVoucherByRequest: "erp:find-cash-voucher-by-request",

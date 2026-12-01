@@ -12247,6 +12247,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-kind-pick legend { margin-bottom: var(--space-2); font-weight: 700; }
 .pic-kind-option { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); cursor: pointer; border: 1px solid var(--sp-line); border-radius: 999px; font-weight: 700; }
 .pic-kind-option.is-on { border-color: var(--sp-navy); background: var(--sp-ground); }
+/* The thumbnail option: the pill, its hint under it. */
+.pic-thumb-field { display: grid; justify-items: start; gap: var(--space-1); }
 @media (max-width: 640px) { .pic-upload { grid-template-columns: 1fr; } }
 
 /* A picture, opened (owner's design and gallery brief, 2 Dec 2026): one rounded box over a dim backdrop, the picture on

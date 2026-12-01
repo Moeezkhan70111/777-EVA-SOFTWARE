@@ -14,7 +14,7 @@ const dataRoot = () => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), "erp-
 afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
 
 const record = (id: string): PictureRecord => ({
-  id, name: `PICTURE ${id}`, kind: "POSTER", article: null, mimeType: "image/png", sizeBytes: 3, width: 1, height: 1, sha256: "c".repeat(64),
+  id, name: `PICTURE ${id}`, kind: "POSTER", article: null, isThumbnail: false, mimeType: "image/png", sizeBytes: 3, width: 1, height: 1, sha256: "c".repeat(64),
   filePath: `${id}.png`, thumbPath: `${id}.thumb.jpg`, createdBy: "owner", createdAt: "2026-11-29T00:00:00.000Z",
 });
 

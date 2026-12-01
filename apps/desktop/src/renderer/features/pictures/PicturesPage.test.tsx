@@ -18,7 +18,7 @@ vi.mock("./imageFile", async (original) => ({
 }));
 
 const words = copy.pictures;
-const picture = (id: string, name: string, kind: Picture["kind"], article: string | null = null): Picture => ({ id, name, kind, article, mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, createdBy: "owner", createdAt: `2026-11-29T0${id}:00:00.000Z` });
+const picture = (id: string, name: string, kind: Picture["kind"], article: string | null = null): Picture => ({ id, name, kind, article, isThumbnail: false, mimeType: "image/png", sizeBytes: 2048, width: 800, height: 600, createdBy: "owner", createdAt: `2026-11-29T0${id}:00:00.000Z` });
 const ROWS = [picture("1", "EVR GENTS RATE LIST", "WITH_RATE"), picture("2", "EVR LADIES", "WITHOUT_RATE"), picture("3", "EID POSTER", "POSTER"),
   picture("4", "HUGO FRONT", "POSTER", "HUGO"), picture("5", "HUGO SIDE", "WITH_RATE", "HUGO")];
 
@@ -34,6 +34,7 @@ const show = (writes = true, rows: Picture[] = ROWS) => {
     addPicture: vi.fn(async (input: { name: string; kind: Picture["kind"] }) => ({ accepted: true, value: picture("9", input.name, input.kind) })),
     renamePicture: vi.fn(async (id: string, name: string) => ({ accepted: true, value: { ...rows.find((row) => row.id === id), name } })),
     removePicture: vi.fn(async () => ({ accepted: true, value: undefined })),
+    setPictureThumbnail: vi.fn(async (id: string, isThumbnail: boolean) => ({ accepted: true, value: { ...rows.find((row) => row.id === id), isThumbnail } })),
     getWriteLeases: vi.fn(async () => [{ domain: "MASTER_DATA", canWrite: writes, reason: writes ? null : "HELD_ELSEWHERE", holderLabel: writes ? null : "PC 1" }]),
   };
   Object.defineProperty(window, "desktop", { value: { versions: {}, api }, configurable: true });
@@ -159,5 +160,56 @@ describe("Pictures", () => {
     const viewer = await screen.findByRole("dialog");
     expect(within(viewer).queryByRole("button", { name: words.moreActions })).toBeNull();
     expect(within(viewer).queryByRole("button", { name: words.rename })).toBeNull();
+  });
+
+  // Owner, 2 Dec 2026: "set an image as a thumbnail and it does not show in image sliders or anywhere else".
+  it("shows an article's thumbnail on its card only: not counted, not filtered, not in the viewer", async () => {
+    const rows = [{ ...picture("9", "HUGO COVER", "POSTER", "HUGO"), isThumbnail: true }, ...ROWS];
+    show(true, rows);
+    const card = await screen.findByRole("button", { name: words.openArticle("HUGO", 2) });
+    await waitFor(() => expect(api.getPictureImage).toHaveBeenCalledWith("9", "thumb"));
+    expect(within(screen.getByRole("radiogroup", { name: words.filters })).getByRole("radio", { name: /Posters\s*2/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "cover" } });
+    expect(await screen.findByText(words.noMatchTitle)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "" } });
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
+    expect(card).toBeTruthy();
+    const gallery = within(await screen.findByRole("dialog")).getByRole("region", { name: words.gallery(2) });
+    expect(within(gallery).queryByRole("button", { name: words.open("HUGO COVER") })).toBeNull();
+  });
+
+  it("makes the open picture the thumbnail from the menu, opens the next picture, and can stop using it", async () => {
+    const rows = [{ ...picture("9", "HUGO COVER", "POSTER", "HUGO"), isThumbnail: true }, ...ROWS];
+    show(true, rows);
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
+    fireEvent.click(within(viewer).getByRole("button", { name: words.moreActions }));
+    await act(async () => { fireEvent.click(within(viewer).getByRole("menuitem", { name: new RegExp(words.setThumbnail) })); });
+    expect(api.setPictureThumbnail).toHaveBeenCalledWith("5", true);
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.moreActions }));
+    await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("menuitem", { name: new RegExp(words.clearThumbnail) })); });
+    expect(api.setPictureThumbnail).toHaveBeenLastCalledWith("9", false);
+  });
+
+  it("offers the thumbnail on upload only with an article, and sends it", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: words.uploadLabel }));
+    const file = new File([new Uint8Array([1])], "hugo.png", { type: "image/png" });
+    await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
+    expect(screen.getByRole("checkbox", { name: words.useAsThumbnail })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "HUGO" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: words.useAsThumbnail }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
+    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ article: "HUGO", isThumbnail: true }));
+  });
+
+  it("keeps a card for an article that has only a thumbnail, which opens the thumbnail so it can be changed", async () => {
+    show(true, [{ ...picture("9", "SK6 COVER", "WITH_RATE", "SK6"), isThumbnail: true }, ...ROWS]);
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("SK6", 0) }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("SK6 COVER") });
+    fireEvent.click(within(viewer).getByRole("button", { name: words.moreActions }));
+    expect(within(viewer).getByRole("menuitem", { name: new RegExp(words.clearThumbnail) })).toBeInTheDocument();
+    expect(within(viewer).queryByRole("menuitem", { name: new RegExp(words.setThumbnail) })).toBeNull();
   });
 });

@@ -252,6 +252,17 @@ export const copy = {
     articleOptional: "Article (optional)",
     articlePlaceholder: "e.g. HUGO",
     articleHint: "Pictures of the same article show together when one is opened.",
+    // An article's thumbnail (owner, 2 Dec 2026): the cover of its card, shown nowhere else.
+    useAsThumbnail: "Use as the article's thumbnail",
+    thumbnailHint: "Shown only on the article's card, not in its pictures. It replaces the article's thumbnail, if it has one.",
+    thumbnailNeedsArticle: "Give it an article to use it as that article's thumbnail.",
+    thumbnailGroup: "Thumbnail",
+    setThumbnail: "Use as thumbnail",
+    setThumbnailHint: "Shown on the article's card only, and taken out of its pictures.",
+    clearThumbnail: "Stop using the thumbnail",
+    clearThumbnailHint: "The thumbnail comes back as one of the article's pictures.",
+    thumbnailSetTitle: (article: string) => `✓ Thumbnail set for ${article}`,
+    thumbnailClearedTitle: (article: string) => `Thumbnail of ${article} is a picture again`,
     setArticle: "Set article",
     openArticle: (title: string, count: number) => `Open ${title}, ${count} ${count === 1 ? "picture" : "pictures"}`,
     // The viewer (owner's design, 2 Dec 2026).

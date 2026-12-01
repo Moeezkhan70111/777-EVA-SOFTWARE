@@ -24,6 +24,8 @@ export interface PictureRecord {
   readonly kind: PictureKind;
   /** The article the picture shows, or null (local 129). */
   readonly article: string | null;
+  /** Its article's thumbnail: the cover of the article's card and shown nowhere else (local 130). */
+  readonly isThumbnail: boolean;
   readonly mimeType: PictureMimeType;
   readonly sizeBytes: number;
   readonly width: number | null;
@@ -40,6 +42,8 @@ export interface NewPicture {
   readonly name: string;
   readonly kind: PictureKind;
   readonly article?: string | null;
+  /** Make it its article's thumbnail; the article's old thumbnail becomes an ordinary picture again. */
+  readonly isThumbnail?: boolean;
   readonly mimeType: PictureMimeType;
   readonly sizeBytes: number;
   readonly width: number | null;
@@ -47,10 +51,32 @@ export interface NewPicture {
   readonly sha256: string;
 }
 
-const COLUMNS = "id, name, kind, article, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at";
+const COLUMNS = "id, name, kind, article, is_thumbnail, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at";
+
+const NO_ARTICLE_THUMBNAIL = "A thumbnail is the cover of an article's card. Give the picture an article first.";
+
+/** Inside the caller's transaction: the article's other thumbnails become ordinary pictures again (one per article). */
+function clearOtherThumbnails(database: SqliteDatabase, article: string, keepId: string, now: string): void {
+  database.db
+    .prepare("UPDATE pictures SET is_thumbnail = 0, updated_at = ? WHERE article = ? AND is_thumbnail = 1 AND id <> ? AND deleted_at IS NULL")
+    .run(now, article, keepId);
+}
+
+/** Runs a write as one transaction, so a new thumbnail and the old one's change are never seen apart. */
+function inTransaction<T>(database: SqliteDatabase, write: () => T): T {
+  database.db.exec("BEGIN IMMEDIATE TRANSACTION");
+  try {
+    const result = write();
+    database.db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    try { database.db.exec("ROLLBACK"); } catch { /* ignore missing transaction state */ }
+    throw error;
+  }
+}
 
 const toRecord = (row: Row): PictureRecord => ({
-  id: String(row.id), name: String(row.name), kind: String(row.kind) as PictureKind, article: row.article == null ? null : String(row.article), mimeType: String(row.mime_type) as PictureMimeType,
+  id: String(row.id), name: String(row.name), kind: String(row.kind) as PictureKind, article: row.article == null ? null : String(row.article), isThumbnail: Number(row.is_thumbnail) === 1, mimeType: String(row.mime_type) as PictureMimeType,
   sizeBytes: Number(row.size_bytes), width: row.width == null ? null : Number(row.width), height: row.height == null ? null : Number(row.height),
   sha256: String(row.sha256), filePath: String(row.file_path), thumbPath: String(row.thumb_path),
   createdBy: row.created_by == null ? null : String(row.created_by), createdAt: String(row.created_at),
@@ -63,14 +89,19 @@ export const pictureMethods = {
     if (problem) throw new PictureRefused(problem);
     if (!/^[0-9a-f-]{36}$/.test(input.id)) throw new PictureRefused("This picture could not be identified. Nothing was saved.");
     if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new PictureRefused("This picture could not be read. Nothing was saved.");
+    const article = cleanPictureArticle(input.article);
+    if (input.isThumbnail && !article) throw new PictureRefused(NO_ARTICLE_THUMBNAIL);
     const paths = picturePaths(input.id, input.mimeType);
     const now = new Date().toISOString();
-    this.db
-      .prepare(
-        `INSERT INTO pictures (id, name, kind, article, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(input.id, cleanPictureName(input.name), input.kind, cleanPictureArticle(input.article), input.mimeType, input.sizeBytes, input.width, input.height, input.sha256, paths.file, paths.thumb, actor, now, now);
+    inTransaction(this, () => {
+      this.db
+        .prepare(
+          `INSERT INTO pictures (id, name, kind, article, is_thumbnail, mime_type, size_bytes, width, height, sha256, file_path, thumb_path, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(input.id, cleanPictureName(input.name), input.kind, article, input.isThumbnail ? 1 : 0, input.mimeType, input.sizeBytes, input.width, input.height, input.sha256, paths.file, paths.thumb, actor, now, now);
+      if (input.isThumbnail && article) clearOtherThumbnails(this, article, input.id, now);
+    });
     return this.getPicture(input.id) as PictureRecord;
   },
 
@@ -100,12 +131,37 @@ export const pictureMethods = {
     return this.getPicture(id) as PictureRecord;
   },
 
-  /** Says which article a picture shows, or none (local 129). */
+  /**
+   * Says which article a picture shows, or none (local 129). A thumbnail moved to another article becomes that article's
+   * thumbnail (the old one there an ordinary picture again); a thumbnail given no article stops being one.
+   */
   setPictureArticle(this: SqliteDatabase, id: string, article: string | null): PictureRecord {
-    if (!this.getPicture(id)) throw new PictureRefused("That picture is no longer here.");
+    const current = this.getPicture(id);
+    if (!current) throw new PictureRefused("That picture is no longer here.");
     const problem = pictureArticleProblem(article);
     if (problem) throw new PictureRefused(problem);
-    this.db.prepare("UPDATE pictures SET article = ?, updated_at = ? WHERE id = ?").run(cleanPictureArticle(article), new Date().toISOString(), id);
+    const cleaned = cleanPictureArticle(article);
+    const now = new Date().toISOString();
+    inTransaction(this, () => {
+      this.db.prepare("UPDATE pictures SET article = ?, is_thumbnail = ?, updated_at = ? WHERE id = ?").run(cleaned, current.isThumbnail && cleaned ? 1 : 0, now, id);
+      if (current.isThumbnail && cleaned) clearOtherThumbnails(this, cleaned, id, now);
+    });
+    return this.getPicture(id) as PictureRecord;
+  },
+
+  /**
+   * Makes a picture its article's thumbnail, or an ordinary picture again (owner, 2 Dec 2026). One thumbnail per
+   * article: the old one becomes an ordinary picture, with its kind as it was.
+   */
+  setPictureThumbnail(this: SqliteDatabase, id: string, isThumbnail: boolean): PictureRecord {
+    const current = this.getPicture(id);
+    if (!current) throw new PictureRefused("That picture is no longer here.");
+    if (isThumbnail && !current.article) throw new PictureRefused(NO_ARTICLE_THUMBNAIL);
+    const now = new Date().toISOString();
+    inTransaction(this, () => {
+      this.db.prepare("UPDATE pictures SET is_thumbnail = ?, updated_at = ? WHERE id = ?").run(isThumbnail ? 1 : 0, now, id);
+      if (isThumbnail && current.article) clearOtherThumbnails(this, current.article, id, now);
+    });
     return this.getPicture(id) as PictureRecord;
   },
 

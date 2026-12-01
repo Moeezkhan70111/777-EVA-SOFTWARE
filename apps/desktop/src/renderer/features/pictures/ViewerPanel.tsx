@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { PICTURE_ARTICLE_MAX, PICTURE_NAME_MAX } from "@erp/domain";
-import { ActionMenu } from "../../components/shared/ActionMenu";
+import { ActionMenu, type ActionMenuItem } from "../../components/shared/ActionMenu";
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
 import { sizeText } from "./imageFile";
@@ -30,6 +30,8 @@ interface ViewerPanelProps {
   filter: ViewerFilter;
   info: ArticleInfo;
   canWrite: boolean;
+  thumbnail: Picture | null;
+  onSetThumbnail: (picture: Picture, isThumbnail: boolean) => void;
   onFilter: (filter: ViewerFilter) => void;
   onOpen: (id: string) => void;
   onFullScreen: () => void;
@@ -42,13 +44,28 @@ interface ViewerPanelProps {
 
 type Editing = "name" | "article" | null;
 
+/**
+ * The thumbnail's menu items (owner, 2 Dec 2026): make this picture the article's thumbnail (it then leaves the gallery),
+ * or stop using the article's thumbnail (it comes back as an ordinary picture). A picture of no article has neither.
+ */
+const thumbnailActions = (picture: Picture, thumbnail: Picture | null, onSet: (picture: Picture, isThumbnail: boolean) => void): ActionMenuItem[] => {
+  if (picture.isThumbnail) return [{ id: "thumbnail-clear", label: words.clearThumbnail, onSelect: () => onSet(picture, false) }];
+  if (!picture.article) return [];
+  const items: ActionMenuItem[] = [{ id: "thumbnail-set", label: words.setThumbnail, hint: words.setThumbnailHint, onSelect: () => onSet(picture, true) }];
+  if (thumbnail) items.push({ id: "thumbnail-clear", label: words.clearThumbnail, hint: words.clearThumbnailHint, onSelect: () => onSet(thumbnail, false) });
+  return items;
+};
+
 const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) => void }> = ({ props, onEdit }) => {
   const { picture, info, canWrite, onClose, closeRef } = props;
-  const actions = [{ label: words.title, items: [
-    { id: "rename", label: words.rename, onSelect: () => onEdit("name") },
-    { id: "article", label: picture.article ? words.changeArticle : words.setArticle, onSelect: () => onEdit("article") },
-    { id: "remove", label: words.remove, onSelect: () => props.onRemove(picture) },
-  ] }];
+  const actions = [
+    { label: words.title, items: [
+      { id: "rename", label: words.rename, onSelect: () => onEdit("name") },
+      { id: "article", label: picture.article ? words.changeArticle : words.setArticle, onSelect: () => onEdit("article") },
+      { id: "remove", label: words.remove, onSelect: () => props.onRemove(picture) },
+    ] },
+    { label: words.thumbnailGroup, items: thumbnailActions(picture, props.thumbnail, props.onSetThumbnail) },
+  ];
   return (
     <header className="pv-head">
       <div className="pv-panel-top">
