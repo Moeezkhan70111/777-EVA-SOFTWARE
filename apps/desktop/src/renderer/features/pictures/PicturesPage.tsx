@@ -90,10 +90,9 @@ export const PicturesPage: React.FC = () => {
     return result;
   }, [found]);
   const opened = all.find((picture) => picture.id === openId) ?? null;
-  const sameArticle = useMemo(() => (opened?.article ? all.filter((picture) => picture.article === opened.article) : []), [all, opened]);
-  // ‹ › go through the page's list, or through the article's pictures when the open one is not in that list.
-  const steps = opened && !shown.some((picture) => picture.id === opened.id) ? sameArticle : shown;
-  const index = opened ? steps.findIndex((picture) => picture.id === opened.id) : -1;
+  // The viewer shows a picture among its article's pictures, whatever is searched (owner's design, 2 Dec 2026); a picture
+  // of no article among the page's list.
+  const gallery = useMemo(() => (opened?.article ? all.filter((picture) => picture.article === opened.article) : shown), [all, opened, shown]);
 
   const body = () => {
     if (pictures.error && pictures.rows === null) return <StateView kind="error" title={words.failed} message={pictures.error} onRetry={pictures.reload} />;
@@ -122,10 +121,9 @@ export const PicturesPage: React.FC = () => {
       </div>
       {body()}
       <datalist id={PICTURE_ARTICLES_LIST_ID}>{articles.map((article) => <option key={article} value={article} />)}</datalist>
-      {opened && index >= 0 ? (
-        <PictureViewer pictures={steps} index={index} sameArticle={sameArticle} canWrite={lease.canWrite}
-          onIndex={(next) => setOpenId(steps[next]?.id ?? null)} onOpen={setOpenId} onClose={() => setOpenId(null)}
-          onRename={actions.rename} onSetArticle={actions.setArticle}
+      {opened ? (
+        <PictureViewer gallery={gallery.some((picture) => picture.id === opened.id) ? gallery : [opened]} currentId={opened.id} canWrite={lease.canWrite}
+          onOpen={setOpenId} onClose={() => setOpenId(null)} onRename={actions.rename} onSetArticle={actions.setArticle}
           onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpenId(null); })} />
       ) : null}
       {uploading ? (

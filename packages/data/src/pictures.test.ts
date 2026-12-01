@@ -64,6 +64,9 @@ test("a picture says which article it shows, kept upper-case; set later or clear
     assert.throws(() => f.db.setPictureArticle(two.id, "X".repeat(41)), /at most 40/);
     f.db.createProduct({ article: "SK6", color: "BLACK", size: "7/10", sellingPrice: 530, status: "ACTIVE" });
     assert.deepEqual(f.db.listPictureArticles(), ["SK6"]);
+    // The viewer's article panel (2 Dec 2026): Product Master's colours of the article, none for an unknown one.
+    assert.deepEqual(f.db.getPictureArticleInfo("sk6").colours, ["BLACK"]);
+    assert.deepEqual(f.db.getPictureArticleInfo("HUGO"), { groupName: null, colours: [] });
   } finally { f.cleanup(); }
 });
 

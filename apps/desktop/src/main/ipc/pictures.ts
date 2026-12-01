@@ -131,6 +131,17 @@ export function registerPictureHandlers(ctx: PictureContext): void {
   ipcMain.handle(IPC.setPictureArticle, (event, id?: unknown, article?: unknown) =>
     write(event, "set-picture-article", () => db.setPictureArticle(asString(id), asString(article))));
 
+  // The article a picture shows, as Product Master knows it: its group and colours (the viewer's panel). Reads only.
+  ipcMain.handle(IPC.getPictureArticleInfo, (event, article?: unknown) => {
+    const who = allowed(event);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    try {
+      return { accepted: true, value: db.getPictureArticleInfo(asString(article)) };
+    } catch {
+      return { accepted: false, reason: PICTURE_MESSAGES.NOT_LOADED };
+    }
+  });
+
   ipcMain.handle(IPC.listPictureArticles, (event) => {
     const who = allowed(event);
     if (!who.ok) return { accepted: false, reason: who.reason };

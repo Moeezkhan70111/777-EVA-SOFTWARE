@@ -109,6 +109,29 @@ export const pictureMethods = {
     return this.getPicture(id) as PictureRecord;
   },
 
+  /**
+   * What Product Master says about an article a picture shows (owner's viewer design, 2 Dec 2026): its group ("EVR
+   * GENTS") and every colour it is made in. An article Product Master does not have gets no group and no colours.
+   */
+  getPictureArticleInfo(this: SqliteDatabase, article: string): { groupName: string | null; colours: string[] } {
+    const name = String(article ?? "").trim();
+    if (!name) return { groupName: null, colours: [] };
+    const group = this.db
+      .prepare(
+        `SELECT g.group_name AS name, COUNT(1) AS n FROM article_sizes s JOIN product_groups g ON g.id = s.product_group_id
+          WHERE s.article = ? COLLATE NOCASE AND s.status = 'ACTIVE' AND s.deleted_at IS NULL GROUP BY g.group_name ORDER BY n DESC LIMIT 1`
+      )
+      .get(name) as Row | undefined;
+    const colours = this.db
+      .prepare(
+        `SELECT DISTINCT v.color AS color FROM product_variants v JOIN article_sizes s ON s.id = v.article_size_id
+          WHERE s.article = ? COLLATE NOCASE AND s.status = 'ACTIVE' AND s.deleted_at IS NULL
+            AND v.deleted_at IS NULL AND COALESCE(v.status, 'ACTIVE') = 'ACTIVE' ORDER BY v.color`
+      )
+      .all(name) as Row[];
+    return { groupName: group?.name == null ? null : String(group.name), colours: colours.map((row) => String(row.color)) };
+  },
+
   /** The articles a picture can be of: every live article in Product Master, A to Z. */
   listPictureArticles(this: SqliteDatabase): string[] {
     const rows = this.db.prepare("SELECT DISTINCT article FROM article_sizes WHERE status = 'ACTIVE' AND deleted_at IS NULL ORDER BY article").all() as Row[];

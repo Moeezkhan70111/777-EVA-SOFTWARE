@@ -1,33 +1,41 @@
 import React, { useState } from "react";
 
-// One value of a picture changed in place, in the viewer's bar: a button showing it, then a box and Save. Used for the
-// name and for the article (R1: one way to edit a value in the viewer). Escape and Enter stay in the box.
+// One value of a picture changed in place, in the viewer's panel: a box filled with the value now, Save and Cancel.
+// Used for the name and for the article (R1: one way to edit a value in the viewer). Escape cancels; Enter saves; keys
+// typed here never reach the viewer's own shortcuts.
 
-interface InlineEditProps {
-  /** The button while not editing: "Rename", "Article: HUGO". */
-  buttonText: string;
-  /** The box's accessible name. */
+interface EditFieldProps {
   label: string;
-  saveText: string;
   value: string;
+  saveText: string;
+  cancelText: string;
   maxLength: number;
   /** A <datalist> id to offer values from. */
   list?: string;
   inputId: string;
   onSave: (value: string) => Promise<boolean>;
+  onCancel: () => void;
 }
 
-export const InlineEdit: React.FC<InlineEditProps> = ({ buttonText, label, saveText, value, maxLength, list, inputId, onSave }) => {
-  const [draft, setDraft] = useState<string | null>(null);
-  if (draft === null) return <button type="button" className="btn btn-secondary pic-view-btn" onClick={() => setDraft(value)}>{buttonText}</button>;
-  const save = async () => { if (await onSave(draft)) setDraft(null); };
+export const EditField: React.FC<EditFieldProps> = ({ label, value, saveText, cancelText, maxLength, list, inputId, onSave, onCancel }) => {
+  const [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const done = await onSave(draft);
+    setBusy(false);
+    if (done) onCancel();
+  };
   return (
-    <form className="pic-view-rename" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <label className="sr-only" htmlFor={inputId}>{label}</label>
+    <form className="pv-edit" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <label htmlFor={inputId}>{label}</label>
       <input id={inputId} value={draft} maxLength={maxLength} list={list} autoFocus autoComplete="off"
         onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") setDraft(null); }} />
-      <button type="submit" className="btn btn-primary pic-view-btn">{saveText}</button>
+        onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Escape") onCancel(); }} />
+      <div className="pv-edit-actions">
+        <button type="button" className="pv-btn pv-btn--ghost" onClick={onCancel}>{cancelText}</button>
+        <button type="submit" className="pv-btn pv-btn--primary" disabled={busy}>{saveText}</button>
+      </div>
     </form>
   );
 };

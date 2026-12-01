@@ -2797,6 +2797,8 @@ export interface DesktopApi {
   removePicture(id: string): Promise<ClaimRead<void>>;
   setPictureArticle(id: string, article: string): Promise<ClaimRead<Picture>>;
   listPictureArticles(): Promise<ClaimRead<string[]>>;
+  /** An article's group and colours from Product Master, for the picture viewer's panel. */
+  getPictureArticleInfo(article: string): Promise<ClaimRead<{ groupName: string | null; colours: string[] }>>;
   createClaimVoucher(input: Record<string, unknown>): Promise<
     { accepted: true; id: string; voucherNumber: number; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
   >;

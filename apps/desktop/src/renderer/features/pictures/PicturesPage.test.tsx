@@ -28,6 +28,7 @@ const show = (writes = true) => {
   api = {
     listPictures: vi.fn(async () => ({ accepted: true, value: ROWS })),
     listPictureArticles: vi.fn(async () => ({ accepted: true, value: ["HUGO", "SK6"] })),
+    getPictureArticleInfo: vi.fn(async () => ({ accepted: true, value: { groupName: "EVA SLIPPERS", colours: ["BLACK", "BROWN"] } })),
     setPictureArticle: vi.fn(async (id: string, article: string) => ({ accepted: true, value: { ...ROWS.find((row) => row.id === id), article: article.toUpperCase() } })),
     getPictureImage: vi.fn(async (_id: string, size: string) => ({ accepted: true, value: `data:image/jpeg;base64,${size}` })),
     addPicture: vi.fn(async (input: { name: string; kind: Picture["kind"] }) => ({ accepted: true, value: picture("9", input.name, input.kind) })),
@@ -54,41 +55,53 @@ describe("Pictures", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: /^Open / })).toHaveLength(2));
   });
 
-  // Owner, 29 Nov 2026: "one article has multiple pictures ... see the other images of same article".
-  it("shows the other pictures of the same article along the foot, even ones the search hides, and opens one", async () => {
+  // Owner, 29 Nov 2026: "one article has multiple pictures ... see the other images of same article"; 2 Dec 2026: their
+  // design — the article's group, its colours, kind tabs and a gallery beside the picture.
+  it("shows the article's group, colours and gallery, even pictures the search hides, and opens one", async () => {
     show();
     fireEvent.change(await screen.findByRole("searchbox", { name: words.search }), { target: { value: "front" } });
     fireEvent.click(await screen.findByRole("button", { name: words.open("HUGO FRONT") }));
     const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
-    const strip = within(viewer).getByRole("navigation", { name: words.moreOf("HUGO") });
-    expect(within(strip).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO FRONT"), words.open("HUGO SIDE")]);
-    fireEvent.click(within(strip).getByRole("button", { name: words.open("HUGO SIDE") }));
+    expect(api.getPictureArticleInfo).toHaveBeenCalledWith("HUGO");
+    expect(await within(viewer).findByText("EVA SLIPPERS")).toBeInTheDocument();
+    expect(within(viewer).getByRole("region", { name: words.colours })).toHaveTextContent(/BLACK.*BROWN/);
+    const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
+    expect(within(gallery).getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO FRONT"), words.open("HUGO SIDE")]);
+    fireEvent.click(within(gallery).getByRole("button", { name: words.open("HUGO SIDE") }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: words.previous }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
+    // A kind tab narrows the gallery and opens its first picture.
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("radio", { name: /With rate\s*1/ }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
   });
 
   it("gives a picture its article from the viewer", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
     const viewer = await screen.findByRole("dialog");
-    expect(within(viewer).queryByRole("navigation")).toBeNull();
-    fireEvent.click(within(viewer).getByRole("button", { name: words.setArticle }));
+    fireEvent.click(within(viewer).getByRole("button", { name: new RegExp(words.moreActions) }));
+    fireEvent.click(within(viewer).getByRole("menuitem", { name: words.setArticle }));
     fireEvent.change(within(viewer).getByLabelText(words.article), { target: { value: "hugo" } });
     await act(async () => { fireEvent.click(within(viewer).getByRole("button", { name: words.renameSave })); });
     expect(api.setPictureArticle).toHaveBeenCalledWith("3", "hugo");
   });
 
-  it("opens a picture large, zooms, moves to the next one, and closes with Escape", async () => {
+  it("opens a picture large, goes full screen, zooms, moves to the next one, and leaves with Escape", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: words.open("EVR GENTS RATE LIST") }));
     const viewer = await screen.findByRole("dialog", { name: words.viewer("EVR GENTS RATE LIST") });
     expect(await within(viewer).findByRole("img", { name: "EVR GENTS RATE LIST" })).toHaveAttribute("src", "data:image/jpeg;base64,full");
+    fireEvent.click(within(viewer).getAllByRole("button", { name: words.fullScreen })[0]!);
+    expect(within(viewer).queryByRole("complementary")).toBeNull();
     fireEvent.click(within(viewer).getByRole("button", { name: words.zoomIn }));
     expect(within(viewer).getByText("150%")).toBeInTheDocument();
     fireEvent.click(within(viewer).getByRole("button", { name: words.next }));
     expect(await screen.findByRole("dialog", { name: words.viewer("EVR LADIES") })).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("complementary")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -111,7 +124,7 @@ describe("Pictures", () => {
     expect(await screen.findByRole("button", { name: words.uploadLabel })).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
     const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).queryByRole("button", { name: new RegExp(words.moreActions) })).toBeNull();
     expect(within(viewer).queryByRole("button", { name: words.rename })).toBeNull();
-    expect(within(viewer).queryByRole("button", { name: words.remove })).toBeNull();
   });
 });
