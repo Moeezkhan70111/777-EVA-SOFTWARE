@@ -89,6 +89,12 @@ export const PicturesPage: React.FC = () => {
     for (const picture of found) result[picture.kind] += 1;
     return result;
   }, [found]);
+  // Each article's pictures, whatever is searched: a card of an article with more shows as a stack with the count.
+  const articleCounts = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const picture of all) if (picture.article) result.set(picture.article, (result.get(picture.article) ?? 0) + 1);
+    return result;
+  }, [all]);
   const opened = all.find((picture) => picture.id === openId) ?? null;
   // The viewer shows a picture among its article's pictures, whatever is searched (owner's design, 2 Dec 2026); a picture
   // of no article among the page's list.
@@ -99,7 +105,13 @@ export const PicturesPage: React.FC = () => {
     if (pictures.rows === null) return <div className="pic-grid" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <span key={i} className="pic-tile pic-tile--ghost" />)}</div>;
     if (all.length === 0 && !search.trim()) return <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
     if (shown.length === 0) return <StateView kind="empty" title={words.noMatchTitle} hint={words.noMatchHint} />;
-    return <div className="pic-grid">{shown.map((picture) => <PictureTile key={picture.id} picture={picture} onOpen={() => setOpenId(picture.id)} />)}</div>;
+    return (
+      <div className="pic-grid">
+        {shown.map((picture) => (
+          <PictureTile key={picture.id} picture={picture} articleCount={picture.article ? articleCounts.get(picture.article) ?? 1 : 1} onOpen={() => setOpenId(picture.id)} />
+        ))}
+      </div>
+    );
   };
 
   return (
