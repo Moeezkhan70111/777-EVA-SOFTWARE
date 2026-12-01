@@ -1,28 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PICTURE_KINDS } from "@erp/domain";
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
+import { useArticleInfo } from "./useArticleInfo";
 import { usePanZoom } from "./usePanZoom";
-import { ViewerPanel, type KindTab } from "./ViewerPanel";
+import { ViewerPanel } from "./ViewerPanel";
 import { ViewerStage } from "./ViewerStage";
+import { shownPictures, type ViewerFilter } from "./viewerFilters";
 
-// A PICTURE, OPENED (owner's design, 2 Dec 2026: "this is my design of pictures opening, after clicking the article"):
+// A PICTURE, OPENED (owner's design and gallery brief, 2 Dec 2026):
 //
-//   ┌──────────────────────────────────────┬───────────────────────┐
-//   │                                 [⛶]  │ [EVR GENTS]       ⋯ × │
-//   │  ‹        the picture, large       › │ HUGO                  │
-//   │                                      │ All 12 · Posters 3    │
-//   │                                      │ Available colours     │
-//   │                                      │ Gallery (12)  ▦ ☰     │
-//   │                                      │ [⛶ View full screen]  │
-//   └──────────────────────────────────────┴───────────────────────┘
+//   ┌─────────────────────────────────────────┬──────────────────────┐
+//   │                                    [⛶]  │ [EVA SLIPPERS]   ⋯ × │
+//   │  ‹         the picture, large         › │ HUGO                 │
+//   │                                         │ ( All 12 | Posters 3)│
+//   │                                         │ Available colours ●●●│
+//   │                                         │ Gallery (12)   ▦ ☰   │
+//   │                                         │ ▢▢▢▢  (scrolls)      │
+//   │                                         │ [ View in full screen]│
+//   └─────────────────────────────────────────┴──────────────────────┘
 //
-// The gallery is every picture of the open picture's article (or the page's list, for a picture of no article); the
-// tabs narrow it by kind, and ‹ › and ← → step through what they show. Full screen hides the panel and shows the zoom
-// pill. Esc leaves full screen first, then closes. The app's own palette (blue and navy), not the design's purple.
+// The gallery is every picture of the open picture's article (or the page's list, for a picture of no article), narrowed
+// by All / Posters and by a colour (viewerFilters). ‹ ›, ← → and the gallery go through what is shown; when a filter
+// leaves the open picture out, the first shown one opens. Full screen hides the panel. Esc leaves full screen first,
+// then closes; with the ⋯ menu open, Esc closes only the menu.
 
 const words = copy.pictures;
+const ALL_FILTER: ViewerFilter = { tab: "ALL", colour: null };
 
 interface PictureViewerProps {
   /** The pictures the open one is shown among. */
@@ -36,10 +40,7 @@ interface PictureViewerProps {
   onRemove: (picture: Picture) => void;
 }
 
-const tabsOf = (gallery: readonly Picture[]): Array<{ tab: KindTab; count: number }> => [
-  { tab: "ALL", count: gallery.length },
-  ...PICTURE_KINDS.map((kind) => ({ tab: kind as KindTab, count: gallery.filter((picture) => picture.kind === kind).length })).filter((entry) => entry.count > 0),
-];
+const menuIsOpen = () => document.querySelector('.pv [aria-haspopup="menu"][aria-expanded="true"]') !== null;
 
 const useKeys = (handlers: { onEscape: () => void; onStep: (by: number) => void; zoom: ReturnType<typeof usePanZoom> }) => {
   const latest = useRef(handlers);
@@ -47,7 +48,7 @@ const useKeys = (handlers: { onEscape: () => void; onStep: (by: number) => void;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const { onEscape, onStep, zoom } = latest.current;
-      if (event.key === "Escape") { event.stopPropagation(); onEscape(); }
+      if (event.key === "Escape") { event.stopPropagation(); if (!menuIsOpen()) onEscape(); }
       else if (event.key === "ArrowLeft") onStep(-1);
       else if (event.key === "ArrowRight") onStep(1);
       else if (event.key === "+" || event.key === "=") zoom.zoomIn();
@@ -61,31 +62,36 @@ const useKeys = (handlers: { onEscape: () => void; onStep: (by: number) => void;
 
 export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
   const { gallery, currentId, onOpen, onClose } = props;
-  const [tab, setTab] = useState<KindTab>("ALL");
+  const [filter, setFilter] = useState<ViewerFilter>(ALL_FILTER);
   const [fullScreen, setFullScreen] = useState(false);
   const zoom = usePanZoom();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const tabs = useMemo(() => tabsOf(gallery), [gallery]);
-  const shown = useMemo(() => (tab === "ALL" ? gallery : gallery.filter((picture) => picture.kind === tab)), [gallery, tab]);
-  const index = shown.findIndex((picture) => picture.id === currentId);
   const picture = gallery.find((item) => item.id === currentId);
+  const article = picture?.article ?? null;
+  const info = useArticleInfo(article);
+  const shown = useMemo(() => shownPictures(gallery, filter), [gallery, filter]);
+  const index = shown.findIndex((item) => item.id === currentId);
   const step = (by: number) => { const next = shown[index + by]; if (next) onOpen(next.id); };
 
   useKeys({ onEscape: () => (fullScreen ? setFullScreen(false) : onClose()), onStep: step, zoom });
   useEffect(() => { closeRef.current?.focus(); }, []);
   useEffect(() => { zoom.fit(); }, [currentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A tab that no longer holds the open picture opens its first.
-  useEffect(() => { if (index < 0 && shown[0]) onOpen(shown[0].id); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setFilter(ALL_FILTER), [article]);
+  // A filter that leaves the open picture out opens its first.
+  useEffect(() => { if (index < 0 && shown[0]) onOpen(shown[0].id); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!picture) return null;
 
   return createPortal(
-    <div className={fullScreen ? "pv pv--full" : "pv"} role="dialog" aria-modal="true" aria-label={words.viewer(picture.name)}>
-      <ViewerStage picture={picture} zoom={zoom} fullScreen={fullScreen} hasPrevious={index > 0} hasNext={index >= 0 && index < shown.length - 1}
-        onPrevious={() => step(-1)} onNext={() => step(1)} onFullScreen={() => setFullScreen(!fullScreen)} />
-      {fullScreen ? null : (
-        <ViewerPanel picture={picture} gallery={shown} tab={tab} tabs={tabs} canWrite={props.canWrite} onTab={setTab} onOpen={onOpen}
-          onFullScreen={() => setFullScreen(true)} onClose={onClose} onRename={props.onRename} onSetArticle={props.onSetArticle} onRemove={props.onRemove} closeRef={closeRef} />
-      )}
+    <div className={fullScreen ? "pv-backdrop pv-backdrop--full" : "pv-backdrop"}>
+      <div className={fullScreen ? "pv pv--full" : "pv"} role="dialog" aria-modal="true" aria-label={words.viewer(picture.name)}>
+        <ViewerStage picture={picture} zoom={zoom} fullScreen={fullScreen} hasPrevious={index > 0} hasNext={index >= 0 && index < shown.length - 1}
+          onPrevious={() => step(-1)} onNext={() => step(1)} onFullScreen={() => setFullScreen(!fullScreen)} />
+        {fullScreen ? null : (
+          <ViewerPanel picture={picture} gallery={gallery} shown={shown} filter={filter} info={info} canWrite={props.canWrite} onFilter={setFilter}
+            onOpen={onOpen} onFullScreen={() => setFullScreen(true)} onClose={onClose} onRename={props.onRename} onSetArticle={props.onSetArticle}
+            onRemove={props.onRemove} closeRef={closeRef} />
+        )}
+      </div>
     </div>,
     document.body
   );

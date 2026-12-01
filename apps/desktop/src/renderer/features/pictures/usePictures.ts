@@ -45,12 +45,14 @@ export const usePictures = (search: string, kind: PictureKind | null): PicturesS
 };
 
 /** One picture's thumbnail or full file, fetched when shown; null while it is still on its way to this computer. */
-export const usePictureImage = (id: string, size: "thumb" | "full"): { src: string | null; loaded: boolean } => {
+/** enabled false: nothing is read yet (a gallery thumbnail scrolled out of sight). */
+export const usePictureImage = (id: string, size: "thumb" | "full", enabled = true): { src: string | null; loaded: boolean } => {
   const api = useDesktopApi();
   const [state, setState] = useState<{ src: string | null; loaded: boolean }>({ src: null, loaded: false });
   const [round, setRound] = useState(0);
   useDataChanged(CHANGES, () => setRound((value) => value + 1));
   useEffect(() => {
+    if (!enabled) return undefined;
     let alive = true;
     setState((current) => ({ src: current.src, loaded: current.src !== null }));
     void api.getPictureImage(id, size).then(
@@ -58,6 +60,6 @@ export const usePictureImage = (id: string, size: "thumb" | "full"): { src: stri
       () => { if (alive) setState({ src: null, loaded: true }); }
     );
     return () => { alive = false; };
-  }, [api, id, size, round]);
+  }, [api, id, size, round, enabled]);
   return state;
 };

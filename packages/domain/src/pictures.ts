@@ -54,3 +54,16 @@ export const picturePaths = (id: string, mimeType: PictureMimeType): { file: str
   file: `${id}.${PICTURE_TYPES[mimeType]}`,
   thumb: `${id}.thumb.jpg`,
 });
+
+/**
+ * Whether a picture shows a colour, by its name: pictures carry no colour of their own, so the viewer's colour filter
+ * (owner's gallery brief, 2 Dec 2026) goes by the colour written in the name, e.g. "HUGO BLACK SIDE" shows BLACK. The
+ * colour must stand as whole words ("BLUE" is not in "BLUEBELL"); case and extra spaces do not matter.
+ */
+export const pictureShowsColour = (name: string, colour: string): boolean => {
+  const words = (text: string) => cleanPictureName(text).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const named = words(name);
+  const wanted = words(colour);
+  if (wanted.length === 0) return false;
+  return named.some((_, start) => wanted.every((word, offset) => named[start + offset] === word));
+};

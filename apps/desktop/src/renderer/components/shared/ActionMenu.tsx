@@ -22,7 +22,8 @@ export interface ActionMenuGroup {
   items: ActionMenuItem[];
 }
 
-export const ActionMenu: React.FC<{ label: string; groups: ActionMenuGroup[] }> = ({ label, groups }) => {
+/** compact: the trigger is a round "⋯" named by `label` (the picture viewer's panel, 2 Dec 2026), not the label as text. */
+export const ActionMenu: React.FC<{ label: string; groups: ActionMenuGroup[]; compact?: boolean }> = ({ label, groups, compact = false }) => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -53,15 +54,23 @@ export const ActionMenu: React.FC<{ label: string; groups: ActionMenuGroup[] }> 
     <div className="rm-action-menu" ref={wrapRef}>
       <button
         type="button"
-        className="btn btn-secondary"
+        className={compact ? "rm-action-menu-compact" : "btn btn-secondary"}
+        aria-label={compact ? label : undefined}
+        title={compact ? label : undefined}
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
       >
-        {label}
-        <span className="rm-action-menu-chevron" aria-hidden="true">
-          ▾
-        </span>
+        {compact ? (
+          <span aria-hidden="true">⋯</span>
+        ) : (
+          <>
+            {label}
+            <span className="rm-action-menu-chevron" aria-hidden="true">
+              ▾
+            </span>
+          </>
+        )}
       </button>
 
       {open ? (

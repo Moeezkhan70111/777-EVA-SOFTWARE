@@ -24,15 +24,15 @@ const ROWS = [picture("1", "EVR GENTS RATE LIST", "WITH_RATE"), picture("2", "EV
 
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
-const show = (writes = true) => {
+const show = (writes = true, rows: Picture[] = ROWS) => {
   api = {
-    listPictures: vi.fn(async () => ({ accepted: true, value: ROWS })),
+    listPictures: vi.fn(async () => ({ accepted: true, value: rows })),
     listPictureArticles: vi.fn(async () => ({ accepted: true, value: ["HUGO", "SK6"] })),
     getPictureArticleInfo: vi.fn(async () => ({ accepted: true, value: { groupName: "EVA SLIPPERS", colours: ["BLACK", "BROWN"] } })),
-    setPictureArticle: vi.fn(async (id: string, article: string) => ({ accepted: true, value: { ...ROWS.find((row) => row.id === id), article: article.toUpperCase() } })),
+    setPictureArticle: vi.fn(async (id: string, article: string) => ({ accepted: true, value: { ...rows.find((row) => row.id === id), article: article.toUpperCase() } })),
     getPictureImage: vi.fn(async (_id: string, size: string) => ({ accepted: true, value: `data:image/jpeg;base64,${size}` })),
     addPicture: vi.fn(async (input: { name: string; kind: Picture["kind"] }) => ({ accepted: true, value: picture("9", input.name, input.kind) })),
-    renamePicture: vi.fn(async (id: string, name: string) => ({ accepted: true, value: { ...ROWS.find((row) => row.id === id), name } })),
+    renamePicture: vi.fn(async (id: string, name: string) => ({ accepted: true, value: { ...rows.find((row) => row.id === id), name } })),
     removePicture: vi.fn(async () => ({ accepted: true, value: undefined })),
     getWriteLeases: vi.fn(async () => [{ domain: "MASTER_DATA", canWrite: writes, reason: writes ? null : "HELD_ELSEWHERE", holderLabel: writes ? null : "PC 1" }]),
   };
@@ -64,23 +64,52 @@ describe("Pictures", () => {
     const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
     expect(api.getPictureArticleInfo).toHaveBeenCalledWith("HUGO");
     expect(await within(viewer).findByText("EVA SLIPPERS")).toBeInTheDocument();
-    expect(within(viewer).getByRole("region", { name: words.colours })).toHaveTextContent(/BLACK.*BROWN/);
+    // Product Master's colours, each named; none is in these pictures' names, so none can be chosen.
+    const colours = within(viewer).getByRole("radiogroup", { name: words.colours });
+    expect(within(colours).getByRole("radio", { name: words.colourNone("BLACK") })).toBeDisabled();
+    expect(within(colours).getByRole("radio", { name: words.colourNone("BROWN") })).toBeDisabled();
     const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
     expect(within(gallery).getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO FRONT"), words.open("HUGO SIDE")]);
     fireEvent.click(within(gallery).getByRole("button", { name: words.open("HUGO SIDE") }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: words.previous }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
-    // A kind tab narrows the gallery and opens its first picture.
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("radio", { name: /With rate\s*1/ }));
-    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
+    // Exactly two tabs; Posters leaves HUGO SIDE out, so its first poster opens.
+    const tabs = within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters });
+    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.open("HUGO SIDE") }));
+    fireEvent.click(within(tabs).getByRole("radio", { name: /Posters/ }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: words.gallery(1) })).getAllByRole("button")).toHaveLength(1);
+  });
+
+  // Owner's gallery brief, 2 Dec 2026: a colour narrows the gallery to the pictures named with it; ‹ › go through those only.
+  it("narrows the gallery by a colour written in the pictures' names, and All colours brings every picture back", async () => {
+    const rows = [picture("1", "HUGO BLACK FRONT", "WITH_RATE", "HUGO"), picture("2", "HUGO BROWN", "WITH_RATE", "HUGO"),
+      picture("3", "HUGO BLACK SIDE", "POSTER", "HUGO"), picture("4", "HUGO TOP", "WITH_RATE", "HUGO")];
+    show(true, rows);
+    fireEvent.click(await screen.findByRole("button", { name: words.open("HUGO BROWN") }));
+    const viewer = await screen.findByRole("dialog");
+    const colours = await within(viewer).findByRole("radiogroup", { name: words.colours });
+    expect(within(colours).getByRole("radio", { name: words.allColours })).toBeChecked();
+    fireEvent.click(within(colours).getByRole("radio", { name: words.colourOption("BLACK", 2) }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO BLACK FRONT") })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: words.gallery(2) })).getAllByRole("button").map((b) => b.getAttribute("aria-label")))
+      .toEqual([words.open("HUGO BLACK FRONT"), words.open("HUGO BLACK SIDE")]);
+    fireEvent.click(screen.getByRole("button", { name: words.next }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO BLACK SIDE") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: words.next })).toBeNull();
+    // The tab counts follow the colour.
+    expect(within(within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters })).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
+    fireEvent.click(within(colours).getByRole("radio", { name: words.allColours }));
+    expect(screen.getByRole("region", { name: words.gallery(4) })).toBeInTheDocument();
   });
 
   it("gives a picture its article from the viewer", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
     const viewer = await screen.findByRole("dialog");
-    fireEvent.click(within(viewer).getByRole("button", { name: new RegExp(words.moreActions) }));
+    fireEvent.click(within(viewer).getByRole("button", { name: words.moreActions }));
     fireEvent.click(within(viewer).getByRole("menuitem", { name: words.setArticle }));
     fireEvent.change(within(viewer).getByLabelText(words.article), { target: { value: "hugo" } });
     await act(async () => { fireEvent.click(within(viewer).getByRole("button", { name: words.renameSave })); });
@@ -124,7 +153,7 @@ describe("Pictures", () => {
     expect(await screen.findByRole("button", { name: words.uploadLabel })).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: words.open("EID POSTER") }));
     const viewer = await screen.findByRole("dialog");
-    expect(within(viewer).queryByRole("button", { name: new RegExp(words.moreActions) })).toBeNull();
+    expect(within(viewer).queryByRole("button", { name: words.moreActions })).toBeNull();
     expect(within(viewer).queryByRole("button", { name: words.rename })).toBeNull();
   });
 });
