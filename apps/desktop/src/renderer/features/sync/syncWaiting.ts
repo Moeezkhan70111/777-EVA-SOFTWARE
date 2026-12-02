@@ -30,6 +30,8 @@ export const waitingForWords = (cause: SyncWaitCause): string => {
       return copy.syncWaiting.cause.nameTaken;
     case "DISPLACED":
       return copy.syncWaiting.cause.displaced;
+    case "NEWER_RELEASE":
+      return copy.syncWaiting.cause.newerRelease;
     default:
       return copy.syncWaiting.cause.other;
   }

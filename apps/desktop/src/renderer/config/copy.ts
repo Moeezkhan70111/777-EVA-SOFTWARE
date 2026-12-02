@@ -1308,6 +1308,7 @@ export const copy = {
       holdsStock: "removal — it still holds stock on this computer",
       nameTaken: "its name, still held by an out-of-date record here",
       displaced: "its own update — its name was lent to another record",
+      newerRelease: "this computer to be updated — a newer version of the app wrote it",
       cartonsShort: "this computer to hold enough cartons. Its carton stock differs from the computer that wrote this: open Carton Stock and check the differences",
       other: "something this computer cannot name yet. Keep working, and tell an administrator if it stays",
     },

@@ -380,6 +380,12 @@ export interface LeasedRecordPayload {
   readonly deleted: boolean;
   /** The whole record. Null exactly when it was deleted. */
   readonly body: RecordNode | null;
+  /**
+   * Parts of the record (child tables) this release does not have, that carry rows: the record was written by a newer
+   * release. It is not written here until this computer is updated (the pull parks it), so nothing of it is lost. A
+   * part this release does not have that carries no rows is left out, and the record is written (2 Dec 2026).
+   */
+  readonly newerParts?: readonly string[];
 }
 
 /** A revision of one record is its own event: a reader applies them in order. */
@@ -424,7 +430,7 @@ function snapshotNode(db: RecordReadHandle, spec: RecordTableSpec, row: SqlRow):
 const isCell = (value: unknown): value is string | number | null =>
   value === null || typeof value === "string" || (typeof value === "number" && Number.isFinite(value));
 
-function readNode(value: unknown, spec: RecordTableSpec, parentId: string | null): RecordNode | null {
+function readNode(value: unknown, spec: RecordTableSpec, parentId: string | null, newerParts: string[]): RecordNode | null {
   if (typeof value !== "object" || value === null) return null;
   const node = value as Record<string, unknown>;
   if (typeof node.row !== "object" || node.row === null || typeof node.children !== "object" || node.children === null) return null;
@@ -433,15 +439,22 @@ function readNode(value: unknown, spec: RecordTableSpec, parentId: string | null
   if (typeof row.id !== "string" || row.id.trim() === "") return null;
   if (spec.parentColumn !== undefined && row[spec.parentColumn] !== parentId) return null;
   const given = node.children as Record<string, unknown>;
+  // A part this release does not have (a newer release's child table): left out when empty, noted when it carries rows.
+  // It used to refuse the whole record for good, so a computer one release behind dropped every cash voucher saved by
+  // v0.6.18 (an empty cash_voucher_claim_items) and never read it again (owner, 2 Dec 2026: PC3's customer balances).
   const allowed = new Set((spec.children ?? []).map((child) => child.table));
-  if (!Object.keys(given).every((table) => allowed.has(table))) return null;
+  for (const [table, list] of Object.entries(given)) {
+    if (allowed.has(table)) continue;
+    if (!Array.isArray(list)) return null;
+    if (list.length > 0 && !newerParts.includes(table)) newerParts.push(table);
+  }
   const children: Record<string, RecordNode[]> = {};
   for (const child of spec.children ?? []) {
     const list = given[child.table] ?? [];
     if (!Array.isArray(list)) return null;
     const read: RecordNode[] = [];
     for (const item of list) {
-      const childNode = readNode(item, child, row.id);
+      const childNode = readNode(item, child, row.id, newerParts);
       if (childNode === null) return null;
       read.push(childNode);
     }
@@ -451,9 +464,9 @@ function readNode(value: unknown, spec: RecordTableSpec, parentId: string | null
 }
 
 /**
- * A revision as it arrives, validated whole against the record's spec, or null. A body naming a
- * table the spec does not have, a child that names another parent, or a value that is not a plain
- * cell is refused rather than partly written.
+ * A revision as it arrives, validated whole against the record's spec, or null. A child that names
+ * another parent, or a value that is not a plain cell, is refused rather than partly written. A
+ * table the spec does not have is a newer release's part: see LeasedRecordPayload.newerParts.
  */
 export function readLeasedRecordPayload(type: string, payload: Record<string, unknown>): LeasedRecordPayload | null {
   if (!isMasterRecordType(type)) return null;
@@ -462,9 +475,10 @@ export function readLeasedRecordPayload(type: string, payload: Record<string, un
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) return null;
   if (typeof deleted !== "boolean") return null;
   if (deleted) return payload.body === null || payload.body === undefined ? { recordId, revision, deleted, body: null } : null;
-  const body = readNode(payload.body, MASTER_RECORDS[type], null);
+  const newerParts: string[] = [];
+  const body = readNode(payload.body, MASTER_RECORDS[type], null, newerParts);
   if (body === null || body.row.id !== recordId) return null;
-  return { recordId, revision, deleted, body };
+  return newerParts.length === 0 ? { recordId, revision, deleted, body } : { recordId, revision, deleted, body, newerParts };
 }
 
 // ─── Building revisions from marks ──────────────────────────────────────────

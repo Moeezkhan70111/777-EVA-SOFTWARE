@@ -35,6 +35,8 @@ export type WaitCause =
   | { readonly kind: "NAME_TAKEN"; readonly column: string }
   /** Moved aside so another record's revision could take its name; waits for its own revision. */
   | { readonly kind: "DISPLACED"; readonly columns: readonly string[] }
+  /** Written by a newer release, with parts (tables) this one does not have: waits for this computer to be updated. */
+  | { readonly kind: "NEWER_RELEASE"; readonly parts: readonly string[] }
   | { readonly kind: "OTHER"; readonly code: string };
 
 export interface WaitingEntry {
@@ -64,6 +66,9 @@ export interface WaitingSummary {
 /** The code a carton movement parks under (cartonStockEventContracts.ts). */
 const CARTONS_SHORT_WAIT = "CARTON_STOCK_WOULD_GO_NEGATIVE:";
 
+/** The code a leased record parks under when a newer release wrote it (leasedRecordContracts.ts), then its parts. */
+export const NEWER_RELEASE_WAIT = "NEEDS_NEWER_RELEASE:";
+
 export const ITEM_HOLDS_STOCK_WAIT = `STILL_HOLDS_STOCK:${SYNC_AGGREGATE.INVENTORY_ITEM}:`;
 
 const UNKNOWN_TO_RECORD: Readonly<Record<string, string>> = {
@@ -83,6 +88,7 @@ const UNKNOWN_TO_RECORD: Readonly<Record<string, string>> = {
 export function waitCause(reason: string): WaitCause {
   if (reason.startsWith(ITEM_HOLDS_STOCK_WAIT)) return { kind: "HOLDS_STOCK", id: reason.slice(ITEM_HOLDS_STOCK_WAIT.length) };
   if (reason.startsWith(CARTONS_SHORT_WAIT)) return { kind: "CARTONS_SHORT", id: reason.slice(CARTONS_SHORT_WAIT.length) };
+  if (reason.startsWith(NEWER_RELEASE_WAIT)) return { kind: "NEWER_RELEASE", parts: reason.slice(NEWER_RELEASE_WAIT.length).split(",").filter(Boolean) };
   const [code = "", ...rest] = reason.split(":");
   if ((code === "WAITING_FOR" || code === "STILL_IN_USE") && rest.length >= 2) {
     const [record = "", ...idParts] = rest;
@@ -257,6 +263,8 @@ export function describeWaiting(entry: WaitingEntry): { subject: string; waiting
           ? `its name, still held by another record here (${cause.column})`
           : cause.kind === "DISPLACED"
             ? "its own update: its name was moved aside for another record's"
+          : cause.kind === "NEWER_RELEASE"
+            ? `this computer to be updated: a newer version wrote it (${cause.parts.join(", ")})`
             : cause.code;
   const needs = recordNeeded(entry);
   return needs === null ? { subject, waitingFor } : { subject, waitingFor, needs };

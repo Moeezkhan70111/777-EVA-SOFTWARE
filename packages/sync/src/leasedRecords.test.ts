@@ -264,3 +264,30 @@ test("two parties swapping names: the out-of-date holder is moved aside, shown, 
     reader.close();
   }
 });
+
+// Owner, 2 Dec 2026: PC3 (v0.6.17) refused every cash voucher saved by v0.6.18 for good, because each carried a part it
+// did not have (an empty cash_voucher_claim_items). Now an empty part of a newer release is left out and the record
+// applies; a part that carries rows parks the record (a wait, never a refusal) until this computer is updated.
+test("a record from a newer release applies without an empty new part, and waits for an update when the part has rows", () => {
+  const holder = openHolder();
+  const reader = openPc("reader");
+  try {
+    seedMaterial(holder);
+    const category = [...sent(holder).values()].find((envelope) => envelope.aggregateType === "INVENTORY_CATEGORY");
+    assert.ok(category);
+    const body = category.payload.body as { row: Record<string, unknown>; children: Record<string, unknown> };
+    const withPart = (rows: unknown[]): SyncEnvelope => ({ ...category, payload: { ...category.payload, body: { ...body, children: { ...body.children, newer_part: rows } } } });
+
+    const waits = applyEnvelope(reader.db.db, withPart([{ row: { id: "n-1" }, children: {} }]), NOW);
+    assert.equal(waits.status, "REJECTED");
+    assert.equal(waits.permanent, false, "parked, so it applies once this computer is updated");
+    assert.equal(waits.reason, "NEEDS_NEWER_RELEASE:newer_part");
+    assert.equal(reader.db.db.prepare("SELECT COUNT(*) AS n FROM inventory_categories").get()?.n, 0);
+
+    assert.equal(applyEnvelope(reader.db.db, withPart([]), NOW).status, "APPLIED");
+    assert.equal(reader.db.db.prepare("SELECT name FROM inventory_categories WHERE id = 'c-1'").get()?.name, "Leather");
+  } finally {
+    holder.close();
+    reader.close();
+  }
+});

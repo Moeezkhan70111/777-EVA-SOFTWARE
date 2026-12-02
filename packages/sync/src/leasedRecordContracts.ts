@@ -53,7 +53,7 @@ import {
 } from "@erp/data";
 import { ApplyMustWait, defineContract, type RegisteredContract } from "./applyContract.js";
 import { asRow, type SyncSqlHandle } from "./sqlPort.js";
-import { ITEM_HOLDS_STOCK_WAIT } from "./waiting.js";
+import { ITEM_HOLDS_STOCK_WAIT, NEWER_RELEASE_WAIT } from "./waiting.js";
 
 const exists = (sql: SyncSqlHandle, table: string, id: string): boolean =>
   asRow(sql.prepare(`SELECT 1 AS present FROM ${table} WHERE id = ? LIMIT 1`).get(id)) !== null;
@@ -307,6 +307,9 @@ function leasedRecordContract(type: MasterRecordType): RegisteredContract {
     read: (payload) => readLeasedRecordPayload(type, payload),
     idOf: (revision) => revision.recordId,
     missing: (sql, revision) => {
+      // Written by a newer release, with parts this one does not have: parked, never refused, so it applies once this
+      // computer is updated (2 Dec 2026).
+      if (revision.newerParts !== undefined && revision.newerParts.length > 0) return `${NEWER_RELEASE_WAIT}${revision.newerParts.join(",")}`;
       const holdingStock = removalWait(sql, type, revision);
       if (holdingStock !== null) return holdingStock;
       if (revision.body === null) return null;

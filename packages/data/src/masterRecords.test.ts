@@ -108,6 +108,22 @@ test("a later change is the next revision, and a removed record is queued as a d
   });
 });
 
+// Owner, 2 Dec 2026: PC3 (v0.6.17) refused every cash voucher saved by v0.6.18 for good, because the record carried a
+// part it did not have (cash_voucher_claim_items, empty). A part this release does not have is now left out when empty,
+// and noted when it carries rows, so the pull parks the record until this computer is updated.
+test("a part of a newer release is left out when empty, and noted when it carries rows", () => {
+  const row = { id: "c-1", name: "Leather" };
+  const emptyPart = { recordId: "c-1", revision: 3, deleted: false, body: { row, children: { inventory_category_fields: [], newer_part: [] } } };
+  assert.deepEqual(readLeasedRecordPayload("INVENTORY_CATEGORY", emptyPart), {
+    recordId: "c-1", revision: 3, deleted: false, body: { row, children: { inventory_category_fields: [] } },
+  });
+  const fullPart = { ...emptyPart, body: { row, children: { inventory_category_fields: [], newer_part: [{ row: { id: "n-1" }, children: {} }] } } };
+  assert.deepEqual(readLeasedRecordPayload("INVENTORY_CATEGORY", fullPart)?.newerParts, ["newer_part"]);
+  // Deeper down too: a child's own newer part.
+  const deep = { ...emptyPart, body: { row, children: { inventory_category_fields: [{ row: { id: "f-1", category_id: "c-1" }, children: { inventory_category_field_options: [], deeper: [{ row: { id: "d-1" }, children: {} }] } }] } } };
+  assert.deepEqual(readLeasedRecordPayload("INVENTORY_CATEGORY", deep)?.newerParts, ["deeper"]);
+});
+
 test("a change made without a lease epoch is not built: it waits, marked, for the backfill", () => {
   withDatabase((db) => {
     seedMaterial(db); // no lease cached: standalone
@@ -125,7 +141,7 @@ test("a revision is read whole or refused whole", () => {
   assert.notEqual(readLeasedRecordPayload("INVENTORY_CATEGORY", good), null);
   const bad: Array<[string, Record<string, unknown>]> = [
     ["a type that is not a master record", { ...good }],
-    ["a table the record does not have", { ...good, body: { row: { id: "c-1" }, children: { parties: [] } } }],
+    ["a part the record does not have that is not a list", { ...good, body: { row: { id: "c-1" }, children: { parties: {} } } }],
     ["a child naming another parent", { ...good, body: { row: { id: "c-1" }, children: { inventory_category_fields: [{ row: { id: "f-1", category_id: "c-9" }, children: {} }] } } }],
     ["a value that is not a plain cell", { ...good, body: { row: { id: "c-1", name: { nested: true } }, children: {} } }],
     ["a body for another record", { ...good, body: { row: { id: "c-2" }, children: {} } }],
@@ -133,7 +149,7 @@ test("a revision is read whole or refused whole", () => {
     ["a revision that is not a positive whole number", { ...good, revision: 0 }],
   ];
   for (const [why, payload] of bad) {
-    const type = why === "a type that is not a master record" ? "GATEPASS" : "INVENTORY_CATEGORY";
+    const type = why === "a type that is not a master record" ? "NOT_A_RECORD_TYPE" : "INVENTORY_CATEGORY";
     assert.equal(readLeasedRecordPayload(type, payload), null, why);
   }
 });

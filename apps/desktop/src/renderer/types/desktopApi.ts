@@ -77,6 +77,7 @@ export type SyncWaitCause =
   | { kind: "CARTONS_SHORT"; id: string }
   | { kind: "NAME_TAKEN"; column: string }
   | { kind: "DISPLACED"; columns: string[] }
+  | { kind: "NEWER_RELEASE"; parts: string[] }
   | { kind: "OTHER"; code: string };
 
 /** One thing this computer is waiting on. Mirrors WaitingEntry in @erp/sync. */

@@ -273,7 +273,10 @@ test("SYNC: a statement is marked to travel as its header and its rows in pages 
     const read = readLeasedRecordPayload("LEDGER_ARCHIVE_ENTRY_PAGE", { recordId: `${statement.id}:p1`, revision: 1, deleted: false, body: page });
     assert.ok(read, "the page a receiver gets is valid against its spec");
     const whole = { row: header?.row ?? {}, children: { ledger_archive_entries: page?.children.ledger_archive_entries ?? [] } };
-    assert.equal(readLeasedRecordPayload("LEDGER_ARCHIVE_STATEMENT", { recordId: statement.id, revision: 1, deleted: false, body: whole }), null, "a statement sent whole, the old way, is refused");
+    // A statement sent whole, the old way, is never written: its rows are a part this spec does not have, so the pull
+    // parks it (2 Dec 2026: such parts wait rather than being refused for good). None ever reached the cloud: it refused
+    // them RECORD_TOO_LARGE.
+    assert.deepEqual(readLeasedRecordPayload("LEDGER_ARCHIVE_STATEMENT", { recordId: statement.id, revision: 1, deleted: false, body: whole })?.newerParts, ["ledger_archive_entries"], "a statement sent whole, the old way, is never written");
   } finally {
     f.cleanup();
   }
