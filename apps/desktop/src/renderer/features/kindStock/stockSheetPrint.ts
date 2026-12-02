@@ -1,4 +1,5 @@
 import type { ColorDictionary } from "@erp/domain";
+import { BRAND_PRINT_COLOURS as C } from "../../config/branding";
 import { copy } from "../../config/copy";
 import { formatDate } from "../../utils/dates";
 import { escapeHtml as e } from "../../utils/html";
@@ -6,7 +7,9 @@ import { formatQuantity } from "../rawMaterial/rawMaterial";
 import { sheetColourName, type SheetSection, type SheetTable, type SheetTotal, type StockSheet, type StockSheetRow } from "./stockSheet";
 
 // THE DANA STOCK SHEET ON PAPER, after the store's own sheet (owner, 2 Dec 2026: the company logo, centred headings, a
-// big heading per article and under it EVA and EVR side by side, each with its own table; no size column), A4 portrait:
+// big heading per article and under it EVA and EVR side by side, each with its own table; no size column; 3 Dec 2026:
+// TWO articles side by side, narrow colour columns, in the logo's blue, COMPOUND COLOR a plain table at the end),
+// A4 portrait. Drawn here one article wide for clarity; on paper two articles share each row:
 //
 //                                  [ 777 logo ]                                  repeated on every page
 //   ────────────────────────────────────────────────────────────────────────────
@@ -24,8 +27,8 @@ import { sheetColourName, type SheetSection, type SheetTable, type SheetTotal, t
 // Every article, kind and colour comes from the sheet (stockSheet.ts); nothing is named here. A material with nothing
 // in store keeps its row with a blank count, so the sheet can still be written on. A size, should a material ever have
 // one, is written after its colour. Units are never added together; a count carries its unit only when the sheet holds
-// more than one. Standalone HTML for the PDF writer and the print window alike, so its colours are literals here, as in
-// every print-out. Urdu is the app's bundled Nastaliq (urduFontFaceCss), shaped and set right to left by the browser.
+// more than one. Standalone HTML for the PDF writer and the print window alike, so its colours are the logo's, from
+// config/branding.ts (BRAND_PRINT_COLOURS). Urdu is the app's bundled Nastaliq (urduFontFaceCss), shaped and set right to left by the browser.
 
 const URDU_FONT_STACK = `"Noto Nastaliq Urdu", "Noto Naskh Arabic", Tahoma, sans-serif`;
 
@@ -33,49 +36,56 @@ const STYLES = `
   * { box-sizing: border-box; }
   @page { size: A4 portrait; margin: 10mm 9mm 12mm; }
   html, body { margin: 0; }
-  body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #111; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: ${C.ink}; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-actions { text-align: center; margin: 14px 0; }
-  .print-actions button { padding: 10px 26px; font-size: 13px; font-weight: 600; background: #333; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+  .print-actions button { padding: 10px 26px; font-size: 13px; font-weight: 600; background: ${C.deep}; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
   .page { width: 100%; border-collapse: collapse; }
   .page > thead > tr > td, .page > tbody > tr > td { padding: 0; border: 0; }
   .head { padding-bottom: 8px; text-align: center; }
-  .rule { border-top: 1.5px solid #111; }
+  .rule { border-top: 1.5px solid ${C.blue}; }
   .logo { padding: 2px 0 6px; }
-  .logo img { height: 58px; width: auto; }
-  .logo .brand { font-size: 20px; font-weight: 800; letter-spacing: .14em; }
+  .logo img { height: 46px; width: auto; }
+  .logo .brand { font-size: 20px; font-weight: 800; letter-spacing: .14em; color: ${C.blue}; }
   .sheet-title { padding: 5px 0 4px; }
-  .sheet-title b { display: block; font-size: 13px; font-weight: 800; letter-spacing: .14em; }
-  .sheet-title span { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #333; }
-  .article { margin-top: 12px; break-inside: avoid; }
-  .article.split { break-inside: auto; }
-  .article-head { padding: 7px 10px; background: #2f2f2f; color: #fff; text-align: center; font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; overflow-wrap: anywhere; break-after: avoid; }
-  .kinds { display: flex; gap: 16px; align-items: flex-start; margin-top: 6px; }
+  .sheet-title b { display: block; font-size: 13px; font-weight: 800; letter-spacing: .14em; color: ${C.deep}; }
+  .sheet-title span { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; }
+  /* Two articles to a row, each half the page; a row stays on one page unless a table in it is too tall for that. */
+  .pair { display: flex; gap: 14px; align-items: flex-start; margin-top: 9px; break-inside: avoid; }
+  .pair.split { break-inside: auto; }
+  .article { flex: 1 1 0; min-width: 0; }
+  .article-head { padding: 6px 8px; background: ${C.blue}; color: #fff; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; overflow-wrap: anywhere; break-after: avoid; }
+  .kinds { display: flex; gap: 6px; align-items: flex-start; margin-top: 5px; }
   .kind-col { flex: 1 1 0; min-width: 0; }
-  .kind-head { padding: 4px 8px; background: #6b6b6b; color: #fff; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: .12em; break-after: avoid; }
+  .kind-head { padding: 3px 6px; background: ${C.deep}; color: #fff; text-align: center; font-size: 9.5px; font-weight: 800; letter-spacing: .12em; break-after: avoid; }
   table.kind { width: 100%; border-collapse: collapse; direction: rtl; break-inside: avoid; table-layout: fixed; }
   table.kind.tall { break-inside: auto; }
   table.kind tr { break-inside: avoid; }
-  table.kind th, table.kind td { border: .6px solid #555; padding: 2px 6px; text-align: center; height: 19px; }
-  table.kind th.col { background: #e6e6e6; font-size: 8.5px; font-weight: 700; }
-  table.kind col.colour { width: 68%; }
-  table.kind col.qty { width: 32%; }
+  table.kind th, table.kind td { border: .6px solid ${C.line}; padding: 0 4px; text-align: center; height: 16px; }
+  table.kind th.col { background: ${C.tint}; color: ${C.deep}; font-size: 8.5px; font-weight: 700; }
+  table.kind col.colour { width: 62%; }
+  table.kind col.qty { width: 38%; }
   table.kind td.qty { font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
   table.kind td.colour { text-align: right; overflow-wrap: anywhere; }
-  table.kind td.colour .size { margin-right: 6px; font-family: "Segoe UI", Arial, sans-serif; font-size: 8.5px; color: #444; direction: ltr; unicode-bidi: isolate; }
+  table.kind td.colour.part { font-size: 8px; font-weight: 700; letter-spacing: .04em; direction: ltr; text-align: left; }
+  table.kind td.colour .size { margin-right: 6px; font-family: "Segoe UI", Arial, sans-serif; font-size: 8.5px; direction: ltr; unicode-bidi: isolate; }
   /* The total is the table's last row, not a table foot: a foot would be drawn again under every page the table runs over. */
-  table.kind tr.total td { font-weight: 800; }
-  table.kind tr.total td.label { background: #3a3a3a; color: #fff; font-size: 8.5px; letter-spacing: .1em; direction: ltr; }
-  .ur { font-family: ${URDU_FONT_STACK}; font-size: 9.5px; line-height: 1.9; }
-  .blank { color: #999; }
-  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 18px; break-inside: avoid; }
+  table.kind tr.total td { font-weight: 800; background: ${C.tint}; }
+  table.kind tr.total td.label { background: ${C.deep}; color: #fff; font-size: 8px; letter-spacing: .1em; direction: ltr; }
+  /* A stock that is not a shoe article (COMPOUND COLOR): a plain table the width of one kind's column, at the end. */
+  .end-tables { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; break-inside: avoid; }
+  .compact { width: calc((100% - 14px - 12px) / 4); }
+  .compact .kind-head { background: ${C.blue}; }
+  .ur { font-family: ${URDU_FONT_STACK}; font-size: 9px; line-height: 1.85; }
+  .blank { color: #8aa3b5; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 12px; break-inside: avoid; }
   .kinds-summary { border-collapse: collapse; }
-  .kinds-summary th, .kinds-summary td { border: .6px solid #555; padding: 4px 10px; font-size: 10px; text-align: left; }
-  .kinds-summary th { background: #e6e6e6; font-weight: 800; letter-spacing: .06em; }
+  .kinds-summary th, .kinds-summary td { border: .6px solid ${C.line}; padding: 4px 10px; font-size: 10px; text-align: left; }
+  .kinds-summary th { background: ${C.tint}; color: ${C.deep}; font-weight: 800; letter-spacing: .06em; }
   .kinds-summary td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .grand { display: flex; border: 1.5px solid #111; }
-  .grand .figure { min-width: 110px; padding: 9px 18px; font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
-  .grand .label { padding: 9px 22px; background: #3a3a3a; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .14em; }
-  .empty { padding: 24px; text-align: center; color: #555; border: 1px dashed #999; margin-top: 14px; }
+  .grand { display: flex; border: 1.5px solid ${C.blue}; }
+  .grand .figure { min-width: 110px; padding: 9px 18px; font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: ${C.deep}; }
+  .grand .label { padding: 9px 22px; background: ${C.blue}; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .14em; }
+  .empty { padding: 24px; text-align: center; color: #555; border: 1px dashed ${C.line}; margin-top: 14px; }
   @media print { .print-actions { display: none; } }
 `;
 
@@ -93,10 +103,15 @@ const totalLabel = (totals: readonly SheetTotal[], showUnit: boolean): string =>
 
 const words = copy.kindStock;
 
+/** "BROWN/DARKCHOCOLATE" may wrap after its slash rather than in the middle of a word. */
+const wrapAtSlash = (escaped: string): string => escaped.replaceAll("/", "/<wbr>");
+
 const rowHtml = (row: StockSheetRow, colours: ColorDictionary, showUnit: boolean): string => {
   const colour = row.colour ? sheetColourName(row, colours) : "";
   const size = row.size ? `<span class="size">${e(row.size)}</span>` : "";
-  const colourCell = colour ? `<td class="colour ur">${e(colour)}${size}</td>` : `<td class="colour blank">—${size}</td>`;
+  // A part of the article (REDUCER, EXPANDER) is English, left to right.
+  const cellClass = row.part ? "colour part" : "colour ur";
+  const colourCell = colour ? `<td class="${cellClass}">${wrapAtSlash(e(colour))}${size}</td>` : `<td class="colour blank">—${size}</td>`;
   return `<tr>${colourCell}<td class="qty">${e(countLabel(row.quantity, row.unitCode, showUnit))}</td></tr>`;
 };
 
@@ -123,16 +138,40 @@ const kindHtml = (table: SheetTable, colours: ColorDictionary, showUnit: boolean
 export const kindColumns = (section: SheetSection, kinds: readonly string[]): Array<SheetTable | null> =>
   kinds.map((kind) => section.tables.find((table) => table.title === kind) ?? null);
 
-/** The article's big heading, and its kinds side by side under it. Held on one page unless a table is too tall for that. */
+const isTall = (section: SheetSection): boolean => section.tables.some((table) => table.rows.length > TALL_TABLE_ROWS);
+
+/** The article's big heading, and its kinds side by side under it. */
 const articleHtml = (section: SheetSection, kinds: readonly string[], colours: ColorDictionary, showUnit: boolean): string => {
-  const tall = section.tables.some((table) => table.rows.length > TALL_TABLE_ROWS);
   const columns = kindColumns(section, kinds).map((table) => (table ? kindHtml(table, colours, showUnit) : `<div class="kind-col"></div>`));
-  return `<section class="article${tall ? " split" : ""}"><div class="article-head">${e(section.banner)}</div><div class="kinds">${columns.join("")}</div></section>`;
+  return `<section class="article"><div class="article-head">${e(section.banner)}</div><div class="kinds">${columns.join("")}</div></section>`;
 };
+
+/** Two articles to a row, the second place left empty when the count is odd. */
+const pairsHtml = (sections: readonly SheetSection[], kinds: readonly string[], colours: ColorDictionary, showUnit: boolean): string => {
+  const rows: string[] = [];
+  for (let index = 0; index < sections.length; index += 2) {
+    const pair = sections.slice(index, index + 2);
+    const cells = pair.map((section) => articleHtml(section, kinds, colours, showUnit));
+    if (cells.length === 1) cells.push(`<section class="article"></section>`);
+    rows.push(`<div class="pair${pair.some(isTall) ? " split" : ""}">${cells.join("")}</div>`);
+  }
+  return rows.join("");
+};
+
+/** A stock that is not a shoe article: each of its kinds a plain table headed with its name, one column wide. */
+const compactHtml = (section: SheetSection, colours: ColorDictionary, showUnit: boolean): string =>
+  section.tables
+    .map((table) => {
+      const title = section.tables.length > 1 ? `${section.banner} — ${table.title}` : section.banner;
+      return `<section class="compact">${kindHtml({ ...table, title }, colours, showUnit)}</section>`;
+    })
+    .join("");
 
 const rowsHtml = (sheet: StockSheet, colours: ColorDictionary, showUnit: boolean): string => {
   const kinds = sheet.kindTotals.map((kind) => kind.title);
-  return sheet.sections.map((section) => articleHtml(section, kinds, colours, showUnit)).join("");
+  const plain = sheet.sections.filter((section) => section.compact);
+  const end = plain.length > 0 ? `<div class="end-tables">${plain.map((section) => compactHtml(section, colours, showUnit)).join("")}</div>` : "";
+  return `${pairsHtml(sheet.sections.filter((section) => !section.compact), kinds, colours, showUnit)}${end}`;
 };
 
 /** Each kind across every article, then the grand total: the last thing on the sheet. */

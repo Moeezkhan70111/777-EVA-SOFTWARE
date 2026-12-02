@@ -12,6 +12,10 @@ import { copy } from "../../config/copy";
 //   its ARTICLE attribute          -> that article's banner; its table is its categories under the top (EVA)
 //   no article, filed two deep     -> the first category is its banner (a store that files articles as categories)
 //   no article otherwise           -> UNCLASSIFIED, last; still counted, never left off
+//
+// Owner, 3 Dec 2026: a REDUCER or EXPANDER is a part of its article, not an article: "FAST EXPENDER" is a row of FAST,
+// written as the colour EXPANDER (after the real colours), however the store spelt it. And a stock that is not a shoe
+// article at all (COMPOUND COLOR) is a plain table of its own at the end, not a big article.
 
 export interface StockSheetRow {
   id: string;
@@ -23,6 +27,8 @@ export interface StockSheetRow {
   size: string;
   quantity: number;
   unitCode: string;
+  /** A part of its article (REDUCER, EXPANDER) shown as a colour: written after the real colours. */
+  part?: boolean;
 }
 
 export interface SheetTotal {
@@ -40,6 +46,8 @@ export interface SheetTable {
 /** An article's banner, its tables, and what the article holds in all of them. */
 export interface SheetSection {
   banner: string;
+  /** Not a shoe article (COMPOUND COLOR): a plain table at the end of the sheet, not a big article. */
+  compact: boolean;
   tables: SheetTable[];
   totals: SheetTotal[];
 }
@@ -84,6 +92,34 @@ export const totalsByUnit = (rows: readonly StockSheetRow[]): SheetTotal[] => {
   return Array.from(totals, ([unitCode, quantity]) => ({ unitCode, quantity }));
 };
 
+/** The last word of an article name that makes it a part of the article before it, as the store spells it. */
+const ARTICLE_PARTS: ReadonlyArray<{ written: readonly string[]; shown: string }> = [
+  { written: ["REDUCER", "REDUSER"], shown: "REDUCER" },
+  { written: ["EXPANDER", "EXPENDER"], shown: "EXPANDER" },
+];
+
+/** A word in an article's name that makes it a stock of its own, drawn as a plain table at the end. */
+const END_ARTICLE_WORDS: readonly string[] = ["COMPOUND"];
+
+const wordsOf = (name: string): string[] => name.trim().toUpperCase().split(/\s+/).filter(Boolean);
+
+/** "FAST EXPENDER" -> FAST and its EXPANDER; anything else is an article of its own. */
+export const splitArticle = (article: string): { article: string; part: string | null } => {
+  const words = wordsOf(article);
+  const last = words.at(-1) ?? "";
+  const part = ARTICLE_PARTS.find((candidate) => candidate.written.includes(last));
+  return part && words.length > 1 ? { article: words.slice(0, -1).join(" "), part: part.shown } : { article: article.trim(), part: null };
+};
+
+const isEndArticle = (banner: string): boolean => wordsOf(banner).some((word) => END_ARTICLE_WORDS.includes(word));
+
+/** A part's row as its article's row: the part written where the colour goes, before the colour it has. */
+const asArticleRow = (row: StockSheetRow): StockSheetRow => {
+  const { article, part } = splitArticle(row.article);
+  if (part === null) return row;
+  return { ...row, article, colour: [part, row.colour].filter(Boolean).join(" "), colourUrdu: "", part: true };
+};
+
 /** Where a row goes: its article's banner and its kind's table (see the head of the file). */
 export const placeOf = (row: StockSheetRow, kindName: string): { banner: string; table: string; unclassified: boolean } => {
   const article = row.article.trim();
@@ -94,7 +130,9 @@ export const placeOf = (row: StockSheetRow, kindName: string): { banner: string;
 
 const byName = (a: string, b: string): number => a.localeCompare(b, "en");
 /** A colour's rows A to Z; a material with no colour after them. */
-const byColour = (a: StockSheetRow, b: StockSheetRow): number => (a.colour ? (b.colour ? byName(a.colour, b.colour) : -1) : b.colour ? 1 : 0);
+const byColourOnly = (a: StockSheetRow, b: StockSheetRow): number => (a.colour ? (b.colour ? byName(a.colour, b.colour) : -1) : b.colour ? 1 : 0);
+/** Colours A to Z, then the article's parts (REDUCER, EXPANDER). */
+const byColour = (a: StockSheetRow, b: StockSheetRow): number => Number(Boolean(a.part)) - Number(Boolean(b.part)) || byColourOnly(a, b);
 
 const tablesOf = (groups: Map<string, StockSheetRow[]>): SheetTable[] =>
   Array.from(groups)
@@ -114,16 +152,18 @@ const kindTotalsOf = (sections: readonly SheetSection[]): StockSheet["kindTotals
 /** Groups the store into article banners and kind tables, A to Z, UNCLASSIFIED last. Every row lands in exactly one table. */
 export const buildStockSheet = (rows: readonly StockSheetRow[], kindName: string): StockSheet => {
   const sections = new Map<string, { unclassified: boolean; tables: Map<string, StockSheetRow[]> }>();
-  for (const row of rows) {
+  for (const row of rows.map(asArticleRow)) {
     const place = placeOf(row, kindName);
     const section = sections.get(place.banner) ?? { unclassified: place.unclassified, tables: new Map<string, StockSheetRow[]>() };
     section.tables.set(place.table, [...(section.tables.get(place.table) ?? []), row]);
     sections.set(place.banner, section);
   }
-  const ordered = Array.from(sections).sort(([a, x], [b, y]) => Number(x.unclassified) - Number(y.unclassified) || byName(a, b));
+  // Articles A to Z, then the plain tables at the end, then UNCLASSIFIED.
+  const rank = (banner: string, unclassified: boolean): number => (unclassified ? 2 : isEndArticle(banner) ? 1 : 0);
+  const ordered = Array.from(sections).sort(([a, x], [b, y]) => rank(a, x.unclassified) - rank(b, y.unclassified) || byName(a, b));
   const built = ordered.map(([banner, section]) => {
     const tables = tablesOf(section.tables);
-    return { banner, tables, totals: totalsByUnit(tables.flatMap((table) => table.rows)) };
+    return { banner, compact: rank(banner, section.unclassified) === 1, tables, totals: totalsByUnit(tables.flatMap((table) => table.rows)) };
   });
   return { sections: built, kindTotals: kindTotalsOf(built), totals: totalsByUnit(rows) };
 };

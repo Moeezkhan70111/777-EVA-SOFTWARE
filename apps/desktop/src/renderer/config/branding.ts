@@ -9,3 +9,15 @@ export const BRAND_LOGO_URL = "./assets/branding/logo.png";
  * Made from logo-white.png.jpeg by keying out its black background and cropping to the mark.
  */
 export const BRAND_LOGO_WHITE_URL = "./assets/branding/logo-white.png";
+
+/**
+ * The logo's colours for print-outs (standalone HTML cannot read theme.css). BLUE is the "SEVEN" of the logo, read from
+ * logo.png; DEEP is the same blue darkened so small white text on it stays readable; TINT is it washed out, for heads.
+ */
+export const BRAND_PRINT_COLOURS = {
+  blue: "#0098FB",
+  deep: "#0070BA",
+  tint: "#E2F2FE",
+  line: "#7DB9E3",
+  ink: "#0B2A40",
+} as const;

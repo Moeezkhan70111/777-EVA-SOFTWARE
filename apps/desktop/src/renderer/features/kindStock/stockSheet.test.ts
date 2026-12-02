@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildColorDictionary } from "@erp/domain";
+import { BRAND_PRINT_COLOURS } from "../../config/branding";
 import { copy } from "../../config/copy";
 import { buildStockSheet, parseStockSheetReply, sheetColourName, type StockSheetRow } from "./stockSheet";
 import { buildStockSheetFailureHtml, buildStockSheetHtml, kindColumns } from "./stockSheetPrint";
@@ -25,11 +26,11 @@ const rows = [
 const titles = (sheet: ReturnType<typeof buildStockSheet>) => sheet.sections.map((section) => [section.banner, section.tables.map((table) => table.title)]);
 
 describe("buildStockSheet", () => {
-  it("makes a banner per article in the data, A to Z, with UNCLASSIFIED last, and only the kinds each has", () => {
+  it("makes a banner per article in the data, A to Z, with UNCLASSIFIED last, and only the kinds each has (VOTS REDUCER is a row of VOTS)", () => {
     expect(titles(buildStockSheet(rows, "DANA"))).toEqual([
       ["FAST", ["EVA"]],
       ["SPECIAL", ["EVA", "EVR"]],
-      ["VOTS REDUCER", ["EVA"]],
+      ["VOTS", ["EVA"]],
       ["ZETA NEW", ["EVR"]],
       [copy.kindStock.sheetUnclassified, ["EVA"]],
     ]);
@@ -51,6 +52,22 @@ describe("buildStockSheet", () => {
     const sheet = buildStockSheet([row({ article: "", path: ["LASTING", "EVA"], quantity: 3 }), row({ id: "k", article: "", path: [], quantity: 25, unitCode: "KG" })], "DANA");
     expect(titles(sheet)).toEqual([["LASTING", ["EVA"]], [copy.kindStock.sheetUnclassified, ["DANA"]]]);
     expect(sheet.totals).toEqual([{ unitCode: "BAG", quantity: 3 }, { unitCode: "KG", quantity: 25 }]);
+  });
+
+  // Owner, 3 Dec 2026: a reducer or expander is a row of its article, however it is spelt; COMPOUND a plain table at the end.
+  it("writes a REDUCER or EXPANDER as a row of its article, after its colours, and puts COMPOUND COLOR after the articles", () => {
+    const sheet = buildStockSheet([
+      row({ id: "a", article: "FAST", colour: "SKIN", quantity: 72 }),
+      row({ id: "b", article: "FAST EXPENDER", colour: "NATURAL", quantity: 5 }),
+      row({ id: "c", article: "FAST REDUSER", colour: "", quantity: 7 }),
+      row({ id: "d", article: "COMPOUND COLOR", colour: "BLACK", quantity: 281 }),
+      row({ id: "e", article: "ZULU", colour: "RED", quantity: 1 }),
+      row({ id: "f", article: "REDUCER", colour: "RED", quantity: 2 }), // a part alone is an article of its own
+    ], "DANA");
+    expect(sheet.sections.map((section) => [section.banner, section.compact])).toEqual([["FAST", false], ["REDUCER", false], ["ZULU", false], ["COMPOUND COLOR", true]]);
+    expect(sheet.sections[0]?.tables[0]?.rows.map((r) => [r.colour, r.part ?? false])).toEqual([["SKIN", false], ["EXPANDER NATURAL", true], ["REDUCER", true]]);
+    expect(sheet.sections[0]?.totals).toEqual([{ unitCode: "BAG", quantity: 84 }]);
+    expect(sheet.totals).toEqual([{ unitCode: "BAG", quantity: 368 }]);
   });
 });
 
@@ -90,7 +107,7 @@ describe("the sheet on paper", () => {
   });
 
   it("leaves an empty count blank, shows a dash for no colour, and writes a size after the colour when there is one", () => {
-    expect(html).toContain(`<td class="colour blank">—</td>`);
+    expect(buildStockSheetHtml({ sheet: buildStockSheet([row({ colour: "" })], "DANA"), colours, takenAt: new Date() })).toContain(`<td class="colour blank">—</td>`);
     const withSize = buildStockSheetHtml({ sheet: buildStockSheet([row({ size: "1.65", quantity: 0 })], "DANA"), colours, takenAt: new Date() });
     expect(withSize).toContain(`سیاہ<span class="size">1.65</span></td><td class="qty"></td>`);
   });
@@ -101,6 +118,17 @@ describe("the sheet on paper", () => {
     expect(titles("SPECIAL")).toEqual(["EVA", "EVR"]);
     expect(titles("ZETA NEW")).toEqual([null, "EVR"]);
     expect(titles("FAST")).toEqual(["EVA", null]);
+  });
+
+  it("sets two articles side by side, COMPOUND COLOR as a plain table at the end, in the logo's blue", () => {
+    const sheet = buildStockSheet([...rows, row({ id: "z", article: "COMPOUND COLOR", colour: "BLACK", quantity: 281 })], "DANA");
+    const page = buildStockSheetHtml({ sheet, colours, takenAt: new Date() });
+    expect(page.match(/<div class="pair[ "]/g)).toHaveLength(3); // FAST + SPECIAL, VOTS + ZETA NEW, UNCLASSIFIED + an empty place
+    expect(page).toContain(`<div class="end-tables"><section class="compact">`);
+    expect(page).not.toContain(`<div class="article-head">COMPOUND COLOR</div>`);
+    expect(page.indexOf(`<section class="compact">`)).toBeGreaterThan(page.indexOf(`<div class="article-head">ZETA NEW</div>`));
+    expect(page).toContain(BRAND_PRINT_COLOURS.blue);
+    expect(page).not.toContain("#2f2f2f");
   });
 
   it("escapes names, offers the print button only in the print window, and says why when the stock could not be read", () => {
