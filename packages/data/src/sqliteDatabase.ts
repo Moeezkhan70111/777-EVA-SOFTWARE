@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { addHrArticleColoursOnce } from "./database/hrColours.js";
+import { fixStoreNamesOnce, STORE_NAME_FIXES_ERROR_KEY } from "./database/storeNameFixes.js";
 import { dropCaptureTriggers, installCaptureTriggers } from "./database/masterCapture.js";
 import { buildLeasedRecordRevisions, markRecordToSendAgain, type BuildResult, type SendAgainOutcome } from "./database/masterRecords.js";
 import { buildStockEvents, type StockEventBuildResult } from "./database/stockEventSync.js";
@@ -581,6 +582,18 @@ export class SqliteDatabase
     installLiveDocumentViews(this.db);
     // Once, on the computer that writes Product Master, with capture on so the colours travel (database/hrColours.ts).
     this.addHrArticleColoursAtStart();
+    // Once, on the store computer, with capture on so the right names and merged stock travel (database/storeNameFixes.ts).
+    this.fixStoreNamesAtStart();
+  }
+
+  /** Opening never fails for it: on a refusal nothing is changed (one transaction), the reason is kept, the next start tries again. */
+  private fixStoreNamesAtStart(): void {
+    try {
+      fixStoreNamesOnce(this, new Date().toISOString());
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.db.prepare("INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)").run(STORE_NAME_FIXES_ERROR_KEY, reason, new Date().toISOString());
+    }
   }
 
   /**

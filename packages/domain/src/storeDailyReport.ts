@@ -72,6 +72,8 @@ export const STOCK_EVENT_NOTE = {
   MANUAL_OUT: "Manual move out",
   OPENING: "Initial stock",
   CUT_SIZE: "Cut size returned",
+  /** Two names for one material made one: its stock moved onto the other (storeNameFixes.ts). */
+  MERGED: "Same material merged",
 } as const;
 
 /** Never more rows than this go to a screen; the summary always counts the whole day. */

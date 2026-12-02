@@ -22,15 +22,18 @@ interface ColourAdder {
   addColorToArticle(input: { article: string; color: string }): { added: number };
 }
 
-/** Whether this computer writes Product Master (the MASTER_DATA lease), as the local lease cache says. */
-export const holdsProductMaster = (db: DatabaseSync): boolean =>
+/** Whether this computer holds a lease (MASTER_DATA, RAW_MATERIAL_STORE, ...), as the local lease cache says. */
+export const holdsLease = (db: DatabaseSync, domain: string): boolean =>
   db
     .prepare(
       `SELECT 1 AS here FROM sync_domain_leases
-        WHERE domain = 'MASTER_DATA' AND epoch > 0
+        WHERE domain = ? AND epoch > 0
           AND holder_device_id = (SELECT setting_value FROM app_settings WHERE setting_key = 'device.id')`
     )
-    .get() !== undefined;
+    .get(domain) !== undefined;
+
+/** Whether this computer writes Product Master (the MASTER_DATA lease). */
+export const holdsProductMaster = (db: DatabaseSync): boolean => holdsLease(db, "MASTER_DATA");
 
 const hrArticles = (db: DatabaseSync): string[] =>
   (db.prepare("SELECT DISTINCT article FROM article_sizes WHERE status = 'ACTIVE' AND deleted_at IS NULL ORDER BY article").all() as Array<{ article: string }>)

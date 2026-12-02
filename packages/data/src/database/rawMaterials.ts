@@ -627,8 +627,11 @@ export const rawMaterialsMethods = {
    * event must never be able to disagree about whether the correction happened. There is
    * still exactly one implementation of what a correction does to stock.
    */
-  applyInventoryStockChange(this: SqliteDatabase, input: { itemId: string; quantity: number; eventType?: "RECEIVE" | "ADJUST" | "CONSUME" | "TRANSFER_IN" | "TRANSFER_OUT" | "RETURN"; unitId?: string; note?: string; createdBy?: string; partyId?: string | null; machineProgramId?: string | null; eventId?: string }): { unitId: string; quantityOnHand: number; eventId: string } {
-    const item = this.db.prepare("SELECT * FROM inventory_items WHERE id = ? AND status = 'ACTIVE'").get(input.itemId) as Record<string, unknown> | undefined;
+  applyInventoryStockChange(this: SqliteDatabase, input: { itemId: string; quantity: number; eventType?: "RECEIVE" | "ADJUST" | "CONSUME" | "TRANSFER_IN" | "TRANSFER_OUT" | "RETURN"; unitId?: string; note?: string; createdBy?: string; partyId?: string | null; machineProgramId?: string | null; eventId?: string; includeInactive?: boolean }): { unitId: string; quantityOnHand: number; eventId: string } {
+    // Only a merge of two names for one material (storeNameFixes.ts) moves stock off a switched-off material.
+    const item = this.db
+      .prepare(input.includeInactive ? "SELECT * FROM inventory_items WHERE id = ? AND removed_at IS NULL" : "SELECT * FROM inventory_items WHERE id = ? AND status = 'ACTIVE'")
+      .get(input.itemId) as Record<string, unknown> | undefined;
     if (!item) throw new Error("Item not found");
     const balance = this.db.prepare("SELECT * FROM inventory_stock_balances WHERE item_id = ?").get(input.itemId) as { quantity_on_hand: number; unit_id: string } | undefined;
     const unitId = input.unitId ?? balance?.unit_id ?? (typeof item.default_unit_id === "string" ? item.default_unit_id : undefined);
