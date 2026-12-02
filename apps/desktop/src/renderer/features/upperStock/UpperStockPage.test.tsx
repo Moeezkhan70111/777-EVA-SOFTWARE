@@ -10,7 +10,8 @@ import { cellText, parseUpperStockReply } from "./upperStock";
 
 const listUpperStockMatrix = vi.fn();
 
-const api = { listUpperStockMatrix };
+const savePdfDocument = vi.fn();
+const api = { listUpperStockMatrix, savePdfDocument };
 vi.mock("../../hooks/useDesktopApi", () => ({ useDesktopApi: () => api }));
 
 const material = (article: string, size: string, colour: string, onHand: number, categoryName = "RUBBER UPPER", type: string | null = null): UpperStockMaterial => ({
@@ -194,5 +195,22 @@ describe("cellText", () => {
   it("prints nothing as a dash, and thousands separated", () => {
     expect(cellText(0)).toBe("-");
     expect(cellText(1234.5)).toBe("1,234.5");
+  });
+});
+
+// Owner, 2 Dec 2026: "add a pdf button in carton and upper stock to download the stock".
+describe("Upper Stock, Export PDF", () => {
+  it("reads every article the kind and search show, and saves them as one PDF with each article's kind", async () => {
+    serve();
+    savePdfDocument.mockResolvedValue({ accepted: true, filePath: "C:\Stock\Upper Stock.pdf" });
+    render(<UpperStockPage />);
+    await screen.findByRole("heading", { name: "SK6" });
+    await userEvent.click(screen.getByRole("button", { name: /Export Upper Stock as PDF/ }));
+    await waitFor(() => expect(savePdfDocument).toHaveBeenCalledTimes(1));
+    expect(listUpperStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, pageSize: 2000, category: "ALL" }));
+    const saved = savePdfDocument.mock.calls[0]?.[0] as { html: string; fileName: string };
+    expect(saved.fileName).toMatch(/^Upper Stock /);
+    for (const article of ["SK6", "HR1", "DC1"]) expect(saved.html).toContain(article);
+    expect(saved.html).toContain("<small>L</small>");
   });
 });

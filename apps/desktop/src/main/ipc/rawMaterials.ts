@@ -7,7 +7,7 @@
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
-import { MATERIAL_REMOVAL_ACCESS, PERMISSION, STOCK_KIND_PERMISSION, UPPER_STOCK_CATEGORY, UPPER_STOCK_SORT, asBoolean, asNumber, asOptionalNumber, asOptionalString, asRecord, asString, asStringRecord, isRecord, isStockKind, optionalOneOf } from "@erp/domain";
+import { MATERIAL_REMOVAL_ACCESS, PERMISSION, STOCK_KIND_PERMISSION, UPPER_STOCK_CATEGORY, UPPER_STOCK_MOST_SHOWN, UPPER_STOCK_SORT, asBoolean, asNumber, asOptionalNumber, asOptionalString, asRecord, asString, asStringRecord, isRecord, isStockKind, optionalOneOf } from "@erp/domain";
 import { rejection } from "../authorize";
 
 /** Absent → undefined (leave the pack alone), blank → null (clear it), otherwise the figure. */
@@ -26,7 +26,7 @@ function optionalPackingQuantity(setup: Record<string, unknown> | undefined): nu
 const RAW_MATERIAL_SETUP_ACCESS = [PERMISSION.SETTINGS, PERMISSION.RAW_MATERIAL_SETUP] as const;
 
 /** The most upper articles one read may hold. */
-export const MAX_UPPER_PAGE_SIZE = 2000;
+export const MAX_UPPER_PAGE_SIZE = UPPER_STOCK_MOST_SHOWN;
 
 /** A page size the renderer asked for, whole and between 1 and the cap; undefined keeps the default. */
 const upperPageSizeOf = (value: unknown): number | undefined =>

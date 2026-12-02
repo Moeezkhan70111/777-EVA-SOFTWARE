@@ -14,7 +14,7 @@ import { CartonStockPage } from "./CartonStockPage";
 
 const text = copy.cartonStock;
 
-const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn() };
+const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn() };
 
 /** The store figures the matrix is built from, as the main process would read them. */
 let figures: CartonStockFigure[] = [];
@@ -341,5 +341,25 @@ describe("live updates from other computers, with the page open", () => {
     expect(listeners.size).toBe(2);
     page.unmount();
     expect(listeners.size).toBe(0);
+  });
+});
+
+// Owner, 2 Dec 2026: "add a pdf button in carton and upper stock to download the stock".
+describe("Carton Stock, Export PDF", () => {
+  it("reads every article the series shows, not only the ones on screen, and saves them as one PDF", async () => {
+    api.savePdfDocument.mockResolvedValue({ accepted: true, filePath: "C:\Stock\Carton Stock.pdf" });
+    show();
+    await screen.findByText("SK6");
+    await pickSeries("SKECHERS");
+    await waitFor(() => expect(names()).toEqual(["SK6", "SK12"]));
+    await userEvent.click(screen.getByRole("button", { name: copy.stockPdf.carton.buttonLabel }));
+    await waitFor(() => expect(api.savePdfDocument).toHaveBeenCalledTimes(1));
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "SKECHERS", shown: 2000 });
+    const saved = api.savePdfDocument.mock.calls[0]?.[0] as { html: string; fileName: string; landscape: boolean };
+    expect(saved.fileName).toMatch(/^Carton Stock \d{4}-\d{2}-\d{2} /);
+    expect(saved.landscape).toBe(true);
+    expect(saved.html).toContain("Series SKECHERS");
+    expect(saved.html).toContain("SK12");
+    expect(saved.html).not.toContain("SK30");
   });
 });

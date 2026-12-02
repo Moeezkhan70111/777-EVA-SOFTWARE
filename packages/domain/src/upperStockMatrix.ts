@@ -36,6 +36,8 @@ export type UpperStockSort = (typeof UPPER_STOCK_SORT)[keyof typeof UPPER_STOCK_
 
 /** Articles on one page. */
 export const UPPER_STOCK_PAGE_SIZE = 20;
+/** The most articles one read may return, whatever the screen asks: the scrolled list and its PDF. */
+export const UPPER_STOCK_MOST_SHOWN = 2000;
 
 /** What the matrix reads of one material: a subset of the data layer's UpperStockRow. */
 export interface UpperStockMaterial {

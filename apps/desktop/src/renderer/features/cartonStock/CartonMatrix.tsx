@@ -15,7 +15,7 @@ import type { CartonLayout } from "./cartonMatrixLayout";
 const text = copy.cartonStock;
 
 /** The store counts cartons; the floor reads dozens (1 carton = half a dozen, owner 11 Nov 2026). */
-const dozenCell = (cartons: number): string => cellText(cartonsToDozens(cartons));
+export const dozenCell = (cartons: number): string => cellText(cartonsToDozens(cartons));
 
 /** The same figure in dozens where nothing is a dash: 0 reads "0" (the Total Carton Stock card). */
 export const dozenFigure = (cartons: number): string => (cartons === 0 ? "0" : dozenCell(cartons));

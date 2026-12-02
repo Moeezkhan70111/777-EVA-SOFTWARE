@@ -2573,6 +2573,39 @@ export const copy = {
     failedBody: "Try again. If it keeps failing, choose another folder.",
   },
 
+  // The Carton Stock and Upper Stock PDFs (owner, 2 Dec 2026; features/kindStock/stockMatrixReport.ts).
+  stockPdf: {
+    button: "Export PDF",
+    size: "Size",
+    total: "Total",
+    noColour: "No colour",
+    shownLabel: "Shown",
+    everything: "All stock",
+    empty: "Nothing is in stock for what was shown.",
+    asOf: (when: string) => `As of ${when}`,
+    printed: (when: string) => `Printed ${when}`,
+    search: (text: string) => `Search "${text}"`,
+    articles: "Articles",
+    partNote: (inFile: number, all: number) => `The first ${inFile.toLocaleString()} of ${all.toLocaleString()} articles. Narrow the search for the rest.`,
+    savedTitle: "✓ PDF saved",
+    savedBody: (path: string) => `Saved to ${path}`,
+    failedTitle: "⚠ The PDF could not be saved",
+    failedBody: "Try again. If it keeps failing, choose another folder.",
+    carton: {
+      title: "Carton Stock",
+      buttonLabel: "Export Carton Stock as PDF",
+      series: (series: string) => `Series ${series}`,
+      totalLabel: "Total (dozen)",
+      articleTotal: (dozens: string) => `${dozens} dozen`,
+      unitNote: "All figures are in dozen.",
+    },
+    upper: {
+      title: "Upper Stock",
+      buttonLabel: "Export Upper Stock as PDF",
+      kind: (kind: string) => `Kind ${kind}`,
+    },
+  },
+
   // Editing today's production of one article on one machine (features/manualProduction/EditProductionDialog.tsx).
   productionEdit: {
     sectionProduction: "Production",

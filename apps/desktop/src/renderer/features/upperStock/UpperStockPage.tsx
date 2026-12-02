@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import { UPPER_STOCK_CATEGORY, UPPER_STOCK_PAGE_SIZE, UPPER_STOCK_SORT, type UpperStockCategory, type UpperStockMatrix, type UpperStockSort } from "@erp/domain";
+import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
 import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { TabStrip } from "../../components/shared/TabStrip";
@@ -11,6 +12,7 @@ import { useStockList, type StockRead } from "../kindStock/useStockList";
 import { NAV_ICONS, RAIL_ICONS } from "../navigation/NavIcons";
 import { UpperMatrix } from "./UpperMatrix";
 import { UPPER_CATEGORY_TABS, UPPER_SORT_OPTIONS, parseUpperStockReply } from "./upperStock";
+import { useUpperStockPdf } from "./useUpperStockPdf";
 
 // UPPER STOCK: what is in the store, one matrix per article. Read-only, behind stock.upper.view,
 // which the main process checks on every read. Moving stock stays on the Store page, where every
@@ -21,6 +23,7 @@ import { UPPER_CATEGORY_TABS, UPPER_SORT_OPTIONS, parseUpperStockReply } from ".
 // keeps the cards on screen, dimmed (aria-busy); the side-by-side button sits in this toolbar, one row of controls.
 // No page numbers (owner, 26 Nov 2026): like Carton Stock, 20 articles, and 20 more each time the list's end scrolls
 // near. Every read asks for all the articles shown so far, so a re-read after a change keeps the same list.
+// Export PDF (owner, 2 Dec 2026): every article the kind, search and sort show, not only the ones scrolled to.
 
 const TABS = UPPER_CATEGORY_TABS.map((tab) => ({ id: tab.id, label: tab.label, icon: NAV_ICONS[tab.icon] }));
 const SKELETON_CARDS = 3;
@@ -64,6 +67,7 @@ export const UpperStockPage: React.FC<UpperStockPageProps> = ({ showTitle = true
   );
   const stock = useStockList(read);
   const { data } = stock;
+  const pdf = useUpperStockPdf();
   const shown = data?.articles.length ?? 0;
   const hasMore = shown < (data?.articleCount ?? 0);
   const loadingMore = stock.loading && hasMore && stock.page * UPPER_STOCK_PAGE_SIZE > shown;
@@ -111,6 +115,8 @@ export const UpperStockPage: React.FC<UpperStockPageProps> = ({ showTitle = true
             <span className="us-sort-arrow" aria-hidden="true">{RAIL_ICONS.chevronUp}</span>
           </label>
           {data ? <span className="stock-count" aria-live="polite">{copy.upperStock.articleCount(data.articleCount)}</span> : null}
+          <PdfDownloadButton label={copy.stockPdf.button} ariaLabel={copy.stockPdf.upper.buttonLabel} busy={pdf.making}
+            disabled={pdf.making || !data || data.articleCount === 0} onClick={() => void pdf.download({ search: stock.search, category, sort })} />
           {toolbarEnd}
         </div>
         {stock.error && data ? <StateView kind="error" compact message={stock.error} onRetry={stock.retry} /> : null}

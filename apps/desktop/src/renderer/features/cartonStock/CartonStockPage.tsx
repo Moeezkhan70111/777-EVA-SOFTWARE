@@ -3,6 +3,7 @@ import { CARTON_STOCK_PAGE_SIZE, type CartonStockMatrix } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { KpiCard } from "../../components/dashboard/KpiCard";
+import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { DATA_KIND } from "../../../shared/dataChange";
@@ -14,6 +15,7 @@ import { CartonCardsSkeleton, CartonStockSkeleton } from "./CartonStockSkeleton"
 import { parseCartonMatrixReply } from "./cartonMatrixReply";
 import { dozenFigure } from "./CartonMatrix";
 import { SeriesPicker } from "./SeriesPicker";
+import { useCartonStockPdf } from "./useCartonStockPdf";
 import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
 
 // CARTON STOCK, FOR AN ADMINISTRATOR: the cartons in store, one matrix per article (the owner's
@@ -25,6 +27,7 @@ import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
 //
 // docs/56 (26 Nov 2026): the shared search ("/" to search, × to clear) like every other list; a re-read keeps the
 // cards on screen, dimmed (aria-busy); the side-by-side button sits in this toolbar, one row of controls.
+// Export PDF (owner, 2 Dec 2026): every article the search and series show, not only the ones scrolled to.
 
 const text = copy.cartonStock;
 const CARTON_CHANGES = [DATA_KIND.CARTONS, DATA_KIND.PRODUCTS] as const;
@@ -66,6 +69,7 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
     [api, series]
   );
   const stock = useStockList(read, CARTON_CHANGES);
+  const pdf = useCartonStockPdf();
   // Grey until today's production is completed on the Manual Production page, then green (owner, 14 Nov 2026).
   const today = useTodayMark();
   const chooseSeries = (value: string) => {
@@ -103,6 +107,8 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
           <SearchField value={stock.search} onChange={stock.setSearch} label={text.searchLabel} placeholder={text.searchPlaceholder}
             clearLabel={copy.kindStock.searchClear} shortcutHint={copy.kindStock.searchShortcut} inputRef={searchRef} />
           <SeriesPicker value={series} options={stock.data?.seriesOptions ?? []} allSeries={stock.data?.allSeries ?? NOTHING_HELD} onChange={chooseSeries} />
+          <PdfDownloadButton label={copy.stockPdf.button} ariaLabel={copy.stockPdf.carton.buttonLabel} busy={pdf.making}
+            disabled={pdf.making || !stock.data || stock.data.articleCount === 0} onClick={() => void pdf.download(stock.search, series)} />
           {toolbarEnd}
         </div>
         {body()}
