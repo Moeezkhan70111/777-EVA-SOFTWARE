@@ -41,6 +41,8 @@ function stockTotalsByUnit(items: Array<Record<string, unknown>>): KindStockTota
 
 /** The colour attribute of a raw material: the one the Machine Program and the labels read too. */
 const COLOUR_FIELD_KEY = "color";
+/** The article attribute (machineProgram's RAW_MATERIAL_ATTRIBUTE.ARTICLE): the Dana Stock Sheet's sections. */
+const ARTICLE_FIELD_KEY = "article";
 
 /** One material as the printed stock sheet lays it out: colour in one column, the rest (the size) in the next. */
 function sheetRowOf(item: Record<string, unknown>, path: string[]): KindStockSheetRow {
@@ -48,12 +50,14 @@ function sheetRowOf(item: Record<string, unknown>, path: string[]): KindStockShe
   const shown = values.filter((value) => String(value.field_type) !== "UNIT");
   const textOf = (value: Record<string, unknown>) => String(value.text_value ?? value.number_value ?? "").trim();
   const colourValue = shown.find((value) => value.field_key === COLOUR_FIELD_KEY);
-  const others = shown.filter((value) => value !== colourValue).map(textOf).filter(Boolean);
+  const articleValue = shown.find((value) => value.field_key === ARTICLE_FIELD_KEY);
+  const others = shown.filter((value) => value !== colourValue && value !== articleValue).map(textOf).filter(Boolean);
   return {
     id: String(item.id),
     path,
     colour: colourValue ? textOf(colourValue) : others.join(" "),
     colourUrdu: colourValue ? String(colourValue.text_value_urdu ?? "").trim() : "",
+    article: articleValue ? textOf(articleValue) : "",
     size: colourValue ? others.join(" ") : "",
     quantity: Number(item.quantity_on_hand ?? 0),
     unitCode: String(item.unit_code ?? ""),

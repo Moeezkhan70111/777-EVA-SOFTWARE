@@ -1336,7 +1336,9 @@ export interface KindStockSheetRow {
   colour: string;
   /** The colour as typed in Urdu on the material, when it was. */
   colourUrdu: string;
-  /** Every other attribute (the size, 1.65), in the category's field order. */
+  /** Its article attribute as stored (SPECIAL, FAST), or "" when it has none: the Dana Stock Sheet's section (2 Dec 2026). */
+  article: string;
+  /** Every attribute but the colour and the article (a size, 1.65), in the category's field order; "" when it has none. */
   size: string;
   quantity: number;
   unitCode: string;

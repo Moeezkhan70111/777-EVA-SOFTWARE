@@ -5,59 +5,82 @@ import { escapeHtml as e } from "../../utils/html";
 import { formatQuantity } from "../rawMaterial/rawMaterial";
 import { sheetColourName, type SheetSection, type SheetTable, type SheetTotal, type StockSheet, type StockSheetRow } from "./stockSheet";
 
-// THE DANA STOCK SHEET ON PAPER, drawn like the sheet the store filled in by hand:
+// THE DANA STOCK SHEET ON PAPER, after the store's own sheet (owner, 2 Dec 2026: the company logo, centred headings, a
+// big heading per article and under it EVA and EVR side by side, each with its own table; no size column), A4 portrait:
 //
-//   ┌──────────────── 777 logo ────────────────┐
-//   │ DANA STOCK SHEET          DATE: 25 Nov 2026 │
-//   ├ SPECIAL EVA/EVR COMPOUND ───────────────────┤   ← a banner per compound
-//   │ ┌ EVA ──────────┐ ┌ EVR ──────────┐ …        │   ← a small table per kind, four across
-//   │ │ تعداد سائز رنگ │ │ تعداد سائز رنگ │          │
-//   │ │  40  1.65 سیاہ │ │  13  1.65 سیاہ │          │
-//   │ │ 116   ٹوٹل      │ │ 212   ٹوٹل      │          │
-//   └──────────────────────────────── ٹوٹل 526 ─┘   ← the whole store
+//                                  [ 777 logo ]                                  repeated on every page
+//   ────────────────────────────────────────────────────────────────────────────
+//                               DANA STOCK SHEET
+//                              DATE 02 Dec 2026
+//   ────────────────────────────────────────────────────────────────────────────
+//   ████████████████████████████████ VOTS ████████████████████████████████████   the article, big
+//   ┌─────────── EVA ───────────┐      ┌─────────── EVR ───────────┐              a column per kind, always in the
+//   │   تعداد   │        رنگ    │      │   تعداد   │        رنگ    │              same place; empty when the article
+//   │     30    │       سیاہ    │      │     32    │       سیاہ    │              has none of that kind
+//   │     38    │ ███ TOTAL ███ │      │     78    │ ███ TOTAL ███ │
+//   …
+//   EVA 1,020 · EVR 705                     [ 1,725 ][█ TOTAL █]                  each kind, then the grand total
 //
-// Every material set up is listed, an empty one with a blank count, so the sheet can still be
-// written on. Figures are the data layer's balances; units are never added together. Standalone
-// HTML (its own print window), so the colours are literals here, as in every other print-out.
+// Every article, kind and colour comes from the sheet (stockSheet.ts); nothing is named here. A material with nothing
+// in store keeps its row with a blank count, so the sheet can still be written on. A size, should a material ever have
+// one, is written after its colour. Units are never added together; a count carries its unit only when the sheet holds
+// more than one. Standalone HTML for the PDF writer and the print window alike, so its colours are literals here, as in
+// every print-out. Urdu is the app's bundled Nastaliq (urduFontFaceCss), shaped and set right to left by the browser.
 
 const URDU_FONT_STACK = `"Noto Nastaliq Urdu", "Noto Naskh Arabic", Tahoma, sans-serif`;
 
-/** Small tables across one A4 page, as on the paper sheet. */
-const SHEET_COLUMNS = 4;
-
 const STYLES = `
   * { box-sizing: border-box; }
-  @page { size: A4 portrait; margin: 8mm; }
-  body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; margin: 18px; color: #111; font-size: 11px; }
-  .print-actions { text-align: center; margin-bottom: 14px; }
-  .print-actions button { padding: 10px 26px; font-size: 13px; font-weight: 600; background: #17365d; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
-  .doc { max-width: 900px; margin: 0 auto; }
-  .logo { text-align: center; border: 1px solid #111; border-bottom: none; padding: 4px; }
-  .logo img { height: 40px; width: auto; }
-  .logo .brand { font-size: 18px; font-weight: 900; letter-spacing: .06em; color: #17365d; }
-  .title { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #111; font-weight: 700; letter-spacing: .04em; }
-  .title div { padding: 4px 10px; text-align: center; }
-  .title div + div { border-left: 1px solid #111; }
-  .sections { display: grid; grid-template-columns: repeat(${SHEET_COLUMNS}, 1fr); grid-auto-flow: row dense; gap: 16px 14px; margin-top: 14px; align-items: start; }
-  .banner { margin-bottom: 8px; padding: 8px; background: #5b9bd5; color: #fff; text-align: center; font-size: 12px; letter-spacing: .04em; border: 1px solid #2f5f8f; }
-  .tables { display: grid; gap: 10px 14px; align-items: start; }
-  ${Array.from({ length: SHEET_COLUMNS }, (_, index) => `.span-${index + 1} { grid-column: span ${index + 1}; } .span-${index + 1} .tables { grid-template-columns: repeat(${index + 1}, 1fr); }`).join("\n  ")}
-  table { width: 100%; border-collapse: collapse; direction: rtl; break-inside: avoid; }
-  th, td { border: 1px solid #111; padding: 3px 5px; text-align: center; font-weight: 700; }
-  th.kind { background: #5b9bd5; color: #fff; font-size: 11px; letter-spacing: .04em; direction: ltr; }
-  th.col { font-size: 10px; }
-  td.num { font-variant-numeric: tabular-nums; }
-  .ur { font-family: ${URDU_FONT_STACK}; line-height: 1.6; }
-  tfoot td.label, .grand td.label { background: #5b9bd5; color: #fff; }
-  .grand { display: flex; justify-content: flex-end; margin-top: 18px; }
-  .grand table { width: 260px; }
-  .grand td { font-size: 14px; padding: 5px 10px; }
+  @page { size: A4 portrait; margin: 10mm 9mm 12mm; }
+  html, body { margin: 0; }
+  body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #111; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-actions { text-align: center; margin: 14px 0; }
+  .print-actions button { padding: 10px 26px; font-size: 13px; font-weight: 600; background: #333; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+  .page { width: 100%; border-collapse: collapse; }
+  .page > thead > tr > td, .page > tbody > tr > td { padding: 0; border: 0; }
+  .head { padding-bottom: 8px; text-align: center; }
+  .rule { border-top: 1.5px solid #111; }
+  .logo { padding: 2px 0 6px; }
+  .logo img { height: 58px; width: auto; }
+  .logo .brand { font-size: 20px; font-weight: 800; letter-spacing: .14em; }
+  .sheet-title { padding: 5px 0 4px; }
+  .sheet-title b { display: block; font-size: 13px; font-weight: 800; letter-spacing: .14em; }
+  .sheet-title span { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; color: #333; }
+  .article { margin-top: 12px; break-inside: avoid; }
+  .article.split { break-inside: auto; }
+  .article-head { padding: 7px 10px; background: #2f2f2f; color: #fff; text-align: center; font-size: 15px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; overflow-wrap: anywhere; break-after: avoid; }
+  .kinds { display: flex; gap: 16px; align-items: flex-start; margin-top: 6px; }
+  .kind-col { flex: 1 1 0; min-width: 0; }
+  .kind-head { padding: 4px 8px; background: #6b6b6b; color: #fff; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: .12em; break-after: avoid; }
+  table.kind { width: 100%; border-collapse: collapse; direction: rtl; break-inside: avoid; table-layout: fixed; }
+  table.kind.tall { break-inside: auto; }
+  table.kind tr { break-inside: avoid; }
+  table.kind th, table.kind td { border: .6px solid #555; padding: 2px 6px; text-align: center; height: 19px; }
+  table.kind th.col { background: #e6e6e6; font-size: 8.5px; font-weight: 700; }
+  table.kind col.colour { width: 68%; }
+  table.kind col.qty { width: 32%; }
+  table.kind td.qty { font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
+  table.kind td.colour { text-align: right; overflow-wrap: anywhere; }
+  table.kind td.colour .size { margin-right: 6px; font-family: "Segoe UI", Arial, sans-serif; font-size: 8.5px; color: #444; direction: ltr; unicode-bidi: isolate; }
+  /* The total is the table's last row, not a table foot: a foot would be drawn again under every page the table runs over. */
+  table.kind tr.total td { font-weight: 800; }
+  table.kind tr.total td.label { background: #3a3a3a; color: #fff; font-size: 8.5px; letter-spacing: .1em; direction: ltr; }
+  .ur { font-family: ${URDU_FONT_STACK}; font-size: 9.5px; line-height: 1.9; }
+  .blank { color: #999; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 18px; break-inside: avoid; }
+  .kinds-summary { border-collapse: collapse; }
+  .kinds-summary th, .kinds-summary td { border: .6px solid #555; padding: 4px 10px; font-size: 10px; text-align: left; }
+  .kinds-summary th { background: #e6e6e6; font-weight: 800; letter-spacing: .06em; }
+  .kinds-summary td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grand { display: flex; border: 1.5px solid #111; }
+  .grand .figure { min-width: 110px; padding: 9px 18px; font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+  .grand .label { padding: 9px 22px; background: #3a3a3a; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .14em; }
   .empty { padding: 24px; text-align: center; color: #555; border: 1px dashed #999; margin-top: 14px; }
-  @media print { .print-actions { display: none; } body { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  @media print { .print-actions { display: none; } }
 `;
 
 /** "40", "1,200.5"; blank for nothing in store, so the sheet can still be written on. */
-const figure = (quantity: number): string => (quantity === 0 ? "" : Number(formatQuantity(quantity)).toLocaleString());
+const figure = (quantity: number): string => (quantity === 0 ? "" : Number(formatQuantity(quantity)).toLocaleString("en-US"));
 
 /** A count, with its unit only when the sheet holds more than one unit (they are never added together). */
 const countLabel = (quantity: number, unitCode: string, showUnit: boolean): string => {
@@ -68,48 +91,100 @@ const countLabel = (quantity: number, unitCode: string, showUnit: boolean): stri
 const totalLabel = (totals: readonly SheetTotal[], showUnit: boolean): string =>
   totals.length === 0 ? "0" : totals.map((total) => countLabel(total.quantity, total.unitCode, showUnit) || "0").join(" + ");
 
-const rowHtml = (row: StockSheetRow, colours: ColorDictionary, showUnit: boolean): string =>
-  `<tr><td class="ur">${e(sheetColourName(row, colours))}</td><td class="num">${e(row.size)}</td><td class="num">${e(countLabel(row.quantity, row.unitCode, showUnit))}</td></tr>`;
+const words = copy.kindStock;
 
-const tableHtml = (table: SheetTable, colours: ColorDictionary, showUnit: boolean): string => `
-  <table>
-    <thead>
-      <tr><th class="kind" colspan="3">${e(table.title)}</th></tr>
-      <tr><th class="col ur">${e(copy.kindStock.sheetColour)}</th><th class="col ur">${e(copy.kindStock.sheetSize)}</th><th class="col ur">${e(copy.kindStock.sheetQuantity)}</th></tr>
-    </thead>
-    <tbody>${table.rows.map((row) => rowHtml(row, colours, showUnit)).join("")}</tbody>
-    <tfoot><tr><td class="label ur" colspan="2">${e(copy.kindStock.sheetTotal)}</td><td class="num">${e(totalLabel(table.totals, showUnit))}</td></tr></tfoot>
-  </table>`;
-
-/** A banner and its tables, as wide as its tables need: two compounds of two kinds sit side by side, as on paper. */
-const sectionHtml = (section: SheetSection, colours: ColorDictionary, showUnit: boolean): string => {
-  const span = Math.min(section.tables.length, SHEET_COLUMNS);
-  const banner = section.banner ? `<div class="banner">${e(section.banner)}</div>` : "";
-  const tables = section.tables.map((table) => tableHtml(table, colours, showUnit)).join("");
-  return `<section class="span-${span}">${banner}<div class="tables">${tables}</div></section>`;
+const rowHtml = (row: StockSheetRow, colours: ColorDictionary, showUnit: boolean): string => {
+  const colour = row.colour ? sheetColourName(row, colours) : "";
+  const size = row.size ? `<span class="size">${e(row.size)}</span>` : "";
+  const colourCell = colour ? `<td class="colour ur">${e(colour)}${size}</td>` : `<td class="colour blank">—${size}</td>`;
+  return `<tr>${colourCell}<td class="qty">${e(countLabel(row.quantity, row.unitCode, showUnit))}</td></tr>`;
 };
+
+/** Rows past this run over a page anyway: such a table starts where it is and goes on over the page, its head repeated. */
+const TALL_TABLE_ROWS = 28;
+
+/** One kind's column under an article: its small heading and its table. */
+const kindHtml = (table: SheetTable, colours: ColorDictionary, showUnit: boolean): string => `
+  <div class="kind-col">
+    <div class="kind-head">${e(table.title)}</div>
+    <table class="kind${table.rows.length > TALL_TABLE_ROWS ? " tall" : ""}">
+      <colgroup><col class="colour" /><col class="qty" /></colgroup>
+      <thead><tr><th class="col ur">${e(words.sheetColour)}</th><th class="col ur">${e(words.sheetQuantity)}</th></tr></thead>
+      <tbody>${table.rows.map((row) => rowHtml(row, colours, showUnit)).join("")}
+        <tr class="total"><td class="label">${e(words.sheetTotalLabel)}</td><td class="qty">${e(totalLabel(table.totals, showUnit))}</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+
+/**
+ * An article's tables in the sheet's kind columns (EVA, EVR, A to Z across the whole sheet), each kind always in the same
+ * place; null where the article has none of a kind, so that column stays empty.
+ */
+export const kindColumns = (section: SheetSection, kinds: readonly string[]): Array<SheetTable | null> =>
+  kinds.map((kind) => section.tables.find((table) => table.title === kind) ?? null);
+
+/** The article's big heading, and its kinds side by side under it. Held on one page unless a table is too tall for that. */
+const articleHtml = (section: SheetSection, kinds: readonly string[], colours: ColorDictionary, showUnit: boolean): string => {
+  const tall = section.tables.some((table) => table.rows.length > TALL_TABLE_ROWS);
+  const columns = kindColumns(section, kinds).map((table) => (table ? kindHtml(table, colours, showUnit) : `<div class="kind-col"></div>`));
+  return `<section class="article${tall ? " split" : ""}"><div class="article-head">${e(section.banner)}</div><div class="kinds">${columns.join("")}</div></section>`;
+};
+
+const rowsHtml = (sheet: StockSheet, colours: ColorDictionary, showUnit: boolean): string => {
+  const kinds = sheet.kindTotals.map((kind) => kind.title);
+  return sheet.sections.map((section) => articleHtml(section, kinds, colours, showUnit)).join("");
+};
+
+/** Each kind across every article, then the grand total: the last thing on the sheet. */
+const footHtml = (sheet: StockSheet, showUnit: boolean): string => `
+  <div class="foot">
+    <table class="kinds-summary"><tbody>${sheet.kindTotals.map((kind) => `<tr><th>${e(kind.title)}</th><td>${e(totalLabel(kind.totals, showUnit))}</td></tr>`).join("")}</tbody></table>
+    <div class="grand"><div class="figure">${e(totalLabel(sheet.totals, showUnit))}</div><div class="label">${e(words.sheetTotalLabel)}</div></div>
+  </div>`;
+
+/** The company logo (its name in words when the logo cannot be read), then the sheet's title and date, all centred. */
+const headHtml = (takenAt: Date, logoDataUrl: string): string => `
+  <div class="head">
+    <div class="logo">${logoDataUrl ? `<img src="${logoDataUrl}" alt="${e(copy.app.brandLine)}" />` : `<span class="brand">${e(copy.app.brandLine)}</span>`}</div>
+    <div class="rule"></div>
+    <div class="sheet-title"><b>${e(words.sheetTitle)}</b><span>${e(words.sheetDate)} ${e(formatDate(takenAt))}</span></div>
+    <div class="rule"></div>
+  </div>`;
 
 const bodyHtml = (sheet: StockSheet, colours: ColorDictionary): string => {
-  if (sheet.sections.length === 0) return `<div class="empty">${e(copy.kindStock.sheetEmpty)}</div>`;
+  if (sheet.sections.length === 0) return `<div class="empty">${e(words.sheetEmpty)}</div>`;
   const showUnit = sheet.totals.length > 1;
-  const sections = sheet.sections.map((section) => sectionHtml(section, colours, showUnit)).join("");
-  const grand = `<div class="grand"><table><tr><td class="label ur">${e(copy.kindStock.sheetTotal)}</td><td class="num">${e(totalLabel(sheet.totals, showUnit))}</td></tr></table></div>`;
-  return `<div class="sections">${sections}</div>${grand}`;
+  return `${rowsHtml(sheet, colours, showUnit)}${footHtml(sheet, showUnit)}`;
 };
 
-/** The sheet as a print-ready page. `takenAt` is when the balances were read; `urduFontCss` the app's bundled Nastaliq (urduFontFaceCss). */
-export const buildStockSheetHtml = (sheet: StockSheet, colours: ColorDictionary, logoDataUrl: string, takenAt: Date, urduFontCss = ""): string => `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8" /><title>${e(copy.kindStock.sheetTitle)}</title><style>${urduFontCss}${STYLES}</style></head>
+export interface StockSheetDocument {
+  sheet: StockSheet;
+  colours: ColorDictionary;
+  /** When the balances were read. */
+  takenAt: Date;
+  /** The company logo as a data URL (loadLogoDataUrl); "" writes the company's name instead. */
+  logoDataUrl?: string;
+  /** The app's bundled Nastaliq (urduFontFaceCss); "" falls back to the computer's Urdu font. */
+  urduFontCss?: string;
+  /** The print window's own Print button; none in a PDF. */
+  printButton?: boolean;
+}
+
+/**
+ * The sheet as one page of HTML: the header in a table head, so the browser draws it again at the top of every page,
+ * and the sheet in its body.
+ */
+export const buildStockSheetHtml = ({ sheet, colours, takenAt, logoDataUrl = "", urduFontCss = "", printButton = false }: StockSheetDocument): string => `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><title>${e(words.sheetTitle)}</title><style>${urduFontCss}${STYLES}</style></head>
 <body>
-  <div class="print-actions"><button onclick="window.print()">${e(copy.reports.printOrSave)}</button></div>
-  <div class="doc">
-    <div class="logo">${logoDataUrl ? `<img src="${logoDataUrl}" alt="${e(copy.app.brandLine)}" />` : `<span class="brand">${e(copy.app.brandLine)}</span>`}</div>
-    <div class="title"><div>${e(copy.kindStock.sheetTitle)}</div><div>${e(copy.kindStock.sheetDate)}: ${e(formatDate(takenAt))}</div></div>
-    ${bodyHtml(sheet, colours)}
-  </div>
+  ${printButton ? `<div class="print-actions"><button onclick="window.print()">${e(copy.reports.printOrSave)}</button></div>` : ""}
+  <table class="page">
+    <thead><tr><td>${headHtml(takenAt, logoDataUrl)}</td></tr></thead>
+    <tbody><tr><td>${bodyHtml(sheet, colours)}</td></tr></tbody>
+  </table>
 </body></html>`;
 
 /** What the print window says when the stock could not be read: the reason, never a blank or partial sheet. */
 export const buildStockSheetFailureHtml = (reason: string): string => `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8" /><title>${e(copy.kindStock.sheetTitle)}</title><style>${STYLES}</style></head>
-<body><div class="doc"><div class="empty" role="alert"><b>${e(copy.kindStock.failedTitle)}</b><br />${e(reason)}</div></div></body></html>`;
+<html lang="en"><head><meta charset="UTF-8" /><title>${e(words.sheetTitle)}</title><style>${STYLES}</style></head>
+<body><div class="empty" role="alert"><b>${e(words.failedTitle)}</b><br />${e(reason)}</div></body></html>`;

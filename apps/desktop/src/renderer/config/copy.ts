@@ -4181,7 +4181,14 @@ export const copy = {
     sheetSize: "سائز",
     sheetQuantity: "تعداد",
     sheetTotal: "ٹوٹل",
+    /** On the sheet's dark total cells, as on the store's paper sheet (2 Dec 2026). */
+    sheetTotalLabel: "TOTAL",
+    /** The section of materials with no article: still counted, never left off. */
+    sheetUnclassified: "UNCLASSIFIED",
     sheetEmpty: "No dana is set up in the store yet.",
+    exportSheet: "Export PDF",
+    exportSheetLabel: "Export the Dana Stock Sheet as PDF",
+    sheetFileName: (date: string) => `Dana Stock Sheet ${date}`,
   },
 
   // The Carton Stock page (features/cartonStock, docs/42).

@@ -1,6 +1,7 @@
 import React, { useCallback, useRef } from "react";
 import { RAW_MATERIAL_KIND, type StockKind } from "@erp/domain";
 import { Pager } from "../../components/shared/Pager";
+import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
 import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
@@ -13,7 +14,7 @@ import { usePrintStockSheet } from "./usePrintStockSheet";
 
 // DANA STOCK: what is in the store of one kind of raw material, in the Customer Ledger's look (docs/56, 26 Nov 2026).
 //
-//   Dana Stock                                             [ Print stock sheet ]
+//   Dana Stock                              [ Export PDF ] [ Print stock sheet ]   both the paper Dana Stock Sheet
 //   ┌ IN STORE ──────────┐   [ Search materials  / ]
 //   │ 1,250 KG            │
 //   │ 48 materials        │
@@ -65,6 +66,7 @@ export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
         <div className="cl-head-title"><h1>{words.title}</h1></div>
         {printsSheet ? (
           <div className="cl-head-actions">
+            <PdfDownloadButton label={text.exportSheet} ariaLabel={text.exportSheetLabel} busy={sheet.exporting} disabled={sheet.exporting} onClick={sheet.exportPdf} />
             <button type="button" className="btn btn-secondary" onClick={sheet.print}>{text.printSheet}</button>
           </div>
         ) : null}

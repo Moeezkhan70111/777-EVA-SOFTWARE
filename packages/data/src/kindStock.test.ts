@@ -185,10 +185,35 @@ test("the stock sheet holds every material with its categories under the top, it
     assert.deepEqual(byColour.get("NAVY")?.path, ["LASTING"]);
     assert.deepEqual(byColour.get("MIX")?.path, []);
     assert.equal(byColour.get("MIX")?.size, "");
+    assert.equal(byColour.get("BLACK")?.article, "", "no article attribute here");
 
     const total = sheet.rows.reduce((sum, row) => sum + row.quantity, 0);
     assert.equal(total, db.listKindStock(RAW_MATERIAL_KIND.DANA).totalsByUnit[0]?.quantity);
     assert.deepEqual(db.listKindStockSheet(RAW_MATERIAL_KIND.UPPER), { kind: "UPPER", rows: [] });
+  } finally {
+    cleanup();
+  }
+});
+
+// Production Dana (2 Dec 2026): DANA › EVA / EVR, each with an ARTICLE and a COLOR dropdown. The sheet's section is the
+// article; there is no size attribute, so the size is "" (never the article, as it was before).
+test("the stock sheet carries each material's article apart from its colour, and a size only when there is one", () => {
+  const { db, kg, cleanup } = createFixture();
+  try {
+    const dana = db.createInventoryCategory({ name: "DANA" });
+    const eva = db.createInventoryCategory({ name: "EVA", parentId: dana });
+    db.addInventoryCategoryField({ categoryId: eva, fieldKey: "article", label: "ARTICLE", fieldType: "DROPDOWN" });
+    db.addInventoryCategoryField({ categoryId: eva, fieldKey: "color", label: "COLOR", fieldType: "DROPDOWN" });
+    db.createInventoryItem({ categoryId: eva, values: { article: "SPECIAL", color: "BLACK" }, unitId: kg, stockQuantity: 38, createdBy: "test" });
+    db.createInventoryItem({ categoryId: eva, values: { article: "SPECIAL REDUCER" }, unitId: kg, stockQuantity: 2, createdBy: "test" });
+    db.createInventoryItem({ categoryId: eva, values: { color: "MIX" }, unitId: kg, stockQuantity: 0, createdBy: "test" });
+
+    const rows = db.listKindStockSheet(RAW_MATERIAL_KIND.DANA).rows.map(({ path, article, colour, size, quantity }) => ({ path, article, colour, size, quantity }));
+    assert.deepEqual(rows.sort((a, b) => a.quantity - b.quantity), [
+      { path: ["EVA"], article: "", colour: "MIX", size: "", quantity: 0 },
+      { path: ["EVA"], article: "SPECIAL REDUCER", colour: "", size: "", quantity: 2 },
+      { path: ["EVA"], article: "SPECIAL", colour: "BLACK", size: "", quantity: 38 },
+    ]);
   } finally {
     cleanup();
   }

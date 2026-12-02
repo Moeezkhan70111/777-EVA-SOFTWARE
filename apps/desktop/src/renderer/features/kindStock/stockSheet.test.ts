@@ -1,54 +1,73 @@
 import { describe, expect, it } from "vitest";
 import { buildColorDictionary } from "@erp/domain";
+import { copy } from "../../config/copy";
 import { buildStockSheet, parseStockSheetReply, sheetColourName, type StockSheetRow } from "./stockSheet";
-import { buildStockSheetFailureHtml, buildStockSheetHtml } from "./stockSheetPrint";
+import { buildStockSheetFailureHtml, buildStockSheetHtml, kindColumns } from "./stockSheetPrint";
 
-// The Dana Stock Sheet: grouped like the store's paper sheet, checked before it is believed (R25),
-// never adding units together, and drawn with every material even when it is empty.
+// The Dana Stock Sheet (owner's paper sheet, 2 Dec 2026): a banner per ARTICLE found in the data, a table per kind
+// (EVA, EVR) under it, every material exactly once, checked before it is believed (R25), never adding units together.
+// No article, kind or colour is named in the code: these tests make up ones the store has never had.
 
 const row = (overrides: Partial<StockSheetRow>): StockSheetRow => ({
-  id: "i", path: [], colour: "BLACK", colourUrdu: "", size: "1.65", quantity: 0, unitCode: "BAG", ...overrides,
+  id: "i", path: ["EVA"], colour: "BLACK", colourUrdu: "", article: "SPECIAL", size: "", quantity: 0, unitCode: "BAG", ...overrides,
 });
 
 const rows = [
-  row({ id: "1", path: ["SPECIAL EVA/EVR COMPOUND", "EVA"], colour: "BLACK", quantity: 40 }),
-  row({ id: "2", path: ["SPECIAL EVA/EVR COMPOUND", "EVR"], colour: "NAVY", quantity: 45 }),
-  row({ id: "3", path: ["SPECIAL EVA/EVR COMPOUND", "EVA"], colour: "NAVY", quantity: 31 }),
-  row({ id: "4", path: ["LASTING EVA/EVR", "LASTING EVA"], colour: "GREY", quantity: 0 }),
-  row({ id: "5", path: ["RECYCLE"], colour: "WHITE", quantity: 2 }),
+  row({ id: "1", path: ["EVA"], article: "SPECIAL", colour: "BLACK", quantity: 38 }),
+  row({ id: "2", path: ["EVR"], article: "SPECIAL", colour: "NEVY", quantity: 48 }),
+  row({ id: "3", path: ["EVA"], article: "SPECIAL", colour: "ALPHA RED", quantity: 5 }),
+  row({ id: "4", path: ["EVR"], article: "ZETA NEW", colour: "BLACK", quantity: 7 }), // an article only in EVR, never seen before
+  row({ id: "5", path: ["EVA"], article: "FAST", colour: "SKIN", quantity: 0 }), // EVA only, empty
+  row({ id: "6", path: ["EVA"], article: "", colour: "MIX", quantity: 31 }), // no article
+  row({ id: "7", path: ["EVA"], article: "VOTS REDUCER", colour: "", quantity: 2 }), // no colour
 ];
 
+const titles = (sheet: ReturnType<typeof buildStockSheet>) => sheet.sections.map((section) => [section.banner, section.tables.map((table) => table.title)]);
+
 describe("buildStockSheet", () => {
-  it("puts a banner over each compound and a table per kind, in store order, with totals", () => {
-    const sheet = buildStockSheet(rows, "DANA");
-    expect(sheet.sections.map((section) => section.banner)).toEqual(["SPECIAL EVA/EVR COMPOUND", "LASTING EVA/EVR", null]);
-    const special = sheet.sections[0]?.tables ?? [];
-    expect(special.map((table) => [table.title, table.rows.map((r) => r.id), table.totals])).toEqual([
-      ["EVA", ["1", "3"], [{ unitCode: "BAG", quantity: 71 }]],
-      ["EVR", ["2"], [{ unitCode: "BAG", quantity: 45 }]],
+  it("makes a banner per article in the data, A to Z, with UNCLASSIFIED last, and only the kinds each has", () => {
+    expect(titles(buildStockSheet(rows, "DANA"))).toEqual([
+      ["FAST", ["EVA"]],
+      ["SPECIAL", ["EVA", "EVR"]],
+      ["VOTS REDUCER", ["EVA"]],
+      ["ZETA NEW", ["EVR"]],
+      [copy.kindStock.sheetUnclassified, ["EVA"]],
     ]);
-    expect(sheet.sections[2]?.tables[0]?.title).toBe("RECYCLE");
-    expect(sheet.totals).toEqual([{ unitCode: "BAG", quantity: 118 }]);
   });
 
-  it("files a material on DANA itself under DANA, and never adds two units together", () => {
-    const sheet = buildStockSheet([row({ quantity: 3 }), row({ id: "k", quantity: 25, unitCode: "KG" })], "DANA");
-    expect(sheet.sections[0]?.tables[0]?.title).toBe("DANA");
+  it("puts every material in exactly one table, colours A to Z, and the totals reconcile", () => {
+    const sheet = buildStockSheet(rows, "DANA");
+    const placed = sheet.sections.flatMap((section) => section.tables.flatMap((table) => table.rows.map((r) => r.id)));
+    expect([...placed].sort()).toEqual(rows.map((r) => r.id).sort());
+    const special = sheet.sections.find((section) => section.banner === "SPECIAL");
+    expect(special?.tables[0]?.rows.map((r) => r.colour)).toEqual(["ALPHA RED", "BLACK"]);
+    expect(special?.tables.map((table) => table.totals)).toEqual([[{ unitCode: "BAG", quantity: 43 }], [{ unitCode: "BAG", quantity: 48 }]]);
+    expect(special?.totals).toEqual([{ unitCode: "BAG", quantity: 91 }]);
+    expect(sheet.kindTotals).toEqual([{ title: "EVA", totals: [{ unitCode: "BAG", quantity: 76 }] }, { title: "EVR", totals: [{ unitCode: "BAG", quantity: 55 }] }]);
+    expect(sheet.totals).toEqual([{ unitCode: "BAG", quantity: 131 }]);
+  });
+
+  it("files a material with no article but two categories deep under its first category, and never adds two units", () => {
+    const sheet = buildStockSheet([row({ article: "", path: ["LASTING", "EVA"], quantity: 3 }), row({ id: "k", article: "", path: [], quantity: 25, unitCode: "KG" })], "DANA");
+    expect(titles(sheet)).toEqual([["LASTING", ["EVA"]], [copy.kindStock.sheetUnclassified, ["DANA"]]]);
     expect(sheet.totals).toEqual([{ unitCode: "BAG", quantity: 3 }, { unitCode: "KG", quantity: 25 }]);
   });
 });
 
 describe("parseStockSheetReply", () => {
-  it("accepts a well-formed reply and refuses anything else", () => {
+  it("accepts a well-formed reply, reads a missing article as none, and refuses anything else", () => {
     expect(parseStockSheetReply({ accepted: true, kind: "DANA", rows })).toEqual({ ok: true, rows });
+    const { article: _dropped, ...older } = rows[0] as StockSheetRow;
+    expect(parseStockSheetReply({ accepted: true, rows: [older] })).toEqual({ ok: true, rows: [{ ...older, article: "" }] });
     expect(parseStockSheetReply({ accepted: false, reason: "No permission" })).toEqual({ ok: false, reason: "No permission" });
     expect(parseStockSheetReply({ accepted: true, rows: [{ ...rows[0], quantity: "40" }] }).ok).toBe(false);
     expect(parseStockSheetReply(null).ok).toBe(false);
   });
 });
 
-describe("the printed sheet", () => {
+describe("the sheet on paper", () => {
   const colours = buildColorDictionary([{ englishName: "BLACK", urduName: "سیاہ" }]);
+  const html = buildStockSheetHtml({ sheet: buildStockSheet(rows, "DANA"), colours, takenAt: new Date("2026-12-02T08:00:00Z") });
 
   it("writes colours in Urdu: the material's own first, then the colour list, else English", () => {
     expect(sheetColourName(row({ colourUrdu: "کالا" }), colours)).toBe("کالا");
@@ -56,18 +75,38 @@ describe("the printed sheet", () => {
     expect(sheetColourName(row({ colour: "ZEBRA" }), colours)).toBe("ZEBRA");
   });
 
-  it("carries the title, date, banners, Urdu columns, every row and the grand total", () => {
-    const html = buildStockSheetHtml(buildStockSheet(rows, "DANA"), colours, "", new Date("2026-11-25T08:00:00Z"));
-    for (const text of ["DANA STOCK SHEET", "25 Nov 2026", "SPECIAL EVA/EVR COMPOUND", "LASTING EVA", "رنگ", "سائز", "تعداد", "ٹوٹل", "سیاہ", ">71<", ">118<"]) {
+  // Owner, 2 Dec 2026: the company logo, centred headings, a big heading per article with EVA and EVR side by side under
+  // it, each with its own table, the kind never written beside the colours; no size column.
+  it("carries the logo, the title and date in a head every page repeats, a heading per article, its kinds, and the grand total", () => {
+    const withLogo = buildStockSheetHtml({ sheet: buildStockSheet(rows, "DANA"), colours, takenAt: new Date(), logoDataUrl: "data:image/png;base64,AAAA" });
+    expect(withLogo).toContain(`<img src="data:image/png;base64,AAAA"`);
+    for (const text of ["DANA STOCK SHEET", "02 Dec 2026", "<thead><tr><td>", `<div class="article-head">SPECIAL</div>`, `<div class="article-head">ZETA NEW</div>`, `<div class="kind-head">EVA</div>`, `<div class="kind-head">EVR</div>`, "رنگ", "تعداد", "سیاہ", ">TOTAL<", ">131<", ">43<", copy.kindStock.sheetUnclassified]) {
       expect(html).toContain(text);
     }
-    expect(html.match(/<tbody><tr>|<\/tr><tr><td class="ur">/g)?.length).toBe(rows.length);
+    expect(html).not.toContain("SPECIAL EVA");
+    expect(html).not.toContain("سائز");
     expect(html).not.toContain(" BAG");
+    expect(html).not.toContain("print-actions\"><button");
   });
 
-  it("escapes names, and says why when the stock could not be read", () => {
-    const html = buildStockSheetHtml(buildStockSheet([row({ path: ["<b>X</b>"] })], "DANA"), colours, "", new Date());
-    expect(html).toContain("&lt;b&gt;X&lt;/b&gt;");
+  it("leaves an empty count blank, shows a dash for no colour, and writes a size after the colour when there is one", () => {
+    expect(html).toContain(`<td class="colour blank">—</td>`);
+    const withSize = buildStockSheetHtml({ sheet: buildStockSheet([row({ size: "1.65", quantity: 0 })], "DANA"), colours, takenAt: new Date() });
+    expect(withSize).toContain(`سیاہ<span class="size">1.65</span></td><td class="qty"></td>`);
+  });
+
+  it("puts each kind in its own column under every article, empty where the article has none of it", () => {
+    const sheet = buildStockSheet(rows, "DANA");
+    const titles = (article: string) => kindColumns(sheet.sections.find((section) => section.banner === article)!, ["EVA", "EVR"]).map((table) => table?.title ?? null);
+    expect(titles("SPECIAL")).toEqual(["EVA", "EVR"]);
+    expect(titles("ZETA NEW")).toEqual([null, "EVR"]);
+    expect(titles("FAST")).toEqual(["EVA", null]);
+  });
+
+  it("escapes names, offers the print button only in the print window, and says why when the stock could not be read", () => {
+    const escaped = buildStockSheetHtml({ sheet: buildStockSheet([row({ article: "<b>X</b>" })], "DANA"), colours, takenAt: new Date(), printButton: true });
+    expect(escaped).toContain("&lt;b&gt;X&lt;/b&gt;");
+    expect(escaped).toContain("print-actions");
     expect(buildStockSheetFailureHtml("No permission")).toContain("No permission");
   });
 });
