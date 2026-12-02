@@ -280,9 +280,32 @@ function stampHeldRecord(sql: SyncSqlHandle, spec: RecordTableSpec, recordId: st
   });
 }
 
-function applyRevision(sql: SyncSqlHandle, type: MasterRecordType, revision: LeasedRecordPayload, sender: string | null, replicatedAt: string): boolean {
+/**
+ * What of a revision this release has no place for: parts (child tables) that carry rows, and columns that carry a value.
+ * Null when it is all taken here. A value-less column of a newer release is nothing lost.
+ */
+function newerThanHere(sql: SyncSqlHandle, spec: RecordTableSpec, revision: LeasedRecordPayload): string | null {
+  if (revision.body === null) return null;
+  const missing = new Set<string>(revision.newerParts ?? []);
+  const visit = (node: RecordNode, nodeSpec: RecordTableSpec): void => {
+    const known = columnsOf(sql, nodeSpec.table);
+    for (const [column, value] of Object.entries(node.row)) {
+      if (!known.has(column) && value !== null && value !== "") missing.add(`${nodeSpec.table}.${column}`);
+    }
+    for (const child of nodeSpec.children ?? []) for (const childNode of node.children[child.table] ?? []) visit(childNode, child);
+  };
+  visit(revision.body, spec);
+  return missing.size === 0 ? null : `${NEWER_RELEASE_WAIT}${[...missing].join(",")}`;
+}
+
+/**
+ * Writes a revision newer than the one held here. On a replay after an update (heldForUpdate.ts) the same revision is
+ * written again, whole this time; a revision older than the one held is never written, replay or not.
+ */
+function applyRevision(sql: SyncSqlHandle, type: MasterRecordType, revision: LeasedRecordPayload, sender: string | null, replicatedAt: string, replay: boolean): boolean {
   const spec = MASTER_RECORDS[type];
-  if (heldRevision(sql, type, revision.recordId) >= revision.revision) {
+  const held = heldRevision(sql, type, revision.recordId);
+  if (held > revision.revision || (held === revision.revision && !replay)) {
     stampHeldRecord(sql, spec, revision.recordId, sender);
     return false;
   }
@@ -307,9 +330,6 @@ function leasedRecordContract(type: MasterRecordType): RegisteredContract {
     read: (payload) => readLeasedRecordPayload(type, payload),
     idOf: (revision) => revision.recordId,
     missing: (sql, revision) => {
-      // Written by a newer release, with parts this one does not have: parked, never refused, so it applies once this
-      // computer is updated (2 Dec 2026).
-      if (revision.newerParts !== undefined && revision.newerParts.length > 0) return `${NEWER_RELEASE_WAIT}${revision.newerParts.join(",")}`;
       const holdingStock = removalWait(sql, type, revision);
       if (holdingStock !== null) return holdingStock;
       if (revision.body === null) return null;
@@ -317,7 +337,9 @@ function leasedRecordContract(type: MasterRecordType): RegisteredContract {
       idsIn(spec, revision.body, carried);
       return firstMissing(sql, spec, revision.body, carried);
     },
-    write: (sql, revision, replicatedAt, sender) => applyRevision(sql, type, revision, sender, replicatedAt),
+    write: (sql, revision, replicatedAt, sender, replay) => applyRevision(sql, type, revision, sender, replicatedAt, replay),
+    // Written by a newer release: every part and column this one has is written, and the rest is kept for the update.
+    newerThanHere: (sql, revision) => newerThanHere(sql, spec, revision),
   });
 }
 

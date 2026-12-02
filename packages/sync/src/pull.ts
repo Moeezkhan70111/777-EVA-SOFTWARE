@@ -48,6 +48,7 @@
 
 import { applyEnvelope, type ApplyOutcome } from "./applyEnvelope.js";
 import type { SyncEnvelope } from "./contract.js";
+import { canHoldForUpdate, heldForUpdateCount, holdForUpdate, replayHeldForUpdate } from "./heldForUpdate.js";
 import {
   clearParkedEvents,
   PARK_MAX_WAIT_MS,
@@ -82,6 +83,11 @@ export interface PullResult {
   readonly refused: readonly PullProblem[];
   /** How many events are parked after this run, waiting for something to arrive. */
   readonly parked: number;
+  /**
+   * How many arrivals from a newer release this computer keeps until it is updated (heldForUpdate.ts, local 132):
+   * applied in every part it has, or not readable here. Never counted as refused.
+   */
+  readonly heldForUpdate?: number;
   /** The parked event at the earliest log position, when any is parked. */
   readonly waitingFor?: PullProblem;
   /** Set when the service could not be reached. The cursor did not move. */
@@ -126,6 +132,8 @@ interface Tally {
   refused: PullProblem[];
   /** Parked by THIS run, so the retry at its end does not try them a second time. */
   parkedNow: Set<string>;
+  /** When this run's arrivals are stamped, and when a kept arrival was kept. */
+  replicatedAt: string;
 }
 
 export class SyncPull {
@@ -148,9 +156,10 @@ export class SyncPull {
   async runOnce(): Promise<PullResult> {
     const restartedForProject = this.bindToProject() ? { restartedForProject: true } : {};
     const from = readPullCursor(this.sql);
-    const tally: Tally = { applied: 0, appliedTypes: new Set(), arrived: new Set(), duplicates: 0, refused: [], parkedNow: new Set() };
     // One arrival time for the whole run, from the injectable clock, so a test can fix it.
     const replicatedAt = new Date(this.now()).toISOString();
+    const tally: Tally = { applied: 0, appliedTypes: new Set(), arrived: new Set(), duplicates: 0, refused: [], parkedNow: new Set(), replicatedAt };
+    this.replayAfterUpdate(tally, replicatedAt);
 
     let changes: SyncChange[];
     try {
@@ -248,7 +257,27 @@ export class SyncPull {
     }
   }
 
+  /**
+   * After an update, the arrivals kept for it are tried again (heldForUpdate.ts). Whole now: let go and counted as
+   * applied. Waiting for something else: parked like any arrival. Still newer: kept.
+   */
+  private replayAfterUpdate(tally: Tally, replicatedAt: string): void {
+    const replay = replayHeldForUpdate(this.sql, replicatedAt);
+    tally.applied += replay.applied;
+    for (const type of replay.appliedTypes) tally.appliedTypes.add(type);
+    for (const waiting of replay.waiting) {
+      parkEvent(this.sql, { seq: waiting.seq, envelope: waiting.envelope, reason: waiting.reason, nowMs: this.now() }, this.backoff);
+      tally.parkedNow.add(waiting.envelope.dedupeKey);
+    }
+    tally.refused.push(...replay.refused);
+  }
+
   private count(outcome: ApplyOutcome, seq: number, tally: Tally, envelope: SyncEnvelope): void {
+    // A newer release's arrival: kept until this computer is updated, whatever part of it applied here.
+    if (outcome.newerRelease !== undefined && canHoldForUpdate(this.sql)) {
+      holdForUpdate(this.sql, { seq, envelope, reason: outcome.newerRelease, appliedInPart: outcome.status !== "REJECTED" }, tally.replicatedAt);
+      if (outcome.status === "REJECTED") return;
+    }
     if (outcome.status === "APPLIED") {
       tally.applied += 1;
       tally.appliedTypes.add(envelope.aggregateType);
@@ -276,6 +305,7 @@ export class SyncPull {
       duplicates: tally.duplicates,
       refused: tally.refused,
       parked: summary.count,
+      heldForUpdate: heldForUpdateCount(this.sql),
       waitingFor:
         summary.oldest === null
           ? undefined

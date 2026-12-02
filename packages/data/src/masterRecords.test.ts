@@ -109,8 +109,8 @@ test("a later change is the next revision, and a removed record is queued as a d
 });
 
 // Owner, 2 Dec 2026: PC3 (v0.6.17) refused every cash voucher saved by v0.6.18 for good, because the record carried a
-// part it did not have (cash_voucher_claim_items, empty). A part this release does not have is now left out when empty,
-// and noted when it carries rows, so the pull parks the record until this computer is updated.
+// part it did not have (cash_voucher_claim_items, empty). A part this release does not have is now left out, and noted
+// when it carries rows, so the pull keeps the arrival to write it whole after this computer is updated.
 test("a part of a newer release is left out when empty, and noted when it carries rows", () => {
   const row = { id: "c-1", name: "Leather" };
   const emptyPart = { recordId: "c-1", revision: 3, deleted: false, body: { row, children: { inventory_category_fields: [], newer_part: [] } } };

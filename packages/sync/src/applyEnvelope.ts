@@ -34,6 +34,7 @@ import { rawMaterialQrBatchContract, rawMaterialQrContract } from "./rawMaterial
 import { stockEventContract } from "./stockEventContracts.js";
 import { cartonStockEventContract } from "./cartonStockEventContracts.js";
 import type { SyncSqlHandle } from "./sqlPort.js";
+import { NEWER_RELEASE_WAIT } from "./waiting.js";
 
 export type ApplyStatus =
   /** Written for the first time. */
@@ -48,7 +49,16 @@ export interface ApplyOutcome {
   readonly status: ApplyStatus;
   readonly reason?: string;
   readonly permanent?: boolean;
+  /**
+   * Set when a newer release wrote this and this one could not take all of it: applied in every part it has (APPLIED or
+   * DUPLICATE), or not readable here at all (REJECTED). The pull keeps it until this computer is updated
+   * (heldForUpdate.ts) instead of letting it go.
+   */
+  readonly newerRelease?: string;
 }
+
+/** The reason a kept arrival carries (heldForUpdate.ts): what this release could not take. */
+const NEWER_RELEASE = NEWER_RELEASE_WAIT;
 
 /** Every event type this computer can apply. A type that is not here is refused permanently. */
 export const APPLY_CONTRACTS: readonly RegisteredContract[] = [
@@ -85,40 +95,45 @@ const refuse = (dedupeKey: string, reason: string, permanent: boolean): ApplyOut
 export function applyEnvelope(
   sql: SyncSqlHandle,
   envelope: SyncEnvelope,
-  replicatedAt: string = new Date().toISOString()
+  replicatedAt: string = new Date().toISOString(),
+  options: { readonly replay?: boolean } = {}
 ): ApplyOutcome {
   if (envelope.operation !== "INSERT") {
     return refuse(envelope.dedupeKey, `UNSUPPORTED_OPERATION:${envelope.operation}`, true);
   }
   const contract = contractFor(envelope.aggregateType);
+  // A kind this release does not know, or a payload it cannot read: most likely a newer release's. Refused here, and
+  // kept by the pull until this computer is updated, never let go (2 Dec 2026).
   if (contract === undefined) {
-    return refuse(envelope.dedupeKey, `UNSUPPORTED_AGGREGATE_TYPE:${envelope.aggregateType}`, true);
+    return { ...refuse(envelope.dedupeKey, `UNSUPPORTED_AGGREGATE_TYPE:${envelope.aggregateType}`, true), newerRelease: `${NEWER_RELEASE}${envelope.aggregateType}` };
   }
   const arrival = contract.prepare(envelope.payload);
-  if (arrival === null) return refuse(envelope.dedupeKey, "PAYLOAD_INCOMPLETE", true);
+  if (arrival === null) return { ...refuse(envelope.dedupeKey, "PAYLOAD_INCOMPLETE", true), newerRelease: `${NEWER_RELEASE}unreadable ${envelope.aggregateType}` };
   if (arrival.id !== envelope.aggregateId) {
     return refuse(envelope.dedupeKey, "AGGREGATE_ID_MISMATCH", true);
   }
 
   const missing = arrival.missing(sql);
   if (missing !== null) return refuse(envelope.dedupeKey, missing, false);
+  const newer = arrival.newer(sql);
+  const newerRelease = newer === null ? {} : { newerRelease: newer };
 
   let inserted: boolean;
   try {
-    inserted = inOneTransaction(sql, () => arrival.write(sql, replicatedAt, senderOf(envelope)));
+    inserted = inOneTransaction(sql, () => arrival.write(sql, replicatedAt, senderOf(envelope), options.replay === true));
   } catch (error) {
     // The database said wait (a record still in use, a name still held): rolled back, and parked.
     if (error instanceof ApplyMustWait) return refuse(envelope.dedupeKey, error.reason, false);
     throw error;
   }
-  if (inserted) return { dedupeKey: envelope.dedupeKey, status: "APPLIED" };
+  if (inserted) return { dedupeKey: envelope.dedupeKey, status: "APPLIED", ...newerRelease };
 
   // Nothing inserted: usually the same event arriving twice, which at-least-once delivery
   // produces and which must be a no-op. Unless the key here already belongs to something else --
   // then it is a conflict, refused permanently and never written over.
   const conflict = arrival.conflict(sql);
   if (conflict !== null) return refuse(envelope.dedupeKey, conflict, true);
-  return { dedupeKey: envelope.dedupeKey, status: "DUPLICATE" };
+  return { dedupeKey: envelope.dedupeKey, status: "DUPLICATE", ...newerRelease };
 }
 
 /**

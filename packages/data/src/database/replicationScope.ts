@@ -43,6 +43,10 @@ export const REPLICATION_EXCLUSIONS: ReadonlyArray<{ readonly table: string; rea
     why: "Events this computer pulled but cannot apply yet. A statement about this computer's own progress through one project's log, like sync_outbox -- never shared.",
   },
   {
+    table: "sync_held_for_update",
+    why: "Arrivals written by a newer release than this computer's, kept to replay once it is updated (local 132). A statement about this computer's own release, never shared.",
+  },
+  {
     table: "user_sessions",
     why: "Live sign-ins on this machine, including login_date. A session is not transferable.",
   },

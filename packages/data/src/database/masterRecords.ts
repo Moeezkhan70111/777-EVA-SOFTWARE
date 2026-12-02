@@ -382,8 +382,9 @@ export interface LeasedRecordPayload {
   readonly body: RecordNode | null;
   /**
    * Parts of the record (child tables) this release does not have, that carry rows: the record was written by a newer
-   * release. It is not written here until this computer is updated (the pull parks it), so nothing of it is lost. A
-   * part this release does not have that carries no rows is left out, and the record is written (2 Dec 2026).
+   * release. Every part this release has is written at once, and the pull keeps the whole arrival until this computer
+   * is updated (sync heldForUpdate.ts, local 132), so nothing of it is lost. A part this release does not have that
+   * carries no rows is simply left out (2 Dec 2026).
    */
   readonly newerParts?: readonly string[];
 }
@@ -439,7 +440,7 @@ function readNode(value: unknown, spec: RecordTableSpec, parentId: string | null
   if (typeof row.id !== "string" || row.id.trim() === "") return null;
   if (spec.parentColumn !== undefined && row[spec.parentColumn] !== parentId) return null;
   const given = node.children as Record<string, unknown>;
-  // A part this release does not have (a newer release's child table): left out when empty, noted when it carries rows.
+  // A part this release does not have (a newer release's child table): left out, and noted when it carries rows.
   // It used to refuse the whole record for good, so a computer one release behind dropped every cash voucher saved by
   // v0.6.18 (an empty cash_voucher_claim_items) and never read it again (owner, 2 Dec 2026: PC3's customer balances).
   const allowed = new Set((spec.children ?? []).map((child) => child.table));

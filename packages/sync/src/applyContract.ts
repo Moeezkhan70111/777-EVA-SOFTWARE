@@ -52,7 +52,13 @@ export interface ApplyContract<P> {
    * carries none: the number-range guard counts an unstamped row as this computer's own, so a
    * replicated row left unstamped makes this computer refuse its own range (numberRange.ts).
    */
-  readonly write: (sql: SyncSqlHandle, payload: P, replicatedAt: string, sender: string | null) => boolean;
+  readonly write: (sql: SyncSqlHandle, payload: P, replicatedAt: string, sender: string | null, replay: boolean) => boolean;
+  /**
+   * What of this arrival a newer release wrote and this one has no place for (a part, a column), as a reason, or null.
+   * The rest is written as usual and the arrival is kept until this computer is updated (heldForUpdate.ts, local 132).
+   * Omitted for contracts whose payload this release always reads whole.
+   */
+  readonly newerThanHere?: (sql: SyncSqlHandle, payload: P) => string | null;
   /**
    * Called only when `write` inserted nothing. Says whether what is already here is a DIFFERENT
    * identity under the same key, as a reason, or null when it is genuinely the same event again.
@@ -85,8 +91,10 @@ export class ApplyMustWait extends Error {
 export interface PreparedArrival {
   readonly id: string;
   readonly missing: (sql: SyncSqlHandle) => string | null;
-  readonly write: (sql: SyncSqlHandle, replicatedAt: string, sender: string | null) => boolean;
+  /** True on a replay after an update (heldForUpdate.ts): the same revision is written again, whole this time. */
+  readonly write: (sql: SyncSqlHandle, replicatedAt: string, sender: string | null, replay: boolean) => boolean;
   readonly conflict: (sql: SyncSqlHandle) => string | null;
+  readonly newer: (sql: SyncSqlHandle) => string | null;
 }
 
 /** A contract with its payload type closed over, so contracts of every type sit in one list. */
@@ -107,8 +115,9 @@ export function defineContract<P>(contract: ApplyContract<P>): RegisteredContrac
       return {
         id: contract.idOf(read),
         missing: (sql) => contract.missing(sql, read),
-        write: (sql, replicatedAt, sender) => contract.write(sql, read, replicatedAt, sender),
+        write: (sql, replicatedAt, sender, replay) => contract.write(sql, read, replicatedAt, sender, replay),
         conflict: (sql) => (contract.conflict === undefined ? null : contract.conflict(sql, read)),
+        newer: (sql) => (contract.newerThanHere === undefined ? null : contract.newerThanHere(sql, read)),
       };
     },
   };

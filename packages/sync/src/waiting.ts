@@ -179,9 +179,38 @@ export function waitingSummary(sql: SyncSqlHandle, nowMs: number): WaitingSummar
     });
   }
   entries.push(...displacedEntries(sql, nowMs));
+  entries.push(...heldForUpdateEntries(sql, nowMs));
   entries.sort((a, b) => a.since.localeCompare(b.since));
   const count = (tier: WaitTier) => entries.filter((entry) => entry.tier === tier).length;
   return { entries, waiting: count("WAITING"), stuck: count("STUCK"), stale: count("STALE"), oldestSince: entries[0]?.since ?? null };
+}
+
+/**
+ * Arrivals from a newer release this computer keeps until it is updated (sync_held_for_update, local 132): shown like a
+ * wait, so a computer that is behind says so. What it could take of them is already written.
+ */
+function heldForUpdateEntries(sql: SyncSqlHandle, nowMs: number): WaitingEntry[] {
+  let rows: Array<Record<string, unknown>>;
+  try {
+    rows = sql.prepare("SELECT dedupe_key, envelope_json, reason, held_at FROM sync_held_for_update ORDER BY seq").all() as Array<Record<string, unknown>>;
+  } catch {
+    return []; // before local 132
+  }
+  return rows.flatMap((row) => {
+    let envelope: SyncEnvelope;
+    try {
+      envelope = JSON.parse(String(row.envelope_json)) as SyncEnvelope;
+    } catch {
+      return [];
+    }
+    const since = String(row.held_at);
+    const ageMs = Math.max(0, nowMs - Date.parse(since));
+    const { name, itemId } = describePayload(envelope);
+    return [{
+      dedupeKey: String(row.dedupe_key), aggregateType: envelope.aggregateType, aggregateId: envelope.aggregateId, name,
+      cause: waitCause(String(row.reason)), since, ageMs, tier: waitTier(ageMs), itemId,
+    }];
+  });
 }
 
 /**
