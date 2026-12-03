@@ -4372,6 +4372,10 @@ export const copy = {
   },
 
   // The Upper Stock page (features/upperStock).
+  // QR Journey search (owner, 3 Dec 2026: no "first 25 matches", show every code that matches).
+  qrJourney: {
+    matchCount: (count: number) => `${count.toLocaleString("en-US")} ${count === 1 ? "code matches" : "codes match"}`,
+  },
   upperStock: {
     categoriesLabel: "Kind of upper",
     categories: {

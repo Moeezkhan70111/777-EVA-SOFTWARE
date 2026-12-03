@@ -20,6 +20,10 @@ export function orderBy(sortBy: string | undefined, allowed: readonly string[], 
 }
 
 /** Normalizes raw-material text (category names, attribute values, options) so entries and duplicate checks are case/whitespace-insensitive. */
+/** A QR search's LIMIT: 1 to 500, or no limit at all (-1 in SQLite) when the caller asks for every match. */
+export const searchLimit = (limit: number | null): number =>
+  limit === null ? -1 : Math.min(Math.max(1, Math.trunc(limit)), 500);
+
 export const normalizeInventoryText = (value: unknown) =>
   String(value ?? "")
     .normalize("NFKC")

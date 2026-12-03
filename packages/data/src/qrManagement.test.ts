@@ -453,3 +453,17 @@ test("QR Generator: a B run registers as MIX with its grade, and reads back as B
     fixture.cleanup();
   }
 });
+
+// Owner, 3 Dec 2026: QR Journey shows every code that matches, not the first 25 (nor the old cap of 500).
+test("QR search: a null limit returns every match, a number still caps the list", () => {
+  const fixture = createDbFixture();
+  try {
+    generateAt(fixture, { article: "SK6", size: "7/10", color: "RED", quantity: 300, at: localIso(2026, 12, 1) });
+    generateAt(fixture, { article: "SK6", size: "7/10", color: "RED", quantity: 300, at: localIso(2026, 12, 2) });
+    assert.equal(fixture.db.searchQrCodes("SK6 RED", null).length, 600);
+    assert.equal(fixture.db.searchQrCodes("SK6 RED", 25).length, 25);
+    assert.equal(fixture.db.searchQrCodes("SK6 RED").length, 50);
+  } finally {
+    fixture.cleanup();
+  }
+});

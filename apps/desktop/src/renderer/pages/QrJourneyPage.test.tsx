@@ -254,12 +254,15 @@ describe("QrJourneyPage", () => {
   });
 
   it("suggests matches while typing and traces one on click; recently traced codes can be reopened", async () => {
-    installBackend({ [JOURNEY.qrId]: JOURNEY, [FRESH.qrId]: FRESH });
+    const api = installBackend({ [JOURNEY.qrId]: JOURNEY, [FRESH.qrId]: FRESH });
     renderPage();
 
     fireEvent.change(screen.getByLabelText("Trace QR"), { target: { value: "SK6 RED" } });
     const listbox = await screen.findByRole("listbox", { name: "Matching codes" });
     expect(within(listbox).getAllByRole("option")).toHaveLength(2);
+    expect(within(listbox).getByRole("status")).toHaveTextContent("2 codes match");
+    expect(api.searchQrCodes).toHaveBeenCalledWith("SK6 RED", null); // every match, never the first 25
+    expect(within(listbox).queryByText(/first d+ matches/i)).not.toBeInTheDocument();
     fireEvent.click(within(listbox).getByText("SK6_RED_7/10_000040"));
     await waitFor(() => expect(screen.getByTestId("journey-code")).toHaveTextContent("SK6_RED_7/10_000040"));
 

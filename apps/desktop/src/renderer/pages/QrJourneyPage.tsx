@@ -17,7 +17,6 @@ import { copy } from "../config/copy";
 // registry row and the append-only event log (erp:get-qr-journey); nothing here is
 // editable and nothing is stored separately.
 
-const SEARCH_LIMIT = 25;
 const SEARCH_DEBOUNCE_MS = 250;
 const RECENT_LIMIT = 8;
 
@@ -345,7 +344,7 @@ export const QrJourneyPage: React.FC<QrJourneyPageProps> = ({ username }) => {
       }
       setSearching(true);
       try {
-        const rows = await api.searchQrCodes(q, SEARCH_LIMIT);
+        const rows = await api.searchQrCodes(q, null); // every match, not the first few (owner, 3 Dec 2026)
         if (ticket !== latestSearch.current) return;
         setSuggestions(rows);
         setSuggestionsFor(q);
@@ -463,6 +462,7 @@ export const QrJourneyPage: React.FC<QrJourneyPageProps> = ({ username }) => {
                 <div className="qrm-suggest-empty">No registered code matches “{query.trim()}”</div>
               ) : (
                 <>
+                  <div className="qrm-suggest-empty" role="status">{copy.qrJourney.matchCount(suggestions.length)}</div>
                   {suggestions.map((row) => (
                     <button
                       key={row.qrId}
@@ -477,7 +477,6 @@ export const QrJourneyPage: React.FC<QrJourneyPageProps> = ({ username }) => {
                       <StageBadge stage={row.stage} />
                     </button>
                   ))}
-                  {suggestions.length >= SEARCH_LIMIT && <div className="qrm-suggest-empty">First {SEARCH_LIMIT} matches — keep typing to narrow down.</div>}
                 </>
               )}
             </div>

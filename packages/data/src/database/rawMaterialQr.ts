@@ -27,7 +27,7 @@ import type {
   RawMaterialReceivingSessionSummary,
 } from "./types.js";
 import type { MutableTransactionContext } from "./shared.js";
-import { EFFECTIVE_PACK_NAME_SQL } from "./shared.js";
+import { EFFECTIVE_PACK_NAME_SQL, searchLimit } from "./shared.js";
 import type { TransactionContext } from "@erp/application";
 import {
   isRawMaterialReceiptPartyType,
@@ -1022,7 +1022,7 @@ export const rawMaterialQrMethods = {
   },
 
   /** Raw material packets matching every search term, in the shared search-row shape. */
-  searchRawMaterialQrs(this: SqliteDatabase, terms: string[], limit: number): QrSearchRow[] {
+  searchRawMaterialQrs(this: SqliteDatabase, terms: string[], limit: number | null): QrSearchRow[] {
     if (terms.length === 0) return [];
     const escape = (term: string) => term.replace(/[\\%_]/g, (ch) => `\\${ch}`);
     const where = terms.map(() => "(q.id LIKE ? ESCAPE '\\' OR UPPER(ii.display_name) LIKE ? ESCAPE '\\')").join(" AND ");
@@ -1030,7 +1030,7 @@ export const rawMaterialQrMethods = {
     for (const term of terms) {
       params.push(`%${escape(term)}%`, `%${escape(term)}%`);
     }
-    params.push(Math.min(Math.max(1, Math.trunc(limit)), 500));
+    params.push(searchLimit(limit));
 
     const rows = this.db
       .prepare(

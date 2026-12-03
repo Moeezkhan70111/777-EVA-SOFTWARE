@@ -2480,7 +2480,8 @@ export interface DesktopApi {
   listQrCodesForBatch(batchId: string): Promise<QrCodeRow[]>;
   listQrColors(): Promise<string[]>;
   getQrSequenceState(input: { articleSizeId: string; color: string }): Promise<QrSequenceState | null>;
-  searchQrCodes(query: string, limit?: number): Promise<QrSearchRow[]>;
+  /** limit null: every match (QR Journey, owner 3 Dec 2026). */
+  searchQrCodes(query: string, limit?: number | null): Promise<QrSearchRow[]>;
   getQrDetail(qrId: string): Promise<QrDetail | null>;
   getQrJourney(qrId: string): Promise<QrJourney | null>;
   /** Whether this computer may write each leased domain now, and who does (docs/37 section W). */

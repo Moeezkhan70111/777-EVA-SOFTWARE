@@ -54,8 +54,8 @@ export function registerQrCodesHandlers(ctx: IpcContext): void {
     })
   );
 
-  ipcMain.handle(IPC.searchQrCodes, (_event, query?: string, limit?: number) =>
-    db.searchQrCodes(String(query ?? ""), typeof limit === "number" ? limit : undefined)
+  ipcMain.handle(IPC.searchQrCodes, (_event, query?: string, limit?: number | null) =>
+    db.searchQrCodes(String(query ?? ""), limit === null ? null : typeof limit === "number" ? limit : undefined)
   );
 
   ipcMain.handle(IPC.getQrDetail, (_event, qrId?: string) => db.getQrDetail(String(qrId ?? "")));

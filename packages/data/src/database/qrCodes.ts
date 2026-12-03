@@ -9,6 +9,7 @@ import type { MachineDayProgramRef, QrBatchRecord, QrCodeRecord, PagedResult, Qr
 import { GATE_LOCATION_TYPE, IN_STORE_LOCATION_TYPE, IN_STORE_STATUS, TO_GATE_STATUS } from "@erp/application";
 import type { TransactionContext } from "@erp/application";
 import type { MutableTransactionContext } from "./shared.js";
+import { searchLimit } from "./shared.js";
 import { isWithinSerialRange, readSerialRangeIfConfigured, requireSerialRange, reserveSerialRange } from "./numberRange.js";
 import { CARTON_GRADE, QR_BATCH_SOURCE, buildQrId, businessHourOf, formatQrSerial, fromPaisaOrNull, isValidRawMaterialQrId, normalizeQrArticle, normalizeQrColor, normalizeQrSize, type CartonGrade, type QrBatchSource } from "@erp/domain";
 
@@ -673,7 +674,7 @@ export const qrCodesMethods = {
    * Substring search over the QR value itself. Every whitespace-separated term must match,
    * so "sk6 red 42" finds SK6_RED_7/10_000042. LIKE wildcards in the input are escaped.
    */
-  searchQrCodes(this: SqliteDatabase, query: string, limit = 50): QrSearchRow[] {
+  searchQrCodes(this: SqliteDatabase, query: string, limit: number | null = 50): QrSearchRow[] {
     const terms = String(query ?? "")
       .trim()
       .toUpperCase()
@@ -685,7 +686,7 @@ export const qrCodesMethods = {
     const escape = (term: string) => term.replace(/[\\%_]/g, (ch) => `\\${ch}`);
     const where = terms.map(() => "b.id LIKE ? ESCAPE '\\'").join(" AND ");
     const params: Array<string | number> = terms.map((t) => `%${escape(t)}%`);
-    params.push(Math.min(Math.max(1, Math.trunc(limit)), 500));
+    params.push(searchLimit(limit));
 
     const rows = this.db
       .prepare(
@@ -718,7 +719,7 @@ export const qrCodesMethods = {
     // the operator never has to know which registry a code came from.
     return [...rows.map(toSearchRow), ...this.searchRawMaterialQrs(terms, limit)]
       .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))
-      .slice(0, Math.min(Math.max(1, Math.trunc(limit)), 500));
+      .slice(0, limit === null ? undefined : searchLimit(limit));
   },
 
   /** Everything recorded about one QR: identity, registration, batch, live state, and full event log. */
