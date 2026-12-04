@@ -44,6 +44,7 @@ import {
   heldStock,
   markItemRemoved,
   readLeasedRecordPayload,
+  recordCloudCopy,
   withCaptureSuppressed,
   type CaptureHandle,
   type LeasedRecordPayload,
@@ -319,6 +320,9 @@ function applyRevision(sql: SyncSqlHandle, type: MasterRecordType, revision: Lea
        ON CONFLICT (aggregate_type, record_id) DO UPDATE SET revision = excluded.revision`
     )
     .run(type, revision.recordId, revision.revision);
+  // Stage 1 (local 134): what arrived is what the cloud holds of this record -- marked INCOMPLETE when it came from a
+  // newer release with parts this one cannot hold, so it is never taken for the cloud's whole record.
+  recordCloudCopy(sql, type, revision);
   return true;
 }
 

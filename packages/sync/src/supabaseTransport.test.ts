@@ -1382,6 +1382,22 @@ test("master-data revisions go with their epoch, and each answer finds its own r
       ["INVENTORY_UNIT", "u-kg", 2, 5], ["INVENTORY_UNIT", "u-kg", 1, 5], ["PARTY", "p-1", 1, 4],
     ]);
     assert.deepEqual(sentRows[0]?.body, unit);
+    assert.equal(byKey.get("INVENTORY_UNIT:u-kg:1")?.superseded, true, "delivered, but not the cloud's copy (local 134)");
+    assert.equal(byKey.get("INVENTORY_UNIT:u-kg:2")?.superseded, undefined);
+  } finally {
+    await fake.close();
+  }
+});
+
+test("Stage 1: a change id and base revision stay in this computer's outbox; the cloud is sent exactly what it was before", async () => {
+  const fake = await startFakeSupabase();
+  try {
+    const transport = await claimed(fake);
+    fake.reply("/rpc/push_leased_record", 200, { ok: true, results: [{ aggregate_type: "PARTY", record_id: "p-1", outcome: "INSERTED" }] });
+    const envelope = revisionOf("PARTY", "p-1", 2, 4, { row: { id: "p-1", party_name: "Supplier" }, children: {} });
+    await transport.send([{ ...envelope, payload: { ...envelope.payload, changeId: "8d0c3c9e-1111-4222-8333-944455556666", baseRevision: 1 } }]);
+    const [row] = rowsSentTo(fake, "push_leased_record");
+    assert.deepEqual(Object.keys(row ?? {}).sort(), ["aggregate_type", "body", "deleted", "lease_epoch", "record_id", "revision"]);
   } finally {
     await fake.close();
   }

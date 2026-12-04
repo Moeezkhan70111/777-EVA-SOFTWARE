@@ -24,6 +24,11 @@ export interface SyncAck {
    * "never" is how a good event stops being sent.
    */
   readonly failure?: FailureKind;
+  /**
+   * Accepted, but the cloud already held a newer revision of the record (push_leased_record's SUPERSEDED): delivered,
+   * yet the cloud does NOT hold this revision, so it is not recorded as the cloud's copy (local 134).
+   */
+  readonly superseded?: boolean;
 }
 
 export interface SyncTransport {

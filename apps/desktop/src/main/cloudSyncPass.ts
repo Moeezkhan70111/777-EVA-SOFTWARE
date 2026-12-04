@@ -580,6 +580,13 @@ export async function runCloudSyncPass(
         message: `${String(pushed.parkedLocalStock)} queued stock event(s) are local test data (Carton Cloud not active, or made before activation): parked, never sent.`,
       });
     }
+    // Stage 1 (local 134): delivered, but what the cloud holds of them was not recorded here. Nothing depends on it yet.
+    if (pushed.cloudCopyNotRecorded > 0) {
+      logger.log({
+        module: "sync", severity: "WARNING", operation: "cloud-copy", deviceId,
+        message: `${String(pushed.cloudCopyNotRecorded)} accepted record(s) were sent, but their cloud copy was not recorded: ${pushed.cloudCopyError ?? "unknown error"}`,
+      });
+    }
 
     // The project goes with the cursor: a computer moved to another project (test -> production)
     // starts reading that project's log from the beginning instead of from a position that only

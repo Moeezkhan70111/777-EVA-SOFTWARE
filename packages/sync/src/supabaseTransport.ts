@@ -740,8 +740,12 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
       const envelope = byKey.get(key)?.shift();
       if (envelope === undefined) continue;
       const outcome = String(result.outcome ?? "");
-      if (outcome === "INSERTED" || outcome === "UPDATED" || outcome === "DUPLICATE" || outcome === "SUPERSEDED") {
+      if (outcome === "INSERTED" || outcome === "UPDATED" || outcome === "DUPLICATE") {
         acks.push({ dedupeKey: envelope.dedupeKey, accepted: true });
+        continue;
+      }
+      if (outcome === "SUPERSEDED") {
+        acks.push({ dedupeKey: envelope.dedupeKey, accepted: true, superseded: true });
         continue;
       }
       // Every other refusal 013 gives is a verdict on the revision: NOT_LEASE_HOLDER (a lease lost, W.3),

@@ -22,9 +22,28 @@ import {
   type OutboxCounts,
   type OutboxRetryPolicy,
 } from "./outboxQueue.js";
-import { parkLocalStockOutboxRows } from "@erp/data";
+import { parkLocalStockOutboxRows, readLeasedRecordPayload, recordCloudCopy } from "@erp/data";
+import type { SyncEnvelope } from "./contract.js";
 import { SyncTransportError, type SyncTransport } from "./transport.js";
 import type { SyncSqlHandle } from "./sqlPort.js";
+
+/**
+ * Stage 1 (local 134): a leased-record revision the cloud accepted is what the cloud now holds of that record. Any other
+ * event is left alone. It records only and decides nothing, so a push behaves exactly as before.
+ *
+ * It can never cost the pass: the event is already marked SYNCED (the cloud has it, and a resend would only be answered
+ * DUPLICATE), so a failure here leaves the copy where it was -- behind, never wrong, since it only moves forward -- and is
+ * returned to be counted and reported. The rest of the batch is settled as normal.
+ */
+function recordAcceptedRevision(sql: SyncSqlHandle, envelope: SyncEnvelope): string | null {
+  try {
+    const revision = readLeasedRecordPayload(envelope.aggregateType, envelope.payload);
+    if (revision !== null) recordCloudCopy(sql, envelope.aggregateType, revision);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
 
 /**
  * One event the service gave a verdict on, named so an operator can be told WHICH event and WHY.
@@ -59,6 +78,13 @@ export interface DrainResult {
    */
   readonly refusals: ReadonlyArray<OutboxRefusal>;
   readonly counts: OutboxCounts;
+  /**
+   * Accepted revisions whose cloud copy could not be recorded (local 134). Delivered all the same: the copy stays behind
+   * until the record next arrives or is accepted. Reported, never silent.
+   */
+  readonly cloudCopyNotRecorded: number;
+  /** The first such failure, for the log. */
+  readonly cloudCopyError?: string;
 }
 
 export interface OutboxDrainOptions {
@@ -113,7 +139,7 @@ export class OutboxDrain {
     });
 
     if (leased.length === 0) {
-      return { reclaimed, leased: 0, synced: 0, failed: 0, deadLettered: 0, parkedLocalStock, refusals: [], counts: outboxCounts(this.sql) };
+      return { reclaimed, leased: 0, synced: 0, failed: 0, deadLettered: 0, parkedLocalStock, refusals: [], counts: outboxCounts(this.sql), cloudCopyNotRecorded: 0 };
     }
 
     let acks;
@@ -164,6 +190,7 @@ export class OutboxDrain {
         // Not a verdict on any event: the batch may never have arrived.
         refusals: [],
         counts: outboxCounts(this.sql),
+        cloudCopyNotRecorded: 0,
       };
     }
 
@@ -173,6 +200,8 @@ export class OutboxDrain {
     let deadLettered = 0;
     const refusals: OutboxRefusal[] = [];
     const settleIso = this.now();
+    let cloudCopyNotRecorded = 0;
+    let cloudCopyError: string | undefined;
 
     for (const event of leased) {
       const ack = byKey.get(event.envelope.dedupeKey);
@@ -199,6 +228,11 @@ export class OutboxDrain {
       }
       if (ack.accepted) {
         markSynced(this.sql, event.outboxId, settleIso);
+        const copyError = ack.superseded === true ? null : recordAcceptedRevision(this.sql, event.envelope);
+        if (copyError !== null) {
+          cloudCopyNotRecorded += 1;
+          cloudCopyError ??= copyError;
+        }
         synced += 1;
         continue;
       }
@@ -227,6 +261,9 @@ export class OutboxDrain {
       });
     }
 
-    return { reclaimed, leased: leased.length, synced, failed, deadLettered, parkedLocalStock, refusals, counts: outboxCounts(this.sql) };
+    return {
+      reclaimed, leased: leased.length, synced, failed, deadLettered, parkedLocalStock, refusals, counts: outboxCounts(this.sql),
+      cloudCopyNotRecorded, ...(cloudCopyError !== undefined ? { cloudCopyError } : {}),
+    };
   }
 }

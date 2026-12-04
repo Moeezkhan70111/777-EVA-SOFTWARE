@@ -42,11 +42,13 @@ export function registerRawMaterialsHandlers(ctx: IpcContext): void {
   // ─── Raw material Store movement configuration ────────────────────────────────
   ipcMain.handle(IPC.listWorkSections, () => db.listWorkSections());
 
-  ipcMain.handle(IPC.createWorkSection, (_event, name?: string) => {
+  // U11 (docs/58): a section is part of the material catalogue's setup, so it asks what the rest of setup asks.
+  ipcMain.handle(IPC.createWorkSection, (event, name?: string) => {
     try {
+      authorizer.requireAnyPermission(event, RAW_MATERIAL_SETUP_ACCESS);
       return { accepted: true, section: db.createWorkSection({ name: String(name ?? "") }) };
     } catch (error) {
-      return { accepted: false, reason: error instanceof Error ? error.message : "The section could not be saved." };
+      return rejection(error, "The section could not be saved.");
     }
   });
 
@@ -54,8 +56,10 @@ export function registerRawMaterialsHandlers(ctx: IpcContext): void {
     db.listRawMaterialMovementConfig(typeof search === "string" ? search : "")
   );
 
-  ipcMain.handle(IPC.setRawMaterialMovementConfig, (_event, itemId?: string, input?: Record<string, unknown>) => {
+  // U11 (docs/58): one material's pack, the same Stock job as applying it to a whole sub-category below.
+  ipcMain.handle(IPC.setRawMaterialMovementConfig, (event, itemId?: string, input?: Record<string, unknown>) => {
     try {
+      authorizer.requirePermission(event, PERMISSION.STOCK);
       const quantity = input?.packingQuantity;
       db.setRawMaterialMovementConfig(String(itemId ?? ""), {
         packingQuantity: quantity == null || quantity === "" ? null : Number(quantity),
@@ -65,7 +69,7 @@ export function registerRawMaterialsHandlers(ctx: IpcContext): void {
       });
       return { accepted: true };
     } catch (error) {
-      return { accepted: false, reason: error instanceof Error ? error.message : "The packing could not be saved." };
+      return rejection(error, "The packing could not be saved.");
     }
   });
 

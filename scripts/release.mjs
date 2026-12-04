@@ -7,7 +7,8 @@
 //
 // WHAT IT DOES, in order. Every step must succeed before the next is attempted.
 //
-//   1. refuses unless the tree is clean, GH_TOKEN is set, and the version argument is sane
+//   1. refuses unless the tree is clean, the migration chain is whole (migrationChain.mjs), GH_TOKEN is set, and
+//      the version argument is sane
 //   2. bumps apps/desktop/package.json
 //   3. commits that bump and tags it
 //   4. pushes the commit and the tag
@@ -40,6 +41,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import url from "node:url";
+import { checkMigrationFolder, repositoryMigrationFolder } from "./migrationChain.mjs";
 import { ReleaseStop, findOrCreateDraft, publishDraft, uploadAssets, verifyDraft } from "./releasePublication.mjs";
 
 const here = path.dirname(url.fileURLToPath(import.meta.url));
@@ -111,6 +113,18 @@ if (status.length > 0) {
     "the working tree has uncommitted changes.",
     `Commit or stash them first — a release must be reproducible from a commit, and\n` +
       `electron-builder copies migrations out of the working tree.\n\n${status}`
+  );
+}
+
+// THE MIGRATION CHAIN THIS BUILD WOULD SHIP, read from the files themselves, in every mode (CI's --publish-only too)
+// and before anything is bumped, tagged, pushed or built. A gap is how 134 ships without 133, and a PC that has applied a
+// migration this build lacks refuses to open (docs/14, Release workflow).
+const migrationChain = checkMigrationFolder(repositoryMigrationFolder(repoRoot));
+if (migrationChain.problems.length > 0) {
+  refuse(
+    "the local migration chain is incomplete or invalid, so this build must not ship.",
+    `${migrationChain.problems.map((problem) => `  - ${problem}`).join("\n")}\n\n` +
+      "Nothing has been changed. Bring every migration of the chain onto this branch (docs/14, docs/60)."
   );
 }
 

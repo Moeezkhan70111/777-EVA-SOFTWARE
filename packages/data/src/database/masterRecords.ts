@@ -387,6 +387,15 @@ export interface LeasedRecordPayload {
    * carries no rows is simply left out (2 Dec 2026).
    */
   readonly newerParts?: readonly string[];
+  /**
+   * Stage 1 (docs/57 section 6.1): the id of this change, the same on every retry of it, and its base revision: the
+   * revision of the record the cloud was known to hold when the change was made. 0 for a NEW record (this computer has
+   * never queued or applied a revision of it); null for an existing record whose cloud revision is not known (a
+   * revision of it is still waiting to be answered). Carried in this computer's outbox only: today's cloud is not sent
+   * them and nothing decides anything by them yet.
+   */
+  readonly changeId?: string;
+  readonly baseRevision?: number | null;
 }
 
 /** A revision of one record is its own event: a reader applies them in order. */
@@ -475,11 +484,26 @@ export function readLeasedRecordPayload(type: string, payload: Record<string, un
   if (typeof recordId !== "string" || recordId.trim() === "") return null;
   if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1) return null;
   if (typeof deleted !== "boolean") return null;
-  if (deleted) return payload.body === null || payload.body === undefined ? { recordId, revision, deleted, body: null } : null;
+  const change = readChangeIdentity(payload);
+  if (deleted) return payload.body === null || payload.body === undefined ? { recordId, revision, deleted, body: null, ...change } : null;
   const newerParts: string[] = [];
   const body = readNode(payload.body, MASTER_RECORDS[type], null, newerParts);
   if (body === null || body.row.id !== recordId) return null;
-  return newerParts.length === 0 ? { recordId, revision, deleted, body } : { recordId, revision, deleted, body, newerParts };
+  return newerParts.length === 0 ? { recordId, revision, deleted, body, ...change } : { recordId, revision, deleted, body, newerParts, ...change };
+}
+
+/**
+ * A change's id and base revision, when the payload carries well-formed ones. Optional: a revision from the cloud, or
+ * queued before local 134, has neither, and is read exactly as before.
+ */
+function readChangeIdentity(payload: Record<string, unknown>): Pick<LeasedRecordPayload, "changeId" | "baseRevision"> {
+  const { changeId, baseRevision } = payload;
+  const out: { changeId?: string; baseRevision?: number | null } = {};
+  if (typeof changeId === "string" && changeId.trim() !== "") out.changeId = changeId;
+  if (baseRevision === null || (typeof baseRevision === "number" && Number.isSafeInteger(baseRevision) && baseRevision >= 0)) {
+    out.baseRevision = baseRevision;
+  }
+  return out;
 }
 
 // ─── Building revisions from marks ──────────────────────────────────────────
@@ -552,12 +576,13 @@ export function buildLeasedRecordRevisions(db: BuildHandle, nowIso: string, limi
         heldBack += 1;
         continue;
       }
-      const current = db.prepare("SELECT revision FROM sync_record_revisions WHERE aggregate_type = ? AND record_id = ?").all(type, mark.record_id)[0] as
-        | { revision: number }
-        | undefined;
+      const current = db
+        .prepare("SELECT revision, cloud_revision FROM sync_record_revisions WHERE aggregate_type = ? AND record_id = ?")
+        .all(type, mark.record_id)[0] as { revision: number; cloud_revision: number | null } | undefined;
       const revision = Number(current?.revision ?? 0) + 1;
       const body = snapshotRecord(db, type, mark.record_id);
-      const payload: LeasedRecordPayload = { recordId: mark.record_id, revision, deleted: body === null, body };
+      const baseRevision = baseRevisionOf(current);
+      const payload: LeasedRecordPayload = { recordId: mark.record_id, revision, deleted: body === null, body, changeId: crypto.randomUUID(), baseRevision };
       const ok = enqueueSyncEvent(db, {
         outboxId: crypto.randomUUID(),
         aggregateType: type as SyncAggregateType,
@@ -584,6 +609,18 @@ export function buildLeasedRecordRevisions(db: BuildHandle, nowIso: string, limi
     throw error;
   }
   return { queued, unqueued, heldBack };
+}
+
+// ─── The base revision of a change (Stage 1, local 134) ─────────────────────
+
+/**
+ * The base revision of a change, from this computer's revision row for the record: 0 when there is none (the record is
+ * new here: nothing of it was ever queued or applied), the cloud revision when known, null when the row exists but the
+ * cloud revision is not known yet. "New" and "not known" are never the same answer.
+ */
+export function baseRevisionOf(current: { readonly cloud_revision: number | null } | undefined): number | null {
+  if (current === undefined) return 0;
+  return current.cloud_revision === null ? null : Number(current.cloud_revision);
 }
 
 // ─── Sending a record again ─────────────────────────────────────────────────

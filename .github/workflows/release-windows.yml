@@ -89,9 +89,11 @@ jobs:
       # if they fail, that code cannot be trusted to publish, so the job stops here, before any
       # credential is used or anything is created on GitHub. They need only Node's built-ins, so
       # they run before npm ci and fail fast. Run here only: nothing else in CI runs them.
+      # migrationChain.test.mjs proves the check that stops a release shipping a migration chain
+      # with a gap (134 without 133); release.mjs runs that check itself in the publish step.
       - name: Test the release-publication code (GATE -- a failure stops the release)
         id: release_tests
-        run: node --test scripts/releasePublication.test.mjs
+        run: node --test scripts/releasePublication.test.mjs scripts/migrationChain.test.mjs
 
       - name: Install dependencies from the lockfile
         run: npm ci

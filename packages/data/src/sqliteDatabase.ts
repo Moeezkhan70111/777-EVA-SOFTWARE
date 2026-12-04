@@ -179,7 +179,10 @@ export {
   leasedRecordDedupeKey,
   buildLeasedRecordRevisions,
   markRecordToSendAgain,
+  baseRevisionOf,
 } from "./database/masterRecords.js";
+export { CLOUD_BODY_STATE, cloudBodyStateOf, readCloudCopy, recordCloudCopy } from "./database/cloudCopy.js";
+export type { CloudBodyState, CloudCopy } from "./database/cloudCopy.js";
 export { buildStockEvents, stockEventPayloadOf } from "./database/stockEventSync.js";
 export { heldStock, markItemRemoved, type HeldStock } from "./database/itemRemoval.js";
 export type { StockEventBuildResult } from "./database/stockEventSync.js";

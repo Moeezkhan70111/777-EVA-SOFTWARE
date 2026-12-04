@@ -104,7 +104,10 @@ test("a later change is the next revision, and a removed record is queued as a d
     buildLeasedRecordRevisions(db.db, NOW);
     const last = queued(db).at(-1)!;
     assert.equal(last.key, "INVENTORY_ITEM:i-1:2");
-    assert.deepEqual(readLeasedRecordPayload("INVENTORY_ITEM", last.payload), { recordId: "i-1", revision: 2, deleted: true, body: null });
+    const { changeId, ...revision } = readLeasedRecordPayload("INVENTORY_ITEM", last.payload)!;
+    // baseRevision null: revision 1 was never pushed here, so the cloud's copy is not known (local 134).
+    assert.deepEqual(revision, { recordId: "i-1", revision: 2, deleted: true, body: null, baseRevision: null });
+    assert.match(String(changeId), /^[0-9a-f-]{36}$/, "each change carries its own id");
   });
 });
 

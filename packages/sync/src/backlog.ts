@@ -73,6 +73,7 @@ export async function pullBacklog(pull: { runOnce(): Promise<PullResult> }, budg
 }
 
 function mergeDrain(total: DrainResult, next: DrainResult): DrainResult {
+  const cloudCopyError = total.cloudCopyError ?? next.cloudCopyError;
   return {
     reclaimed: total.reclaimed + next.reclaimed,
     leased: total.leased + next.leased,
@@ -82,7 +83,9 @@ function mergeDrain(total: DrainResult, next: DrainResult): DrainResult {
     parkedLocalStock: total.parkedLocalStock + next.parkedLocalStock,
     refusals: [...total.refusals, ...next.refusals],
     counts: next.counts,
+    cloudCopyNotRecorded: total.cloudCopyNotRecorded + next.cloudCopyNotRecorded,
     ...(next.transportError !== undefined ? { transportError: next.transportError } : {}),
+    ...(cloudCopyError !== undefined ? { cloudCopyError } : {}),
   };
 }
 

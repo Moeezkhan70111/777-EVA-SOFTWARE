@@ -39,16 +39,29 @@ Do not plan a release around any of these:
    cannot be determined. This is not a formality: electron-builder copies `migrations/sqlite`
    from the working tree, so a dirty build can ship a migration that exists in no commit, and
    that migration would then be applied permanently to a production database.
-2. **Build and test.** `npm run build`, then `npm test`. Compare failures against the recorded
+2. **The migration chain must be whole.** `scripts/release.mjs` reads the actual files in
+   `migrations/sqlite` (`scripts/migrationChain.mjs`). Before it bumps, tags, pushes or builds
+   anything, it stops and names each migration that is missing or invalid. The rules:
+   - Every migration number from 001 to the highest must be present, with no gap and no number
+     used twice. Each `.up.sql` needs its `.down.sql`, and the reverse. Only the historical
+     005–014 have no `.down.sql`. Checking the highest number alone is not enough.
+   - A build must contain every migration already applied to any target PC's database. The
+     application refuses to open a database holding a migration newer than the newest one the
+     build ships (`ensureDatabaseIsNotNewerThanThisBuild`), so that PC would not start.
+   - Migration 134 (Stage 1) must only ship with migration 133 (0.6.25). The two were written on
+     different branches, so a build from either branch alone has a gap.
+   - Once any PC has applied 134, every later build must keep shipping 134. This includes
+     hotfixes.
+3. **Build and test.** `npm run build`, then `npm test`. Compare failures against the recorded
    baseline; a release should add none.
-3. **Rehearse the migrations** on a restored copy of the production database, in a separate
+4. **Rehearse the migrations** on a restored copy of the production database, in a separate
    folder — never the live file. This matters most for migrations that rebuild a table rather
    than add to one.
-4. **Record what you are about to install:** the version and commit from
+5. **Record what you are about to install:** the version and commit from
    `apps/desktop/dist/main/build-info.json`, and the highest migration it ships.
-5. **Back up the production database and verify the backup** (next section).
-6. Install on one computer. Check it opens, scans, and writes.
-7. Only then install on the rest.
+6. **Back up the production database and verify the backup** (next section).
+7. Install on one computer. Check it opens, scans, and writes.
+8. Only then install on the rest.
 
 ## Back up before every upgrade
 

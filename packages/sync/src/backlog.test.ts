@@ -10,7 +10,7 @@ import type { PullResult } from "./pull.js";
 const COUNTS = { PENDING: 0, IN_FLIGHT: 0, FAILED: 0, DEAD_LETTER: 0, SYNCED: 0 } as DrainResult["counts"];
 
 const batch = (leased: number, synced = leased, extra: Partial<DrainResult> = {}): DrainResult => ({
-  reclaimed: 0, leased, synced, failed: leased - synced, deadLettered: 0, parkedLocalStock: 0, refusals: [], counts: COUNTS, ...extra,
+  reclaimed: 0, leased, synced, failed: leased - synced, deadLettered: 0, parkedLocalStock: 0, refusals: [], counts: COUNTS, cloudCopyNotRecorded: 0, ...extra,
 });
 
 const drainOf = (batches: DrainResult[]) => {
@@ -100,4 +100,12 @@ test("a pull stopped by its budget says more is waiting; one that read the end o
   let calls = 0;
   assert.equal((await pullBacklog({ runOnce: async () => pages[calls++] ?? page(0) }, { ...BUDGET, batchSize: 200 })).moreWaiting, false);
   assert.equal((await pullBacklog({ runOnce: async () => page(200, { transportError: "offline" }) }, { ...BUDGET, batchSize: 200 })).moreWaiting, false);
+});
+
+test("cloud copies not recorded are added up across batches, and the first failure is kept for the log (local 134)", async () => {
+  const drain = drainOf([batch(100, 100, { cloudCopyNotRecorded: 2, cloudCopyError: "first" }), batch(10, 10, { cloudCopyNotRecorded: 1, cloudCopyError: "second" })]);
+  const result = await drainBacklog(drain, BUDGET);
+  assert.equal(result.cloudCopyNotRecorded, 3);
+  assert.equal(result.cloudCopyError, "first");
+  assert.equal(result.synced, 110, "every event is still delivered");
 });

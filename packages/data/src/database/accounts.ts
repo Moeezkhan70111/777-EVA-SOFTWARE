@@ -22,6 +22,7 @@
 
 import { createHash } from "node:crypto";
 import type { AccountSqlHandle } from "./accountsMode.js";
+import { CLOUD_BODY_STATE } from "./cloudCopy.js";
 import { effectivePermissionsFor, normalizePermissionCode } from "./users.js";
 
 export const ACCOUNT_STATUSES = ["PENDING", "APPROVED", "REJECTED", "REVOKED"] as const;
@@ -381,13 +382,21 @@ function heldRevision(sql: AccountSqlHandle, type: string, recordId: string): nu
   return row?.revision ?? 0;
 }
 
+/**
+ * An account revision arrives only from the cloud (the cloud is the only place an account changes), so the revision held
+ * here IS the cloud's (local 134). Its body is not kept a second time: the state says so (UNKNOWN), never a deletion.
+ * Called only for a revision newer than the one held (the appliers above check first).
+ */
 function recordRevision(sql: AccountSqlHandle, type: string, recordId: string, revision: number): void {
   sql
     .prepare(
-      `INSERT INTO sync_record_revisions (aggregate_type, record_id, revision) VALUES (?, ?, ?)
-       ON CONFLICT(aggregate_type, record_id) DO UPDATE SET revision = excluded.revision`
+      `INSERT INTO sync_record_revisions (aggregate_type, record_id, revision, cloud_revision, cloud_body_state, cloud_body_json)
+       VALUES (?, ?, ?, ?, '${CLOUD_BODY_STATE.UNKNOWN}', NULL)
+       ON CONFLICT(aggregate_type, record_id) DO UPDATE SET
+         revision = excluded.revision, cloud_revision = excluded.cloud_revision,
+         cloud_body_state = excluded.cloud_body_state, cloud_body_json = NULL`
     )
-    .run(type, recordId, revision);
+    .run(type, recordId, revision, revision);
 }
 
 /** The person's row. A person from the cloud is named by display name and signs in by email. */
