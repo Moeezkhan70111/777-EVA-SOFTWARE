@@ -13,7 +13,7 @@ const words = copy.claimVoucher;
 const SIZES = [{ id: "s-710", article: "SK6", size: "7/10", groupName: "EVR GENTS", sellingPricePaisa: 55_000 }, { id: "s-13", article: "SK6", size: "1/3", groupName: "EVR GENTS", sellingPricePaisa: 42_000 }];
 const SAVED: ClaimVoucher = {
   id: "c-1", voucherNumber: 41, partyId: "p-1", partyName: "MUMTAZ CHAPPAL KARACHI", voucherDate: "2026-11-28", remarks: "", status: "ACTIVE", totalPaisa: 104_000,
-  items: [{ articleSizeId: "s-710", article: "SK6", size: "7/10", pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000, amountPaisa: 104_000 }],
+  items: [{ articleSizeId: "s-710", article: "SK6", size: "7/10", description: "", pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000, amountPaisa: 104_000 }],
 };
 
 let api: Record<string, ReturnType<typeof vi.fn>>;
@@ -70,6 +70,45 @@ describe("Claim Voucher", () => {
     fireEvent.change(screen.getByLabelText(`${words.columns.pairs} 1`), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText(`${words.columns.less} 1`), { target: { value: "600" } });
     expect(screen.getByRole("alert")).toHaveTextContent("smaller than the pair rate");
+    expect(screen.getByRole("button", { name: words.save })).toBeDisabled();
+  });
+
+  // Owner, 3 Dec 2026: "it is not necessary that claim is always of pairs. sometimes it just requires a manual description".
+  it("takes a claim in words with its amount, beside an article line, and saves both in paisa", async () => {
+    show();
+    await pick(words.customer, /MUMTAZ/);
+    await pick(`${words.columns.article} 1`, /SK6 · 7\/10/);
+    await waitFor(() => expect(screen.getByLabelText(`${words.columns.less} 1`)).toHaveValue("30"));
+    fireEvent.change(screen.getByLabelText(`${words.columns.pairs} 1`), { target: { value: "2" } });
+
+    fireEvent.click(screen.getByRole("button", { name: words.addDescription }));
+    fireEvent.change(screen.getByLabelText(`${words.columns.description} 2`), { target: { value: "Freight on returned cartons" } });
+    expect(screen.getByRole("button", { name: words.save })).toBeDisabled();
+    expect(screen.getByText(words.finishLines)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(`${words.columns.amount} 2`), { target: { value: "2500" } });
+    expect(screen.getByTestId("claim-total")).toHaveTextContent("3,540");
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
+    expect(api.createClaimVoucher).toHaveBeenCalledWith(expect.objectContaining({
+      items: [{ articleSizeId: "s-710", pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 }, { description: "Freight on returned cartons", amountPaisa: 250_000 }],
+    }));
+  });
+
+  it("shows a saved claim in words across the article columns", async () => {
+    api.getClaimVoucher.mockResolvedValueOnce({ accepted: true, value: { ...SAVED, totalPaisa: 250_000,
+      items: [{ articleSizeId: null, article: "", size: "", description: "Freight on returned cartons", pairs: 1, ratePaisa: 250_000, lessPaisa: 0, amountPaisa: 250_000 }] } });
+    render(<NotificationsProvider><ClaimVoucherPage voucherId="c-1" /></NotificationsProvider>);
+    expect(await screen.findByText("Freight on returned cartons")).toBeInTheDocument();
+  });
+
+  it("says why a described line cannot be claimed", async () => {
+    show();
+    await pick(words.customer, /MUMTAZ/);
+    fireEvent.click(screen.getByRole("button", { name: words.removeLine(1) }));
+    fireEvent.click(screen.getByRole("button", { name: words.addDescription }));
+    fireEvent.change(screen.getByLabelText(`${words.columns.description} 2`), { target: { value: "Freight" } });
+    fireEvent.change(screen.getByLabelText(`${words.columns.amount} 2`), { target: { value: "abc" } });
+    expect(screen.getByRole("alert")).toHaveTextContent(words.amountNotMoney);
     expect(screen.getByRole("button", { name: words.save })).toBeDisabled();
   });
 

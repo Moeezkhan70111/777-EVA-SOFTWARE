@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fromPaisa } from "@erp/domain";
+import { fromPaisa, type ClaimLineKind } from "@erp/domain";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { REQUEST_STORAGE_KEY, useRequestId } from "../../hooks/useRequestId";
@@ -106,7 +106,8 @@ export const useClaimVoucher = (voucherId?: string) => {
   return {
     opened, partyId, voucherDate, remarks, lines, check, saving,
     setVoucherDate, setRemarks, chooseCustomer, chooseSize, update,
-    addLine: () => setLines((current) => [...current, newClaimLine()]),
+    /** A new line: an article and its pairs, or a claim in words (owner, 3 Dec 2026). */
+    addLine: (kind?: ClaimLineKind) => setLines((current) => [...current, newClaimLine(kind)]),
     removeLine: (key: string) => setLines((current) => (current.length === 1 ? [newClaimLine()] : current.filter((line) => line.key !== key))),
     startNew, open, save, cancelOpened,
   };

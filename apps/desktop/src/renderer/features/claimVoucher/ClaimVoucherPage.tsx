@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { CLAIM_LINE_KIND } from "@erp/domain";
 import { formatWholeMoney } from "../../app/format";
 import { SearchableCombobox } from "../../components/shared/SearchableCombobox";
 import { StateView } from "../../components/shared/StateView";
@@ -61,7 +62,13 @@ const Draft: React.FC<{ screen: ClaimVoucherScreen; customers: Party[]; sizes: C
     <>
       <HeaderCard screen={screen} customers={customers} />
       <section className="cash-voucher-card cash-voucher-amount-card">
-        <div className="cash-voucher-section-title">{words.linesTitle}<button type="button" className="cash-add-party" onClick={screen.addLine}>{words.addLine}</button></div>
+        <div className="cash-voucher-section-title">
+          {words.linesTitle}
+          <span className="claim-add-buttons">
+            <button type="button" className="cash-add-party" onClick={() => screen.addLine(CLAIM_LINE_KIND.PAIRS)}>{words.addLine}</button>
+            <button type="button" className="cash-add-party" onClick={() => screen.addLine(CLAIM_LINE_KIND.DESCRIPTION)}>{words.addDescription}</button>
+          </span>
+        </div>
         <ClaimLinesTable lines={screen.lines} checks={screen.check.lines} sizeOptions={sizeOptions} totalPaisa={screen.check.totalPaisa}
           onSize={screen.chooseSize} onChange={screen.update} onRemove={screen.removeLine} />
         <p className="field-help claim-formula">{words.formula}</p>

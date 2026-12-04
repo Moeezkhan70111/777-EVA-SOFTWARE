@@ -1739,6 +1739,8 @@ export interface ClaimItem {
   articleSizeId: string | null;
   article: string;
   size: string;
+  /** What was claimed in words, on a line that names no article (local 133); "" on an article line. */
+  description: string;
   pairs: number;
   ratePaisa: number;
   lessPaisa: number;

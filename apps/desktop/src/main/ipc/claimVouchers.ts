@@ -1,4 +1,5 @@
-// A CUSTOMER'S CLAIM VOUCHER (owner, 28 Nov 2026): (rate − less) × pairs, credited to the customer, money only.
+// A CUSTOMER'S CLAIM VOUCHER (owner, 28 Nov 2026): (rate − less) × pairs, or a line in words with its amount (3 Dec 2026),
+// credited to the customer, money only.
 //
 //   listClaimArticleSizes   every live article size, for a line's article and size. Reads only.
 //   getClaimPrices          a line's starting rate (the size's selling price) and the customer's less on it. Reads only.
@@ -44,6 +45,8 @@ const itemsOf = (value: unknown) =>
   (Array.isArray(value) ? value : []).map((item) => {
     const fields = asRecord(item);
     const number = (key: string) => (typeof fields[key] === "number" ? (fields[key] as number) : Number.NaN);
+    // A line in words (owner, 3 Dec 2026) carries a description and an amount; any other line is an article and its pairs.
+    if (typeof fields.description === "string") return { description: fields.description, amountPaisa: number("amountPaisa") };
     return { articleSizeId: asString(fields.articleSizeId), pairs: number("pairs"), ratePaisa: number("ratePaisa"), lessPaisa: number("lessPaisa") };
   });
 

@@ -4,13 +4,17 @@
 // A claim is a cash voucher of kind CLAIM, so it is on the customer's ledger exactly as a receipt is: one party line
 // holds the claim in receipt_amount_paisa, and every balance (balance list, ledger, credit limit, opening figures)
 // already counts it. Its own lines (cash_voucher_claim_items) say what was claimed: the article in one size, the pairs,
-// the pair rate and the less per pair at the time, and the amount. Money only: nothing comes back into stock. Customers
+// the pair rate and the less per pair at the time, and the amount -- or, from 3 Dec 2026 (local 133), what was claimed
+// in words and the amount, for a claim that is not of pairs. Money only: nothing comes back into stock. Customers
 // only. Numbered in the cash voucher book (voucher_number is unique across both). Written where the accounts are (PC1, ACCOUNTS lease); it
 // travels inside the CASH_VOUCHER record. A claim is not edited: it is cancelled (deleteCashVoucher) and made again.
 //
 // These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
 
-import { CASH_VOUCHER_KIND, CLAIM_MODE_OF_TRANSFER, claimLineAmountPaisa, claimLineProblem, claimTotalPaisa, isBusinessDate, type ClaimLine } from "@erp/domain";
+import {
+  CASH_VOUCHER_KIND, CLAIM_MODE_OF_TRANSFER, claimDescriptionProblem, claimLineAmountPaisa, claimLineProblem, claimTotalPaisa, describedClaimLine, isBusinessDate,
+  type ClaimLine,
+} from "@erp/domain";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { allocateNumberInRange } from "./numberRange.js";
 import { RequestConflictError, fingerprintText, isRequestId, requestFingerprint } from "./requestFingerprint.js";
@@ -25,9 +29,20 @@ export class ClaimVoucherRefused extends Error {
   }
 }
 
-export interface ClaimItemInput extends ClaimLine {
+/** An article in one size and its pairs. */
+export interface ClaimArticleInput extends ClaimLine {
   readonly articleSizeId: string;
 }
+
+/** What was claimed, in words, and the amount (owner, 3 Dec 2026: a claim is not always pairs). */
+export interface ClaimDescriptionInput {
+  readonly description: string;
+  readonly amountPaisa: number;
+}
+
+export type ClaimItemInput = ClaimArticleInput | ClaimDescriptionInput;
+
+const isDescribed = (item: ClaimItemInput): item is ClaimDescriptionInput => "description" in item;
 
 export interface ClaimVoucherInput {
   /** The screen's key for one press of Save: pressed twice or retried, it is still one claim. */
@@ -48,6 +63,8 @@ export interface ClaimItem extends ClaimLine {
   readonly articleSizeId: string | null;
   readonly article: string;
   readonly size: string;
+  /** What was claimed, in words, on a line that names no article; "" on an article line. */
+  readonly description: string;
   readonly amountPaisa: number;
 }
 
@@ -90,32 +107,48 @@ function customerOf(database: SqliteDatabase, partyId: string): { id: string; na
   return { id: String(row.id), name: String(row.party_name) };
 }
 
-/** Each line's article size, read from Product Master, with the line checked by the one rule (claimLineProblem). */
-function checkedItems(database: SqliteDatabase, items: readonly ClaimItemInput[]): Array<ClaimItem & { articleSizeId: string }> {
-  if (items.length === 0) throw new ClaimVoucherRefused("Add at least one article.");
+/** A described line, checked by the one rule (claimDescriptionProblem), held as one "pair" at its amount. */
+function describedItem(item: ClaimDescriptionInput, index: number): ClaimItem {
+  const description = String(item.description ?? "").trim();
+  const problem = claimDescriptionProblem(description, item.amountPaisa);
+  if (problem) throw new ClaimVoucherRefused(`Line ${index + 1}: ${problem}`);
+  const line = describedClaimLine(item.amountPaisa);
+  return { articleSizeId: null, article: "", size: "", description, ...line, amountPaisa: claimLineAmountPaisa(line) };
+}
+
+/** Each line checked by the one rule: an article line's size read from Product Master, a described line as written. */
+function checkedItems(database: SqliteDatabase, items: readonly ClaimItemInput[]): ClaimItem[] {
+  if (items.length === 0) throw new ClaimVoucherRefused("Add at least one line.");
   const read = database.db.prepare("SELECT id, article, size FROM article_sizes WHERE id = ? AND deleted_at IS NULL");
   return items.map((item, index) => {
+    if (isDescribed(item)) return describedItem(item, index);
     const size = read.get(String(item.articleSizeId ?? "")) as Row | undefined;
     if (!size) throw new ClaimVoucherRefused(`Line ${index + 1}: choose the article and size.`);
     const problem = claimLineProblem(item);
     if (problem) throw new ClaimVoucherRefused(`Line ${index + 1} (${String(size.article)} ${String(size.size)}): ${problem}`);
     return {
-      articleSizeId: String(size.id), article: String(size.article), size: String(size.size),
+      articleSizeId: String(size.id), article: String(size.article), size: String(size.size), description: "",
       pairs: item.pairs, ratePaisa: item.ratePaisa, lessPaisa: item.lessPaisa, amountPaisa: claimLineAmountPaisa(item),
     };
   });
 }
 
-/** What the ledger line says: the articles and pairs claimed. */
+/** What the ledger line says: the articles and pairs claimed, and any claim in words as written. */
 const ledgerText = (items: readonly ClaimItem[]): string =>
-  `${CLAIM_MODE_OF_TRANSFER}: ${items.map((item) => `${item.article} ${item.size} × ${item.pairs}`).join(", ")}`;
+  `${CLAIM_MODE_OF_TRANSFER}: ${items.map((item) => item.description || `${item.article} ${item.size} × ${item.pairs}`).join(", ")}`;
+
+/** One line as the fingerprint knows it: an article line as it always was, a described line by its words and amount. */
+const fingerprintLine = (item: ClaimItem): Record<string, string | number | null> =>
+  item.description
+    ? { description: fingerprintText(item.description), amount: item.amountPaisa }
+    : { size: item.articleSizeId, pairs: item.pairs, rate: item.ratePaisa, less: item.lessPaisa };
 
 const fingerprintOf = (input: { partyId: string; voucherDate: string; remarks: string; items: readonly ClaimItem[] }): string =>
   requestFingerprint({
     partyId: input.partyId,
     voucherDate: input.voucherDate,
     remarks: fingerprintText(input.remarks),
-    items: input.items.map((item) => ({ size: item.articleSizeId, pairs: item.pairs, rate: item.ratePaisa, less: item.lessPaisa })),
+    items: input.items.map(fingerprintLine),
   });
 
 function insertClaim(database: SqliteDatabase, id: string, number: number, customer: { id: string }, input: ClaimVoucherInput, items: readonly ClaimItem[], fingerprint: string): void {
@@ -134,11 +167,11 @@ function insertClaim(database: SqliteDatabase, id: string, number: number, custo
     )
     .run(crypto.randomUUID(), id, customer.id, ledgerText(items), CLAIM_MODE_OF_TRANSFER, total, now);
   const line = database.db.prepare(
-    `INSERT INTO cash_voucher_claim_items (id, voucher_id, article_size_id, article, size, pairs, rate_paisa, less_paisa, amount_paisa, position, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO cash_voucher_claim_items (id, voucher_id, article_size_id, article, size, description, pairs, rate_paisa, less_paisa, amount_paisa, position, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   items.forEach((item, position) =>
-    line.run(crypto.randomUUID(), id, item.articleSizeId, item.article, item.size, item.pairs, item.ratePaisa, item.lessPaisa, item.amountPaisa, position, now));
+    line.run(crypto.randomUUID(), id, item.articleSizeId, item.article, item.size, item.description, item.pairs, item.ratePaisa, item.lessPaisa, item.amountPaisa, position, now));
 }
 
 function readClaim(database: SqliteDatabase, where: string, value: string | number): ClaimVoucher | null {
@@ -151,14 +184,14 @@ function readClaim(database: SqliteDatabase, where: string, value: string | numb
     .get(value) as Row | undefined;
   if (!row) return null;
   const items = database.db
-    .prepare("SELECT article_size_id, article, size, pairs, rate_paisa, less_paisa, amount_paisa FROM cash_voucher_claim_items WHERE voucher_id = ? ORDER BY position")
+    .prepare("SELECT article_size_id, article, size, description, pairs, rate_paisa, less_paisa, amount_paisa FROM cash_voucher_claim_items WHERE voucher_id = ? ORDER BY position")
     .all(String(row.id)) as Row[];
   return {
     id: String(row.id), voucherNumber: Number(row.voucher_number), partyId: String(row.party_id), partyName: String(row.party_name),
     voucherDate: String(row.voucher_date), remarks: String(row.description ?? ""), status: String(row.status ?? "ACTIVE"),
     totalPaisa: Number(row.receipt_amount_paisa ?? 0),
     items: items.map((item) => ({
-      articleSizeId: item.article_size_id == null ? null : String(item.article_size_id), article: String(item.article), size: String(item.size),
+      articleSizeId: item.article_size_id == null ? null : String(item.article_size_id), article: String(item.article), size: String(item.size), description: String(item.description ?? ""),
       pairs: Number(item.pairs), ratePaisa: Number(item.rate_paisa), lessPaisa: Number(item.less_paisa), amountPaisa: Number(item.amount_paisa),
     })),
   };

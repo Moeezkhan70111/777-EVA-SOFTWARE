@@ -82,10 +82,48 @@ test("a claim is refused, in words, for a supplier, with no lines, or with a bad
     const item = { articleSizeId: f.sizeId("7/10"), pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 };
     const base = { partyId: f.customer, voucherDate: "2026-11-28", remarks: "" };
     assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), partyId: f.supplier, items: [item] }), /not a customer/);
-    assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [] }), /at least one article/);
+    assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [] }), /at least one line/);
     assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ ...item, pairs: 0 }] }), ClaimVoucherRefused);
     assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ ...item, lessPaisa: 55_000 }] }), /smaller than the pair rate/);
     assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ ...item, articleSizeId: "nope" }] }), /choose the article and size/);
+    assert.equal(Number((f.db.db.prepare("SELECT COUNT(*) AS n FROM cash_vouchers").get() as { n: number }).n), 0);
+  } finally { f.cleanup(); }
+});
+
+// Owner, 3 Dec 2026: "it is not necessary that claim is always of pairs. sometimes it just requires a manual description".
+test("a claim can be a description and an amount, beside article lines, on the ledger in its own words", () => {
+  const f = fixture();
+  try {
+    const before = f.db.getCurrentPartyBalance(f.customer);
+    const input = {
+      requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-03", remarks: "",
+      items: [{ description: "  Freight on returned cartons ", amountPaisa: 250_000 }, { articleSizeId: f.sizeId("7/10"), pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 }],
+    };
+    const saved = f.db.createClaimVoucher(input);
+    const claim = f.db.getClaimVoucher(saved.id);
+    assert.equal(claim?.totalPaisa, 250_000 + 104_000);
+    assert.deepEqual(claim?.items.map((item) => [item.description, item.article, item.articleSizeId, item.pairs, item.ratePaisa, item.lessPaisa, item.amountPaisa]), [
+      ["Freight on returned cartons", "", null, 1, 250_000, 0, 250_000],
+      ["", "SK6", f.sizeId("7/10"), 2, 55_000, 3_000, 104_000],
+    ]);
+    assert.equal(f.db.getCurrentPartyBalance(f.customer), before - 3_540);
+    assert.match(JSON.stringify(f.db.getCustomerLedgerWithCash(f.customer).entries), /Claim: Freight on returned cartons, SK6 7\/10 × 2/);
+    // The same press again is the same claim; other words are a different claim.
+    assert.equal(f.db.createClaimVoucher(input).outcome, "ALREADY_SAVED");
+    assert.throws(() => f.db.createClaimVoucher({ ...input, items: [{ description: "Something else", amountPaisa: 250_000 }] }), /different details/);
+    // A description-only claim is a claim too.
+    const alone = f.db.createClaimVoucher({ ...input, requestId: requestId(), items: [{ description: "Short packing", amountPaisa: 100 }] });
+    assert.equal(f.db.getClaimVoucher(alone.id)?.totalPaisa, 100);
+  } finally { f.cleanup(); }
+});
+
+test("a described line is refused, in words, without words or an amount, and nothing is saved", () => {
+  const f = fixture();
+  try {
+    const base = { partyId: f.customer, voucherDate: "2026-12-03", remarks: "" };
+    assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ description: "   ", amountPaisa: 100 }] }), /Line 1: Write what is being claimed/);
+    assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ description: "Freight", amountPaisa: 0 }] }), /above 0/);
+    assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ description: "Freight", amountPaisa: Number.NaN }] }), /above 0/);
     assert.equal(Number((f.db.db.prepare("SELECT COUNT(*) AS n FROM cash_vouchers").get() as { n: number }).n), 0);
   } finally { f.cleanup(); }
 });

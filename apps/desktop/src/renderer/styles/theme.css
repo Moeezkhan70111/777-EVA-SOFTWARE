@@ -12143,6 +12143,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .claim-line.has-error input { border-color: var(--err) !important; }
 .claim-line-problem td { padding-top: 0; color: var(--err); font-size: 0.78rem; font-weight: 600; }
 .claim-formula { margin: var(--space-3) 0 0; }
+/* A claim in words (owner, 3 Dec 2026): the two add buttons together, the words across the article columns. */
+.claim-add-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.claim-table td.claim-description input { width: 100%; }
 .claim-blocker { margin: var(--space-2) 0 0; color: var(--warning-strong); font-size: 0.85rem; font-weight: 700; }
 .claim-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); }
 .claim-facts dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }

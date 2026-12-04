@@ -41,3 +41,31 @@ export const claimLineProblem = (line: ClaimLine): string | null => {
   if (line.lessPaisa >= line.ratePaisa) return "The less must be smaller than the pair rate.";
   return null;
 };
+
+// A CLAIM IN WORDS (owner, 3 Dec 2026: "it is not necessary that claim is always of pairs. sometimes it just requires a
+// manual description"). A line can say what was claimed in the person's own words, with the amount. It is held as one
+// "pair" at that amount, with no less, so every line is still (rate − less) × pairs: one formula for the total, the
+// ledger and the database's own check.
+
+/** What a claim line is: an article and its pairs, or a description with an amount. */
+export const CLAIM_LINE_KIND = { PAIRS: "PAIRS", DESCRIPTION: "DESCRIPTION" } as const;
+export type ClaimLineKind = (typeof CLAIM_LINE_KIND)[keyof typeof CLAIM_LINE_KIND];
+
+/** Longer than this is a paragraph, not a ledger line. */
+export const MAX_CLAIM_DESCRIPTION_LENGTH = 200;
+
+/** The most one described line can be: Rs 1,000,000. A larger figure is a typing mistake. */
+export const MAX_CLAIM_DESCRIPTION_AMOUNT_PAISA = 100_000_000;
+
+/** A described line as the voucher holds it: one "pair" at the amount, nothing less. */
+export const describedClaimLine = (amountPaisa: number): ClaimLine => ({ pairs: 1, ratePaisa: amountPaisa, lessPaisa: 0 });
+
+/** Why a described line cannot be claimed, in words, or null. The voucher screen and the database ask the same question. */
+export const claimDescriptionProblem = (description: string, amountPaisa: number): string | null => {
+  const text = description.trim();
+  if (text === "") return "Write what is being claimed.";
+  if (text.length > MAX_CLAIM_DESCRIPTION_LENGTH) return `At most ${MAX_CLAIM_DESCRIPTION_LENGTH} letters in a description.`;
+  if (!Number.isInteger(amountPaisa) || amountPaisa <= 0) return "The amount must be above 0.";
+  if (amountPaisa > MAX_CLAIM_DESCRIPTION_AMOUNT_PAISA) return "That amount is too high. Check it.";
+  return null;
+};
