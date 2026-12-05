@@ -41,7 +41,7 @@ export const CLOUD_ADMIN_MESSAGES = {
   ROLE_CODE_TAKEN: "A role first made under that name still exists, renamed. Choose another name, or edit that role instead.",
   REQUEST_NOT_PENDING: "This request has already been decided.",
   ACCESS_NOT_APPROVED: "This person is not approved, so they cannot be given more access.",
-  ROLES_ALREADY_PRESENT: "The cloud already has roles: copying this computer's is only for the first time.",
+  ROLES_ALREADY_PRESENT: "Every role on this computer is already in the cloud.",
   ROLES_DIFFER: (names: string) => `These roles are different in the cloud: ${names}. Nothing was copied.`,
   WRONG_PASSWORD: "Your current password is wrong.",
   PASSWORD_RULE: "Password must be at least 8 characters and include a letter and a number.",
@@ -290,32 +290,34 @@ async function writeRole(db: SqliteDatabase, role: AccountRolePayload): Promise<
 }
 
 /**
- * This computer's roles the cloud has never seen, offered only while the cloud has no roles at all
- * (no role here carries a cloud revision): the one-time copy up after the switch (docs/41 section 6).
+ * This computer's roles the cloud has never seen (no cloud revision here), whether or not the cloud has others (F1,
+ * cloud 049: roles come up from every computer, never only from the first).
  */
 export function rolesToCopyUp(db: SqliteDatabase): RoleDefinition[] {
-  const cloudHasRoles = db.db.prepare("SELECT 1 FROM sync_record_revisions WHERE aggregate_type = 'ACCOUNT_ROLE' LIMIT 1").get() !== undefined;
-  return cloudHasRoles ? [] : localRoleDefinitions(db);
+  const seen = new Set((db.db.prepare("SELECT record_id FROM sync_record_revisions WHERE aggregate_type = 'ACCOUNT_ROLE'").all() as Array<{
+    record_id: string;
+  }>).map((row) => row.record_id));
+  return localRoleDefinitions(db).filter((role) => role.code === null || !seen.has(role.code));
 }
 
 /**
  * The switch's own copy of this computer's roles, in the same press (owner, 2 Nov: as a separate
  * step after the switch it was easy to miss, approving before it lost the role, and PC2 gets one
- * go). Only while the cloud has no roles: the first computer to switch brings its roles, every
- * later one finds them there and copies nothing.
+ * go). Every computer sends all its roles, whatever the cloud already has (F1, cloud 049): a role the
+ * cloud has with the same screens changes nothing, a new one is added, and a difference stops the
+ * switch with the names involved, nothing written (deciding keep both or merge is later work).
  */
 export async function copyRolesBeforeSwitch(
   db: SqliteDatabase,
   caller: AccountFunctionCaller,
-  adminToken: string,
-  cloudRoleCount: number
-): Promise<{ kind: "COPIED"; count: number } | { kind: "REFUSED"; reason: string }> {
-  const roles = cloudRoleCount > 0 ? [] : localRoleDefinitions(db);
+  adminToken: string
+): Promise<{ kind: "COPIED"; count: number } | { kind: "DIFFER"; names: string } | { kind: "REFUSED"; reason: string }> {
+  const roles = localRoleDefinitions(db);
   if (roles.length === 0) return { kind: "COPIED", count: 0 };
   const sync = await import("@erp/sync");
   const answer = await sync.adminImportRoles(caller, adminToken, roles, roleImportSource(db));
   if (answer.kind === "IMPORTED") return { kind: "COPIED", count: answer.count };
-  if (answer.kind === "ROLES_DIFFER") return { kind: "REFUSED", reason: rolesDiffer(answer.conflicts) };
+  if (answer.kind === "ROLES_DIFFER") return { kind: "DIFFER", names: conflictNames(answer.conflicts) };
   const why = refused(answer);
   return { kind: "REFUSED", reason: why.accepted ? "" : why.reason };
 }
@@ -333,8 +335,12 @@ function roleImportSource(db: SqliteDatabase): string {
   return suffix === undefined ? "pc" : `ws${suffix}`;
 }
 
+function conflictNames(conflicts: readonly RoleImportConflict[]): string {
+  return conflicts.map((conflict) => conflict.name).join(", ");
+}
+
 function rolesDiffer(conflicts: readonly RoleImportConflict[]): string {
-  return CLOUD_ADMIN_MESSAGES.ROLES_DIFFER(conflicts.map((conflict) => conflict.name).join(", "));
+  return CLOUD_ADMIN_MESSAGES.ROLES_DIFFER(conflictNames(conflicts));
 }
 
 /** Every role this computer has, as the cloud takes it. */

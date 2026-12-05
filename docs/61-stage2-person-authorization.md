@@ -8,7 +8,7 @@ thing that authorizes a sync write.
 
 | Item | Where |
 | --- | --- |
-| F1: roles come up from every computer, KEEP_BOTH offered first (D8) | cloud 049; `adminImportRoles` |
+| F1: roles come up from every computer, KEEP_BOTH offered first (D8) | cloud 049; `adminImportRoles`; desktop `copyRolesBeforeSwitch` sends every role at each switch, `rolesToCopyUp` offers the roles the cloud has not seen |
 | F2: the suggestion carries every role held and every old screen | `suggestionFrom` (desktop `cloudAdmin.ts`) |
 | F3: several roles per person; removing one recalculates from the rest | cloud 047; local 135; `personWaitsFor` |
 | F4: every access change runs under one lock, (777,2) taken before (777,1) | cloud 048 |

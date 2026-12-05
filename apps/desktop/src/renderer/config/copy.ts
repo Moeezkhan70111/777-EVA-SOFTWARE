@@ -1156,10 +1156,10 @@ export const copy = {
     notReady:
       "Not available in this version: the factory's cloud does not use cloud accounts yet. This computer keeps its own sign-in, exactly as it is.",
     // The switch copies the roles itself (cloudAdmin copyRolesBeforeSwitch). This card is only for a
-    // computer switched by an earlier build that left the cloud without them.
+    // computer switched by an earlier build, whose roles the cloud has not seen.
     roleCopyTitle: "Copy this computer's roles to the cloud",
     roleCopyBody: (count: number) =>
-      `The cloud has no roles yet. This computer has ${count}. Copy them up once, so you can approve people with the roles they had here.`,
+      `${count} of this computer's roles ${count === 1 ? "is" : "are"} not in the cloud yet. Copy them up, so you can approve people with the roles they had here.`,
     roleCopyButton: (count: number) => `Copy ${count} ${count === 1 ? "role" : "roles"} to the cloud`,
     roleCopying: "Copying…",
     roleCopiedTitle: "Roles copied",
