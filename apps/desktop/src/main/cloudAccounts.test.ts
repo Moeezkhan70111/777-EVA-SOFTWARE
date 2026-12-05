@@ -72,7 +72,7 @@ describe("the switch to cloud accounts: by hand, by an admin, at this computer",
     sessionToken, localUserId, localUsername: "Owner", email: "boss@777.pk", password,
   });
   const deps = (caller: AccountFunctionCaller | null, switchReady = true) => ({ db, caller, logger: LOG, deviceId: "dev-pc2", switchReady });
-  const ROLES_COPIED = answered({ ok: true, imported: 7 });
+  const ROLES_COPIED = answered({ ok: true, imported: 7, merged: 0, mapping: {} });
 
   it("moves the admin's own account up, keeps their session, and signs everyone else out", async () => {
     const owner = db.createUserAccount("Owner", "owner1234");

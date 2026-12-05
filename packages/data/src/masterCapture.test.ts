@@ -66,6 +66,8 @@ const NOT_MASTER: Readonly<Record<string, readonly string[]>> = {
   "People and access: cloud-authoritative under docs/41, never replicated as records": [
     "app_users", "roles", "role_permissions", "user_role_assignments", "user_additional_permissions",
     "job_role_options", "user_notifications", "user_sessions",
+    // Which old local account is whose (local 135, cloud 052): received from the cloud only.
+    "person_local_accounts",
     // This PC's password checks (migration 100). Never leaves the PC, as anything (replicationScope.ts).
     "user_credentials",
   ],

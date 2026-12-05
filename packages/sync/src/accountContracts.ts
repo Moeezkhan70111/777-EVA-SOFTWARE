@@ -1,5 +1,5 @@
-// How cloud accounts arrive on this computer: PERSON, ACCOUNT_ROLE and PERMISSION_REQUEST
-// (cloud migrations 020 and 021, docs/41).
+// How cloud accounts arrive on this computer: PERSON, ACCOUNT_ROLE, PERMISSION_REQUEST (cloud migrations 020 and
+// 021, docs/41) and PERSON_LOCAL_ACCOUNT (052, Stage 2).
 //
 // Only the cloud writes these -- every account change is a cloud function -- so a PC only ever
 // receives them. Each event is a whole snapshot at a revision, and the writes live in @erp/data
@@ -18,11 +18,14 @@ import {
   accountRoleWaitsFor,
   applyAccountRoleRevision,
   applyPermissionRequestRevision,
+  applyPersonLocalAccountRevision,
   applyPersonRevision,
+  personLocalAccountId,
   permissionRequestWaitsFor,
   personWaitsFor,
   readAccountRolePayload,
   readPermissionRequestPayload,
+  readPersonLocalAccountPayload,
   readPersonPayload,
   waitForSwitch,
 } from "@erp/data";
@@ -55,4 +58,16 @@ export const permissionRequestContract: RegisteredContract = defineContract({
   write: (sql, request, replicatedAt) => applyPermissionRequestRevision(sql, request, replicatedAt),
 });
 
-export const ACCOUNT_CONTRACTS: readonly RegisteredContract[] = [personContract, accountRoleContract, permissionRequestContract];
+/** Cloud 052: which old local account is whose. Needs nothing else to be written; it only names people. */
+export const personLocalAccountContract: RegisteredContract = defineContract({
+  aggregateType: SYNC_AGGREGATE.PERSON_LOCAL_ACCOUNT,
+  table: "person_local_accounts",
+  read: readPersonLocalAccountPayload,
+  idOf: personLocalAccountId,
+  missing: (sql) => waitForSwitch(sql),
+  write: (sql, link) => applyPersonLocalAccountRevision(sql, link),
+});
+
+export const ACCOUNT_CONTRACTS: readonly RegisteredContract[] = [
+  personContract, accountRoleContract, permissionRequestContract, personLocalAccountContract,
+];

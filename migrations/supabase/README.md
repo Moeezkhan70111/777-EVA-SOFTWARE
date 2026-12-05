@@ -13,7 +13,7 @@
 
 Apply in this order, in the Supabase SQL editor, on an **empty** project, one file at a time:
 
-`schema.sql` → `002` → `003` → … → `019` → `020` → `021` → `022` → `023` → `024` → `025` → `026` → `027` → `028` → `029` → `030` → `031` → `032` → `033` → `034` → `035` → `036` → `037` → `038` → `039` → `040` → `041` → `042` → `043` → `044` (file order. The order to apply them to production is in docs/55)
+`schema.sql` → `002` → `003` → … → `019` → `020` → `021` → `022` → `023` → `024` → `025` → `026` → `027` → `028` → `029` → `030` → `031` → `032` → `033` → `034` → `035` → `036` → `037` → `038` → `039` → `040` → `041` → `042` → `043` → `044` → `045` → `046` → `047` → `048` → `049` → `050` → `051` → `052` → `053` (file order. The order to apply them to production is in docs/55)
 
 After each one, run `verify_applied_state.sql`. Its header lists exactly which checks a project
 one migration behind fails, so a half-applied project is diagnosed rather than guessed at. The
@@ -117,7 +117,21 @@ changes would have to discard data to succeed, and they are written to fail inst
 
 `045_pictures.up.sql` follows `044` (it needs `011`, `013` and the `device_accounts` and `domain_leases` tables): the Pictures page (owner, 29 Nov 2026; local 128). The `PICTURE` record under MASTER_DATA (rows, as `036`), and the private storage bucket `pictures` for its files (15 MB, JPEG/PNG/WEBP) with three policies: every active device account reads; only the device holding MASTER_DATA uploads or replaces; nobody deletes. Until it is applied a picture waits on PC1 as UNKNOWN_RECORD_TYPE and its files are not uploaded. Not applied yet.
 
-**Reverse in the opposite order: `044` → `043` → `042` → `041` → `040` → `039` → `038` → `037` → `036` → `035` → `034` → `033` → `032` → `031` → `030` → `029` → `028` → `027` → `026` → `025` → `024` → `023` → `022` → `021` → `020` → `019` → `018` → … → `003` → `002`.** Each down file's header
+`046_api_roles_hold_only_what_migrations_grant.up.sql`: the API roles hold only what a migration grants them, as on Production (its header; docs/59 T11). For a project created granting everything; changes nothing on Production.
+
+**Stage 2, people own their access (docs/57, docs/58, docs/61).** All need `020`–`025`. None changes who may write: computer leases still decide.
+
+- `047_person_roles_and_permission_version.up.sql`: a person holds several roles (`person_roles`); `people.permission_version` rises whenever their access changes; dotted codes (`stock.upper.view`) accepted.
+- `048_access_changes_under_one_lock.up.sql`: every access change takes `pg_advisory_xact_lock(777, 2)` before anything else; changes sent as deltas (`admin_change_access`); approve/revoke/admin carry the revision the admin saw.
+- `049_role_import_from_every_computer.up.sql`: roles copied up from every computer, never overwritten; a difference stops the import until the admin chooses keep both (offered first, D8) or merge.
+- `050_record_type_permissions.up.sql`: which permission each write needs, for the 34 record types (and PICTURE once `045` is applied); the same table as `@erp/domain` recordPermissions.ts.
+- `051_person_session_keys.up.sql`: a session key at every sign-in, and `verify_record_signature` (no client may call it).
+- `052_person_local_accounts.up.sql`: old local accounts linked to a person (`PERSON_LOCAL_ACCOUNT`), by the admin (D5) or by a claim with the cloud password.
+- `053_system_actor.up.sql`: the automatic system actor of a computer, for PC1's colour work; it can never sign in.
+
+`rehearse_stage2_on_test.sql` exercises 047-053 on TEST and rolls itself back; its error text is the report.
+
+**Reverse in the opposite order: `053` → `052` → `051` → `050` → `049` → `048` → `047` → `046` → `045` → `044` → `043` → `042` → `041` → `040` → `039` → `038` → `037` → `036` → `035` → `034` → `033` → `032` → `031` → `030` → `029` → `028` → `027` → `026` → `025` → `024` → `023` → `022` → `021` → `020` → `019` → `018` → … → `003` → `002`.** Each down file's header
 says what reversing it costs: `018`'s re-opens the PC2/PC3 failure, for example. Reversing `005`
 re-opens the cross-factory read, and reversing `006` re-opens unbound access, re-enables any
 device revoked before the rollback and discards the claim audit. Both headers say so. `004_rls_policies.down.sql` revokes a

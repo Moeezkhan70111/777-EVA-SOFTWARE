@@ -1504,7 +1504,7 @@ test("009: every event type this computer can apply is a type the cloud log acce
   // records, 015 stock movements, 020 and 021 the account types, 026 carton stock movements, 028 the
   // production-to-cash records, 029 the colour list, 030 the Stock Adjustment documents, 032 the completed production days, 033 the Move In vouchers, 034 the ledger archive statements, 036 the customer orders and their allocations, 037 the opening balances.
   const seeds = new Set(seededTypes().keys());
-  for (const migration of [LEASED_RECORDS, STOCK_EVENTS, CLOUD_ACCOUNTS, PERMISSION_REQUESTS, CARTON_STOCK_EVENTS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES]) {
+  for (const migration of [LEASED_RECORDS, STOCK_EVENTS, CLOUD_ACCOUNTS, PERMISSION_REQUESTS, CARTON_STOCK_EVENTS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, LOCAL_ACCOUNT_LINKS]) {
     const insert = migration.slice(migration.indexOf("insert into public.sync_aggregate_types"));
     for (const match of insert.slice(0, insert.indexOf(";")).matchAll(/\('([A-Z_]+)', (true|false), '/g)) {
       seeds.add(match[1] ?? "");
@@ -1770,6 +1770,7 @@ const CUSTOMER_ORDERS = read("migrations/supabase/036_customer_order_records.up.
 const COLOUR_REQUESTS = read("migrations/supabase/043_article_color_request_records.up.sql");
 const EMPLOYEES = read("migrations/supabase/044_employee_records.up.sql");
 const PICTURES = read("migrations/supabase/045_pictures.up.sql");
+const LOCAL_ACCOUNT_LINKS = read("migrations/supabase/052_person_local_accounts.up.sql");
 const LEASED_RECORDS_DOWN = read("migrations/supabase/013_leased_records.down.sql");
 
 /** The (type, lease domain) rows 013 seeds into leased_record_types. */

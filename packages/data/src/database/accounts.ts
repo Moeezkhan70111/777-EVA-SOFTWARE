@@ -36,6 +36,7 @@ export type PermissionRequestStatus = (typeof PERMISSION_REQUEST_STATUSES)[numbe
 
 /** The record types, as the log names them (cloud 020, 021) and sync_record_revisions keys them. */
 export const ACCOUNT_RECORD = {
+  PERSON_LOCAL_ACCOUNT: "PERSON_LOCAL_ACCOUNT",
   PERSON: "PERSON",
   ACCOUNT_ROLE: "ACCOUNT_ROLE",
   PERMISSION_REQUEST: "PERMISSION_REQUEST",
@@ -47,6 +48,8 @@ export const ACCOUNT_RECORD = {
  */
 export interface AccessSuggestion {
   readonly roleCode: string | null;
+  /** Every role the account held (cloud 049). A suggestion from before 049 has only roleCode. */
+  readonly roleCodes: readonly string[];
   readonly extraPermissions: readonly string[];
   readonly jobRole: string;
   readonly authorityLevel: number;
@@ -60,11 +63,18 @@ export interface PersonPayload {
   readonly displayName: string;
   readonly status: AccountStatus;
   readonly isAdmin: boolean;
+  /** The first of roleCodes, for a reader that knows one role. */
   readonly roleCode: string | null;
+  /** Every role the person holds (cloud 047). A snapshot from before 047 has only roleCode. */
+  readonly roleCodes: readonly string[];
   readonly extraPermissions: readonly string[];
   readonly jobRole: string;
   readonly authorityLevel: number;
   readonly credentialVersion: number;
+  /** Rises whenever what the person may do changes (cloud 047). 1 before 047. */
+  readonly permissionVersion: number;
+  /** The automatic system actor of a computer (cloud 053), never a person who signs in. */
+  readonly isSystem: boolean;
   /** While PENDING, what the account had before it moved up (023). Null otherwise, and before 023. */
   readonly suggestedAccess: AccessSuggestion | null;
 }
@@ -78,6 +88,20 @@ export interface AccountRolePayload {
   readonly description: string | null;
   readonly loginPolicy: RoleLoginPolicy;
   readonly permissions: readonly string[];
+}
+
+/**
+ * An old local account linked to a person (cloud 052, docs/57 §12 F6), at a revision. Kept so a computer can show old
+ * history under the person's name. Informational: nothing decides access from it.
+ */
+export interface PersonLocalAccountPayload {
+  readonly deviceId: string;
+  readonly localUserId: string;
+  readonly personId: string;
+  readonly localUsername: string | null;
+  readonly linked: boolean;
+  readonly linkedAt: string;
+  readonly revision: number;
 }
 
 /** One request for one more screen, and its decision, at a revision (cloud 021). */
@@ -96,7 +120,9 @@ export interface PermissionRequestPayload {
 
 // ─── Readers ────────────────────────────────────────────────────────────────
 
-const PERMISSION_CODE = /^[a-z0-9-]{1,64}$/;
+/** A permission code: stock.upper.view and stock.dana.view have dots (cloud 047). */
+const PERMISSION_CODE = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+const ROLE_CODE = /^[a-z0-9-]{1,64}$/;
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
 const optionalText = (value: unknown): { ok: true; value: string | null } | { ok: false } =>
@@ -107,6 +133,19 @@ const oneOf = <T extends string>(values: readonly T[], value: unknown): T | null
   typeof value === "string" && (values as readonly string[]).includes(value) ? (value as T) : null;
 const codeList = (value: unknown): string[] | null =>
   Array.isArray(value) && value.every((code) => typeof code === "string" && PERMISSION_CODE.test(code)) ? [...(value as string[])] : null;
+const roleCodeList = (value: unknown): string[] | null =>
+  Array.isArray(value) && value.every((code) => typeof code === "string" && ROLE_CODE.test(code)) ? [...new Set(value as string[])].sort() : null;
+
+/** Every role, from roleCodes, or from the one roleCode of a snapshot made before it existed. */
+const rolesOf = (record: Record<string, unknown>): { roleCode: string | null; roleCodes: string[] } | null => {
+  if (record.roleCodes !== undefined) {
+    const roleCodes = roleCodeList(record.roleCodes);
+    return roleCodes === null ? null : { roleCode: roleCodes[0] ?? null, roleCodes };
+  }
+  const roleCode = record.roleCode === null || record.roleCode === undefined ? null : record.roleCode;
+  if (roleCode !== null && !(typeof roleCode === "string" && ROLE_CODE.test(roleCode))) return null;
+  return { roleCode, roleCodes: roleCode === null ? [] : [roleCode] };
+};
 
 /** A timestamp from the cloud (timestamptz), as this PC stores instants: UTC ISO. */
 const instant = (value: unknown): string | null => {
@@ -128,12 +167,12 @@ const suggestion = (value: unknown): { ok: true; value: AccessSuggestion | null 
   if (value === undefined || value === null) return { ok: true, value: null };
   if (typeof value !== "object" || Array.isArray(value)) return { ok: false };
   const record = value as Record<string, unknown>;
-  const roleCode = record.roleCode === null || record.roleCode === undefined ? null : record.roleCode;
+  const roles = rolesOf(record);
   const extraPermissions = codeList(record.extraPermissions);
   const authorityLevel = positiveInteger(record.authorityLevel);
-  if (roleCode !== null && !(typeof roleCode === "string" && PERMISSION_CODE.test(roleCode))) return { ok: false };
+  if (roles === null) return { ok: false };
   if (extraPermissions === null || typeof record.jobRole !== "string" || authorityLevel === null || authorityLevel > 99) return { ok: false };
-  return { ok: true, value: { roleCode, extraPermissions, jobRole: record.jobRole.trim(), authorityLevel } };
+  return { ok: true, value: { ...roles, extraPermissions, jobRole: record.jobRole.trim(), authorityLevel } };
 };
 
 /** A suggestion as app_users keeps it (JSON text), read with the same rule; null when there is none or it is unreadable. */
@@ -155,21 +194,44 @@ export function readPersonPayload(payload: Record<string, unknown>): PersonPaylo
   const credentialVersion = positiveInteger(payload.credentialVersion);
   const authorityLevel = positiveInteger(payload.authorityLevel);
   const status = oneOf(ACCOUNT_STATUSES, payload.status);
-  const roleCode = optionalText(payload.roleCode);
+  const roles = rolesOf(payload);
   const extraPermissions = codeList(payload.extraPermissions);
+  const permissionVersion = payload.permissionVersion === undefined ? 1 : positiveInteger(payload.permissionVersion);
+  const isSystem = payload.isSystem === undefined ? false : payload.isSystem;
   const suggested = suggestion(payload.suggestedAccess);
   if (personId === null || email === null || displayName === null || status === null) return null;
   if (revision === null || credentialVersion === null || authorityLevel === null || authorityLevel > 99) return null;
   if (typeof payload.isAdmin !== "boolean" || typeof payload.jobRole !== "string") return null;
-  if (!roleCode.ok || extraPermissions === null || !suggested.ok) return null;
+  if (roles === null || extraPermissions === null || !suggested.ok) return null;
+  if (permissionVersion === null || typeof isSystem !== "boolean") return null;
   return {
     personId, revision, email, displayName, status, credentialVersion, authorityLevel, extraPermissions,
+    permissionVersion, isSystem,
     isAdmin: payload.isAdmin,
-    roleCode: roleCode.value,
+    roleCode: roles.roleCode,
+    roleCodes: roles.roleCodes,
     jobRole: payload.jobRole.trim(),
     suggestedAccess: suggested.value,
   };
 }
+
+const LOCAL_USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function readPersonLocalAccountPayload(payload: Record<string, unknown>): PersonLocalAccountPayload | null {
+  const deviceId = text(payload.deviceId);
+  const personId = text(payload.personId);
+  const localUsername = optionalText(payload.localUsername);
+  const linkedAt = instant(payload.linkedAt);
+  const revision = positiveInteger(payload.revision);
+  const localUserId = typeof payload.localUserId === "string" && LOCAL_USER_ID.test(payload.localUserId) ? payload.localUserId : null;
+  if (deviceId === null || personId === null || localUserId === null || linkedAt === null || revision === null) return null;
+  if (!localUsername.ok || typeof payload.linked !== "boolean") return null;
+  return { deviceId, localUserId, personId, localUsername: localUsername.value, linked: payload.linked, linkedAt, revision };
+}
+
+/** The record id a link travels under (cloud 052's aggregate_id). */
+export const personLocalAccountId = (link: Pick<PersonLocalAccountPayload, "deviceId" | "localUserId">): string =>
+  `${link.deviceId}:${link.localUserId}`;
 
 export function readAccountRolePayload(payload: Record<string, unknown>): AccountRolePayload | null {
   const roleCode = text(payload.roleCode);
@@ -219,8 +281,8 @@ export const ROLE_NAME_WAIT = "WAITING_FOR:ROLE_NAME:";
 export function personWaitsFor(sql: AccountSqlHandle, person: PersonPayload): string | null {
   // Superseded: nothing will be written, so there is nothing to wait for. Waiting would be for ever.
   if (heldRevision(sql, ACCOUNT_RECORD.PERSON, person.personId) >= person.revision) return null;
-  if (person.roleCode !== null && !exists(sql, "SELECT 1 FROM roles WHERE role_code = ?", person.roleCode)) {
-    return `WAITING_FOR:${ACCOUNT_RECORD.ACCOUNT_ROLE}:${person.roleCode}`;
+  for (const roleCode of person.roleCodes) {
+    if (!exists(sql, "SELECT 1 FROM roles WHERE role_code = ?", roleCode)) return `WAITING_FOR:${ACCOUNT_RECORD.ACCOUNT_ROLE}:${roleCode}`;
   }
   return null;
 }
@@ -289,6 +351,23 @@ export function applyAccountRoleRevision(sql: AccountSqlHandle, role: AccountRol
   for (const holder of holders) persistPermissions(sql, holder.user_id, now);
 
   recordRevision(sql, ACCOUNT_RECORD.ACCOUNT_ROLE, role.roleCode, role.revision);
+  return true;
+}
+
+/** Writes a newer revision of a link; an older or the same one is not written (false). */
+export function applyPersonLocalAccountRevision(sql: AccountSqlHandle, link: PersonLocalAccountPayload): boolean {
+  const held = sql
+    .prepare("SELECT revision FROM person_local_accounts WHERE device_id = ? AND local_user_id = ?")
+    .get(link.deviceId, link.localUserId) as { revision: number } | undefined;
+  if (held !== undefined && held.revision >= link.revision) return false;
+  sql
+    .prepare(
+      `INSERT INTO person_local_accounts (device_id, local_user_id, person_id, local_username, linked, linked_at, revision)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(device_id, local_user_id) DO UPDATE SET person_id = excluded.person_id, local_username = excluded.local_username,
+         linked = excluded.linked, linked_at = excluded.linked_at, revision = excluded.revision`
+    )
+    .run(link.deviceId, link.localUserId, link.personId, link.localUsername, link.linked ? 1 : 0, link.linkedAt, link.revision);
   return true;
 }
 
@@ -403,30 +482,25 @@ function recordRevision(sql: AccountSqlHandle, type: string, recordId: string, r
 function upsertPerson(sql: AccountSqlHandle, person: PersonPayload, now: string): void {
   sql
     .prepare(
-      `INSERT INTO app_users (id, username, email, role, authority_level, job_role, access_status, credential_version, suggested_access_json, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO app_users (id, username, email, role, authority_level, job_role, access_status, credential_version, suggested_access_json, permission_version, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET username = excluded.username, email = excluded.email, role = excluded.role,
          authority_level = excluded.authority_level, job_role = excluded.job_role, access_status = excluded.access_status,
          credential_version = excluded.credential_version, suggested_access_json = excluded.suggested_access_json,
-         updated_at = excluded.updated_at`
+         permission_version = excluded.permission_version, updated_at = excluded.updated_at`
     )
     .run(person.personId, person.displayName, person.email, person.isAdmin ? "ADMIN" : "USER", person.authorityLevel,
       person.jobRole, person.status, person.credentialVersion,
-      person.suggestedAccess === null ? null : JSON.stringify(person.suggestedAccess), now, now);
+      person.suggestedAccess === null ? null : JSON.stringify(person.suggestedAccess), person.permissionVersion, now, now);
 }
 
-/** The role and the extra screens, replaced whole: the revision is the whole truth about them. */
+/** Every role and the extra screens, replaced whole: the revision is the whole truth about them (local 135). */
 function writeAssignments(sql: AccountSqlHandle, person: PersonPayload, now: string): void {
-  if (person.roleCode === null) {
-    sql.prepare("DELETE FROM user_role_assignments WHERE user_id = ?").run(person.personId);
-  } else {
-    sql
-      .prepare(
-        `INSERT INTO user_role_assignments (user_id, role_code, assigned_by, assigned_at, updated_at) VALUES (?, ?, NULL, ?, ?)
-         ON CONFLICT(user_id) DO UPDATE SET role_code = excluded.role_code, assigned_by = NULL, updated_at = excluded.updated_at`
-      )
-      .run(person.personId, person.roleCode, now, now);
-  }
+  sql.prepare("DELETE FROM user_role_assignments WHERE user_id = ?").run(person.personId);
+  const assign = sql.prepare(
+    "INSERT INTO user_role_assignments (user_id, role_code, assigned_by, assigned_at, updated_at) VALUES (?, ?, NULL, ?, ?)"
+  );
+  for (const roleCode of person.roleCodes) assign.run(person.personId, roleCode, now, now);
   sql.prepare("DELETE FROM user_additional_permissions WHERE user_id = ?").run(person.personId);
   const insert = sql.prepare("INSERT OR IGNORE INTO user_additional_permissions (user_id, permission_code, granted_by, granted_at) VALUES (?, ?, NULL, ?)");
   for (const permission of person.extraPermissions) insert.run(person.personId, normalizePermissionCode(permission), now);

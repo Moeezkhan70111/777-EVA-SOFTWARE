@@ -206,12 +206,12 @@ describe("what an account brings when it moves up (cloud 023)", () => {
     localAccount("u-munshi");
     db.db.prepare("INSERT INTO user_role_assignments (user_id, role_code, assigned_at, updated_at) VALUES ('u-munshi', 'munshi', ?, ?)").run("2026-11-01", "2026-11-01");
     db.db.prepare("INSERT INTO user_additional_permissions (user_id, permission_code, granted_at) VALUES ('u-munshi', 'logs', ?)").run("2026-11-01");
-    expect(await suggestionFrom(db, "u-munshi")).toEqual({ roleCode: "munshi", extraPermissions: ["logs"], jobRole: "Munshi", authorityLevel: 30 });
+    expect(await suggestionFrom(db, "u-munshi")).toEqual({ roleCode: "munshi", roleCodes: ["munshi"], extraPermissions: ["logs"], jobRole: "Munshi", authorityLevel: 30 });
   });
 
   it("an account from before roles brings its old permission list, in today's spelling", async () => {
     localAccount("u-old", JSON.stringify(["current stock", "billing", "current stock"]));
-    expect(await suggestionFrom(db, "u-old")).toEqual({ roleCode: null, extraPermissions: ["stock", "sale-voucher-form"], jobRole: "Munshi", authorityLevel: 30 });
+    expect(await suggestionFrom(db, "u-old")).toEqual({ roleCode: null, roleCodes: [], extraPermissions: ["stock", "sale-voucher-form"], jobRole: "Munshi", authorityLevel: 30 });
   });
 
   it("an account that is not here brings nothing", async () => {
@@ -262,7 +262,7 @@ describe("roles", () => {
     expect(offered.map((r) => r.code)).toContain("munshi");
 
     const cloud = new ScriptedCloud({
-      admin_import_roles: answered({ ok: true, imported: offered.length }),
+      admin_import_roles: answered({ ok: true, imported: offered.length, merged: 0, mapping: {} }),
       account_state: answered({ ok: true, roles: [role({ revision: 1 })], people: [], requests: [] }),
     });
     expect(await copyRolesUp(deps(cloud))).toEqual({ accepted: true });

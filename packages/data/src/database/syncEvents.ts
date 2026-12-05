@@ -152,6 +152,8 @@ export const SYNC_AGGREGATE = {
   PERSON: "PERSON",
   ACCOUNT_ROLE: "ACCOUNT_ROLE",
   PERMISSION_REQUEST: "PERMISSION_REQUEST",
+  /** An old local account linked to a person (cloud 052). Informational, like the rest of accounts. */
+  PERSON_LOCAL_ACCOUNT: "PERSON_LOCAL_ACCOUNT",
 } as const;
 
 export type SyncAggregateType = (typeof SYNC_AGGREGATE)[keyof typeof SYNC_AGGREGATE];
