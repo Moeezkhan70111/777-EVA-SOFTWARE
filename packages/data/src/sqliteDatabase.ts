@@ -77,6 +77,7 @@ import { articleColorRemovalMethods, type ArticleColorRemovalMethods } from "./d
 import { articleColorRequestMethods, type ArticleColorRequestMethods } from "./database/articleColorRequests.js";
 import { employeeMethods, type EmployeeMethods } from "./database/employees.js";
 import { claimVoucherMethods, type ClaimVoucherMethods } from "./database/claimVouchers.js";
+import { installConflictGuards, recordConflictMethods, type RecordConflictMethods } from "./database/recordConflicts.js";
 import { pictureMethods, type PictureMethods } from "./database/pictures.js";
 import { gatepassDispatchDayMethods, type GatepassDispatchDayMethods } from "./database/gatepassDispatchDay.js";
 import { handVoucherMethods, type HandVoucherMethods } from "./database/handVouchers.js";
@@ -584,6 +585,8 @@ export class SqliteDatabase
     // master data. Replaces the capture triggers with the current definitions -- and restores any a
     // table-rebuild migration dropped along with its table (database/masterCapture.ts).
     installCaptureTriggers(this.db);
+    // A conflict is never deleted, and only settled once (database/recordConflicts.ts, local 136).
+    installConflictGuards(this.db);
     // Balances read documents through these: after Carton Cloud is activated, test documents count in no balance
     // (database/stockProtection.ts). Before activation they hold everything.
     installLiveDocumentViews(this.db);
@@ -1784,6 +1787,7 @@ export interface SqliteDatabase
     ArticleColorRequestMethods,
     EmployeeMethods,
     ClaimVoucherMethods,
+    RecordConflictMethods,
     PictureMethods,
     GatepassDispatchDayMethods,
     HandVoucherMethods,
@@ -1854,6 +1858,7 @@ Object.assign(
   articleColorRequestMethods,
   employeeMethods,
   claimVoucherMethods,
+  recordConflictMethods,
   pictureMethods,
   gatepassDispatchDayMethods,
   handVoucherMethods,

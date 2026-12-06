@@ -13,7 +13,7 @@
 
 Apply in this order, in the Supabase SQL editor, on an **empty** project, one file at a time:
 
-`schema.sql` → `002` → `003` → … → `019` → `020` → `021` → `022` → `023` → `024` → `025` → `026` → `027` → `028` → `029` → `030` → `031` → `032` → `033` → `034` → `035` → `036` → `037` → `038` → `039` → `040` → `041` → `042` → `043` → `044` → `045` → `046` → `047` → `048` → `049` → `050` → `051` → `052` → `053` (file order. The order to apply them to production is in docs/55)
+`schema.sql` → `002` → `003` → … → `019` → `020` → `021` → `022` → `023` → `024` → `025` → `026` → `027` → `028` → `029` → `030` → `031` → `032` → `033` → `034` → `035` → `036` → `037` → `038` → `039` → `040` → `041` → `042` → `043` → `044` → `045` → `046` → `047` → `048` → `049` → `050` → `051` → `052` → `053` → `054` (file order. The order to apply them to production is in docs/55)
 
 After each one, run `verify_applied_state.sql`. Its header lists exactly which checks a project
 one migration behind fails, so a half-applied project is diagnosed rather than guessed at. The
@@ -131,7 +131,13 @@ changes would have to discard data to succeed, and they are written to fail inst
 
 `rehearse_stage2_on_test.sql` exercises 047-053 on TEST and rolls itself back; its error text is the report.
 
-**Reverse in the opposite order: `053` → `052` → `051` → `050` → `049` → `048` → `047` → `046` → `045` → `044` → `043` → `042` → `041` → `040` → `039` → `038` → `037` → `036` → `035` → `034` → `033` → `032` → `031` → `030` → `029` → `028` → `027` → `026` → `025` → `024` → `023` → `022` → `021` → `020` → `019` → `018` → … → `003` → `002`.** Each down file's header
+Stage 3a (docs/62), TEST only until Stage 4:
+
+- `054_accepted_changes_and_conflicts.up.sql`: accepted changes (a retry gets its first answer back) and conflicts, both append-only, and `domain_leases.mode` (`LEASE` for every domain). Grants nothing to clients; changes no lease or push. Its down refuses while any accepted change or conflict exists, or any domain is not `LEASE`.
+
+`rehearse_stage3a_on_test.sql` exercises 054 on TEST and rolls itself back; its error text is the report.
+
+**Reverse in the opposite order: `054` → `053` → `052` → `051` → `050` → `049` → `048` → `047` → `046` → `045` → `044` → `043` → `042` → `041` → `040` → `039` → `038` → `037` → `036` → `035` → `034` → `033` → `032` → `031` → `030` → `029` → `028` → `027` → `026` → `025` → `024` → `023` → `022` → `021` → `020` → `019` → `018` → … → `003` → `002`.** Each down file's header
 says what reversing it costs: `018`'s re-opens the PC2/PC3 failure, for example. Reversing `005`
 re-opens the cross-factory read, and reversing `006` re-opens unbound access, re-enables any
 device revoked before the rollback and discards the claim audit. Both headers say so. `004_rls_policies.down.sql` revokes a

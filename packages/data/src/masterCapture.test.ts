@@ -75,6 +75,9 @@ const NOT_MASTER: Readonly<Record<string, readonly string[]>> = {
     "workspace_activity", "workspace_conversation_members", "workspace_conversations", "workspace_messages",
     "workspace_requests", "workspace_tasks",
   ],
+  "Conflicts the cloud kept (local 136, cloud 054): copies received from the cloud, never sent as records": [
+    "record_conflicts",
+  ],
   "This computer's own state: never replicated (replicationScope.ts)": [
     "app_settings", "audit_log", "backup_history", "metrics_counters", "metrics_timeseries", "schema_migrations",
     "system_health_snapshots", "qr_sequences", "raw_material_qr_sequences", "sync_capture", "sync_dirty_records",
