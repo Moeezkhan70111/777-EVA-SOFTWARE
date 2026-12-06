@@ -72,7 +72,10 @@ describe("the switch to cloud accounts: by hand, by an admin, at this computer",
     sessionToken, localUserId, localUsername: "Owner", email: "boss@777.pk", password,
   });
   const deps = (caller: AccountFunctionCaller | null, switchReady = true) => ({ db, caller, logger: LOG, deviceId: "dev-pc2", switchReady });
-  const ROLES_COPIED = answered({ ok: true, imported: 7 });
+  const ROLES_COPIED = answered({ ok: true, imported: 7, merged: 0, mapping: {} });
+  // Every computer now sends its roles (F1, cloud 049). Where a test is about what the loaded state does, the cloud
+  // answers that they were all there already, so the test reaches the state as before.
+  const ROLES_ALREADY_THERE = answered({ ok: true, imported: 0, merged: 0, mapping: {} });
 
   it("moves the admin's own account up, keeps their session, and signs everyone else out", async () => {
     const owner = db.createUserAccount("Owner", "owner1234");
@@ -199,15 +202,33 @@ describe("the switch to cloud accounts: by hand, by an admin, at this computer",
       expect(cloud.calls).toEqual(["verify_login", "account_state", "admin_import_roles", "account_state"]);
     });
 
-    it("copies nothing when the cloud already has roles: the first computer brought them", async () => {
+    it("still sends its roles when the cloud already has some (F1): roles the cloud has the same add nothing", async () => {
       const { account, session, boss } = owner();
       const storeOperator = { roleCode: "store-operator", revision: 1, deleted: false, name: "Store Operator", description: null, loginPolicy: "ALWAYS_LOGGED_IN", permissions: ["stock"] };
       const cloud = new ScriptedCloud({
         verify_login: signedIn(boss),
         account_state: answered({ ok: true, roles: [storeOperator], people: [person(boss)], requests: [] }),
+        admin_import_roles: answered({ ok: true, imported: 0, merged: 0, mapping: {} }),
       });
       expect((await switchThisComputerToCloud(deps(cloud), request(session, account.id))).kind).toBe("SWITCHED");
-      expect(cloud.calls).not.toContain("admin_import_roles");
+      expect(cloud.calls).toEqual(["verify_login", "account_state", "admin_import_roles"]);
+    });
+
+    it("a role that differs from the cloud's stops the switch, naming it: nothing here changes", async () => {
+      const { account, session, boss } = owner();
+      const munshi = db.createUserAccount("Munshi", "munshi5678");
+      const munshiSession = db.createUserSession(munshi.id);
+      const storeOperator = { roleCode: "store-operator", revision: 1, deleted: false, name: "Store Operator", description: null, loginPolicy: "ALWAYS_LOGGED_IN", permissions: ["stock"] };
+      const conflict = { code: "store-operator", kind: "SCREENS_DIFFER", name: "Store Operator", keepBothCode: "store-operator-pc", keepBothName: "Store Operator (PC)" };
+      const cloud = new ScriptedCloud({
+        verify_login: signedIn(boss),
+        account_state: answered({ ok: true, roles: [storeOperator], people: [person(boss)], requests: [] }),
+        admin_import_roles: answered({ ok: false, reason: "ROLES_DIFFER", conflicts: [conflict] }),
+      });
+      const outcome = await switchThisComputerToCloud(deps(cloud), request(session, account.id));
+      expect(outcome).toMatchObject({ kind: "REFUSED", message: expect.stringContaining("Store Operator") });
+      expect(await mode()).toBe("LOCAL");
+      expect(db.getUserBySessionToken(munshiSession)?.id).toBe(munshi.id);
     });
 
     it("a cloud role carrying one of this computer's built-in names under another code still switches it", async () => {
@@ -217,6 +238,7 @@ describe("the switch to cloud accounts: by hand, by an admin, at this computer",
       const cloud = new ScriptedCloud({
         verify_login: signedIn(boss),
         account_state: answered({ ok: true, roles: [desk], people: [person(boss)], requests: [] }),
+        admin_import_roles: answered({ ok: true, imported: 0, merged: 0, mapping: {} }),
       });
       expect((await switchThisComputerToCloud(deps(cloud), request(session, account.id))).kind).toBe("SWITCHED");
       const names = db.db.prepare("SELECT role_code, role_name FROM roles WHERE role_code IN ('billing-desk', 'billing-manager') ORDER BY role_code").all();
@@ -257,7 +279,7 @@ describe("the switch to cloud accounts: by hand, by an admin, at this computer",
     };
     const press = (boss: Record<string, unknown>, session: string, id: string, roles: unknown[], people: unknown[] = [person(boss)], acceptLosses = false) =>
       switchThisComputerToCloud(
-        deps(new ScriptedCloud({ verify_login: signedIn(boss), account_state: answered({ ok: true, roles, people, requests: [] }) })),
+        deps(new ScriptedCloud({ verify_login: signedIn(boss), account_state: answered({ ok: true, roles, people, requests: [] }), admin_import_roles: ROLES_ALREADY_THERE })),
         { ...request(session, id), acceptLosses }
       );
     const assignmentOf = (userId: string) => db.db.prepare("SELECT role_code FROM user_role_assignments WHERE user_id = ?").get(userId);
@@ -296,7 +318,7 @@ describe("the switch to cloud accounts: by hand, by an admin, at this computer",
       const cloudRole = (permissions: string[]) => role({ roleCode: "store-operator", name: "Store Operator", revision: 1, permissions });
       const pressWith = (boss: Record<string, unknown>, session: string, id: string, roles: unknown[], acceptLosses: boolean) =>
         switchThisComputerToCloud(
-          deps(new ScriptedCloud({ verify_login: signedIn(boss), account_state: answered({ ok: true, roles, people: [person(boss)], requests: [] }) })),
+          deps(new ScriptedCloud({ verify_login: signedIn(boss), account_state: answered({ ok: true, roles, people: [person(boss)], requests: [] }), admin_import_roles: ROLES_ALREADY_THERE })),
           { ...request(session, id), acceptLosses }
         );
 

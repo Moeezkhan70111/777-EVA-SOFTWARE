@@ -280,7 +280,8 @@ test("what an account had before it moved up is kept while it waits, as a sugges
     const had = { roleCode: "munshi", extraPermissions: ["logs"], jobRole: "Munshi", authorityLevel: 20 };
     apply(db, "PERSON", "p-ali", person({ suggestedAccess: had }));
     const waiting = db.listMembers().find((member) => member.id === "p-ali");
-    assert.deepEqual(waiting?.suggestedAccess, had);
+    // A suggestion from before 049 names one role; it is read as that one role in roleCodes too.
+    assert.deepEqual(waiting?.suggestedAccess, { ...had, roleCodes: ["munshi"] });
     assert.deepEqual(waiting?.additionalPermissions, [], "a suggestion is never access");
 
     apply(db, "PERSON", "p-ali", person({ revision: 2, status: "APPROVED", suggestedAccess: null }));

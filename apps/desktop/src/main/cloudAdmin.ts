@@ -10,7 +10,7 @@
 // computer's copy of them: the cloud judges the whole (020's admin_set_access), never a fragment.
 
 import type { AccessSuggestion, AccountRolePayload, MemberAccessChange, MemberAccessReport, MemberAccessState, PermissionRequestPayload, PersonPayload, SqliteDatabase } from "@erp/data";
-import type { AccessDecision, AccountCallFailure, AccountDeclined, AccountFunctionCaller, RoleDefinition } from "@erp/sync";
+import type { AccessDecision, AccountCallFailure, AccountDeclined, AccountFunctionCaller, RoleDefinition, RoleImportConflict } from "@erp/sync";
 
 export interface CloudAdminDeps {
   readonly db: SqliteDatabase;
@@ -41,7 +41,8 @@ export const CLOUD_ADMIN_MESSAGES = {
   ROLE_CODE_TAKEN: "A role first made under that name still exists, renamed. Choose another name, or edit that role instead.",
   REQUEST_NOT_PENDING: "This request has already been decided.",
   ACCESS_NOT_APPROVED: "This person is not approved, so they cannot be given more access.",
-  ROLES_ALREADY_PRESENT: "The cloud already has roles: copying this computer's is only for the first time.",
+  ROLES_ALREADY_PRESENT: "Every role on this computer is already in the cloud.",
+  ROLES_DIFFER: (names: string) => `These roles are different in the cloud: ${names}. Nothing was copied.`,
   WRONG_PASSWORD: "Your current password is wrong.",
   PASSWORD_RULE: "Password must be at least 8 characters and include a letter and a number.",
   PASSWORD_TOO_LONG: "Password is too long: use at most 72 characters.",
@@ -118,8 +119,9 @@ export function withSignUpsAsRequests<M extends { id: string; accessStatus: stri
 export function currentAccess(db: SqliteDatabase, personId: string): AccessDecision | null {
   const row = db.db
     .prepare(
-      `SELECT u.access_status, u.role, u.job_role, u.authority_level, a.role_code
-       FROM app_users u LEFT JOIN user_role_assignments a ON a.user_id = u.id WHERE u.id = ?`
+      `SELECT u.access_status, u.role, u.job_role, u.authority_level,
+              (SELECT MIN(a.role_code) FROM user_role_assignments a WHERE a.user_id = u.id) AS role_code
+       FROM app_users u WHERE u.id = ?`
     )
     .get(personId) as { access_status: AccessDecision["status"]; role: string; job_role: string; authority_level: number; role_code: string | null } | undefined;
   if (row === undefined) return null;
@@ -148,17 +150,27 @@ async function canonicalCodes(codes: readonly string[]): Promise<string[]> {
 export async function suggestionFrom(db: SqliteDatabase, userId: string): Promise<AccessSuggestion | null> {
   const access = currentAccess(db, userId);
   if (access === null) return null;
-  let extras = access.extraPermissions;
-  if (access.roleCode === null && extras.length === 0) {
-    const row = db.db.prepare("SELECT permissions_json FROM app_users WHERE id = ?").get(userId) as { permissions_json: string } | undefined;
-    try {
-      const legacy = JSON.parse(row?.permissions_json ?? "[]") as unknown;
-      extras = Array.isArray(legacy) ? legacy.filter((code): code is string => typeof code === "string") : [];
-    } catch {
-      extras = [];
-    }
+  // F2 (cloud 049): every role held, and every screen of the old permission list that no role or extra gives.
+  const roleCodes = (db.db.prepare("SELECT role_code FROM user_role_assignments WHERE user_id = ? ORDER BY role_code").all(userId) as Array<{
+    role_code: string;
+  }>).map((row) => row.role_code);
+  const fromRoles = new Set(await canonicalCodes((db.db
+    .prepare("SELECT rp.permission_code FROM user_role_assignments a JOIN role_permissions rp ON rp.role_code = a.role_code WHERE a.user_id = ?")
+    .all(userId) as Array<{ permission_code: string }>).map((row) => row.permission_code)));
+  const legacy = (await canonicalCodes(oldPermissionList(db, userId))).filter((code) => !fromRoles.has(code));
+  const extraPermissions = await canonicalCodes([...access.extraPermissions, ...legacy]);
+  return { roleCode: roleCodes[0] ?? null, roleCodes, extraPermissions, jobRole: access.jobRole, authorityLevel: access.authorityLevel };
+}
+
+/** app_users.permissions_json: the screens an account had before roles, or as last stored. */
+function oldPermissionList(db: SqliteDatabase, userId: string): string[] {
+  const row = db.db.prepare("SELECT permissions_json FROM app_users WHERE id = ?").get(userId) as { permissions_json: string | null } | undefined;
+  try {
+    const legacy = JSON.parse(row?.permissions_json ?? "[]") as unknown;
+    return Array.isArray(legacy) ? legacy.filter((code): code is string => typeof code === "string") : [];
+  } catch {
+    return [];
   }
-  return { roleCode: access.roleCode, extraPermissions: await canonicalCodes(extras), jobRole: access.jobRole, authorityLevel: access.authorityLevel };
 }
 
 /** One change to one person, sent as their whole decision. */
@@ -278,33 +290,57 @@ async function writeRole(db: SqliteDatabase, role: AccountRolePayload): Promise<
 }
 
 /**
- * This computer's roles the cloud has never seen, offered only while the cloud has no roles at all
- * (no role here carries a cloud revision): the one-time copy up after the switch (docs/41 section 6).
+ * This computer's roles the cloud has never seen (no cloud revision here), whether or not the cloud has others (F1,
+ * cloud 049: roles come up from every computer, never only from the first).
  */
 export function rolesToCopyUp(db: SqliteDatabase): RoleDefinition[] {
-  const cloudHasRoles = db.db.prepare("SELECT 1 FROM sync_record_revisions WHERE aggregate_type = 'ACCOUNT_ROLE' LIMIT 1").get() !== undefined;
-  return cloudHasRoles ? [] : localRoleDefinitions(db);
+  const seen = new Set((db.db.prepare("SELECT record_id FROM sync_record_revisions WHERE aggregate_type = 'ACCOUNT_ROLE'").all() as Array<{
+    record_id: string;
+  }>).map((row) => row.record_id));
+  return localRoleDefinitions(db).filter((role) => role.code === null || !seen.has(role.code));
 }
 
 /**
  * The switch's own copy of this computer's roles, in the same press (owner, 2 Nov: as a separate
  * step after the switch it was easy to miss, approving before it lost the role, and PC2 gets one
- * go). Only while the cloud has no roles: the first computer to switch brings its roles, every
- * later one finds them there and copies nothing.
+ * go). Every computer sends all its roles, whatever the cloud already has (F1, cloud 049): a role the
+ * cloud has with the same screens changes nothing, a new one is added, and a difference stops the
+ * switch with the names involved, nothing written (deciding keep both or merge is later work).
  */
 export async function copyRolesBeforeSwitch(
   db: SqliteDatabase,
   caller: AccountFunctionCaller,
-  adminToken: string,
-  cloudRoleCount: number
-): Promise<{ kind: "COPIED"; count: number } | { kind: "REFUSED"; reason: string }> {
-  const roles = cloudRoleCount > 0 ? [] : localRoleDefinitions(db);
+  adminToken: string
+): Promise<{ kind: "COPIED"; count: number } | { kind: "DIFFER"; names: string } | { kind: "REFUSED"; reason: string }> {
+  const roles = localRoleDefinitions(db);
   if (roles.length === 0) return { kind: "COPIED", count: 0 };
   const sync = await import("@erp/sync");
-  const answer = await sync.adminImportRoles(caller, adminToken, roles);
+  const answer = await sync.adminImportRoles(caller, adminToken, roles, roleImportSource(db));
   if (answer.kind === "IMPORTED") return { kind: "COPIED", count: answer.count };
+  if (answer.kind === "ROLES_DIFFER") return { kind: "DIFFER", names: conflictNames(answer.conflicts) };
   const why = refused(answer);
   return { kind: "REFUSED", reason: why.accepted ? "" : why.reason };
+}
+
+/**
+ * The name the cloud gives this computer's roles when one is kept beside the cloud's (cloud 049, D8): "ws" and the
+ * four-character suffix of this computer's workstation code. Choosing a friendlier name (PC1, PC2) belongs to the
+ * switch screen, which is later work, like deciding each difference there: today a difference stops the copy.
+ */
+function roleImportSource(db: SqliteDatabase): string {
+  const row = db.db.prepare("SELECT workstation_code FROM workstations WHERE deleted_at IS NULL ORDER BY created_at LIMIT 1").get() as
+    | { workstation_code: string }
+    | undefined;
+  const suffix = row?.workstation_code.match(/-([0-9A-F]{4})$/)?.[1]?.toLowerCase();
+  return suffix === undefined ? "pc" : `ws${suffix}`;
+}
+
+function conflictNames(conflicts: readonly RoleImportConflict[]): string {
+  return conflicts.map((conflict) => conflict.name).join(", ");
+}
+
+function rolesDiffer(conflicts: readonly RoleImportConflict[]): string {
+  return CLOUD_ADMIN_MESSAGES.ROLES_DIFFER(conflictNames(conflicts));
 }
 
 /** Every role this computer has, as the cloud takes it. */
@@ -335,7 +371,8 @@ export async function copyRolesUp(deps: CloudAdminDeps): Promise<AdminResult> {
   const roles = rolesToCopyUp(deps.db);
   if (roles.length === 0) return { accepted: false, reason: CLOUD_ADMIN_MESSAGES.ROLES_ALREADY_PRESENT };
   const sync = await import("@erp/sync");
-  const answer = await sync.adminImportRoles(can.caller, can.token, roles);
+  const answer = await sync.adminImportRoles(can.caller, can.token, roles, roleImportSource(deps.db));
+  if (answer.kind === "ROLES_DIFFER") return { accepted: false, reason: rolesDiffer(answer.conflicts) };
   if (answer.kind !== "IMPORTED") return refused(answer);
   const state = await sync.fetchAccountState(can.caller);
   if (state.kind === "STATE") {

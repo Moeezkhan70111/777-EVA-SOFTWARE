@@ -474,11 +474,13 @@ export const usersMethods = {
     const role = this.db.prepare("SELECT role_code FROM roles WHERE role_code = ?").get(roleCode) as { role_code?: string } | undefined;
     if (!role) throw new Error("Role not found");
 
+    // On this computer a person has one role, as before: giving one replaces what they held. Only the cloud gives
+    // several (accounts.ts writeAssignments, local 135).
     const now = new Date().toISOString();
+    this.db.prepare("DELETE FROM user_role_assignments WHERE user_id = ?").run(userId);
     this.db.prepare(
       `INSERT INTO user_role_assignments (user_id, role_code, assigned_by, assigned_at, updated_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(user_id) DO UPDATE SET role_code = excluded.role_code, assigned_by = excluded.assigned_by, assigned_at = excluded.assigned_at, updated_at = excluded.updated_at`
+       VALUES (?, ?, ?, ?, ?)`
     ).run(userId, roleCode, assignedBy ?? null, now, now);
     this.persistEffectivePermissions(userId);
   },
@@ -642,7 +644,10 @@ export const usersMethods = {
          JOIN app_users u ON u.id = s.user_id
          LEFT JOIN user_role_assignments ura ON ura.user_id = u.id
          LEFT JOIN roles r ON r.role_code = ura.role_code
-         WHERE s.token = ? AND s.revoked_at IS NULL`
+         WHERE s.token = ? AND s.revoked_at IS NULL
+         -- Several roles (local 135): the strictest sign-in rule of any of them, then the first by code.
+         ORDER BY (r.login_policy = 'DAILY_LOGIN') DESC, ura.role_code
+         LIMIT 1`
       )
       .get(token) as {
         id: string;
@@ -735,7 +740,7 @@ export const usersMethods = {
   },
 
   listMembers(this: SqliteDatabase): Array<{ id: string; username: string; role: "USER" | "ADMIN"; jobRole: string; authorityLevel: number; accessStatus: "PENDING" | "APPROVED" | "REJECTED" | "REVOKED"; permissions: string[]; lastLoginAt: string | null; accessRequestId: string | null; roleCode: string | null; roleName: string | null; additionalPermissions: string[]; suggestedAccess: AccessSuggestion | null }> {
-    const rows = this.db.prepare("SELECT u.id, u.username, u.role, u.job_role, u.authority_level, u.access_status, u.permissions_json, u.last_login_at, u.suggested_access_json, r.id AS access_request_id, ura.role_code FROM app_users u LEFT JOIN access_requests r ON r.user_id = u.id LEFT JOIN user_role_assignments ura ON ura.user_id = u.id ORDER BY u.username COLLATE NOCASE").all() as Array<{ id: string; username: string; role: "USER" | "ADMIN"; job_role: string; authority_level: number; access_status: "PENDING" | "APPROVED" | "REJECTED" | "REVOKED"; permissions_json: string; last_login_at: string | null; suggested_access_json: string | null; access_request_id: string | null; role_code: string | null }>;
+    const rows = this.db.prepare("SELECT u.id, u.username, u.role, u.job_role, u.authority_level, u.access_status, u.permissions_json, u.last_login_at, u.suggested_access_json, r.id AS access_request_id, ura.role_code FROM app_users u LEFT JOIN access_requests r ON r.user_id = u.id LEFT JOIN (SELECT user_id, MIN(role_code) AS role_code FROM user_role_assignments GROUP BY user_id) ura ON ura.user_id = u.id ORDER BY u.username COLLATE NOCASE").all() as Array<{ id: string; username: string; role: "USER" | "ADMIN"; job_role: string; authority_level: number; access_status: "PENDING" | "APPROVED" | "REJECTED" | "REVOKED"; permissions_json: string; last_login_at: string | null; suggested_access_json: string | null; access_request_id: string | null; role_code: string | null }>;
     return rows.map((row) => {
       const roleRow = row.role_code ? this.db.prepare("SELECT role_name FROM roles WHERE role_code = ?").get(row.role_code) as { role_name?: string } | undefined : undefined;
       const roleName = roleRow?.role_name ?? null;
@@ -856,7 +861,7 @@ export const usersMethods = {
   /** What a person has now, as this computer stores it. */
   memberAccessState(this: SqliteDatabase, userId: string): MemberAccessState {
     const row = this.db
-      .prepare("SELECT u.job_role, u.authority_level, a.role_code FROM app_users u LEFT JOIN user_role_assignments a ON a.user_id = u.id WHERE u.id = ?")
+      .prepare("SELECT u.job_role, u.authority_level, (SELECT MIN(a.role_code) FROM user_role_assignments a WHERE a.user_id = u.id) AS role_code FROM app_users u WHERE u.id = ?")
       .get(userId) as { job_role: string; authority_level: number; role_code: string | null } | undefined;
     if (!row) throw new Error("User not found");
     return { roleCode: row.role_code, jobRole: row.job_role, authorityLevel: row.authority_level, extraPermissions: this.getUserAdditionalPermissions(userId) };

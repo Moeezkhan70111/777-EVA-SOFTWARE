@@ -68,6 +68,8 @@ export const ACCOUNT_MESSAGES = {
   // into the SQL editor literally in the rehearsal (2 Nov).
   NOT_FIRST_ADMIN: (deviceId: string, email: string) =>
     `Your account is in the cloud, but it is not an approved administrator. Nothing was changed. In the SQL editor run: select public.make_first_admin('${email.replace(/'/g, "''")}', '${deviceId}'); then press the button again.`,
+  ROLES_DIFFER: (names: string) =>
+    `Nothing was changed: these roles on this computer have different screens from the cloud's role of the same code or name: ${names}. Nobody was signed out. Make them match on this computer or in the cloud, then press the button again.`,
   ROLES_NOT_COPIED: (reason: string) =>
     `Nothing was changed: this computer's roles could not be copied to the cloud (${reason}). Nobody was signed out. Try again in a moment.`,
   STATE_WAITING: (reason: string) => `Nothing was changed: the cloud's accounts could not all be loaded here (${reason}). Try again in a moment.`,
@@ -194,8 +196,8 @@ async function signInSwitchingAdmin(db: SqliteDatabase, caller: AccountFunctionC
 }
 
 /**
- * The cloud's accounts as the switch loads them, this computer's roles copied up first when the cloud
- * has none (cloudAdmin copyRolesBeforeSwitch). All before anything here changes, so a refusal -- the
+ * The cloud's accounts as the switch loads them, this computer's roles copied up first, whatever the
+ * cloud already has (cloudAdmin copyRolesBeforeSwitch, F1). All before anything here changes, so a refusal -- the
  * string, said as it stands -- leaves everyone signed in and the button there to press again.
  */
 async function cloudStateWithRoles(
@@ -207,7 +209,8 @@ async function cloudStateWithRoles(
   const state = await sync.fetchAccountState(caller);
   if (state.kind === "NOT_SUPPORTED") return ACCOUNT_MESSAGES.CLOUD_HAS_NO_ACCOUNTS;
   if (state.kind !== "STATE") return ACCOUNT_MESSAGES.STATE_WAITING(describeFailure(state));
-  const roles = await copyRolesBeforeSwitch(db, caller, adminToken, state.roles.length);
+  const roles = await copyRolesBeforeSwitch(db, caller, adminToken);
+  if (roles.kind === "DIFFER") return ACCOUNT_MESSAGES.ROLES_DIFFER(roles.names);
   if (roles.kind === "REFUSED") return ACCOUNT_MESSAGES.ROLES_NOT_COPIED(roles.reason);
   if (roles.count === 0) return state;
   const after = await sync.fetchAccountState(caller);

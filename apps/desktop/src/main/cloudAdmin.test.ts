@@ -206,12 +206,12 @@ describe("what an account brings when it moves up (cloud 023)", () => {
     localAccount("u-munshi");
     db.db.prepare("INSERT INTO user_role_assignments (user_id, role_code, assigned_at, updated_at) VALUES ('u-munshi', 'munshi', ?, ?)").run("2026-11-01", "2026-11-01");
     db.db.prepare("INSERT INTO user_additional_permissions (user_id, permission_code, granted_at) VALUES ('u-munshi', 'logs', ?)").run("2026-11-01");
-    expect(await suggestionFrom(db, "u-munshi")).toEqual({ roleCode: "munshi", extraPermissions: ["logs"], jobRole: "Munshi", authorityLevel: 30 });
+    expect(await suggestionFrom(db, "u-munshi")).toEqual({ roleCode: "munshi", roleCodes: ["munshi"], extraPermissions: ["logs"], jobRole: "Munshi", authorityLevel: 30 });
   });
 
   it("an account from before roles brings its old permission list, in today's spelling", async () => {
     localAccount("u-old", JSON.stringify(["current stock", "billing", "current stock"]));
-    expect(await suggestionFrom(db, "u-old")).toEqual({ roleCode: null, extraPermissions: ["stock", "sale-voucher-form"], jobRole: "Munshi", authorityLevel: 30 });
+    expect(await suggestionFrom(db, "u-old")).toEqual({ roleCode: null, roleCodes: [], extraPermissions: ["stock", "sale-voucher-form"], jobRole: "Munshi", authorityLevel: 30 });
   });
 
   it("an account that is not here brings nothing", async () => {
@@ -254,16 +254,19 @@ describe("roles", () => {
     expect(db.db.prepare("SELECT role_code, role_name FROM roles ORDER BY role_code").all()).toEqual(before);
   });
 
-  it("offers this computer's roles only while the cloud has none, and stops once they are copied", async () => {
-    // The cloud already has Munshi, so there is nothing to offer.
-    expect(rolesToCopyUp(db)).toEqual([]);
+  it("offers every role here the cloud has not seen, even when the cloud has others (F1), and stops once they are copied", async () => {
+    // The cloud already has Munshi: it is not offered, but this computer's other roles are.
+    const firstOffer = rolesToCopyUp(db).map((r) => r.code);
+    expect(firstOffer).not.toContain("munshi");
+    expect(firstOffer.length).toBeGreaterThan(0);
     db.db.exec("DELETE FROM sync_record_revisions WHERE aggregate_type = 'ACCOUNT_ROLE'");
     const offered = rolesToCopyUp(db);
-    expect(offered.map((r) => r.code)).toContain("munshi");
+    expect(offered.map((r) => r.code)).toEqual(expect.arrayContaining(["munshi", ...firstOffer]));
 
     const cloud = new ScriptedCloud({
-      admin_import_roles: answered({ ok: true, imported: offered.length }),
-      account_state: answered({ ok: true, roles: [role({ revision: 1 })], people: [], requests: [] }),
+      admin_import_roles: answered({ ok: true, imported: offered.length, merged: 0, mapping: {} }),
+      // The cloud now holds every role sent, so each carries a cloud revision here and is offered no more.
+      account_state: answered({ ok: true, roles: offered.map((r) => role({ roleCode: r.code, name: r.name, revision: 1, permissions: r.permissions })), people: [], requests: [] }),
     });
     expect(await copyRolesUp(deps(cloud))).toEqual({ accepted: true });
     expect(cloud.calls.map((call) => call.name)).toEqual(["admin_import_roles", "account_state"]);
