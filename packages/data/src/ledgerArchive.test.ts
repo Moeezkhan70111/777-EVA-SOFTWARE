@@ -162,9 +162,11 @@ test("NEVER TWICE: a retried batch finds itself; the same file, the same stateme
       /statement is already archived/
     );
 
-    // A later statement that repeats the last rows of the first.
-    const lines = referenceText().trim().split("\n");
+    // A later statement that repeats the last rows of the first. Split on CRLF as well as LF: git on Windows checks the
+    // fixture out with CRLF, and a line still ending in \r would keep its old sequence and put the rows out of order.
+    const lines = referenceText().trim().split(/\r?\n/);
     const overlap = [lines[0], ...lines.slice(-3).map((line, index) => line.replace(/,\d+$/, `,${String(index + 1)}`))].join("\n");
+    assert.deepEqual(rowsOf(overlap).map((row) => row.sequence), ["1", "2", "3"], "the repeated rows are renumbered in their order");
     assert.throws(
       () => f.db.importLedgerArchive({ batchId: crypto.randomUUID(), fileName: "dec.csv", fileHash: fileHash(overlap), statements: [{ partyId: f.behraam, rows: rowsOf(overlap) }], actor: "accounts" }),
       /3 of Behraam Shoes Karachi's rows are already archived/
