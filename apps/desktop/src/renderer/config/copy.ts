@@ -264,6 +264,8 @@ export const copy = {
     thumbnailSetTitle: (article: string) => `✓ Thumbnail set for ${article}`,
     thumbnailClearedTitle: (article: string) => `Thumbnail of ${article} is a picture again`,
     setArticle: "Set article",
+    /** The card's call to action (owner's card reference, 7 Dec 2026): the whole card opens the article's pictures. */
+    seePictures: "See pictures",
     openArticle: (title: string, count: number) => `Open ${title}, ${count} ${count === 1 ? "picture" : "pictures"}`,
     // The viewer (owner's design, 2 Dec 2026).
     fullScreen: "View in full screen",
