@@ -11,6 +11,14 @@ This replaces the **single writer per domain, per computer** model of `docs/37 �
 accounts of `docs/41` (local 100, cloud 020–025: built, on TEST only, switched off). Leases are **retired** (§14), never
 moved from one computer to another.
 
+**Amended 7 Dec 2026 by docs/63 (D6 offline authorisation, owner decisions O1–O6 and T1–T5).** Where this document
+and docs/63 differ on signatures, keys, permission versions on queued changes, offline timing or online-only money,
+**docs/63 governs**:
+- signatures are **Ed25519** (not HMAC);
+- the PC never stamps the permission version it is judged by;
+- offline writes by a person whose access was removed are accepted only when a cloud checkpoint proves they existed
+  before the removal, otherwise kept for an administrator (§10, §13, §17 below are marked).
+
 How to read it: §1–§3 are the starting point and the shape; §4–§12 are the rules, each one final; §13 is the full data
 model; §14–§16 are how it is switched on and tested; §17 is what is still open; §18–§19 are the checks that this
 version is complete and consistent.
@@ -62,14 +70,14 @@ record, never on the computer.**
         │  permissionGuard: does THIS PERSON hold the permission for this write?    (replaces leaseGuard)
         │  write class of the record (§5): event / new document / online save / master change / decision
         ▼
-  Local SQLite ── the change is stamped: change id, person, computer, permission version, base revision, signature
+  Local SQLite ── the change is signed: change id, person, computer, key, chain counter, base revision (docs/63 §4.2)
         │
         ▼  outbox (offline queue, existing mechanism)          ── or, for online-only classes, called directly ──
   Cloud push_record() / save_sent_document() / decision functions
         │  1. enrolled, active computer?                       (as today)
         │  2. change id already accepted? → return that result (idempotent retry)
-        │  3. signature valid for this person + computer?
-        │  4. permission (§10.2 rule for offline writes)
+        │  3. signature valid for this person + computer?  (Ed25519, registered public key; docs/63 §4.6)
+        │  4. permission (docs/63 §4.7 decision table; replaces the §10.2 rule)
         │  5. base revision == current?  yes → accept, cloud assigns current + 1    no → CONFLICT, kept, never applied
         ▼
   sync_event_log (append-only) ──► every computer applies accepted revisions in log order
@@ -207,12 +215,14 @@ record with a taken name is a conflict naming the existing record, offering "use
 |---|---|
 | Signing in on a computer you signed in to online in the last 7 days | First sign-in on a computer |
 | All scanning, production, store receiving and issuing, stock adjustments | Sign-up, approving, changing roles, revoking, resetting passwords |
-| Creating every document | Changing or cancelling a **sent** document (class C) and class G setup |
+| Creating every document **except cash vouchers** | Changing or cancelling a **sent** document (class C) and class G setup |
 | Changing your own unsent documents | Decisions (class E), including resolving a conflict |
 | Creating and changing master data (conflicts caught later) | Enrolling a new computer |
-| Reading every screen and printing | — |
+| Reading every screen and printing | **Cash vouchers (every payment and receipt, claim vouchers included): create, change, cancel** (owner, 7 Dec 2026; docs/63 O3, T4) |
 
-A computer offline more than 7 days cannot sign anyone in (owner, 2026-10-23; §17 D1).
+A computer offline more than 7 days cannot sign anyone in (owner, 2026-10-23; §17 D1). A signing key's normal life is 24 hours
+(docs/63 O4). A computer offline longer keeps working up to the 7 days, and those changes are accepted and flagged
+"signed late" (O2) while the person is still authorised.
 
 ---
 
@@ -243,6 +253,19 @@ A computer offline more than 7 days cannot sign anyone in (owner, 2026-10-23; §
 ---
 
 ## 10. Signatures, audit and revocation
+
+> **Superseded 7 Dec 2026 by docs/63** for §10.1 and §10.2:
+> - **Signing:** each person gets an Ed25519 key per PC, registered at online sign-in. It signs for 24 hours and
+>   expires after 7 days. The cloud holds public keys only.
+> - **Chain and checkpoints:** every signed change joins a per-key hash chain. Cloud-witnessed checkpoints of the chain
+>   are the only timing evidence.
+> - **The decision** follows docs/63 §4.7:
+>   - "any issued key verifies" is replaced;
+>   - the stamped-version rule below is withdrawn (the PC chooses the stamp, so it proves nothing);
+>   - a revoked person's change is accepted and flagged only if witnessed before the removal, otherwise kept as
+>     `UNPROVEN_TIMING` for administrators.
+>
+> The text below is kept as the history of the decision.
 
 ### 10.1 Who made each change
 - At online sign-in, `verify_login` issues a **person session key** for this person on this computer, kept in the
@@ -324,25 +347,26 @@ end with the same history). Nothing below rewrites or deletes existing data.
 | `admin_set_access` → deltas + `p_expected_revision`; `admin_save_role`, `admin_delete_role` take `(777, 2)` and expected revision; new `admin_import_roles` (merge) | changed functions |
 | `person_local_accounts`; `claim_existing_account` links instead of refusing | new table, changed function |
 | `record_type_permissions` | new table |
-| `person_session_keys (key id, person, computer, secret, issued, revoked)`, readable only by security-definer functions; `verify_record_signature()` | new |
+| `person_session_keys (key id, person, computer, secret, issued, revoked)`, readable only by security-definer functions; `verify_record_signature()` — **built in 051 (HMAC); replaced in Stage 3b by `person_signing_keys` (Ed25519 public keys), `person_permission_history`, `change_checkpoints` (docs/63 §8.1)** | new |
 | `accepted_changes (change_id primary key, record, revision, at)` | new table (idempotency) |
 | `push_record(rows)` beside `push_leased_record`: computer, change id, signature, permission, base revision; cloud assigns the revision | new function |
 | `save_sent_document(...)` (§6.2) | new function |
 | `record_conflicts` (both bodies, person, computer, reason, resolved by/at); resolving is a function, the row is never edited | new table, append-only |
 | `domain_leases.mode` (`LEASE` / `PERSON`), read by `push_leased_record` and `push_record` (§14) | additive column |
 | `allocate_number_block()`; the enrolment Edge Function | new |
-| `push_stock_event`, `push_carton_stock_event`, QR pushes: + signature and permission (§10.2) | changed function bodies |
+| `push_stock_event`, `push_carton_stock_event`, QR pushes: + signature and permission (§10.2) — **docs/63 §4.11: optional signature parameters as new overloads, verified in shadow while domains are LEASE** | changed function bodies |
+| **docs/63:** push Edge Function (Ed25519 verification), `push_record_verified`, `save_online_record` (cash vouchers online-only), `accepted_change_flags`, written drop reason | new |
 | RLS: unchanged in spirit; every write only through these functions | — |
 
 ### Local (migrations after 133)
 | Change | Kind |
 |---|---|
 | `user_role_assignments` primary key `user_id` → `(user_id, role_code)`, table rebuild keeping every row | rebuild, no loss |
-| `sync_record_revisions` gains `cloud_revision`; outbox payload gains change id, base revision, person, permission version, signature | additive |
+| `sync_record_revisions` gains `cloud_revision`; outbox payload gains change id, base revision, person, permission version, signature — **docs/63: no permission version; key id, algorithm, counter, previous hash, link hash, signature, claimed time** | additive |
 | `created_by_person`, `updated_by_person` on every synced table | additive |
 | `record_conflicts` (local copy: the person's inbox) | new table |
 | local copy of `person_local_accounts` for history readers | new table |
-| person session key in `sessionStore.ts` (DPAPI) | no schema |
+| person session key in `sessionStore.ts` (DPAPI) — **docs/63: Ed25519 private key, wrapped with the person's password, then DPAPI** | no schema |
 | machine program runs/lines: ordering key beside the old numbers | additive |
 
 ### Application modules
@@ -488,14 +512,14 @@ that the build assumes until the owner says otherwise.
 | D3 | FIFO move-out allocation becomes a computed result instead of a stored write. **Blocks** flipping CARTON_STOCK and SALES_DISPATCH, not the rest. | Yes; needs its own short design (U2) |
 | D4 | Offline stock may go below zero and is reported, or some items need online issuing (which?) | Report, as gatepasses do today |
 | D5 | Each real person becomes one cloud account; the admin maps their PC1/PC2/PC3 accounts during the switch. Who are the real people, and which old accounts are whose? **Blocks** step 7. | Admin maps, list prepared before step 7 |
-| D6 | Writes by a revoked person from an offline window: accept and flag, or refuse | Accept and flag (§10.2) |
+| D6 | Writes by a revoked person from an offline window: accept and flag, or refuse | Accept and flag (§10.2). **Refined 7 Dec 2026 (docs/63, O1 Strict):** accept and flag only when a cloud checkpoint proves the change existed before the removal; otherwise kept as `UNPROVEN_TIMING` for an administrator to redo under their own name or drop with a reason. |
 | D7 | Who reviews flagged writes and open conflicts, and how often? | Admin, daily list on the Dashboard |
 | D8 | When an "Accounts" role differs between PCs (F1), should the default offered be "keep both" or "merge"? | Keep both; merge only when the admin chooses |
 
 ### Technical decisions (for whoever builds it)
 | | Question | Recommended |
 |---|---|---|
-| U1 | Signature scheme: HMAC-SHA256 with the secret held in the cloud (pgcrypto `hmac`, table readable only by security-definer functions) or public-key signatures | HMAC: no new extension; public keys add little when the computer holds the key anyway (§10.1 limit) |
+| U1 | Signature scheme: HMAC-SHA256 with the secret held in the cloud (pgcrypto `hmac`, table readable only by security-definer functions) or public-key signatures | ~~HMAC~~ **Decided 7 Dec 2026 (docs/63, O6): Ed25519.** The cloud holds no signing secret, so nobody at the cloud can forge a person. Verified in a push Edge Function (T1). |
 | U2 | Design of the FIFO projection (D3): ordering key, tie-breaking, what happens to today's stored allocations | Separate short doc before CARTON_STOCK flips |
 | U3 | Contents of `record_type_permissions` for 34 record types × create/change/cancel, derived from the 128 channels. A few record types have no obvious permission (colour translations, number corrections, ledger archive pages). **Blocks** step 3's guard. | Generate from `leaseChannels.ts` + `authorize.ts`, owner reviews the table once |
 | U4 | How long resolved conflicts and flags stay visible | Kept for ever in the cloud (append-only); the inbox shows the last 90 days |
