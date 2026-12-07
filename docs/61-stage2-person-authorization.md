@@ -16,7 +16,7 @@ thing that authorizes a sync write.
 | F6: an admin links each person's old local accounts (D5) | cloud 052; local 135 `person_local_accounts` |
 | Permission version | cloud 047 `people.permission_version`; local 135 `app_users.permission_version` |
 | Permission table for 34 record types (+ PICTURE once 045 is applied) | domain `recordPermissions.ts`; cloud 050 |
-| Signed writes, with a key for each person and computer | cloud 051; sync `recordSignature.ts` |
+| Signed writes, with a key for each person and computer | cloud 051; sync `recordSignature.ts` (HMAC-SHA256). **Replaced in Stage 3b by Ed25519 (docs/63, O6)**: nothing signs with 051 keys, and its secrets stop being issued. |
 | System actor for PC1's colour work (U10, M2) | cloud 053 |
 
 M1, M3, M4 and M5 keep today's rules. For M2, the permission table records that Enter Orders users may request a
@@ -26,10 +26,11 @@ colour and that the system actor fulfils the request. `requestArticleColor` is u
 
 - **Stage 3:** push signing, actor stamping on queued changes, and the cloud refusing an unsigned or unauthorized
   write. Today no write is signed or checked against a person.
-- **D1, D2, D3, D4, D6:** still undecided. **D7** (the admin's daily Dashboard list) belongs to a later stage.
+- **D1, D2, D3, D4, D6:** still undecided at Stage 2. (D6 was decided 7 Dec 2026: docs/63.) **D7** (the admin's daily Dashboard list) belongs to a later stage.
 - **UI:** there is no access screen yet for several roles, for role-import conflicts, or for linking old accounts.
   The switch flow refuses with ROLES_DIFFER and shows the names involved.
-- **Session-key storage on the computer (DPAPI):** not built. The key is read and validated, never stored.
+- **Session-key storage on the computer (DPAPI):** not built. The key is read and validated, never stored. (Stage 3
+  stores an Ed25519 private key instead, wrapped with the person's password and DPAPI: docs/63 §4.1.)
 - **Choosing which computer runs the automatic jobs:** stays as it is today. Nothing writes as the system actor yet.
 - **Source names for role imports:** `roleImportSource` (`ws<4 hex>`, or `pc` as a fallback) is provisional.
 

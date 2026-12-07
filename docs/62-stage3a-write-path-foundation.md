@@ -34,6 +34,20 @@ the Conflicts, access and linking screens (3f). Nothing calls the 054 helpers or
 
 ## D6: trustworthy timing evidence for offline changes (requirements for 3b, not built)
 
+> **Superseded 7 Dec 2026 by docs/63**, the final D6 design (owner decisions O1–O6, T1–T5).
+>
+> The mechanism below is **not sufficient**. A key kept after the removal can append new changes after the last thing
+> the cloud saw, so binding the version to the key, a grace period, a counter and a chain together still cannot tell
+> them apart. docs/63 adds cloud-witnessed checkpoints and decides:
+> - **O1 Strict:** unwitnessed changes by a revoked person go to administrators as `UNPROVEN_TIMING`, never applied;
+> - **O2:** `SIGNED_LATE` for people still authorised;
+> - **O3:** cash vouchers online-only;
+> - **O4:** 24-hour signing life;
+> - **O5:** TPM deferred;
+> - **O6:** Ed25519.
+>
+> The text below is kept as the history of the analysis.
+
 **Owner's policy (6 Dec 2026):** a legitimate offline change made while the person held the permission may be
 **accepted and flagged** if their access was removed before it synced. A change that was never authorised is
 **refused**. A bad or missing signature is **refused**. A revision conflict is **recorded** for resolution. **The client
