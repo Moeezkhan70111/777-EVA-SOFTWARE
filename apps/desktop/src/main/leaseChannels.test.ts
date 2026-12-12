@@ -97,9 +97,9 @@ const READS = new Set([
   // partyClaims: the requests and their history only read
   "listPartyClaimRequests", "getPartyClaimRequest",
   // salaries
-  "listEmployees", "getEmployee",
+  "listEmployees", "getEmployee", "getSalariesAccess",
   // claimVouchers: the sizes, a line's prices and a saved claim only read
-  "listClaimArticleSizes", "getClaimPrices", "getClaimVoucher", "getClaimVoucherByNumber",
+  "listClaimArticleSizes", "getClaimPrices", "getClaimVoucher", "getClaimVoucherByNumber", "getClaimVoucherBeside", "listClaimVouchers",
   // pictures: the list and a picture's file only read
   "listPictures", "getPictureImage", "listPictureArticles", "getPictureArticleInfo",
   // customerOrders

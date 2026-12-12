@@ -62,9 +62,11 @@ import { PurchaseVoucherListPage } from "../pages/PurchaseVoucherListPage";
 import { SupplierLedgerPage } from "../pages/SupplierLedgerPage";
 import { ContractorLedgerPage } from "../features/contractorLedger/ContractorLedgerPage";
 import { ClaimsPage } from "../features/claims/ClaimsPage";
-import { SalariesPage } from "../features/salaries/SalariesPage";
+import { SalariesGate } from "../features/salaries/SalariesGate";
+import { hiddenSalariesRoutes, useSalariesAccess } from "../features/salaries/salariesAccess";
 import { SupplierBalancePage } from "../pages/SupplierBalancePage";
 import { CashVoucherPage } from "../features/cashVoucher/CashVoucherPage";
+import { ClaimVoucherListPage } from "../features/claimVoucher/ClaimVoucherListPage";
 import { ClaimVoucherPage } from "../features/claimVoucher/ClaimVoucherPage";
 import { PicturesPage } from "../features/pictures/PicturesPage";
 import { GatepassDispatchPage } from "../features/gatepassDispatch/GatepassDispatchPage";
@@ -125,7 +127,7 @@ export const App = () => {
   // Automatic updates' "Restart Now" prompt is mounted beside App in main.tsx (AppUpdateWatcher).
   // Party ledgers and balances open only on the Accounts holder (ledgerVisibility.ts).
   const ledgersShown = useLedgersShown();
-  const hiddenRoutes = hiddenLedgerRoutes(ledgersShown);
+  const hiddenLedgers = hiddenLedgerRoutes(ledgersShown);
   // A reload of this window comes back to the screen it showed (resumeRoute.ts); a fresh start does not.
   const [route, setRoute] = useState<AppRoute>(() => routeBeforeReload() ?? HOME_ROUTE);
   React.useEffect(() => {
@@ -169,6 +171,10 @@ export const App = () => {
   useNumberRangeWarning(session?.id ?? null);
   useTimezoneWarning(session?.id ?? null);
   useClockWarning(session?.id ?? null);
+  // Salaries show only on PC1 (with its password) and PC3 (owner, 8 Dec 2026; features/salaries/salariesAccess.ts).
+  const salariesAccess = useSalariesAccess(session?.id);
+  const hiddenSalaries = hiddenSalariesRoutes(salariesAccess.status);
+  const hiddenRoutes = useMemo<ReadonlySet<AppRoute>>(() => new Set([...hiddenLedgers, ...hiddenSalaries]), [hiddenLedgers, hiddenSalaries]);
 
   // App version for the navbar; settings are read once so the main process warms its cache.
   React.useEffect(() => {
@@ -714,7 +720,9 @@ export const App = () => {
       case "cash-voucher-form":
         return <CashVoucherPage voucherId={selectedProductId} />;
       case "claim-voucher":
-        return <ClaimVoucherPage voucherId={selectedProductId} />;
+        return <ClaimVoucherPage key={selectedProductId ?? "new"} voucherId={selectedProductId} />;
+      case "claim-voucher-list":
+        return <ClaimVoucherListPage onNavigate={navigateTo} />;
       case "pictures":
         return <PicturesPage />;
       case "purchase-voucher-list":
@@ -743,7 +751,7 @@ export const App = () => {
       case "party-claims":
         return <ClaimsPage canPost={session.role === USER_ROLE.ADMIN} />;
       case "salaries":
-        return <SalariesPage />;
+        return <SalariesGate />;
       case "settings":
         return <SettingsPage isAdmin={session.role === USER_ROLE.ADMIN} />;
       case "health":

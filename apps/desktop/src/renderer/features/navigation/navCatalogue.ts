@@ -253,6 +253,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       item("cash-voucher-form", t.cashVoucherForm, "cash"),
       item("cash-voucher-list", t.cashVoucherList, "history"),
       item("claim-voucher", t.claimVoucher, "voucher"),
+      item("claim-voucher-list", t.claimVoucherList, "history"),
       item("customer-ledger", t.customerLedger, "ledger"),
       // A Dashboard card (owner, 25 Nov 2026): what every customer owes, at a glance. Shown, like every ledger page,
       // only where the vouchers are (hiddenRoutes) and to whoever may open it.

@@ -8,6 +8,9 @@
 //                    salary the person saw (expectedSalaryPaisa), kept as a line of the history.
 //
 // Who added it is read here, never from the screen.
+//
+// WHICH COMPUTERS (owner, 8 Dec 2026; ../salariesAccess.ts): every handler first asks the salaries gate. Hidden on all
+// but PC1 and PC3; on PC1 the page must be unlocked with the Salaries password. The lock's own handlers are below.
 
 import type { IpcMainInvokeEvent } from "electron";
 import { PERMISSION, SALARY_CHANGE_KIND, asRecord, asString } from "@erp/domain";
@@ -17,6 +20,7 @@ import { IPC } from "../../shared/ipcChannels";
 import { DATA_KIND, type DataKind } from "../../shared/dataChange";
 import { rejection, type SessionUser } from "../authorize";
 import { refusalReason } from "../writeRefusal";
+import { SALARIES_ACCESS, SALARIES_LOCK_MESSAGES, SalariesLockedError, createSalariesGate, type SalariesGate } from "../salariesAccess";
 import type { IpcContext } from "./context";
 
 /** What an operator is told. One place, for translation later (R21). */
@@ -33,8 +37,11 @@ export const SALARY_MESSAGES = {
 export interface SalaryContext {
   db: IpcContext["db"];
   logger: Pick<IpcContext["logger"], "log">;
-  authorizer: Pick<IpcContext["authorizer"], "requirePermission">;
+  authorizer: Pick<IpcContext["authorizer"], "requirePermission" | "requireAdmin">;
   deviceId: string;
+  paths: Pick<IpcContext["paths"], "dataRoot">;
+  /** Tests pass their own; the app builds it from the device id and data folder. */
+  salariesGate?: SalariesGate;
   /** Tells open screens what changed (main/dataChanged.ts). Nothing when absent. */
   announce?: (kinds: readonly DataKind[]) => void;
 }
@@ -44,14 +51,29 @@ type Allowed = { ok: true; user: SessionUser } | { ok: false; reason: string };
 export function registerSalaryHandlers(ctx: SalaryContext): void {
   const { db, logger, authorizer, deviceId } = ctx;
   const announce = ctx.announce ?? (() => undefined);
+  const gate = ctx.salariesGate ?? createSalariesGate({
+    deviceId, dataRoot: ctx.paths.dataRoot,
+    hashPassword: (password) => db.hashPassword(password),
+    verifyPassword: (password, hash, salt) => db.verifyPassword(password, hash, salt),
+  });
 
+  /** The Salaries permission, then this computer's gate: hidden, or locked on PC1. */
   const allowed = (event: IpcMainInvokeEvent, opts: unknown): Allowed => {
+    let user: SessionUser;
     try {
-      return { ok: true, user: authorizer.requirePermission(event, PERMISSION.SALARIES, asRecord(opts).token) };
+      user = authorizer.requirePermission(event, PERMISSION.SALARIES, asRecord(opts).token);
     } catch (error) {
       return { ok: false, reason: rejection(error, SALARY_MESSAGES.NOT_ALLOWED).reason };
     }
+    try {
+      gate.requireOpen(user.id);
+      return { ok: true, user };
+    } catch (error) {
+      return { ok: false, reason: error instanceof SalariesLockedError ? error.message : SALARY_MESSAGES.NOT_ALLOWED };
+    }
   };
+
+  registerSalariesLockHandlers(ctx, gate);
 
   ipcMain.handle(IPC.listEmployees, (event, opts?: unknown) => {
     const who = allowed(event, opts);
@@ -110,6 +132,63 @@ export function registerSalaryHandlers(ctx: SalaryContext): void {
       const reason = error instanceof EmployeeRefused ? error.message : refusalReason(error, SALARY_MESSAGES.BUSY, SALARY_MESSAGES.NOT_SAVED);
       logger.log({ module: "salaries", severity: "WARNING", operation: "create-employee-refused", deviceId, userId: who.user.id, message: reason });
       return { accepted: false, reason };
+    }
+  });
+}
+
+/** The page's lock: whether Salaries show here, unlocking with the password, and setting or changing it (admins). */
+function registerSalariesLockHandlers(ctx: SalaryContext, gate: SalariesGate): void {
+  const { logger, authorizer, deviceId } = ctx;
+  const permitted = (event: IpcMainInvokeEvent): SessionUser | null => {
+    try {
+      return authorizer.requirePermission(event, PERMISSION.SALARIES);
+    } catch {
+      return null;
+    }
+  };
+  const refused = (error: unknown, fallback: string) => ({ accepted: false as const, reason: error instanceof SalariesLockedError ? error.message : fallback });
+  const passwordOf = (value: unknown): string => (typeof value === "string" ? value : "");
+
+  ipcMain.handle(IPC.getSalariesAccess, (event) => {
+    const user = permitted(event);
+    // Without the Salaries permission it reads as hidden: the card is not offered at all.
+    if (!user) return { accepted: true, access: SALARIES_ACCESS.HIDDEN, passwordSet: false, unlocked: false };
+    return { accepted: true, ...gate.status(user.id) };
+  });
+
+  ipcMain.handle(IPC.unlockSalaries, (event, password?: unknown) => {
+    const user = permitted(event);
+    if (!user) return { accepted: false, reason: SALARY_MESSAGES.NOT_ALLOWED };
+    try {
+      gate.unlock(user.id, passwordOf(password));
+      logger.log({ module: "salaries", severity: "INFO", operation: "salaries-unlocked", deviceId, userId: user.id, message: `${user.username} opened Salaries with the password` });
+      return { accepted: true, ...gate.status(user.id) };
+    } catch (error) {
+      logger.log({ module: "salaries", severity: "WARNING", operation: "salaries-unlock-refused", deviceId, userId: user.id, message: `${user.username}: Salaries password refused` });
+      return refused(error, SALARY_MESSAGES.NOT_ALLOWED);
+    }
+  });
+
+  ipcMain.handle(IPC.lockSalaries, () => {
+    gate.lock();
+    return { accepted: true };
+  });
+
+  ipcMain.handle(IPC.setSalariesPassword, (event, input?: unknown) => {
+    let admin: SessionUser;
+    try {
+      admin = authorizer.requireAdmin(event);
+    } catch (error) {
+      return { accepted: false, reason: rejection(error, SALARY_MESSAGES.NOT_ALLOWED).reason };
+    }
+    const fields = asRecord(input);
+    try {
+      if (gate.status(admin.id).passwordSet) gate.changePassword(passwordOf(fields.current), passwordOf(fields.next), admin.username);
+      else gate.setFirstPassword(passwordOf(fields.next), admin.username);
+      logger.log({ module: "salaries", severity: "WARNING", operation: "salaries-password-set", deviceId, userId: admin.id, message: `${admin.username} set the Salaries password` });
+      return { accepted: true, ...gate.status(admin.id) };
+    } catch (error) {
+      return refused(error, SALARIES_LOCK_MESSAGES.NOT_SAVED);
     }
   });
 }

@@ -11,7 +11,20 @@ import { desktopApi } from "../hooks/useDesktopApi";
 export interface PrintDocumentOptions {
   /** Popup features string (only meaningful in a desktop browser/Electron). */
   features?: string;
+  /**
+   * Open the print dialog (its preview and Print button) as soon as the document is ready, and close the
+   * window when the dialog closes: one click on the page's Print, then only the dialog (owner, 9 Dec 2026).
+   */
+  printAtOnce?: boolean;
 }
+
+/** Opens the popup's print dialog once its images are in, and closes the popup after it. */
+const printWhenReady = (popup: Window): void => {
+  popup.addEventListener("afterprint", () => popup.close());
+  const print = () => popup.print();
+  if (popup.document.readyState === "complete") print();
+  else popup.addEventListener("load", print, { once: true });
+};
 
 export type PrintDocumentResult = { opened: true; window: Window } | { opened: false; reason: "POPUP_BLOCKED" };
 
@@ -38,6 +51,7 @@ export const openPrintDocumentAsync = (html: Promise<string>, options: PrintDocu
   void html.then((content) => {
     popup.document.write(content);
     popup.document.close();
+    if (options.printAtOnce) printWhenReady(popup);
   });
   return true;
 };

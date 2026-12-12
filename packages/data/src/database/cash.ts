@@ -167,9 +167,9 @@ export const cashMethods = {
     }
   ): void {
     refuseTestFinancialDocument(this.db, "cash_vouchers", voucherId, "This cash voucher");
-    // A claim's amount is its lines' (local 127): it is cancelled and made again, never edited as cash.
+    // A claim's amount is its lines' (local 127): it is edited on Claim Voucher (updateClaimVoucher), never as cash.
     const kind = this.db.prepare("SELECT voucher_kind FROM cash_vouchers WHERE id = ?").get(voucherId) as { voucher_kind?: string } | undefined;
-    if (kind?.voucher_kind === "CLAIM") throw new Error("This is a claim voucher. Open it from Claim Voucher: a claim is cancelled and made again, not edited here.");
+    if (kind?.voucher_kind === "CLAIM") throw new Error("This is a claim voucher. Open it from Claim Voucher to edit it: a claim is not edited as cash.");
     const now = new Date().toISOString();
     const updates: string[] = ["updated_at = ?"];
     const values: Array<string | number> = [now];

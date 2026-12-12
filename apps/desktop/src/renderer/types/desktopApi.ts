@@ -1736,6 +1736,9 @@ export interface PurchaseVoucherListRow {
 
 /** One line of a customer's claim voucher (local 127): every figure in paisa. */
 export interface ClaimItem {
+  /** The customer this line is for (local 137: one claim, several customers). */
+  partyId: string;
+  partyName: string;
   articleSizeId: string | null;
   article: string;
   size: string;
@@ -1753,11 +1756,33 @@ export interface ClaimVoucher {
   voucherNumber: number;
   partyId: string;
   partyName: string;
+  /** Every customer on the claim, in the order they first appear, with their part (what goes on their ledger). */
+  customers: Array<{ partyId: string; partyName: string; amountPaisa: number }>;
   voucherDate: string;
   remarks: string;
   status: string;
   totalPaisa: number;
   items: ClaimItem[];
+}
+
+/** One claim in the Claim Vouchers list. */
+export interface ClaimVoucherListRow {
+  id: string;
+  voucherNumber: number;
+  voucherDate: string;
+  remarks: string;
+  customers: string[];
+  lineCount: number;
+  totalPaisa: number;
+}
+
+/** A page of claims, with how many match the search and what they add up to. */
+export interface ClaimVoucherList {
+  rows: ClaimVoucherListRow[];
+  total: number;
+  totalPaisa: number;
+  page: number;
+  pageSize: number;
 }
 
 /** An article in one size, as a claim line chooses it. */
@@ -2794,6 +2819,8 @@ export interface DesktopApi {
   getClaimPrices(partyId: string, articleSizeId: string): Promise<ClaimRead<{ ratePaisa: number | null; lessPaisa: number }>>;
   getClaimVoucher(id: string): Promise<ClaimRead<ClaimVoucher | null>>;
   getClaimVoucherByNumber(voucherNumber: number): Promise<ClaimRead<ClaimVoucher | null>>;
+  /** The nearest live claim before or after a number (or the newest, for a new claim); null when there is none. */
+  getClaimVoucherBeside(fromNumber: number | null, direction: "previous" | "next"): Promise<ClaimRead<ClaimVoucher | null>>;
   // The Pictures page (29 Nov 2026): reads and writes answer { accepted, value } or a reason in words.
   listPictures(query: { search?: string; kind?: PictureKind | null }): Promise<ClaimRead<Picture[]>>;
   /** The thumbnail or the full file as a data URL; null while the file is still on its way to this computer. */
@@ -2809,6 +2836,10 @@ export interface DesktopApi {
   createClaimVoucher(input: Record<string, unknown>): Promise<
     { accepted: true; id: string; voucherNumber: number; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
   >;
+  /** A saved claim edited: the same number, new lines (9 Dec 2026). */
+  updateClaimVoucher(input: Record<string, unknown>): Promise<{ accepted: true; id: string; voucherNumber: number } | { accepted: false; reason?: string }>;
+  /** Every live claim, a page at a time, searched. Checked by the page. */
+  listClaimVouchers(query: { search?: string; page?: number; pageSize?: number }): Promise<unknown>;
   updateCashVoucher(voucherId: string, input: Record<string, unknown>): Promise<{ accepted: boolean; reason?: string }>;
   getCashVoucher(id: string): Promise<CashVoucher | null>;
   getCashVoucherByNumber(voucherNumber: number): Promise<CashVoucher | null>;
@@ -2840,6 +2871,14 @@ export interface DesktopApi {
   getEmployee(employeeId: string): Promise<unknown>;
   /** Raises a salary by a percentage or a fixed amount, on the salary seen (ACCOUNTS lease). Checked by the page. */
   incrementEmployeeSalary(input: { employeeId: string; kind: "PERCENT" | "FIXED"; value: string; effectiveOn: string; note: string; expectedSalaryPaisa: number }): Promise<unknown>;
+  /** Whether Salaries show on this computer (OPEN, PASSWORD on PC1, HIDDEN elsewhere), and whether it is unlocked. Checked by the page. */
+  getSalariesAccess(): Promise<unknown>;
+  /** Unlocks Salaries on PC1 with the Salaries password. Checked by the page. */
+  unlockSalaries(password: string): Promise<unknown>;
+  /** Locks Salaries again (the page was left). */
+  lockSalaries(): Promise<unknown>;
+  /** Sets the first Salaries password, or changes it with the current one (administrators). Checked by the page. */
+  setSalariesPassword(input: { current: string; next: string }): Promise<unknown>;
   getPartyClaimRequest(requestId: string): Promise<unknown>;
   postPartyClaim(input: Record<string, unknown>): Promise<unknown>;
   rejectPartyClaimRequest(input: Record<string, unknown>): Promise<unknown>;

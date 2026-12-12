@@ -7,11 +7,12 @@ import type { ClaimDraftLine, LineCheck } from "./claimDraft";
 
 // The claim's lines being written, in the cash voucher's table (owner, 28 Nov 2026: "in the style of cash voucher"):
 //
-//   # │ Article · size │ Pairs │ Rate / pair │ Less / pair │ Claim          an article line: (rate − less) × pairs
-//   # │ What is claimed, in words                         │ [ amount ]     a described line (owner, 3 Dec 2026)
+//   # │ Customer │ Article · size │ Pairs │ Rate / pair │ Less / pair │ Claim   an article line: (rate − less) × pairs
+//   # │ Customer │ What is claimed, in words                         │ [ amount ]   a described line (owner, 3 Dec 2026)
 //   Total claim                                            Rs 1,430      the figure the customer is credited
 //
-// The rate and the less arrive from the size and the customer, and stay editable. A line that cannot be claimed says
+// Each line names its customer (owner, 9 Dec 2026: several customers on one claim); a new line starts with the header's.
+// The rate and the less arrive from the size and the line's customer, and stay editable. A line that cannot be claimed says
 // why in words under it (claimDraft.ts, the domain's one rule).
 
 const words = copy.claimVoucher;
@@ -21,8 +22,10 @@ interface ClaimLinesTableProps {
   lines: readonly ClaimDraftLine[];
   checks: readonly LineCheck[];
   sizeOptions: SearchableComboboxOption[];
+  customerOptions: SearchableComboboxOption[];
   totalPaisa: number;
   onSize: (key: string, articleSizeId: string) => void;
+  onCustomer: (key: string, partyId: string) => void;
   onChange: (key: string, change: Partial<ClaimDraftLine>) => void;
   onRemove: (key: string) => void;
 }
@@ -63,7 +66,7 @@ const DescribedCells: React.FC<CellsProps> = ({ line, check, index, described, o
 );
 
 const LineRow: React.FC<{ line: ClaimDraftLine; check: LineCheck; index: number } & Omit<ClaimLinesTableProps, "lines" | "checks" | "totalPaisa">> = ({
-  line, check, index, onRemove, ...rest
+  line, check, index, onRemove, customerOptions, onCustomer, ...rest
 }) => {
   const problemId = `claim-line-problem-${line.key}`;
   const described = check.problem ? problemId : undefined;
@@ -72,11 +75,15 @@ const LineRow: React.FC<{ line: ClaimDraftLine; check: LineCheck; index: number 
     <>
       <tr className={check.problem ? "claim-line has-error" : "claim-line"}>
         <td>{index}</td>
+        <td className="claim-customer">
+          <SearchableCombobox value={line.partyId} options={customerOptions} placeholder={words.lineCustomerPlaceholder} searchPlaceholder={words.customerSearch}
+            ariaLabel={`${cols.customer} ${index}`} onChange={(value) => onCustomer(line.key, value)} dropdown />
+        </td>
         <Cells line={line} check={check} index={index} described={described} {...rest} />
         <td><button type="button" className="cash-delete-line" aria-label={words.removeLine(index)} title={words.removeLine(index)} onClick={() => onRemove(line.key)}>×</button></td>
       </tr>
       {check.problem ? (
-        <tr className="claim-line-problem"><td colSpan={7}><span id={problemId} role="alert">⚠ {check.problem}</span></td></tr>
+        <tr className="claim-line-problem"><td colSpan={8}><span id={problemId} role="alert">⚠ {check.problem}</span></td></tr>
       ) : null}
     </>
   );
@@ -86,13 +93,13 @@ export const ClaimLinesTable: React.FC<ClaimLinesTableProps> = ({ lines, checks,
   <div className="cash-party-table-wrap claim-table-wrap">
     <table className="cash-party-table claim-table">
       <thead>
-        <tr><th>{cols.no}</th><th>{cols.article}</th><th>{cols.pairs}</th><th>{cols.rate}</th><th>{cols.less}</th><th>{cols.amount}</th><th><span className="sr-only">{cols.remove}</span></th></tr>
+        <tr><th>{cols.no}</th><th>{cols.customer}</th><th>{cols.article}</th><th>{cols.pairs}</th><th>{cols.rate}</th><th>{cols.less}</th><th>{cols.amount}</th><th><span className="sr-only">{cols.remove}</span></th></tr>
       </thead>
       <tbody>
         {lines.map((line, position) => (
           <LineRow key={line.key} line={line} check={checks[position] ?? { amountPaisa: null, problem: null, item: null }} index={position + 1} {...rest} />
         ))}
-        <tr className="cash-party-total claim-total"><td colSpan={5}>{words.total}</td><td data-testid="claim-total">Rs. {formatMoney(fromPaisa(totalPaisa))}</td><td /></tr>
+        <tr className="cash-party-total claim-total"><td colSpan={6}>{words.total}</td><td data-testid="claim-total">Rs. {formatMoney(fromPaisa(totalPaisa))}</td><td /></tr>
       </tbody>
     </table>
   </div>

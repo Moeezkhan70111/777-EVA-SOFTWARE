@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatWholeMoney } from "../app/format";
 import type { AppRoute } from "../app/routes";
 import { Pager } from "../components/shared/Pager";
+import { PdfDownloadButton } from "../components/shared/PdfDownloadButton";
 import { SearchableCombobox } from "../components/shared/SearchableCombobox";
 import { SearchField } from "../components/shared/SearchField";
 import { StateView } from "../components/shared/StateView";
@@ -12,6 +13,7 @@ import { HeroSkeleton } from "../features/customerLedger/LedgerSkeleton";
 import { BALANCES_PAGE_SIZE, balanceTotals, customerGroups, filterBalances } from "../features/customerBalance/customerBalances";
 import { CustomerBalanceSkeleton, CustomerBalanceTable } from "../features/customerBalance/CustomerBalanceTable";
 import { useCustomerBalances } from "../features/customerBalance/useCustomerBalances";
+import { useCustomerBalancePdf } from "../features/customerBalance/useCustomerBalancePdf";
 
 // CUSTOMER BALANCE: what every customer owes on a day, in the Customer Ledger's look (docs/56, 26 Nov 2026).
 //
@@ -47,6 +49,7 @@ export const CustomerBalancePage: React.FC<CustomerBalancePageProps> = ({ onNavi
   const pages = Math.max(1, Math.ceil(shown.length / BALANCES_PAGE_SIZE));
   const pageRows = shown.slice((page - 1) * BALANCES_PAGE_SIZE, page * BALANCES_PAGE_SIZE);
   const refreshing = balances.loading && balances.rows !== null;
+  const pdf = useCustomerBalancePdf();
 
   useEffect(() => setPage(1), [group, search, asOfDate]);
 
@@ -63,6 +66,8 @@ export const CustomerBalancePage: React.FC<CustomerBalancePageProps> = ({ onNavi
       <header className="cl-head">
         <div className="cl-head-title"><h1>{text.title}</h1></div>
         <div className="cl-head-actions">
+          <PdfDownloadButton label={text.pdf.button} ariaLabel={text.pdf.buttonLabel} busy={pdf.making}
+            disabled={pdf.making || shown.length === 0} onClick={() => void pdf.download({ asOfDate, group, search, rows: shown, totals })} />
           <button type="button" className="btn btn-primary" onClick={() => onNavigate("customer-ledger")}>{text.openLedger}</button>
         </div>
       </header>

@@ -184,6 +184,7 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   // ── Cash vouchers: they replicate now, so one computer writes them (docs/43) ──
   [IPC.createCashVoucher]: ACCOUNTS,
   [IPC.createClaimVoucher]: ACCOUNTS,
+  [IPC.updateClaimVoucher]: ACCOUNTS,
   // Pictures are added where Product Master is written (29 Nov 2026).
   [IPC.addPicture]: MASTER,
   [IPC.renamePicture]: MASTER,
@@ -237,6 +238,10 @@ export const CARTON_QR_HOLD_CHANNELS: ReadonlySet<string> = new Set([
 export const UNLEASED_WRITE_CHANNELS: Readonly<Record<string, string>> = {
   [IPC.attachLedgerArchiveSource]:
     "An old ledger's PDF kept in this computer's own folder. The file does not travel, and nothing in the ERP changes until the import, which is leased.",
+  // The Salaries lock (8 Dec 2026, salariesAccess.ts): this computer's own, never synced, and no ERP record changes.
+  [IPC.unlockSalaries]: "Opens Salaries for the signed-in user on this computer only: held in memory, nothing is written.",
+  [IPC.lockSalaries]: "Closes Salaries again on this computer: held in memory, nothing is written.",
+  [IPC.setSalariesPassword]: "PC1's own Salaries password, a hash in this computer's data folder. It does not travel.",
   [IPC.storeEntryScan]: "Carton QR flow: multi-writer by the owner's decision (docs/37 W.1).",
   [IPC.processScan]: "Carton QR production scan: on the carton QR hold in this release (CARTON_QR_HOLD_CHANNELS); its lease is decided when QR resumes.",
   [IPC.receiveProduction]: "Carton QR receiving: on the carton QR hold in this release; its lease is decided when QR resumes.",

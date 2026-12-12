@@ -62,4 +62,18 @@ describe("Customer Balance", () => {
     await show();
     expect(screen.getByText("No customers yet")).toBeTruthy();
   });
+  it("saves every customer shown as a PDF, with the total and the group filter", async () => {
+    const api = fakeApi(async () => ({ rows: ROWS, total: 2 }));
+    const savePdfDocument = vi.fn(async () => ({ accepted: true, filePath: "C:/x.pdf" }));
+    Object.assign(api, { savePdfDocument });
+    await show();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Export PDF of the customer balances shown" })); });
+    expect(savePdfDocument).toHaveBeenCalledTimes(1);
+    const [document] = savePdfDocument.mock.calls[0] as unknown as [{ html: string; fileName: string }];
+    expect(document.fileName).toMatch(/^Customer Balance \d{4}-\d{2}-\d{2} /);
+    expect(document.html).toContain("ABDUL GHANI HYDERABAD");
+    expect(document.html).toContain("Behraam Shoes");
+    expect(document.html).toContain("Rs. 48,000");
+    expect(document.html).toContain("All customers");
+  });
 });

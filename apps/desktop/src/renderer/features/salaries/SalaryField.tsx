@@ -14,7 +14,7 @@ export interface SalaryFieldProps {
   problem: string | undefined;
   onChange: (value: string) => void;
   required?: boolean;
-  type?: "text" | "date" | "tel";
+  type?: "text" | "date" | "tel" | "password";
   inputMode?: "decimal" | "tel";
   placeholder?: string;
   maxLength?: number;

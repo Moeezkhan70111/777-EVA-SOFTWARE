@@ -431,6 +431,11 @@ export const IPC = {
   createEmployee: "erp:create-employee",
   getEmployee: "erp:get-employee",
   incrementEmployeeSalary: "erp:increment-employee-salary",
+  // Which computers show Salaries, and PC1's Salaries password (8 Dec 2026, main/salariesAccess.ts).
+  getSalariesAccess: "erp:get-salaries-access",
+  unlockSalaries: "erp:unlock-salaries",
+  lockSalaries: "erp:lock-salaries",
+  setSalariesPassword: "erp:set-salaries-password",
   getPartyClaimRequest: "erp:get-party-claim-request",
   postPartyClaim: "erp:post-party-claim",
   rejectPartyClaimRequest: "erp:reject-party-claim-request",
@@ -468,7 +473,11 @@ export const IPC = {
   getClaimPrices: "erp:get-claim-prices",
   getClaimVoucher: "erp:get-claim-voucher",
   getClaimVoucherByNumber: "erp:get-claim-voucher-by-number",
+  getClaimVoucherBeside: "erp:get-claim-voucher-beside",
   createClaimVoucher: "erp:create-claim-voucher",
+  // 9 Dec 2026 (owner): a saved claim edited, and every claim listed.
+  updateClaimVoucher: "erp:update-claim-voucher",
+  listClaimVouchers: "erp:list-claim-vouchers",
   // The Pictures page (29 Nov 2026, local 128, cloud 045).
   listPictures: "erp:list-pictures",
   getPictureImage: "erp:get-picture-image",

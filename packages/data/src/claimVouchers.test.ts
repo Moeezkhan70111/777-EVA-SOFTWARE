@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SqliteDatabase } from "./sqliteDatabase.js";
-import { ClaimVoucherRefused } from "./database/claimVouchers.js";
+import { CLAIM_STEP, ClaimVoucherRefused, type ClaimStep } from "./database/claimVouchers.js";
 
 // A customer's claim voucher (owner, 28 Nov 2026): "article1 rate is 550 less is 30 and 2 pairs are claim: (550 − 30) × 2".
 // Money only, customers only. It is a cash voucher of kind CLAIM (local 127), so the customer's balance and ledger count
@@ -125,5 +125,156 @@ test("a described line is refused, in words, without words or an amount, and not
     assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ description: "Freight", amountPaisa: 0 }] }), /above 0/);
     assert.throws(() => f.db.createClaimVoucher({ ...base, requestId: requestId(), items: [{ description: "Freight", amountPaisa: Number.NaN }] }), /above 0/);
     assert.equal(Number((f.db.db.prepare("SELECT COUNT(*) AS n FROM cash_vouchers").get() as { n: number }).n), 0);
+  } finally { f.cleanup(); }
+});
+
+// ─── 9 Dec 2026 (owner): "put edit button in claim voucher. also make it so that multiple parties claim can be entered
+// in single voucher". Each line names its customer (local 137); each customer's part is on their own ledger. ───
+
+const secondCustomer = (f: ReturnType<typeof fixture>) =>
+  f.db.createParty({ partyName: "ALI SHOES LAHORE", partyType: "CUSTOMER", city: "Lahore", status: "ACTIVE" });
+
+test("one claim voucher can hold several customers' claims, each on their own ledger", () => {
+  const f = fixture();
+  try {
+    const other = secondCustomer(f);
+    const [mumtazBefore, aliBefore] = [f.db.getCurrentPartyBalance(f.customer), f.db.getCurrentPartyBalance(other)];
+    const saved = f.db.createClaimVoucher({
+      requestId: requestId(), voucherDate: "2026-12-09", remarks: "two customers",
+      items: [
+        { partyId: f.customer, articleSizeId: f.sizeId("7/10"), pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 },
+        { partyId: other, description: "freight", amountPaisa: 25_000 },
+        { partyId: f.customer, articleSizeId: f.sizeId("1/3"), pairs: 1, ratePaisa: 42_000, lessPaisa: 3_000 },
+      ],
+    });
+    const claim = f.db.getClaimVoucher(saved.id);
+    assert.equal(claim?.totalPaisa, 104_000 + 25_000 + 39_000);
+    assert.deepEqual(claim?.customers.map((c) => [c.partyName, c.amountPaisa]), [["MUMTAZ CHAPPAL KARACHI", 143_000], ["ALI SHOES LAHORE", 25_000]]);
+    assert.deepEqual(claim?.items.map((item) => item.partyName), ["MUMTAZ CHAPPAL KARACHI", "ALI SHOES LAHORE", "MUMTAZ CHAPPAL KARACHI"]);
+    assert.equal(claim?.partyId, f.customer, "the header names the first customer");
+    assert.equal(f.db.getCurrentPartyBalance(f.customer), mumtazBefore - 1_430);
+    assert.equal(f.db.getCurrentPartyBalance(other), aliBefore - 250);
+    assert.match(JSON.stringify(f.db.getCustomerLedgerWithCash(other).entries), /Claim: freight/);
+    assert.doesNotMatch(JSON.stringify(f.db.getCustomerLedgerWithCash(other).entries), /SK6/, "a customer's ledger shows only their own lines");
+  } finally { f.cleanup(); }
+});
+
+test("a line's customer must be a customer, and a line with none takes the voucher's", () => {
+  const f = fixture();
+  try {
+    assert.throws(() => f.db.createClaimVoucher({
+      requestId: requestId(), voucherDate: "2026-12-09", remarks: "",
+      items: [{ partyId: f.customer, description: "a", amountPaisa: 100 }, { partyId: f.supplier, description: "b", amountPaisa: 100 }],
+    }), (error: unknown) => error instanceof ClaimVoucherRefused && /Line 2: SOME SUPPLIER is not a customer/.test(error.message));
+    assert.throws(() => f.db.createClaimVoucher({ requestId: requestId(), voucherDate: "2026-12-09", remarks: "", items: [{ description: "a", amountPaisa: 100 }] }),
+      (error: unknown) => error instanceof ClaimVoucherRefused && /Line 1: choose the customer/.test(error.message));
+    const saved = f.db.createClaimVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items: [{ description: "a", amountPaisa: 100 }] });
+    assert.equal(f.db.getClaimVoucher(saved.id)?.items[0]?.partyId, f.customer);
+  } finally { f.cleanup(); }
+});
+
+test("editing a claim keeps its number, replaces its lines, and moves every customer's balance with it", () => {
+  const f = fixture();
+  try {
+    const other = secondCustomer(f);
+    const [mumtazBefore, aliBefore] = [f.db.getCurrentPartyBalance(f.customer), f.db.getCurrentPartyBalance(other)];
+    const saved = f.db.createClaimVoucher({
+      requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", remarks: "first",
+      items: [{ articleSizeId: f.sizeId("7/10"), pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 }],
+    });
+    f.db.db.prepare("DELETE FROM sync_dirty_records").run();
+    const edited = f.db.updateClaimVoucher({
+      id: saved.id, voucherDate: "2026-12-10", remarks: "corrected",
+      items: [{ partyId: other, articleSizeId: f.sizeId("1/3"), pairs: 3, ratePaisa: 42_000, lessPaisa: 0 }, { partyId: f.customer, description: "short pack", amountPaisa: 5_000 }],
+    });
+    assert.equal(edited.voucherNumber, saved.voucherNumber);
+    const claim = f.db.getClaimVoucher(saved.id);
+    assert.equal(claim?.voucherDate, "2026-12-10");
+    assert.equal(claim?.remarks, "corrected");
+    assert.equal(claim?.partyId, other, "the header follows the first line's customer");
+    assert.equal(claim?.items.length, 2);
+    assert.equal(f.db.getCurrentPartyBalance(f.customer), mumtazBefore - 50);
+    assert.equal(f.db.getCurrentPartyBalance(other), aliBefore - 1_260);
+    assert.equal((f.db.db.prepare("SELECT COUNT(1) AS c FROM cash_voucher_lines WHERE voucher_id = ?").get(saved.id) as { c: number }).c, 2);
+    // The edit travels: the whole CASH_VOUCHER record is marked to be sent again.
+    assert.ok(f.db.db.prepare("SELECT 1 FROM sync_dirty_records WHERE aggregate_type = 'CASH_VOUCHER' AND record_id = ?").get(saved.id));
+  } finally { f.cleanup(); }
+});
+
+test("an edit is refused, in words, for a cancelled claim, a cash voucher or a bad line, and nothing changes", () => {
+  const f = fixture();
+  try {
+    const items = [{ articleSizeId: f.sizeId("7/10"), pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 }];
+    const saved = f.db.createClaimVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items });
+    const balance = f.db.getCurrentPartyBalance(f.customer);
+    assert.throws(() => f.db.updateClaimVoucher({ id: saved.id, partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items: [{ ...items[0]!, pairs: 0 }] }), ClaimVoucherRefused);
+    assert.equal(f.db.getCurrentPartyBalance(f.customer), balance, "a refused edit leaves the claim as it was");
+    assert.equal(f.db.getClaimVoucher(saved.id)?.items[0]?.pairs, 2);
+    const cash = f.db.createCashVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", description: "", receiptAmount: 100 });
+    assert.throws(() => f.db.updateClaimVoucher({ id: String(cash.id), partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items }), /no such claim/);
+    f.db.deleteCashVoucher(saved.id);
+    assert.throws(() => f.db.updateClaimVoucher({ id: saved.id, partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items }), /was cancelled/);
+  } finally { f.cleanup(); }
+});
+
+test("the Claim Vouchers list shows every live claim, newest first, searched by number, customer, article or remarks", () => {
+  const f = fixture();
+  try {
+    const other = secondCustomer(f);
+    const make = (partyId: string, remarks: string, amountPaisa: number) =>
+      f.db.createClaimVoucher({ requestId: requestId(), partyId, voucherDate: "2026-12-09", remarks, items: [{ description: "x", amountPaisa }] });
+    const first = make(f.customer, "torn", 10_000);
+    const second = f.db.createClaimVoucher({
+      requestId: requestId(), voucherDate: "2026-12-09", remarks: "",
+      items: [{ partyId: other, articleSizeId: f.sizeId("7/10"), pairs: 1, ratePaisa: 55_000, lessPaisa: 0 }, { partyId: f.customer, description: "y", amountPaisa: 5_000 }],
+    });
+    const cancelled = make(f.customer, "gone", 1_000);
+    f.db.deleteCashVoucher(cancelled.id);
+    f.db.createCashVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", description: "", receiptAmount: 100 });
+
+    const all = f.db.listClaimVouchers();
+    assert.deepEqual(all.rows.map((row) => row.voucherNumber), [second.voucherNumber, first.voucherNumber], "no cash voucher, no cancelled claim");
+    assert.equal(all.total, 2);
+    assert.equal(all.totalPaisa, 10_000 + 60_000);
+    assert.deepEqual(all.rows[0]?.customers, ["ALI SHOES LAHORE", "MUMTAZ CHAPPAL KARACHI"]);
+    assert.equal(all.rows[0]?.lineCount, 2);
+    assert.deepEqual(f.db.listClaimVouchers({ search: "ali shoes" }).rows.map((row) => row.id), [second.id]);
+    assert.deepEqual(f.db.listClaimVouchers({ search: "SK6" }).rows.map((row) => row.id), [second.id]);
+    assert.deepEqual(f.db.listClaimVouchers({ search: "torn" }).rows.map((row) => row.id), [first.id]);
+    assert.deepEqual(f.db.listClaimVouchers({ search: String(first.voucherNumber) }).rows.map((row) => row.id), [first.id]);
+    const paged = f.db.listClaimVouchers({ page: 2, pageSize: 1 });
+    assert.deepEqual(paged.rows.map((row) => row.id), [first.id]);
+    assert.equal(paged.total, 2);
+  } finally { f.cleanup(); }
+});
+
+test("a claim line written before local 137 names no customer, and reads as the voucher's", () => {
+  const f = fixture();
+  try {
+    const saved = f.db.createClaimVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items: [{ description: "old", amountPaisa: 1_000 }] });
+    f.db.db.prepare("UPDATE cash_voucher_claim_items SET party_id = NULL WHERE voucher_id = ?").run(saved.id);
+    const claim = f.db.getClaimVoucher(saved.id);
+    assert.equal(claim?.items[0]?.partyId, f.customer);
+    assert.equal(claim?.items[0]?.partyName, "MUMTAZ CHAPPAL KARACHI");
+  } finally { f.cleanup(); }
+});
+
+test("Previous / Next step from claim to claim, past cash vouchers and cancelled claims", () => {
+  const f = fixture();
+  try {
+    const make = () => f.db.createClaimVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", remarks: "", items: [{ description: "x", amountPaisa: 1_000 }] });
+    const first = make();
+    f.db.createCashVoucher({ requestId: requestId(), partyId: f.customer, voucherDate: "2026-12-09", description: "", receiptAmount: 100 });
+    const cancelled = make();
+    f.db.deleteCashVoucher(cancelled.id);
+    const last = make();
+    const beside = (from: number | null, direction: ClaimStep) => f.db.getClaimVoucherBeside(from, direction)?.id ?? null;
+
+    assert.equal(beside(last.voucherNumber, CLAIM_STEP.PREVIOUS), first.id, "past the cancelled claim and the cash voucher");
+    assert.equal(beside(first.voucherNumber, CLAIM_STEP.NEXT), last.id);
+    assert.equal(beside(first.voucherNumber, CLAIM_STEP.PREVIOUS), null, "nothing before the first claim");
+    assert.equal(beside(last.voucherNumber, CLAIM_STEP.NEXT), null, "nothing after the newest");
+    assert.equal(beside(null, CLAIM_STEP.PREVIOUS), last.id, "from a new claim, Previous is the newest");
+    assert.equal(beside(null, CLAIM_STEP.NEXT), null);
   } finally { f.cleanup(); }
 });

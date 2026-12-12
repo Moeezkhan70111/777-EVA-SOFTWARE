@@ -188,6 +188,8 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   "cash-voucher-form": PERMISSION.CASH_VOUCHER_FORM,
   // A claim is the voucher book's (28 Nov 2026): whoever may write a cash voucher may write a claim.
   "claim-voucher": PERMISSION.CASH_VOUCHER_FORM,
+  // Every claim (9 Dec 2026): whoever may see the cash voucher list.
+  "claim-voucher-list": PERMISSION.CASH_VOUCHER_LIST,
   pictures: PERMISSION.PICTURES,
   "cash-voucher-list": PERMISSION.CASH_VOUCHER_LIST,
 

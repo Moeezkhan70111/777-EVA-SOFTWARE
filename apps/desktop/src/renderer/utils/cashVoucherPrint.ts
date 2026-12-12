@@ -8,7 +8,8 @@ import { LETTERHEAD_CSS, letterheadHtml } from "./printLetterhead";
 import { loadLogoDataUrl, openPrintDocumentAsync } from "../platform/print";
 
 // THE PRINTED CASH VOUCHER (owner, 30 Nov 2026: "put a print voucher button. and the voucher should also follow the rules
-// and should be clean"). One A4 page in the bill's own look (saleVoucherPrint.ts), its letterhead shared:
+// and should be clean"). One A5 landscape page (owner, 9 Dec 2026: A5 by default, and Print opens the print
+// preview at once, no second button) in the bill's own look (saleVoucherPrint.ts), its letterhead shared:
 //
 //   [777 logo]                          address │ phones
 //   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -27,11 +28,11 @@ const text = copy.cashVoucherPrint;
 
 const STYLES = `
   * { box-sizing: border-box; }
-  @page { size: A4 portrait; margin: 8mm; }
+  @page { size: A5 landscape; margin: 8mm; }
   body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; margin: 24px; color: #14213d; font-size: 13px; line-height: 1.45; font-kerning: normal; background: #e9edf3; }
   .print-actions { text-align: center; margin-bottom: 18px; }
   .print-actions button { padding: 10px 26px; font-size: 13px; font-weight: 700; background: #17365d; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
-  .page { width: 194mm; min-height: 140mm; margin: 0 auto 24px; padding: 6mm; border: 1px solid #17365d; background: #fff; box-shadow: 0 2px 10px rgba(20, 33, 61, .12); }
+  .page { width: 194mm; min-height: 132mm; margin: 0 auto 24px; padding: 6mm; border: 1px solid #17365d; background: #fff; box-shadow: 0 2px 10px rgba(20, 33, 61, .12); }
   .caps { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #5e6e8a; }
   .company .phones, .meta dd, .grid td.num { font-family: "Times New Roman", Times, serif; }
   ${LETTERHEAD_CSS}
@@ -57,7 +58,7 @@ const STYLES = `
   .grid tfoot .label { text-align: right; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; }
   .grid tfoot .num { font-size: 17px; }
   .remarks { display: flex; gap: 10px; align-items: baseline; margin-top: 12px; }
-  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 56px; }
+  .sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 40px; }
   .sign div { padding-top: 6px; border-top: 1px solid #14213d; text-align: center; }
   .foot { margin-top: 10px; font-size: 10px; color: #5e6e8a; text-align: center; }
   @media print {
@@ -136,4 +137,4 @@ export const renderCashVoucherPrintHtml = (voucher: CashVoucher, options: { logo
 
 /** Opens the print-ready window; false when the popup was blocked, so the caller can say so. */
 export const openCashVoucherPrintWindow = (voucher: CashVoucher): boolean =>
-  openPrintDocumentAsync(loadLogoDataUrl().then((logoDataUrl) => renderCashVoucherPrintHtml(voucher, { logoDataUrl })));
+  openPrintDocumentAsync(loadLogoDataUrl().then((logoDataUrl) => renderCashVoucherPrintHtml(voucher, { logoDataUrl })), { printAtOnce: true });

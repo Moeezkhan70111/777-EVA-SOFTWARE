@@ -12037,6 +12037,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-problem { margin: 6px 0 0; color: var(--danger-strong); font-size: 0.82rem; font-weight: 600; }
 .sal-refusal { padding: 10px 12px; border-radius: var(--sp-radius-control); background: var(--err-bg); }
 .sal-hint { margin: -6px 0 0; color: var(--sp-muted); font-size: 0.82rem; }
+/* The Salaries lock on PC1 (8 Dec 2026): one narrow card, the password and Open Salaries. */
+.sal-lock { width: 100%; max-width: 420px; padding: var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); box-shadow: var(--sp-card-shadow); }
+.sal-lock-title { margin: 0; color: var(--sp-navy); font-size: 1.15rem; font-weight: 800; }
+.sal-lock-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+.sal-lock-actions .btn { min-height: 44px; }
 
 /* The employee's card: the salary in the Store blue (the Customer Ledger's hero), the rest as labelled pairs. */
 .sal-card { display: grid; gap: 18px; }
@@ -12150,6 +12155,12 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .claim-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); }
 .claim-facts dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
 .claim-facts dd { margin: var(--space-1) 0 0; font-weight: 700; color: var(--chrome-ink); }
+/* Several customers on one claim (9 Dec 2026): each with their part; each line names its customer. */
+.claim-customers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.claim-table td.claim-customer { min-width: 180px; }
+/* Claim Vouchers (9 Dec 2026): the search beside how many claims match and what they come to. */
+.claim-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.claim-list-summary { margin: 0; color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 @media (max-width: 768px) {
   .claim-head-grid, .claim-facts { grid-template-columns: 1fr; }
   .claim-field--wide { grid-column: auto; }
