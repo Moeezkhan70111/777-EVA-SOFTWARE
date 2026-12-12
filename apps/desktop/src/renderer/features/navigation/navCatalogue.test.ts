@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_ONLY_ROUTES, NAV_SECTIONS, visibleNavSections } from "./navCatalogue";
 import { routeAnyPermission, routePermission } from "../auth/session";
 import { NAV_PERMISSION_MODULES } from "../../components/layout/Navbar";
+import { isRouteActive } from "../../app/visibleSections";
 import type { AuthUser } from "../../types/desktopApi";
 
 const user = (permissions: string[], role: AuthUser["role"] = "USER"): AuthUser => ({
@@ -64,7 +65,8 @@ describe("navigation catalogue", () => {
 
   it("shows an administrator every page", () => {
     const visible = visibleNavSections(user([], "ADMIN")).flatMap((section) => section.items);
-    expect(visible).toHaveLength(allItems.length);
+    // Every page but the ones retired on 13 Dec 2026 (app/visibleSections.ts).
+    expect(visible).toHaveLength(allItems.filter((item) => isRouteActive(item.route)).length);
   });
 
   it("keeps Machine Program out of Inventory, as a page of its own", () => {
@@ -75,11 +77,11 @@ describe("navigation catalogue", () => {
     expect(own?.items.map((item) => item.route)).toEqual(["machine-program"]);
   });
 
-  it("shows a Munshi exactly their station and the pages they were given", () => {
+  it("shows a Munshi the pages they were given; the Munshi Station itself is retired", () => {
     const routes = visibleNavSections(user(["munshi", "gatepass"])).flatMap((section) =>
       section.items.map((item) => item.route)
     );
-    expect(routes).toEqual(["munshi-home", "gatepass", "gatepass-list"]);
+    expect(routes).toEqual(["gatepass", "gatepass-list"]);
   });
 });
 

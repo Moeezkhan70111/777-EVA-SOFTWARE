@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { shortcutRouteMap, type AppRoute } from "./routes";
+import { isRouteActive } from "./visibleSections";
 
 export const useRouteKeyboard = (
   setRoute: React.Dispatch<React.SetStateAction<AppRoute>>,
@@ -40,7 +41,7 @@ export const useRouteKeyboard = (
         return;
       }
       const route = shortcutRouteMap[event.key.toUpperCase()];
-      if (route) {
+      if (route && isRouteActive(route)) {
         event.preventDefault();
         setRoute(route);
       }

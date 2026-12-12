@@ -1,4 +1,5 @@
 import type { AppRoute } from "../../app/routes";
+import { isRouteActive } from "../../app/visibleSections";
 import {
   CARTON_STOCK_ARTWORK_URL,
   CREATE_GATEPASS_ARTWORK_URL,
@@ -299,7 +300,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
 export const visibleNavSections = (user: AuthUser | null | undefined, hidden: ReadonlySet<AppRoute> = new Set()): NavSection[] =>
   NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((entry) => canOpenRoute(user, entry.route) && !hidden.has(entry.route)),
+    items: section.items.filter((entry) => canOpenRoute(user, entry.route) && !hidden.has(entry.route) && isRouteActive(entry.route)),
   })).filter((section) => section.items.length > 0);
 
 /** Whether a card is the one for the screen currently open. */

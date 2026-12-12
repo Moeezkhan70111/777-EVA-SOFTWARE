@@ -481,7 +481,7 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
           canSave={hasBill && bill.lines.length > 0}
           onSave={() => void save()}
           onDelete={() => void deleteVoucher()}
-          onCancel={() => onNavigate("dashboard")}
+          onCancel={() => onNavigate("home")}
         />
       </div>
     </div>

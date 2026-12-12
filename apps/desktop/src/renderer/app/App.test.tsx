@@ -211,8 +211,8 @@ describe("App", () => {
     const heading = await screen.findByRole("heading", { level: 1, name: "Dashboard" });
     expect(heading).toHaveClass("page-head-title");
 
-    await userEvent.click(within(screen.getByRole("navigation", { name: /main navigation/i })).getByRole("button", { name: "Business Overview" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Business Overview" })).toHaveClass("page-head-title");
+    await userEvent.click(within(screen.getByRole("navigation", { name: /main navigation/i })).getByRole("button", { name: "Sale Vouchers" }));
+    expect((await screen.findAllByRole("heading", { level: 1, name: "Sale Vouchers" })).some((h) => h.classList.contains("page-head-title"))).toBe(true);
     expect(screen.queryByRole("heading", { level: 1, name: "Dashboard" })).not.toBeInTheDocument();
   });
 
@@ -306,181 +306,19 @@ describe("App", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Request Sent");
   });
 
-  it("renders dashboard", async () => {
-    renderApp();
-    // The KPI overview opens from the sidebar; Home holds only the stock cards.
-    await userEvent.click(within(await screen.findByRole("navigation", { name: /main navigation/i })).getByRole("button", { name: "Business Overview" }));
-    expect(await screen.findByText("Today's Production")).toBeInTheDocument();
-    expect(await screen.findAllByText("Current Stock")).not.toHaveLength(0);
-  });
-
-  it("renders production page via keyboard shortcut", async () => {
-    renderApp();
+  it("no longer offers the retired screens: Business Overview, Scanning and the scan reports (owner, 13 Dec 2026)", async () => {
+    const api = renderApp();
+    const nav = within(await screen.findByRole("navigation", { name: /main navigation/i }));
+    for (const name of ["Business Overview", "Workspace", "Live Production", "Live Dispatch", "Return Scanning", "Carton Move In", "Carton Move Out", "Current Stock", "Machine Program", "QR Generator"]) {
+      expect(nav.queryByRole("button", { name }), name).not.toBeInTheDocument();
+    }
+    // F2 opened Live Production, F6 Live Dispatch, F7 Return Scanning: the keys now do nothing.
     await userEvent.keyboard("{F2}");
-    // The page header and the page's own heading (hidden by CSS, which tests do not apply) both name it.
-    expect((await screen.findAllByRole("heading", { name: "Live Production" })).length).toBeGreaterThan(0);
-    expect(await screen.findByText("Recent activity")).toBeInTheDocument();
-  });
-
-  it("opens the dispatch scanner immediately when a pending bill is selected", async () => {
-    const api = makeApi();
-    api.listDispatchSessions.mockResolvedValue([
-      {
-        sessionId: "s-1",
-        voucherId: "v-1",
-        voucherNumber: "INV-1001",
-        partyName: "Mama Chappal Karachi",
-        voucherDate: "2026-08-15",
-        totalQuantity: 12,
-        totalAmount: 2000,
-        status: "PENDING",
-        startedAt: "2026-08-15T10:00:00.000Z",
-        remainingCartons: 2,
-        remainingPairs: 12
-      }
-    ]);
-
-    Object.defineProperty(window, "desktop", {
-      value: { versions: { node: "22", chrome: "128", electron: "43" }, api },
-      configurable: true
-    });
-
-    render(
-      <NotificationsProvider>
-        <App />
-      </NotificationsProvider>
-    );
-
-    // F6 → live-dispatch page
     await userEvent.keyboard("{F6}");
-
-    const billButton = await screen.findByRole("button", { name: /Mama Chappal Karachi/i });
-    await userEvent.click(billButton);
-
-    // Clicking a pending bill opens the scan overlay
-    expect(await screen.findByText("READY TO SCAN")).toBeInTheDocument();
-  });
-
-  it("reloads bill progress immediately after a successful dispatch scan", async () => {
-    const api = makeApi();
-    const baseSession = {
-      sessionId: "s-1",
-      voucherId: "v-1",
-      voucherNumber: "INV-1001",
-      partyName: "Mama Chappal Karachi",
-      voucherDate: "2026-08-15",
-      status: "IN_PROGRESS",
-      allowedItems: [{
-        lineItemId: "li-1",
-        productVariantId: "pv-1",
-        article: "SK7",
-        color: "RED",
-        size: "7/10",
-        requiredDzn: 15,
-        requiredCartons: 30,
-        dispatchedCartons: 0,
-        requiredPairs: 180,
-        dispatchedPairs: 0,
-      }],
-    };
-    const afterScanSession = {
-      ...baseSession,
-      allowedItems: [{
-        ...baseSession.allowedItems[0],
-        dispatchedCartons: 1,
-        dispatchedPairs: 6,
-      }],
-    };
-
-    api.listDispatchSessions.mockResolvedValue([
-      {
-        sessionId: "s-1",
-        voucherId: "v-1",
-        voucherNumber: "INV-1001",
-        partyName: "Mama Chappal Karachi",
-        voucherDate: "2026-08-15",
-        totalQuantity: 15,
-        totalAmount: 2000,
-        status: "IN_PROGRESS",
-        startedAt: "2026-08-15T10:00:00.000Z",
-        remainingCartons: 30,
-        remainingPairs: 180,
-      }
-    ]);
-    api.getDispatchSession.mockResolvedValueOnce(baseSession).mockResolvedValueOnce(afterScanSession);
-    api.dispatchScan.mockResolvedValueOnce({ accepted: true, qrId: "SK7_RED_7/10_001", parserVersion: "v1" });
-
-    Object.defineProperty(window, "desktop", {
-      value: { versions: { node: "22", chrome: "128", electron: "43" }, api },
-      configurable: true
-    });
-
-    render(
-      <NotificationsProvider>
-        <App />
-      </NotificationsProvider>
-    );
-
-    await userEvent.keyboard("{F6}");
-    const billButton = await screen.findByRole("button", { name: /Mama Chappal Karachi/i });
-    await userEvent.click(billButton);
-
-    const input = await screen.findByPlaceholderText(/scan item qr code/i);
-    await userEvent.type(input, "SK7_RED_7/10_001");
-    await userEvent.keyboard("{Enter}");
-
-    await waitFor(() => expect(api.dispatchScan).toHaveBeenCalledWith("SK7_RED_7/10_001", "s-1"));
-    await waitFor(() => expect(api.getDispatchSession).toHaveBeenCalledTimes(2));
-    // 15 dozen = 30 cartons; one carton scanned leaves 29 pending. Progress is in cartons, never pairs.
-    expect((await screen.findAllByText("29")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
-    expect(screen.queryByText("180")).not.toBeInTheDocument();
-    expect(screen.queryByText("179")).not.toBeInTheDocument();
-  });
-
-  it("shows scan success", async () => {
-    const api = renderApp();
-    await userEvent.keyboard("{F2}");
-    const input = await screen.findByPlaceholderText(/waiting for scan/i);
-    await userEvent.type(input, "SK6_BLUE_7/10_001");
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(api.processScan).toHaveBeenCalled());
-    expect(await screen.findByText("✓ RECORDED")).toBeInTheDocument();
-    expect(screen.getByText("Unit recorded into today's production")).toBeInTheDocument();
-  });
-
-  it("shows scan error", async () => {
-    const api = renderApp();
-    api.processScan.mockResolvedValueOnce({ accepted: false, reason: "This QR has already been produced." });
-    await userEvent.keyboard("{F2}");
-    const input = await screen.findByPlaceholderText(/waiting for scan/i);
-    await userEvent.type(input, "SK6_BLUE_7/10_001");
-    await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(api.processScan).toHaveBeenCalled());
-    expect(await screen.findByText("✕ DUPLICATE SCAN")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Scanning station" })).getByText("This unit has already been scanned into production.")).toBeInTheDocument();
-    expect(screen.queryByText("✓ RECORDED")).not.toBeInTheDocument();
-  });
-
-  it("records a first scan even when the ArticleSize was not pre-created", async () => {
-    const api = renderApp();
-    api.processScan.mockResolvedValueOnce({ accepted: true, qrId: "SK6_GREEN_7/10_00001", parserVersion: "v1" });
-    await userEvent.keyboard("{F2}");
-    const input = await screen.findByPlaceholderText(/waiting for scan/i);
-    await userEvent.type(input, "SK6_GREEN_7/10_00001");
-    await userEvent.keyboard("{Enter}");
-    expect(await screen.findByText("✓ RECORDED")).toBeInTheDocument();
-  });
-
-  it("shows Invalid QR Format for malformed scan results", async () => {
-    const api = renderApp();
-    api.processScan.mockResolvedValueOnce({ accepted: false, reason: "QR_UNSUPPORTED_FORMAT: invalid QR" });
-    await userEvent.keyboard("{F2}");
-    const input = await screen.findByPlaceholderText(/waiting for scan/i);
-    await userEvent.type(input, "BAD_INPUT");
-    await userEvent.keyboard("{Enter}");
-    expect(await screen.findByText("✕ INVALID FORMAT")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Scanning station" })).getByText("Invalid QR format. Please check the carton label.")).toBeInTheDocument();
+    await userEvent.keyboard("{F7}");
+    expect(screen.queryByPlaceholderText(/waiting for scan/i)).not.toBeInTheDocument();
+    expect(api.processScan).not.toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
   });
 
   it("shows Backup button in navbar", async () => {

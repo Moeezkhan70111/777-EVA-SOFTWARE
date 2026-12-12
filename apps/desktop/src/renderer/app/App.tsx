@@ -453,7 +453,8 @@ export const App = () => {
             allowAll={session.role === USER_ROLE.ADMIN}
             initialItemId={rawMaterialItemId}
             onInitialItemConsumed={() => setRawMaterialItemId(undefined)}
-            onNavigate={setRoute}
+            // Raw Material Input is retired (v0.6.29): continuing a receipt opens the Store page's receiving.
+            onNavigate={(next) => setRoute(next === "raw-material-input" ? "store-receiving" : next)}
           />
         );
       // The scanners offer a shortcut into the Raw Material workspace (that is where a

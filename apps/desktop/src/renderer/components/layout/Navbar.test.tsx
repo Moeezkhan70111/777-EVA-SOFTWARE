@@ -41,29 +41,25 @@ describe("Navbar sidebar", () => {
     expect(onSelect).toHaveBeenCalledWith("home");
   });
 
-  it("shows an administrator every section, and a row opens its page", () => {
+  it("shows an administrator every section still in use, and a row opens its page", () => {
     const { onSelect, rail } = renderNavbar(ADMIN);
-    for (const section of ["Overview", "Scanning", "Munshi", "Gatepass", "Inventory", "Setup", "Billing", "System"]) {
+    for (const section of ["Gatepass", "Inventory", "Setup", "Billing", "System"]) {
       expect(within(rail).getByRole("button", { name: section })).toBeInTheDocument();
     }
     // The Store section heading and its Store page row share the name; the heading is the one that folds.
     expect(within(rail).getAllByRole("button", { name: "Store" }).filter((button) => button.hasAttribute("aria-expanded"))).toHaveLength(1);
-
-    fireEvent.click(within(rail).getByRole("button", { name: "Return Scanning" }));
-    expect(onSelect).toHaveBeenCalledWith("live-return");
-    // The carton rows say cartons (0.3.9), so Store and Move In never mean two things.
-    fireEvent.click(within(rail).getByRole("button", { name: "Carton Move In" }));
-    expect(onSelect).toHaveBeenCalledWith("store-scanning");
-    fireEvent.click(within(rail).getByRole("button", { name: "Carton Move Out" }));
-    expect(onSelect).toHaveBeenCalledWith("store-move-out");
+    // Retired 13 Dec 2026 (app/visibleSections.ts): not offered even to an administrator.
+    for (const name of ["Overview", "Scanning", "Munshi", "Machine Program", "Return Scanning", "Carton Move In", "Carton Move Out", "Raw Material Input", "Raw Material Output", "Current Stock"]) {
+      expect(within(rail).queryByRole("button", { name }), name).not.toBeInTheDocument();
+    }
     fireEvent.click(within(rail).getByRole("button", { name: "Supplier Ledger" }));
     expect(onSelect).toHaveBeenCalledWith("supplier-ledger");
   });
 
-  it("lists only the pages a role was given — not the rest of their section", () => {
-    const { rail } = renderNavbar(makeUser({ permissions: ["live-production"] }));
-    expect(within(rail).getByRole("button", { name: "Live Production" })).toBeInTheDocument();
-    expect(within(rail).queryByRole("button", { name: "Live Dispatch" })).not.toBeInTheDocument();
+  it("lists only the pages a role was given, and never a retired one", () => {
+    const { rail } = renderNavbar(makeUser({ permissions: ["live-production", "gatepass"] }));
+    expect(within(rail).getByRole("button", { name: "Create Gatepass" })).toBeInTheDocument();
+    expect(within(rail).queryByRole("button", { name: "Live Production" })).not.toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: "Store" })).not.toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: "Setup" })).not.toBeInTheDocument();
   });
@@ -110,22 +106,9 @@ describe("Navbar sidebar", () => {
     expect(within(rail).getByRole("button", { name: "Daily Production" })).toBeInTheDocument();
   });
 
-  it("shows Machine Program as a page of its own, not under Inventory", () => {
-    const { onSelect, rail } = renderNavbar(ADMIN);
-    const machineProgram = within(rail).getByRole("button", { name: "Machine Program" });
-    expect(machineProgram).toHaveClass("nav-top-btn");
-    expect(machineProgram).not.toHaveAttribute("aria-expanded");
-
-    // Folding Inventory away leaves Machine Program where it is.
-    fireEvent.click(within(rail).getByRole("button", { name: "Inventory" }));
-    fireEvent.click(within(rail).getByRole("button", { name: "Machine Program" }));
-    expect(onSelect).toHaveBeenCalledWith("machine-program");
-  });
-
-  it("gives a planner with only Machine Program just that page", () => {
-    const { rail } = renderNavbar(makeUser({ permissions: ["machine-program"] }), "machine-program");
-    expect(within(rail).getAllByRole("button").map((button) => button.textContent)).toEqual(["Dashboard", "Machine Program"]);
-    expect(within(rail).getByRole("button", { name: "Machine Program" })).toHaveAttribute("aria-current", "page");
+  it("gives a planner with only Machine Program nothing but Dashboard, now that Machine Program is retired", () => {
+    const { rail } = renderNavbar(makeUser({ permissions: ["machine-program"] }));
+    expect(within(rail).getAllByRole("button").map((button) => button.textContent)).toEqual(["Dashboard"]);
   });
 
   it("marks the open page, including the Store page in either mode", () => {
@@ -133,7 +116,7 @@ describe("Navbar sidebar", () => {
     // The Store section heading and its Store row share the name; the row is the one marked.
     const marked = within(rail).getAllByRole("button", { name: "Store" }).filter((button) => button.getAttribute("aria-current") === "page");
     expect(marked).toHaveLength(1);
-    expect(within(rail).getByRole("button", { name: "Carton Move In" })).not.toHaveAttribute("aria-current");
+    expect(within(rail).queryByRole("button", { name: "Carton Move In" })).not.toBeInTheDocument();
   });
 });
 

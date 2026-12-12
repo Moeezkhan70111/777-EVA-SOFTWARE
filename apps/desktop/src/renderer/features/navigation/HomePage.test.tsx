@@ -26,9 +26,8 @@ describe("HomePage", () => {
     expect(screen.getByRole("heading", { name: "Inventory" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Billing" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Scanning" })).not.toBeInTheDocument();
-    // Stock also opens the Raw Material workspace (routeAnyPermission), so it brings two tiles.
+    // Stock opens the Raw Material workspace (routeAnyPermission); Current Stock itself is retired (13 Dec 2026).
     expect(screen.getAllByRole("button").map((tile) => tile.querySelector("strong")?.textContent)).toEqual([
-      "Current Stock",
       "Raw Material",
       "Sale Voucher",
       "Customer Ledger",
@@ -42,31 +41,15 @@ describe("HomePage", () => {
 
   it("opens the page behind a tile", () => {
     const onNavigate = vi.fn();
-    render(<HomePage user={user(["live-dispatch"])} onNavigate={onNavigate} listAllPages />);
-    fireEvent.click(screen.getByRole("button", { name: /Live Dispatch/ }));
-    expect(onNavigate).toHaveBeenCalledWith("live-dispatch");
+    render(<HomePage user={user(["stock"])} onNavigate={onNavigate} listAllPages />);
+    fireEvent.click(screen.getByRole("button", { name: /Raw Material/ }));
+    expect(onNavigate).toHaveBeenCalledWith("raw-material");
   });
 
-  it("draws Machine Program as the large dashboard card, with its artwork, and opens it", () => {
-    const onNavigate = vi.fn();
-    render(<HomePage user={user(["machine-program", "stock"])} onNavigate={onNavigate} listAllPages />);
-
-    const card = screen.getByRole("button", { name: /Machine Program/ });
-    expect(card).toHaveClass("feature-card");
-    // The last word is the accent; the description is still read out.
-    expect(card.querySelector(".feature-card-title-accent")).toHaveTextContent("Program");
-    expect(card).toHaveAccessibleName("Machine Program");
-    expect(card).toHaveAccessibleDescription("Carton QRs generated, per item");
-    // The artwork is decoration: present, but not read twice.
-    const art = card.querySelector("img");
-    expect(art).toHaveAttribute("src", "./assets/machines/machine.png");
-    expect(art).toHaveAttribute("alt", "");
-
-    // Pages without artwork keep the compact tile.
-    expect(screen.getByRole("button", { name: /Current Stock/ })).toHaveClass("nav-tile");
-
-    fireEvent.click(card);
-    expect(onNavigate).toHaveBeenCalledWith("machine-program");
+  it("no longer draws Machine Program, even for a role given it (retired 13 Dec 2026)", () => {
+    render(<HomePage user={user(["machine-program", "stock"])} onNavigate={vi.fn()} listAllPages />);
+    expect(screen.queryByRole("button", { name: /Machine Program/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Raw Material/ })).toHaveClass("nav-tile");
   });
 
   it("names the user's role, and leaves the page's title to the page header", () => {
@@ -86,8 +69,8 @@ describe("HomePage", () => {
   it("writes every card name in normal case, its last word in the accent", () => {
     render(<HomePage user={user(["machine-program", "gatepass"])} onNavigate={vi.fn()} listAllPages />);
     const titles = Array.from(document.querySelectorAll(".feature-card-title"));
-    expect(titles.map((title) => title.textContent)).toEqual(["Machine Program", "Create Gatepass", "Gatepass List"]);
-    expect(titles.map((title) => title.querySelector(".feature-card-title-accent")?.textContent)).toEqual(["Program", "Gatepass", "List"]);
+    expect(titles.map((title) => title.textContent)).toEqual(["Create Gatepass", "Gatepass List"]);
+    expect(titles.map((title) => title.querySelector(".feature-card-title-accent")?.textContent)).toEqual(["Gatepass", "List"]);
   });
 
   it("puts no heading over the large cards — each card names its page", () => {
@@ -96,13 +79,12 @@ describe("HomePage", () => {
     expect(screen.getByRole("heading", { name: "Inventory" })).toBeInTheDocument();
   });
 
-  it("puts Create Gatepass and Gatepass List next to Machine Program, in green", () => {
+  it("leads with Create Gatepass and Gatepass List, in green", () => {
     const onNavigate = vi.fn();
     render(<HomePage user={user(["machine-program", "gatepass"])} onNavigate={onNavigate} listAllPages />);
 
     const cards = document.querySelectorAll(".nav-page-grid--feature > .feature-card");
     expect(Array.from(cards).map((card) => card.querySelector(".feature-card-title")?.textContent)).toEqual([
-      "Machine Program",
       "Create Gatepass",
       "Gatepass List",
     ]);
@@ -112,7 +94,6 @@ describe("HomePage", () => {
     expect(gatepass.querySelector("img")).toHaveAttribute("src", "./assets/gatepass/create-gatepass.png");
     // Its artwork brings its own cloud and sparks, so the card draws none.
     expect(gatepass.querySelector(".feature-card-cloud")).toBeNull();
-    expect(screen.getByRole("button", { name: "Machine Program" }).querySelector(".feature-card-cloud")).not.toBeNull();
 
     // Gatepass List: the vector artwork, with the card's own green cloud behind it.
     const list = screen.getByRole("button", { name: "Gatepass List" });
@@ -239,6 +220,6 @@ describe("HomePage — the Dashboard's own cards", () => {
 
   it("keeps every page within reach of a user with no sidebar", () => {
     render(<HomePage user={user(["stock.dana.view", "machine-program", "stock"])} onNavigate={vi.fn()} listAllPages />);
-    expect(cardNames()).toEqual(["nav-tile-dana-stock", "nav-tile-machine-program", "nav-tile-stock", "nav-tile-raw-material"]);
+    expect(cardNames()).toEqual(["nav-tile-dana-stock", "nav-tile-raw-material"]);
   });
 });

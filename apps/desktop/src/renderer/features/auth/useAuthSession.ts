@@ -11,6 +11,7 @@ import {
   canOpenRoute,
   clearActiveSession,
   forgetProfile,
+  HOME_ROUTE,
   landingRoute,
   loadPersistedSession,
   normalizeAuthUser,
@@ -169,7 +170,7 @@ export const useAuthSession = ({ api, push, route, setRoute }: UseAuthSessionArg
           void clearActiveSession(api);
           setSession(null);
           setSessionToken(null);
-          setRoute("dashboard");
+          setRoute(HOME_ROUTE);
         }
       });
     };
@@ -283,7 +284,7 @@ export const useAuthSession = ({ api, push, route, setRoute }: UseAuthSessionArg
     setSession(null);
     setSessionToken(null);
     setRequestStatus(null);
-    setRoute("dashboard");
+    setRoute(HOME_ROUTE);
     setAuthError(null);
     setAuthSuccess(null);
     setAuthView("login");
