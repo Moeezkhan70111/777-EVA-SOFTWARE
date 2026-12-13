@@ -502,6 +502,11 @@ export const IPC = {
   listPurchaseVouchers: "erp:list-purchase-vouchers",
   updatePurchaseVoucher: "erp:update-purchase-voucher",
   deletePurchaseVoucher: "erp:delete-purchase-voucher",
+  // Pending Supplier Bills (owner, 13 Dec 2026): the store's deliveries, and bills made from them.
+  listPendingSupplierBills: "erp:list-pending-supplier-bills",
+  getSupplierBillSource: "erp:get-supplier-bill-source",
+  createSupplierBill: "erp:create-supplier-bill",
+  repriceSupplierBill: "erp:reprice-supplier-bill",
   getSupplierLedger: "erp:get-supplier-ledger",
   listSupplierBalances: "erp:list-supplier-balances",
   listContractorLedgerAccounts: "erp:list-contractor-ledger-accounts",

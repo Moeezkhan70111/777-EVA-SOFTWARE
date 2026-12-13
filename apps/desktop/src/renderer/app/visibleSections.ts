@@ -38,6 +38,9 @@ export const RETIRED_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "production-history",
   "dispatch-history",
   "return-history",
+  // Purchase Bill and Purchase Bills: bills are now made from the store's deliveries on Pending Supplier Bills
+  "purchase-voucher-form",
+  "purchase-voucher-list",
 ]);
 
 export function isRouteActive(route: AppRoute): boolean {

@@ -30,9 +30,11 @@ interface BalanceHeroProps {
   hints?: Readonly<Record<BalancePosition, string>>;
   /** A line under the position, e.g. how many customers a total is over. */
   note?: string;
+  /** The position in words; a supplier's ledger says Payable where a customer's says Receivable. */
+  words?: Readonly<Record<BalancePosition, string>>;
 }
 
-export const BalanceHero: React.FC<BalanceHeroProps> = ({ closingBalance, toDate, refreshing, limit, label = text.balanceLabel, hints = text.positionHint, note }) => {
+export const BalanceHero: React.FC<BalanceHeroProps> = ({ closingBalance, toDate, refreshing, limit, label = text.balanceLabel, hints = text.positionHint, note, words = text.position }) => {
   const position = balancePosition(closingBalance);
   const over = (limitUse(limit, closingBalance)?.leftRupees ?? 0) < 0;
   return (
@@ -40,7 +42,7 @@ export const BalanceHero: React.FC<BalanceHeroProps> = ({ closingBalance, toDate
       <span className="cl-hero-label">{label} <small>{text.asOf(day(toDate))}</small></span>
       {over && <span className="cl-hero-badge">⚠ {text.overLimit}</span>}
       <strong className="cl-hero-figure">Rs. {formatWholeMoney(Math.abs(closingBalance))}</strong>
-      <span className="cl-hero-position"><PositionIcon position={position} /> {text.position[position]} · {hints[position]}</span>
+      <span className="cl-hero-position"><PositionIcon position={position} /> {words[position]} · {hints[position]}</span>
       {note ? <p className="cl-hero-note">{note}</p> : null}
     </section>
   );

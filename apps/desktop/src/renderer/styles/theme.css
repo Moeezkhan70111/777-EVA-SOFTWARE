@@ -155,16 +155,29 @@
   --pv-backdrop:        rgba(12, 14, 32, 0.62);
   --pv-radius:          24px;
   --pv-shadow:          0 30px 80px rgba(12, 14, 32, 0.35);
-  /* The Pictures page's article card (owner's card reference, 7 Dec 2026): a blue panel the cover rises out of, a yellow pill. */
-  --pc-panel:           oklch(0.53 0.105 228);   /* white text on it: 5.1:1 */
-  --pc-panel-deep:      oklch(0.46 0.1 232);
-  --pc-panel-ink:       #FFFFFF;
-  --pc-panel-muted:     oklch(0.975 0.015 220);  /* the group line: 4.8:1 on the panel */
-  --pc-pill:            oklch(0.84 0.165 82);
-  --pc-pill-hover:      oklch(0.79 0.17 75);
-  --pc-pill-ink:        #1B2433;                 /* 9.4:1 on the pill */
-  --pc-shadow:          0 18px 36px oklch(0.46 0.1 232 / 0.28), 0 4px 10px oklch(0.46 0.1 232 / 0.16);
-  --pc-shadow-lift:     0 26px 48px oklch(0.46 0.1 232 / 0.34), 0 6px 14px oklch(0.46 0.1 232 / 0.18);
+  /* The Pictures page's article card (owner's card reference, 13 Dec 2026): the slipper on a podium in a pale glass
+     stage, a navy panel under a wave, a cyan accent. */
+  --pc-stage-top:       oklch(0.93 0.03 240);
+  --pc-stage-bottom:    oklch(0.8 0.06 245);
+  --pc-edge:            oklch(0.82 0.1 225);
+  --pc-glow:            0 0 0 1px oklch(0.85 0.09 225 / 0.6), 0 18px 40px oklch(0.55 0.1 245 / 0.22), 0 0 24px oklch(0.8 0.12 225 / 0.35);
+  --pc-glow-lift:       0 0 0 1px oklch(0.8 0.12 225 / 0.8), 0 26px 52px oklch(0.55 0.1 245 / 0.3), 0 0 34px oklch(0.8 0.13 225 / 0.55);
+  --pc-podium-top:      oklch(0.98 0.008 240);
+  --pc-podium-side:     oklch(0.88 0.03 245);
+  --pc-podium-shade:    oklch(0.78 0.045 248);
+  --pc-navy:            oklch(0.36 0.11 250);
+  --pc-navy-deep:       oklch(0.24 0.08 255);
+  --pc-ink:             #FFFFFF;                 /* 9:1 on the navy */
+  --pc-accent:          oklch(0.82 0.13 215);    /* the bar, the wave's line, the group: 7:1 on the navy */
+  --pc-badge:           oklch(1 0 0 / 0.1);       /* the count, on the navy panel */
+  --pc-badge-line:      oklch(0.82 0.13 215 / 0.45);
+  --pc-badge-ink:       #FFFFFF;                 /* 8:1 on the navy under it */
+  --pc-light:           oklch(1 0 0 / 0.9);       /* the studio light behind the slipper */
+  --pc-vignette:        oklch(0.55 0.09 248 / 0.55); /* the stage darkening toward its edges */
+  --pc-inset:           inset 0 0 50px oklch(0.48 0.09 248 / 0.38), inset 0 1px 0 oklch(1 0 0 / 0.9);
+  --pc-contact:         oklch(0.22 0.05 252 / 0.55); /* where the slipper touches the podium */
+  --pc-radius:          28px;                    /* px, not cqw: a container measures its children, not itself */
+  --pc-drop:            oklch(0.35 0.06 250 / 0.35);
   /* The mint Dashboard card (Salaries, owner's design 29 Nov 2026): the sky card's layout in green. */
   --dash-mint-start:    #F4FAF6;
   --dash-mint-mid:      #ECF6F0;
@@ -12171,6 +12184,32 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* Claim Vouchers (9 Dec 2026): the search beside how many claims match and what they come to. */
 .claim-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .claim-list-summary { margin: 0; color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Pending Supplier Bills (13 Dec 2026): a ready delivery says so in words; one still waiting says why and is dimmed. */
+.sb-page .cl-head { align-items: center; }
+.sb-ready { color: var(--primary); font-weight: 700; }
+.sb-ready::before { content: "› "; }
+.sb-wait { color: var(--text-3); font-weight: 600; }
+.sb-row-waiting { cursor: default; color: var(--text-3); }
+.sb-row-waiting .cb-name:disabled { cursor: default; color: var(--text-3); }
+/* The bill's lines: the material name takes the room, the figures sit in narrow right-aligned columns. */
+.sb-lines th:nth-child(2) { width: 8rem; }
+.sb-lines th:nth-child(3) { width: 6rem; }
+.sb-lines th:nth-child(4) { width: 10rem; }
+.sb-lines th:nth-child(5) { width: 10rem; }
+.sb-lines th.sb-num, .sb-lines td.sb-num { text-align: right; font-variant-numeric: tabular-nums; }
+.sb-lines td.sb-num { font-weight: 700; color: var(--chrome-ink); }
+.sb-lines td.sb-material { font-weight: 600; color: var(--chrome-ink); overflow-wrap: break-word; }
+.sb-lines td.sb-price-cell input { text-align: right; font-variant-numeric: tabular-nums; }
+.sb-lines td.sb-amount { color: var(--chrome-ink); }
+/* Supplier Ledger (13 Dec 2026): the chosen supplier's phone and city under the picker, where a customer's limit sits. */
+.sl-contact { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; color: var(--text-3); font-size: 0.85rem; }
+.sl-contact div { display: flex; gap: var(--space-1); }
+.sl-contact dt { font-weight: 700; }
+.sl-contact dd { margin: 0; }
+@media (max-width: 768px) {
+  .sb-lines-wrap { overflow-x: auto; }
+  .sb-lines { min-width: 40rem; }
+}
 @media (max-width: 768px) {
   .claim-head-grid, .claim-facts { grid-template-columns: 1fr; }
   .claim-field--wide { grid-column: auto; }
@@ -12189,80 +12228,137 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-muted); }
 .pic-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--sp-navy); }
 .pic-search:focus-within { border-color: var(--sp-navy); box-shadow: 0 0 0 3px var(--sp-ground); }
-.pic-filters { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.pic-filter { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); cursor: pointer;
-  border: 1px solid var(--sp-line); border-radius: 999px; background: var(--white); color: var(--sp-navy); font: inherit; font-weight: 700; }
-.pic-filter:hover { background: var(--sp-ground); }
-.pic-filter.is-on { border-color: var(--sp-navy); background: var(--sp-navy); color: var(--white); }
-.pic-filter:focus-visible { outline: 3px solid var(--sp-navy); outline-offset: 2px; }
-.pic-filter-count { min-width: 1.6em; padding: 0 6px; border-radius: 999px; background: var(--sp-ground); color: var(--sp-navy); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-align: center; }
-.pic-filter.is-on .pic-filter-count { background: var(--white); }
-/* One card per article (owner's card reference, 7 Dec 2026): the cover stands on a blue panel, the article large and
-   centred in white, its group under it, then the count and a yellow "See pictures" pill. Sizes inside follow the card's
-   width (cqw), so every card is the same at any column count. Tokens: --pc-* at the root.
-   THE COVER STANDS ON THE PANEL, IT DOES NOT SINK INTO IT. The pictures are photos on white: on the light page above the
-   panel the white melts away (multiply), but over the blue, multiply would darken the slipper itself. So the panel starts
-   where the cover ends, and nothing between the cover and the page may start a stacking context: the card itself never
-   transforms; the panel and the cover move on their own. */
-.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-6) var(--space-5); padding: var(--space-4) 0 var(--space-3); }
-.pic-card { position: relative; display: flex; flex-direction: column; width: 100%; padding: 0; container-type: inline-size;
-  border: 0; border-radius: 9cqw; background: none; text-align: center; font: inherit; color: var(--pc-panel-ink); cursor: pointer; }
-.pic-card:focus-visible { outline: 3px solid var(--pc-panel-deep); outline-offset: 4px; }
+/* The kind filters: one segmented control (owner, 13 Dec 2026: the separate pills did not look professional). One tray,
+   the chosen kind on a raised white tab; the count is a quiet number beside each name. */
+.pic-filters { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--sp-radius-control); background: var(--sp-line); }
+.pic-filter { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-4); cursor: pointer;
+  border: 0; border-radius: calc(var(--sp-radius-control) - 3px); background: transparent; color: var(--sp-field-label); font: inherit; font-weight: 600;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.pic-filter:hover { color: var(--sp-navy); }
+.pic-filter.is-on { background: var(--white); color: var(--sp-navy); font-weight: 700; box-shadow: var(--shadow-sm); }
+.pic-filter:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 1px; }
+.pic-filter-count { font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sp-field-label); }
+.pic-filter.is-on .pic-filter-count { color: var(--sp-navy); }
+@media (prefers-reduced-motion: reduce) { .pic-filter { transition: none; } }
+/* One card per article (owner's card reference, 13 Dec 2026): a pale glass stage with the slipper standing on a white
+   podium, the picture count in a badge at the top right; under a wave, a navy panel with the article large in white,
+   its group in cyan under it, a cyan bar beside both. Sizes inside follow the card's width (cqw), so every card is
+   the same at any column count. The cover's white ground is cut out (cutOutBackground.ts). Tokens: --pc-* at the root.
+   THE SLIPPER COMES OUT OF THE CARD FROM ABOVE (owner, 13 Dec 2026): the frame (stage, podium, wave, panel) clips; the
+   slipper and the count sit over it, unclipped, and the slipper rises past the frame's top edge. Each card keeps room
+   above it for that (margin-top in %, which follows the card's width like cqw does inside it). */
+.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--space-4) var(--space-5); padding: 0 0 var(--space-3); }
+.pic-card { position: relative; display: block; width: 100%; aspect-ratio: 0.84; margin-top: 18%; padding: 0; container-type: inline-size;
+  border: 0; border-radius: var(--pc-radius); background: none; text-align: left; font: inherit; color: var(--pc-ink); cursor: pointer;
+  transition: translate 220ms var(--ease-out-expo); }
+.pic-card-frame { position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  border: 2px solid var(--pc-edge); border-radius: var(--pc-radius);
+  background:
+    radial-gradient(55% 42% at 50% 36%, var(--pc-light) 0%, transparent 72%),
+    radial-gradient(130% 95% at 50% 30%, transparent 50%, var(--pc-vignette) 100%),
+    linear-gradient(165deg, var(--pc-stage-top) 0%, var(--pc-stage-bottom) 100%);
+  box-shadow: var(--pc-inset), var(--pc-glow); transition: box-shadow 220ms ease; }
+.pic-card:hover { translate: 0 -4px; }
+.pic-card:hover .pic-card-frame { box-shadow: var(--pc-inset), var(--pc-glow-lift); }
+.pic-card:focus-visible { outline: 3px solid var(--pc-navy); outline-offset: 4px; }
 
-/* The panel: from the cover's foot to the card's foot. */
-.pic-card-panel { position: absolute; left: 0; right: 0; top: 58cqw; bottom: 0; border-radius: 9cqw;
-  background: linear-gradient(180deg, var(--pc-panel) 0%, var(--pc-panel-deep) 100%); box-shadow: var(--pc-shadow);
-  transition: translate 220ms var(--ease-out-expo), box-shadow 220ms ease; }
-/* A soft shadow where the cover stands, just inside the panel's top edge. */
-.pic-card-panel::before { content: ""; position: absolute; left: 18%; right: 18%; top: 0; height: 6cqw; border-radius: 50%;
-  background: radial-gradient(closest-side, oklch(0.2 0.05 232 / 0.45), transparent); }
-.pic-card:hover .pic-card-panel { translate: 0 -4px; box-shadow: var(--pc-shadow-lift); }
+/* The count: small, on the navy panel, bottom right. */
+.pic-card-count { position: absolute; bottom: 5cqw; right: 5cqw; z-index: 3; display: inline-flex; align-items: center; gap: 1.5cqw;
+  padding: 1cqw 3cqw; border: 1px solid var(--pc-badge-line); border-radius: 999px; background: var(--pc-badge); color: var(--pc-badge-ink);
+  font-size: max(0.7rem, 3.8cqw); font-weight: 700; font-variant-numeric: tabular-nums; text-transform: capitalize; white-space: nowrap; }
+.pic-card-count svg { width: max(12px, 4.5cqw); height: max(12px, 4.5cqw); flex: 0 0 auto; color: var(--pc-accent); }
 
-/* The cover: contained (nothing cut off), standing on the panel. */
-.pic-card-media { position: relative; height: 58cqw; margin: 0 10cqw; padding-bottom: 1.5cqw; display: flex; align-items: flex-end; justify-content: center; }
-.pic-card-media img { max-width: 100%; max-height: 56.5cqw; width: auto; height: auto; object-fit: contain; border-radius: 4cqw;
-  mix-blend-mode: multiply; transform-origin: 50% 100%; transition: translate 320ms var(--ease-out-expo), scale 320ms var(--ease-out-expo); }
-.pic-card:hover .pic-card-media img { translate: 0 -4cqw; scale: 1.04; }
-.pic-card-wait { align-self: center; font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); }
+/* The podium: a white top face over a soft side, half hidden by the wave. */
+.pic-card-podium { position: absolute; left: 11cqw; right: 11cqw; top: 60cqw; height: 22cqw; border-radius: 0 0 50% 50% / 0 0 30% 30%;
+  background: linear-gradient(90deg, var(--pc-podium-shade) 0%, var(--pc-podium-side) 30%, var(--pc-podium-top) 52%, var(--pc-podium-side) 74%, var(--pc-podium-shade) 100%);
+  box-shadow: 0 3cqw 7cqw var(--pc-drop); }
+.pic-card-podium::before { content: ""; position: absolute; left: 0; right: 0; top: -7cqw; height: 14cqw; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, var(--pc-podium-top) 45%, var(--pc-podium-side) 100%); box-shadow: inset 0 0.6cqw 0 oklch(1 0 0 / 0.9), inset 0 -0.8cqw 1.5cqw var(--pc-podium-shade), 0 0.5cqw 1cqw var(--pc-drop); }
+.pic-card-podium::after { content: ""; position: absolute; left: 20%; right: 20%; top: -3.5cqw; height: 7cqw; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--pc-contact) 0%, var(--pc-drop) 55%, transparent 100%); filter: blur(0.6cqw); }
 
-.pic-card-body { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2cqw; padding: 6cqw 6cqw 6cqw; min-width: 0; }
-.pic-card-title { max-width: 100%; font-size: max(1.05rem, 9.5cqw); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance;
-  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pic-card-group { max-width: 100%; color: var(--pc-panel-muted); font-size: max(0.8rem, 5cqw); font-weight: 600; letter-spacing: 0.04em;
+/* The slipper, standing on the podium: the cover is trimmed to the slipper's own edges (cutOutBackground.ts), so the box's
+   foot is the slipper's lowest point. The box is no wider than the podium's top and its foot is the middle of that top. */
+.pic-card-media { position: absolute; z-index: 2; left: 15cqw; right: 15cqw; top: -14cqw; height: 75cqw; pointer-events: none; display: flex; align-items: flex-end; justify-content: center; }
+.pic-card-media img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 3cqw 3cqw var(--pc-drop));
+  transform-origin: 50% 100%; transition: translate 320ms var(--ease-out-expo), scale 320ms var(--ease-out-expo); }
+.pic-card:hover .pic-card-media img { translate: 0 -3cqw; scale: 1.04; }
+.pic-card-wait { align-self: center; font-size: 0.8rem; font-weight: 600; color: var(--pc-navy); }
+
+/* The navy panel under its wave. */
+.pic-card-body { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; top: 76cqw; display: flex; flex-direction: column; justify-content: center;
+  padding: 6cqw 8cqw 11cqw; background: linear-gradient(180deg, var(--pc-navy) 0%, var(--pc-navy-deep) 100%); }
+.pic-card-wave { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); width: 100%; height: 12cqw; overflow: visible; }
+.pic-card-wave-fill { fill: var(--pc-navy); }
+.pic-card-wave-line { fill: none; stroke: var(--pc-accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px var(--pc-accent)); }
+.pic-card-names { display: grid; gap: 1.5cqw; min-width: 0; padding-left: 5cqw; border-left: max(4px, 1.8cqw) solid var(--pc-accent);
+  border-radius: 1cqw; }
+.pic-card-title { font-size: max(1.15rem, 12cqw); font-weight: 800; line-height: 1.02; letter-spacing: -0.01em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pic-card-foot { margin-top: auto; padding-top: 3cqw; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 3cqw; }
-.pic-card-count { display: inline-flex; align-items: center; gap: 2cqw; font-size: max(0.8rem, 5cqw); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pic-card-count svg { width: max(14px, 6cqw); height: max(14px, 6cqw); flex: 0 0 auto; }
-.pic-card-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 5.5cqw; border-radius: 999px;
-  background: var(--pc-pill); color: var(--pc-pill-ink); font-size: max(0.75rem, 4.6cqw); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
-  white-space: nowrap; box-shadow: 0 6px 14px oklch(0.6 0.15 75 / 0.35); transition: background 160ms ease; }
-.pic-card:hover .pic-card-pill, .pic-card:focus-visible .pic-card-pill { background: var(--pc-pill-hover); }
-.pic-card:active .pic-card-pill { scale: 0.97; }
+.pic-card-group { color: var(--pc-accent); font-size: max(0.75rem, 5.4cqw); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Loading: the card's own shape, the panel pulsing. */
-.pic-card--ghost { cursor: default; aspect-ratio: 0.92; }
-.pic-card--ghost::before { content: ""; position: absolute; left: 0; right: 0; top: 58cqw; bottom: 0; border-radius: 9cqw;
-  background: var(--pc-panel); opacity: 0.25; animation: pic-pulse 1.4s ease-in-out infinite; }
-@keyframes pic-pulse { 50% { opacity: 0.12; } }
+/* Loading: the card's own shape, pulsing. */
+.pic-card--ghost { cursor: default; border: 2px solid var(--pc-edge); background: linear-gradient(165deg, var(--pc-stage-top) 0%, var(--pc-stage-bottom) 100%);
+  box-shadow: var(--pc-glow); animation: pic-pulse 1.4s ease-in-out infinite; }
+.pic-card--ghost:hover { translate: none; }
+@keyframes pic-pulse { 50% { opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .pic-card-panel, .pic-card-media img, .pic-card-pill { transition: none; }
-  .pic-card:hover .pic-card-panel, .pic-card:hover .pic-card-media img { translate: none; scale: none; }
-  .pic-card--ghost::before { animation: none; }
+  .pic-card, .pic-card-media img { transition: none; }
+  .pic-card:hover, .pic-card:hover .pic-card-media img { translate: none; scale: none; }
+  .pic-card--ghost { animation: none; }
 }
 
-/* Upload: the preview beside the name and the kind. */
-.pic-upload { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-.pic-upload-drop { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-4); border: 2px dashed var(--sp-line); border-radius: var(--radius-lg); background: var(--sp-ground); text-align: center; }
-.pic-upload-drop img { max-width: 100%; max-height: 12rem; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
-.pic-upload-fields { display: grid; gap: var(--space-4); }
-.pic-kind-pick { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
-.pic-kind-pick legend { margin-bottom: var(--space-2); font-weight: 700; }
-.pic-kind-option { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-4); cursor: pointer; border: 1px solid var(--sp-line); border-radius: 999px; font-weight: 700; }
-.pic-kind-option.is-on { border-color: var(--sp-navy); background: var(--sp-ground); }
-/* The thumbnail option: the pill, its hint under it. */
-.pic-thumb-field { display: grid; justify-items: start; gap: var(--space-1); }
-@media (max-width: 640px) { .pic-upload { grid-template-columns: 1fr; } }
+/* Upload (owner, 13 Dec 2026: "make the UI/UX good and according to theme"): the picture on the left, on the cards'
+   pale stage; the form on the right. One big target to choose or drop a file. "What is it?" is the page's own
+   segmented control (.pic-filters); the thumbnail is a switch with its reason under it. */
+.pic-upload { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: var(--space-6); align-items: stretch; }
+.pic-drop { display: flex; flex-direction: column; min-height: 20rem; border: 2px dashed var(--pc-edge); border-radius: var(--sp-radius-card);
+  background:
+    radial-gradient(60% 45% at 50% 40%, var(--pc-light) 0%, transparent 75%),
+    linear-gradient(165deg, var(--pc-stage-top) 0%, var(--pc-stage-bottom) 100%);
+  transition: border-color 140ms ease, box-shadow 140ms ease; }
+.pic-drop.is-over { border-style: solid; border-color: var(--pc-navy); box-shadow: 0 0 0 4px oklch(0.82 0.13 215 / 0.35); }
+.pic-drop-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2);
+  padding: var(--space-6); border: 0; border-radius: inherit; background: none; font: inherit; color: var(--sp-navy); cursor: pointer; }
+.pic-drop-empty:focus-visible { outline: 3px solid var(--pc-navy); outline-offset: -6px; }
+.pic-drop-icon { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: var(--space-2); border-radius: 50%;
+  background: var(--white); color: var(--pc-navy); box-shadow: var(--pc-glow); transition: scale 160ms var(--ease-out-expo); }
+.pic-drop-icon svg { width: 30px; height: 30px; }
+.pic-drop-empty:hover .pic-drop-icon, .pic-drop.is-over .pic-drop-icon { scale: 1.08; }
+.pic-drop-title { font-size: 1.05rem; font-weight: 800; }
+.pic-drop-or { color: var(--sp-field-label); font-weight: 600; }
+.pic-drop-hint { margin-top: var(--space-2); color: var(--sp-field-label); font-size: 0.8rem; }
+.pic-drop-stage { flex: 1; display: grid; place-items: center; min-height: 0; padding: var(--space-5); }
+.pic-drop-stage img { max-width: 100%; max-height: 15rem; object-fit: contain; border-radius: var(--sp-radius-control); filter: drop-shadow(0 10px 18px var(--pc-drop)); }
+.pic-drop-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--pc-edge); background: oklch(1 0 0 / 0.55); border-radius: 0 0 calc(var(--sp-radius-card) - 2px) calc(var(--sp-radius-card) - 2px); }
+.pic-drop-size { color: var(--sp-field-label); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pic-upload-fields { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.pic-field { display: grid; gap: var(--space-2); min-width: 0; }
+.pic-fieldset { margin: 0; padding: 0; border: 0; }
+.pic-label { padding: 0; font-size: 0.85rem; font-weight: 700; color: var(--sp-navy); }
+.pic-hint { color: var(--sp-muted); font-size: 0.8rem; line-height: 1.4; }
+.pic-fieldset .pic-filters { justify-self: start; }
+.pic-filter:has(input:focus-visible) { outline: 2px solid var(--sp-navy); outline-offset: 1px; }
+
+/* The thumbnail: a switch on a quiet panel; dimmed until the picture has an article. */
+.pic-switch-row { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--sp-ground); }
+.pic-switch-row.is-off .pic-switch { color: var(--sp-muted); cursor: not-allowed; }
+.pic-switch { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; font-weight: 700; color: var(--sp-navy); cursor: pointer; }
+.pic-switch input { appearance: none; position: relative; flex: 0 0 auto; width: 40px; height: 22px; margin: 0; border-radius: 999px;
+  background: var(--sp-faint); cursor: inherit; transition: background 160ms ease; }
+.pic-switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--white);
+  box-shadow: 0 1px 3px oklch(0.2 0.05 250 / 0.3); transition: translate 160ms var(--ease-out-expo); }
+.pic-switch input:checked { background: var(--pc-navy); }
+.pic-switch input:checked::before { translate: 18px 0; }
+.pic-switch input:disabled { opacity: 0.5; }
+.pic-switch input:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
+.pic-problem { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--sp-radius-control); background: oklch(0.97 0.02 25); color: var(--sp-red-hover); font-weight: 600; font-size: 0.85rem; }
+@media (max-width: 720px) { .pic-upload { grid-template-columns: 1fr; } .pic-drop { min-height: 14rem; } }
+@media (prefers-reduced-motion: reduce) { .pic-drop, .pic-drop-icon, .pic-switch input, .pic-switch input::before { transition: none; } }
 
 /* A picture, opened (owner's design and gallery brief, 2 Dec 2026): one rounded box over a dim backdrop, the picture on
    a lavender stage (about 65%) and a deep navy panel (about 35%) whose gallery scrolls inside it. Violet marks only what
@@ -12283,6 +12379,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-stage img { position: absolute; inset: 0; margin: auto; box-sizing: border-box; width: auto; height: auto; object-fit: contain;
   max-width: calc(100% - 2 * var(--pv-gap-x)); max-height: calc(100% - 2 * var(--pv-gap-y)); transform-origin: center; user-select: none;
   border-radius: 16px; box-shadow: 0 18px 50px rgba(60, 40, 140, 0.16); }
+/* A cut-out picture (cutOutBackground.ts): no frame, a shadow that follows the slipper itself. */
+.pv-stage img.is-cut { border-radius: 0; box-shadow: none; filter: drop-shadow(0 22px 26px rgba(60, 40, 140, 0.22)); }
 .pv-stage img.is-zoomed { cursor: grab; }
 .pv-stage img.is-zoomed:active { cursor: grabbing; }
 .pv-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--sp-muted); font-weight: 600; }
@@ -12377,6 +12475,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-item:hover, .pv-item.is-on { opacity: 1; }
 .pv-item-thumb { display: block; flex: 0 0 auto; overflow: hidden; border-radius: 10px; background: var(--pv-panel-raise); }
 .pv-item-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A cut-out tile: the whole slipper, on a soft light ground, a little inset. */
+.pv-item-thumb.is-cut { background: radial-gradient(circle at 50% 40%, var(--white) 0%, var(--pv-stage-end) 100%); }
+.pv-item-thumb.is-cut img { object-fit: contain; padding: 8%; box-sizing: border-box; }
 .pv-item--grid { display: block; }
 .pv-item--grid .pv-item-thumb { width: 100%; aspect-ratio: 1; }
 .pv-item--list { min-height: 52px; padding: var(--space-1); }

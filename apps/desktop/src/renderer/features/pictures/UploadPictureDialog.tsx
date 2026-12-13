@@ -1,10 +1,11 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { PICTURE_ARTICLE_MAX, PICTURE_KINDS, pictureArticleProblem, pictureProblem, type PictureKind } from "@erp/domain";
 import { Modal } from "../../components/shared/Modal";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import type { Picture } from "../../types/desktopApi";
-import { readChosenPicture, sizeText, type ChosenPicture } from "./imageFile";
+import { readChosenPicture, type ChosenPicture } from "./imageFile";
+import { PictureDropZone } from "./PictureDropZone";
 import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
 
 // UPLOAD A PICTURE: choose the file (its preview shows at once), give it a name (the file's own name is offered), say
@@ -23,7 +24,6 @@ interface UploadPictureDialogProps {
 
 export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initialKind, onClose, onUploaded }) => {
   const api = useDesktopApi();
-  const input = useRef<HTMLInputElement>(null);
   const [chosen, setChosen] = useState<ChosenPicture | null>(null);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<PictureKind>(initialKind);
@@ -64,43 +64,40 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
   return (
     <Modal themed wide title={words.dialogTitle} subtitle={words.dialogSubtitle} onClose={onClose} footer={footer}>
       <div className="pic-upload">
-        <div className="pic-upload-drop">
-          {chosen ? <img src={chosen.thumbDataUrl} alt="" /> : null}
-          <input ref={input} id="picture-file" className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void choose(event.target.files?.[0])} />
-          <button type="button" className="btn btn-secondary" onClick={() => input.current?.click()}>{chosen ? words.changeFile : words.chooseFile}</button>
-          <span className="field-help">{chosen ? `${chosen.width} × ${chosen.height} · ${sizeText(chosen.sizeBytes)}` : words.fileHint}</span>
-        </div>
+        <PictureDropZone chosen={chosen} onChoose={(file) => void choose(file)} />
         <div className="pic-upload-fields">
-          <div className="form-field">
-            <label htmlFor="picture-name">{words.name}</label>
+          <div className="pic-field">
+            <label className="pic-label" htmlFor="picture-name">{words.name}</label>
             <input id="picture-name" className="form-input" value={name} maxLength={80} placeholder={words.namePlaceholder} autoComplete="off"
               onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void upload(); }} />
           </div>
-          <div className="form-field">
-            <label htmlFor="picture-article">{words.articleOptional}</label>
+          <div className="pic-field">
+            <label className="pic-label" htmlFor="picture-article">{words.articleOptional}</label>
             <input id="picture-article" className="form-input" value={article} maxLength={PICTURE_ARTICLE_MAX} placeholder={words.articlePlaceholder} autoComplete="off"
               list={PICTURE_ARTICLES_LIST_ID} aria-describedby="picture-article-hint" onChange={(event) => setArticle(event.target.value)} />
-            <span id="picture-article-hint" className="field-help">{words.articleHint}</span>
+            <span id="picture-article-hint" className="pic-hint">{words.articleHint}</span>
           </div>
-          <div className="form-field pic-thumb-field">
-            <label className={thumbnail && canBeThumbnail ? "pic-kind-option is-on" : "pic-kind-option"}>
+          <fieldset className="pic-field pic-fieldset">
+            <legend className="pic-label">{words.kind}</legend>
+            <div className="pic-filters">
+              {PICTURE_KINDS.map((option) => (
+                <label key={option} className={option === kind ? "pic-filter is-on" : "pic-filter"}>
+                  <input className="sr-only" type="radio" name="picture-kind" value={option} checked={option === kind} onChange={() => setKind(option)} />
+                  {words.kind1[option]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className={canBeThumbnail ? "pic-switch-row" : "pic-switch-row is-off"}>
+            <label className="pic-switch">
               <input type="checkbox" checked={thumbnail && canBeThumbnail} disabled={!canBeThumbnail} aria-describedby="picture-thumbnail-hint"
                 onChange={(event) => setThumbnail(event.target.checked)} />
-              {words.useAsThumbnail}
+              <span>{words.useAsThumbnail}</span>
             </label>
-            <span id="picture-thumbnail-hint" className="field-help">{canBeThumbnail ? words.thumbnailHint : words.thumbnailNeedsArticle}</span>
+            <span id="picture-thumbnail-hint" className="pic-hint">{canBeThumbnail ? words.thumbnailHint : words.thumbnailNeedsArticle}</span>
           </div>
-          <fieldset className="pic-kind-pick">
-            <legend>{words.kind}</legend>
-            {PICTURE_KINDS.map((option) => (
-              <label key={option} className={option === kind ? "pic-kind-option is-on" : "pic-kind-option"}>
-                <input type="radio" name="picture-kind" value={option} checked={option === kind} onChange={() => setKind(option)} />
-                {words.kind1[option]}
-              </label>
-            ))}
-          </fieldset>
-          {chosen && check ? <p className="field-help">⚠ {check}</p> : null}
-          {problem ? <p className="error-message" role="alert">⚠ {problem}</p> : null}
+          {chosen && check ? <p className="pic-problem">⚠ {check}</p> : null}
+          {problem ? <p className="pic-problem" role="alert">⚠ {problem}</p> : null}
         </div>
       </div>
     </Modal>

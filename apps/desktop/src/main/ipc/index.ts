@@ -16,6 +16,7 @@ import { registerPartiesHandlers } from "./parties";
 import { registerSalesHandlers } from "./sales";
 import { registerCashHandlers } from "./cash";
 import { registerPurchasesHandlers } from "./purchases";
+import { registerSupplierBillsHandlers } from "./supplierBills";
 import { registerSystemHandlers } from "./system";
 import { registerNumberBlockHandlers } from "./numberBlock";
 import { registerCloudSyncHandlers } from "./cloudSync";
@@ -66,6 +67,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerSalesHandlers(ctx);
   registerCashHandlers(ctx);
   registerPurchasesHandlers(ctx);
+  registerSupplierBillsHandlers(ctx);
   registerSystemHandlers(ctx);
   registerNumberBlockHandlers(ctx);
   registerCloudSyncHandlers(ctx);

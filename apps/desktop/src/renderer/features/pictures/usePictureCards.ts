@@ -4,8 +4,8 @@ import type { Picture } from "../../types/desktopApi";
 import { articleCards, splitThumbnails, type ArticleCard } from "./articleCards";
 
 // What the Pictures page shows from every picture: the cards for the search and the kind filter, each filter's count,
-// and the gallery the viewer opens with. Thumbnails (local 130) are only ever card covers: never counted, searched,
-// filtered or in a gallery, except a thumbnail of an article that has nothing else, which is how it is reached.
+// and the gallery the viewer opens with. Thumbnails (local 130) are card covers, kept out of the search and the kind
+// filters; in the viewer an article's thumbnail is the first picture of its gallery (owner, 13 Dec 2026).
 
 export type PictureFilter = PictureKind | "ALL";
 
@@ -41,9 +41,11 @@ export const usePictureCards = (rows: readonly Picture[], search: string, filter
     return { pictures, thumbnails, cards: articleCards(shown, pictures, thumbnails, thumbnailOnly, filter), counts: countKinds(found) };
   }, [rows, search, filter]);
 
-/** The pictures the viewer shows the open one among: its article's (never its thumbnail), or itself alone. */
-export const galleryOf = (opened: Picture | null, pictures: readonly Picture[]): Picture[] => {
+/** The pictures the viewer shows the open one among: its article's, its thumbnail first; or itself alone. */
+export const galleryOf = (opened: Picture | null, pictures: readonly Picture[], thumbnails: ReadonlyMap<string, Picture>): Picture[] => {
   if (!opened) return [];
-  if (opened.isThumbnail || !opened.article) return [opened];
-  return pictures.filter((picture) => picture.article === opened.article);
+  if (!opened.article) return [opened];
+  const thumbnail = thumbnails.get(opened.article);
+  const rest = pictures.filter((picture) => picture.article === opened.article);
+  return thumbnail ? [thumbnail, ...rest] : rest.length > 0 ? rest : [opened];
 };

@@ -5,9 +5,55 @@
 
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import type { PagedResult } from "./types.js";
-import { addMoney, businessToday, fromPaisa, fromPaisaOrNull, multiplyMoney, subtractMoney, toPaisa } from "@erp/domain";
+import {
+  STORE_DIRECTION,
+  SUPPLIER_BILL_SOURCE,
+  addMoney,
+  businessToday,
+  formatHandVoucherCode,
+  formatReceivingSessionCode,
+  fromPaisa,
+  fromPaisaOrNull,
+  multiplyMoney,
+  subtractMoney,
+  toPaisa,
+  type SupplierBillSourceKind,
+} from "@erp/domain";
 import { allocateNumberInRange } from "./numberRange.js";
 import { OPENING_BALANCE_ENTRY_NUMBER, openingBalancePaisaSql } from "./partyOpeningBalances.js";
+
+/** The number of the delivery a bill was made from: the session's or the hand voucher's, if it is on this computer. */
+const SOURCE_CODE_SQL = `CASE pv.source_kind
+  WHEN '${SUPPLIER_BILL_SOURCE.RECEIVING_SESSION}' THEN (SELECT session_number FROM raw_material_receiving_sessions WHERE id = pv.source_id)
+  WHEN '${SUPPLIER_BILL_SOURCE.HAND_VOUCHER}' THEN (SELECT voucher_number FROM store_hand_vouchers WHERE id = pv.source_id)
+ END`;
+
+const sourceCodeOf = (kind: unknown, number: unknown): string | null => {
+  if (number == null) return null;
+  if (kind === SUPPLIER_BILL_SOURCE.RECEIVING_SESSION) return formatReceivingSessionCode(Number(number));
+  if (kind === SUPPLIER_BILL_SOURCE.HAND_VOUCHER) return formatHandVoucherCode(STORE_DIRECTION.IN, Number(number));
+  return null;
+};
+
+/**
+ * A purchase bill's total quantity for the Supplier Ledger (owner, 13 Dec 2026): "Qty 120 KG + 2.5 LTR". Quantities are
+ * added per unit only, never across units. A material with no unit adds to a bare number.
+ */
+function purchaseQuantityText(self: SqliteDatabase, voucherId: string): string {
+  const rows = self.db
+    .prepare(
+      `SELECT COALESCE(iu.code, '') AS unit_code, SUM(pvli.quantity) AS quantity
+       FROM purchase_voucher_line_items pvli
+       JOIN inventory_items ii ON ii.id = pvli.item_id
+       LEFT JOIN inventory_units iu ON iu.id = ii.default_unit_id
+       WHERE pvli.voucher_id = ? AND pvli.deleted_at IS NULL
+       GROUP BY COALESCE(iu.code, '') ORDER BY MIN(pvli.created_at)`
+    )
+    .all(voucherId) as Array<{ unit_code: string; quantity: number }>;
+  if (rows.length === 0) return "";
+  const parts = rows.map((row) => [Number(Number(row.quantity).toFixed(3)).toLocaleString("en-US"), row.unit_code].filter(Boolean).join(" "));
+  return `Qty ${parts.join(" + ")}`;
+}
 
 /** What a supplier ledger row is. OPENING_BALANCE is the supplier's opening balance (docs/53), not a voucher. */
 type SupplierLedgerType = "PURCHASE" | "CASH_PAYMENT" | "CASH_RECEIPT" | "CLAIM" | "OPENING_BALANCE";
@@ -25,6 +71,8 @@ export const purchasesMethods = {
     remarks?: string;
     voucherNumber?: string;
     lines?: Array<{ itemId: string; quantity: number; unitPrice: number }>;
+    /** The delivery it is made from (Pending Supplier Bills, local 138). Absent on a bill made by hand. */
+    source?: { kind: SupplierBillSourceKind; id: string };
   }): { id: string; voucherNumber: string } {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -50,10 +98,11 @@ export const purchasesMethods = {
         .prepare(
           `INSERT INTO purchase_vouchers (
             id, voucher_number, party_id, voucher_date, book_no, reference_no, remarks,
-            total_quantity, total_amount_paisa, status, created_at, updated_at, deleted_at, deleted_by, delete_reason
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'FINALIZED', ?, ?, NULL, NULL, NULL)`
+            total_quantity, total_amount_paisa, status, created_at, updated_at, deleted_at, deleted_by, delete_reason,
+            source_kind, source_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'FINALIZED', ?, ?, NULL, NULL, NULL, ?, ?)`
         )
-        .run(id, voucherNumber, input.partyId, input.voucherDate, input.bookNo ?? null, input.referenceNo ?? null, input.remarks ?? null, totalQuantity, toPaisa(totalAmount), now, now);
+        .run(id, voucherNumber, input.partyId, input.voucherDate, input.bookNo ?? null, input.referenceNo ?? null, input.remarks ?? null, totalQuantity, toPaisa(totalAmount), now, now, input.source?.kind ?? null, input.source?.id ?? null);
 
       const insertLine = this.db.prepare(
         `INSERT INTO purchase_voucher_line_items (id, voucher_id, item_id, quantity, unit_price_paisa, total_price_paisa, created_at, updated_at, deleted_at)
@@ -106,6 +155,8 @@ export const purchasesMethods = {
       totalQuantity: Number(row.total_quantity ?? 0),
       totalAmount: fromPaisa(Number(row.total_amount_paisa ?? 0)),
       status: String(row.status ?? "FINALIZED"),
+      sourceKind: row.source_kind ? String(row.source_kind) : null,
+      sourceId: row.source_id ? String(row.source_id) : null,
       lineItems: items.map((item) => ({
         id: String(item.id ?? ""),
         itemId: String(item.item_id ?? ""),
@@ -149,7 +200,8 @@ export const purchasesMethods = {
     const totalRow = this.db.prepare(`SELECT COUNT(1) as c FROM purchase_vouchers pv JOIN parties p ON p.id = pv.party_id WHERE ${whereClause}`).get(...values) as { c: number };
     const rows = this.db
       .prepare(
-        `SELECT pv.id, pv.voucher_number, pv.voucher_date, pv.reference_no, pv.total_quantity, pv.total_amount_paisa, pv.status, pv.created_at, p.party_name
+        `SELECT pv.id, pv.voucher_number, pv.voucher_date, pv.reference_no, pv.total_quantity, pv.total_amount_paisa, pv.status, pv.created_at, p.party_name,
+                pv.source_kind, ${SOURCE_CODE_SQL} AS source_code
          FROM purchase_vouchers pv JOIN parties p ON p.id = pv.party_id
          WHERE ${whereClause} ORDER BY pv.voucher_date DESC, pv.created_at DESC LIMIT ? OFFSET ?`
       )
@@ -165,6 +217,8 @@ export const purchasesMethods = {
         totalAmount: fromPaisa(Number(row.total_amount_paisa ?? 0)),
         status: String(row.status ?? "FINALIZED"),
         createdAt: String(row.created_at ?? ""),
+        sourceKind: row.source_kind ? String(row.source_kind) : null,
+        sourceCode: sourceCodeOf(row.source_kind, row.source_code),
       })),
       total: totalRow.c,
       page,
@@ -251,7 +305,7 @@ export const purchasesMethods = {
 
     const purchases = this.db.prepare("SELECT id, voucher_number, voucher_date, total_amount_paisa, COALESCE(remarks,'') as remarks, COALESCE(reference_no,'') as ref FROM purchase_vouchers WHERE party_id = ? AND voucher_date BETWEEN ? AND ? AND status != 'CANCELLED' AND deleted_at IS NULL ORDER BY voucher_date ASC, created_at ASC").all(partyId, fromDate, toDate) as Array<Record<string, unknown>>;
     for (const p of purchases) {
-      transactions.push({ id: String(p.id), number: String(p.voucher_number), date: String(p.voucher_date), type: "PURCHASE", description: `Purchase ${p.voucher_number}${p.ref ? ` (${p.ref})` : ""}${p.remarks ? ` - ${p.remarks}` : ""}`, amount: fromPaisa(Number(p.total_amount_paisa)) });
+      transactions.push({ id: String(p.id), number: String(p.voucher_number), date: String(p.voucher_date), type: "PURCHASE", description: [purchaseQuantityText(this, String(p.id)), p.ref ? `(${String(p.ref)})` : "", p.remarks ? `- ${String(p.remarks)}` : ""].filter(Boolean).join(" "), amount: fromPaisa(Number(p.total_amount_paisa)) });
     }
 
     const cashVouchers = this.db.prepare("SELECT id, voucher_number, voucher_date, receipt_amount_paisa, payment_amount_paisa, description, mode_of_transfer FROM cash_vouchers WHERE party_id = ? AND voucher_date BETWEEN ? AND ? AND status = 'ACTIVE' AND deleted_at IS NULL ORDER BY voucher_date ASC, created_at ASC").all(partyId, fromDate, toDate) as Array<Record<string, unknown>>;

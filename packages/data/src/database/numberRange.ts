@@ -204,7 +204,7 @@ export const NUMBER_SITES = {
   customerOrder: { table: "customer_orders", column: "order_number", parse: { kind: "INT" }, noun: "order numbers", origin: "origin_device_id", travelsAs: "CUSTOMER_ORDER" },
   partyCode: { table: "parties", column: "party_code", parse: { kind: "SUFFIX", from: 5 }, noun: "party codes", origin: "origin_device_id", travelsAs: "PARTY" },
   productCode: { table: "article_sizes", column: "product_code", parse: { kind: "SUFFIX", from: 5 }, where: "product_code IS NOT NULL", noun: "product codes", origin: "origin_device_id", travelsAs: "ARTICLE_SIZE" },
-  rmReceivingSession: { table: "raw_material_receiving_sessions", column: "session_number", parse: { kind: "INT" }, noun: "raw material receiving numbers", origin: "device_id" },
+  rmReceivingSession: { table: "raw_material_receiving_sessions", column: "session_number", parse: { kind: "INT" }, noun: "raw material receiving numbers", origin: "device_id", travelsAs: "RAW_MATERIAL_RECEIVING_SESSION" },
   rmIssueSession: { table: "raw_material_issue_sessions", column: "session_number", parse: { kind: "INT" }, noun: "raw material issue numbers", origin: "device_id" },
   storeReceivingSession: { table: "store_receiving_sessions", column: "session_number", parse: { kind: "INT" }, noun: "store receiving numbers", origin: "device_id" },
   storeMoveOutSession: { table: "store_move_out_sessions", column: "session_number", parse: { kind: "INT" }, noun: "store move out numbers", origin: "device_id" },

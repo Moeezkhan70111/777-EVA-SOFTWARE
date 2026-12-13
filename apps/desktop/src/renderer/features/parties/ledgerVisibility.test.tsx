@@ -46,8 +46,8 @@ describe("party ledgers and balances", () => {
     expect(api.getCurrentPartyBalance).not.toHaveBeenCalled();
   });
 
-  it("hides only the supplier pages off the Accounts holder: customer and contractor figures travel (docs/43)", () => {
-    expect([...hiddenLedgerRoutes(false)].sort()).toEqual(["supplier-balance", "supplier-ledger"]);
+  it("hides no ledger page off the Accounts holder: customer, contractor and supplier figures all travel (13 Dec 2026)", () => {
+    expect(hiddenLedgerRoutes(false).size).toBe(0);
     expect(hiddenLedgerRoutes(false)).toBe(LEDGER_ROUTES);
     expect(hiddenLedgerRoutes(true).size).toBe(0);
   });

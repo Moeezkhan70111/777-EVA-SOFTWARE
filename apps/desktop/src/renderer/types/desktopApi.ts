@@ -1,6 +1,6 @@
 import type { PrinterRole } from "../../shared/printerRole";
 import type { DataChangeTrace } from "../../shared/dataChange";
-import type { ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation } from "@erp/domain";
+import type { ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait } from "@erp/domain";
 
 export type SortOrder = "ASC" | "DESC";
 
@@ -1717,6 +1717,9 @@ export interface PurchaseVoucher {
   totalQuantity: number;
   totalAmount: number;
   status: string;
+  /** The delivery it was made from (Pending Supplier Bills), or null for a bill made by hand. */
+  sourceKind?: SupplierBillSourceKind | null;
+  sourceId?: string | null;
   lineItems: PurchaseVoucherLineItem[];
   createdAt: string;
   updatedAt: string;
@@ -1732,7 +1735,46 @@ export interface PurchaseVoucherListRow {
   totalAmount: number;
   status: string;
   createdAt: string;
+  sourceKind?: SupplierBillSourceKind | null;
+  /** RMI-000123 or SIV-100012 when it was made from a delivery on this computer. */
+  sourceCode?: string | null;
 }
+
+/** One delivery the store received from a supplier, waiting for its bill (Pending Supplier Bills). */
+export interface PendingSupplierBill {
+  kind: SupplierBillSourceKind;
+  id: string;
+  code: string;
+  partyId: string;
+  partyName: string;
+  date: string;
+  materials: number;
+  packets: number | null;
+  wait: SupplierBillWait | null;
+}
+
+export interface SupplierBillSourceLine {
+  itemId: string;
+  itemName: string;
+  quantity: number;
+  unitCode: string;
+  costPrice: number | null;
+}
+
+/** One delivery with its materials, totalled per material, and the live bill made from it if any. */
+export interface SupplierBillSource {
+  kind: SupplierBillSourceKind;
+  id: string;
+  code: string;
+  partyId: string;
+  partyName: string;
+  date: string;
+  wait: SupplierBillWait | null;
+  lines: SupplierBillSourceLine[];
+  billId: string | null;
+}
+
+export type SupplierBillReply = { accepted: true; id: string; voucherNumber: string } | { accepted: false; reason: string };
 
 /** One line of a customer's claim voucher (local 127): every figure in paisa. */
 export interface ClaimItem {
@@ -2987,6 +3029,10 @@ export interface DesktopApi {
   listPurchaseVouchers(query?: Record<string, unknown>): Promise<PagedResult<PurchaseVoucherListRow>>;
   updatePurchaseVoucher(voucherId: string, input: Record<string, unknown>): Promise<{ accepted: boolean; reason?: string }>;
   deletePurchaseVoucher(voucherId: string): Promise<{ accepted: boolean; reason?: string }>;
+  listPendingSupplierBills(): Promise<PendingSupplierBill[]>;
+  getSupplierBillSource(kind: SupplierBillSourceKind, sourceId: string): Promise<SupplierBillSource | null>;
+  createSupplierBill(input: { kind: SupplierBillSourceKind; sourceId: string; prices: Record<string, number>; voucherDate: string; bookNo?: string; referenceNo?: string; remarks?: string }): Promise<SupplierBillReply>;
+  repriceSupplierBill(voucherId: string, input: { prices: Record<string, number>; voucherDate: string; bookNo?: string; referenceNo?: string; remarks?: string }): Promise<{ accepted: true } | { accepted: false; reason: string }>;
   getSupplierLedger(partyId: string, query?: Record<string, unknown>): Promise<{
     partyId: string;
     partyName: string;

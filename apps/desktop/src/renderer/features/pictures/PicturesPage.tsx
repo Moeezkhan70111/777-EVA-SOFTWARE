@@ -84,16 +84,12 @@ export const PicturesPage: React.FC = () => {
   const lease = useWriteLease(LEASE_DOMAIN.MASTER_DATA);
   const actions = usePictureActions();
   const all = useMemo(() => pictures.rows ?? [], [pictures.rows]);
-  // One square card per article (owner's card brief, 2 Dec 2026); a click opens the article's gallery. Thumbnails are covers only.
+  // One card per article; a click opens the article's gallery on its thumbnail, which is the gallery's first picture (13 Dec 2026).
   const { pictures: visible, thumbnails, cards, counts } = usePictureCards(all, search, filter);
   const opened = all.find((picture) => picture.id === openId) ?? null;
-  const gallery = useMemo(() => galleryOf(opened, visible), [opened, visible]);
-  // A picture made the thumbnail leaves the viewer: the article's next picture opens, or the viewer closes.
-  const setThumbnail = (picture: Picture, isThumbnail: boolean) =>
-    void actions.setThumbnail(picture, isThumbnail).then((done) => {
-      if (!done || !isThumbnail || picture.id !== openId) return;
-      setOpenId(gallery.find((other) => other.id !== picture.id)?.id ?? null);
-    });
+  const gallery = useMemo(() => galleryOf(opened, visible, thumbnails), [opened, visible, thumbnails]);
+  // A picture made the thumbnail stays open: it moves to the front of the gallery.
+  const setThumbnail = (picture: Picture, isThumbnail: boolean) => void actions.setThumbnail(picture, isThumbnail);
 
   const body = () => {
     if (pictures.error && pictures.rows === null) return <StateView kind="error" title={words.failed} message={pictures.error} onRetry={pictures.reload} />;
@@ -106,7 +102,7 @@ export const PicturesPage: React.FC = () => {
   return (
     <div className="page doc-themed cl-page pic-page">
       <header className="cl-head">
-        <div className="cl-head-title"><h1>{words.title}</h1><p className="cl-head-sub">{words.subtitle}</p></div>
+        <div className="cl-head-title"><h1>{words.title}</h1></div>
         <div className="cl-head-actions">
           <button type="button" className="btn btn-primary" aria-label={words.uploadLabel} disabled={!lease.canWrite} onClick={() => setUploading(true)}>{words.upload}</button>
         </div>

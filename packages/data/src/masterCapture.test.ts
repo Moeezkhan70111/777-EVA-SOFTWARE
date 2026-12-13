@@ -46,7 +46,7 @@ const NOT_MASTER: Readonly<Record<string, readonly string[]>> = {
   ],
   "The raw material store: leased EVENTS and their derived balances, not records replaced whole": [
     "inventory_stock_balances", "inventory_stock_events", "raw_material_issue_sessions", "raw_material_qr_batches",
-    "raw_material_qr_events", "raw_material_qrs", "raw_material_receiving_sessions", "inventory_item_audit",
+    "raw_material_qr_events", "raw_material_qrs", "inventory_item_audit",
   ],
   "Carton stock: leased EVENTS that move the carton figure (docs/42), captured as events, never replaced whole": [
     "carton_stock_events",

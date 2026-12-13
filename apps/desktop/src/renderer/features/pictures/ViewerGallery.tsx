@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
+import { PICTURE_KIND } from "@erp/domain";
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
 import { usePictureImage } from "./usePictures";
+import { useCutOut } from "./cutOutBackground";
 
 // THE GALLERY in the viewer's panel (owner's design and gallery brief, 2 Dec 2026): what the filters leave, as tiles in a
 // grid or as named rows in a list, in a box that scrolls inside the panel however many pictures an article has. A
@@ -30,11 +32,12 @@ const Item: React.FC<{ picture: Picture; current: boolean; layout: GalleryLayout
   const ref = useRef<HTMLButtonElement>(null);
   const near = useNearView(ref);
   const image = usePictureImage(picture.id, "thumb", near);
+  const src = useCutOut(picture.id, image.src, "thumb", picture.kind !== PICTURE_KIND.POSTER);
   useEffect(() => { if (current) ref.current?.scrollIntoView?.({ block: "nearest" }); }, [current]);
   return (
     <button ref={ref} type="button" className={`pv-item pv-item--${layout}${current ? " is-on" : ""}`} aria-current={current ? "true" : undefined}
       aria-label={words.open(picture.name)} title={picture.name} onClick={onOpen}>
-      <span className="pv-item-thumb">{image.src ? <img src={image.src} alt="" draggable={false} /> : null}</span>
+      <span className={picture.kind === PICTURE_KIND.POSTER ? "pv-item-thumb" : "pv-item-thumb is-cut"}>{src ? <img src={src} alt="" draggable={false} /> : null}</span>
       {layout === "list" ? <span className="pv-item-name">{picture.name}</span> : null}
     </button>
   );

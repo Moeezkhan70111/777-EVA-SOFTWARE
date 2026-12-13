@@ -51,6 +51,7 @@ export type MasterRecordType =
   | typeof SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST
   | typeof SYNC_AGGREGATE.EMPLOYEE
   | typeof SYNC_AGGREGATE.PICTURE
+  | typeof SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION
   | typeof SYNC_AGGREGATE.GATEPASS_ORDER_ALLOCATION;
 
 /** A column naming another record that must be on this computer before this row can be written. */
@@ -136,6 +137,8 @@ export const MASTER_RECORD_TYPES: readonly MasterRecordType[] = [
   SYNC_AGGREGATE.EMPLOYEE,
   // Names nothing: a picture stands on its own. Its file travels beside it (the cloud's picture store).
   SYNC_AGGREGATE.PICTURE,
+  // Names its supplier, and each line its material.
+  SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION,
 ];
 
 export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>> = {
@@ -355,6 +358,12 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
   // An employee and their monthly salary (Salaries page, employees.ts).
   [SYNC_AGGREGATE.EMPLOYEE]: { table: "employees", children: [{ table: "employee_salary_changes", parentColumn: "employee_id" }] },
   [SYNC_AGGREGATE.PICTURE]: { table: "pictures" },
+  // A Raw Material Input session and the packets it received for the first time (supplierBills.ts, local 138).
+  [SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION]: {
+    table: "raw_material_receiving_sessions",
+    references: [partyRef("party_id")],
+    children: [{ table: "raw_material_receipt_lines", parentColumn: "session_id", references: [{ column: "item_id", table: "inventory_items", record: SYNC_AGGREGATE.INVENTORY_ITEM }] }],
+  },
 };
 
 export const isMasterRecordType = (value: string): value is MasterRecordType =>

@@ -45,7 +45,7 @@ interface ViewerPanelProps {
 type Editing = "name" | "article" | null;
 
 /**
- * The thumbnail's menu items (owner, 2 Dec 2026): make this picture the article's thumbnail (it then leaves the gallery),
+ * The thumbnail's menu items (owner, 2 Dec 2026): make this picture the article's thumbnail (it then leads the gallery),
  * or stop using the article's thumbnail (it comes back as an ordinary picture). A picture of no article has neither.
  */
 const thumbnailActions = (picture: Picture, thumbnail: Picture | null, onSet: (picture: Picture, isThumbnail: boolean) => void): ActionMenuItem[] => {

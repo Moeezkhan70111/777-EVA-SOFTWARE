@@ -67,6 +67,8 @@ import { hiddenSalariesRoutes, useSalariesAccess } from "../features/salaries/sa
 import { SupplierBalancePage } from "../pages/SupplierBalancePage";
 import { CashVoucherPage } from "../features/cashVoucher/CashVoucherPage";
 import { ClaimVoucherListPage } from "../features/claimVoucher/ClaimVoucherListPage";
+import { PendingSupplierBillsPage } from "../features/supplierBills/PendingSupplierBillsPage";
+import { SupplierBillPage } from "../features/supplierBills/SupplierBillPage";
 import { ClaimVoucherPage } from "../features/claimVoucher/ClaimVoucherPage";
 import { PicturesPage } from "../features/pictures/PicturesPage";
 import { GatepassDispatchPage } from "../features/gatepassDispatch/GatepassDispatchPage";
@@ -726,6 +728,10 @@ export const App = () => {
         return <ClaimVoucherListPage onNavigate={navigateTo} />;
       case "pictures":
         return <PicturesPage />;
+      case "pending-supplier-bills":
+        return <PendingSupplierBillsPage onNavigate={navigateTo} />;
+      case "supplier-bill":
+        return <SupplierBillPage key={selectedProductId ?? "none"} target={selectedProductId} onNavigate={navigateTo} />;
       case "purchase-voucher-list":
         return (
           <PurchaseVoucherListPage

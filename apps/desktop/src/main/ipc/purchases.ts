@@ -82,6 +82,10 @@ export function registerPurchasesHandlers(ctx: IpcContext): void {
         quantity: Number(l.quantity) || 0,
         unitPrice: Number(l.unitPrice) || 0,
       })).filter((l) => l.itemId) : undefined;
+      // A bill made from a delivery bills what the store received: its materials and quantities are never edited, only
+      // its prices (repriceSupplierBill, Pending Supplier Bills).
+      const current = db.getPurchaseVoucher(voucherId) as { sourceKind?: unknown } | null;
+      if (lines && current?.sourceKind) return { accepted: false, reason: "This bill was made from a store delivery. Change its prices on Pending Supplier Bills." };
       db.updatePurchaseVoucher(voucherId, {
         partyId: typeof input?.partyId === "string" ? input.partyId : undefined,
         voucherDate: typeof input?.voucherDate === "string" ? input.voucherDate : undefined,

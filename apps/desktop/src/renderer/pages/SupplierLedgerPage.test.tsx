@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PERMISSION } from "@erp/domain";
 import { SessionProvider } from "../features/auth/SessionContext";
@@ -52,7 +52,7 @@ const REPORT = {
 
 const user = (permissions: string[]): AuthUser => ({ id: "u1", username: "accounts", role: "USER", accessStatus: "APPROVED", permissions, lastLoginAt: null });
 
-function renderPage(permissions: string[] = [PERMISSION.SUPPLIER_LEDGER]) {
+function renderPage(permissions: string[] = [PERMISSION.SUPPLIER_LEDGER], onNavigate = vi.fn()) {
   const api = {
     listParties: vi.fn().mockResolvedValue({ rows: [RUBBER], total: 1 }),
     getSupplierLedger: vi.fn().mockResolvedValue(LIVE),
@@ -64,16 +64,19 @@ function renderPage(permissions: string[] = [PERMISSION.SUPPLIER_LEDGER]) {
   Object.defineProperty(window, "desktop", { value: { versions: { node: "22", chrome: "128", electron: "43" }, api }, configurable: true });
   const view = render(
     <SessionProvider user={user(permissions)} token="t">
-      <SupplierLedgerPage onNavigate={vi.fn()} />
+      <SupplierLedgerPage onNavigate={onNavigate} />
     </SessionProvider>
   );
   return { api, view };
 }
 
+async function pickRubber() {
+  fireEvent.click(await screen.findByRole("combobox", { name: "Supplier" }));
+  fireEvent.click(await screen.findByRole("option", { name: /Test Supplier Rubber Soles/ }));
+}
+
 async function chooseRubber() {
-  const select = await screen.findByRole("combobox", { name: "Select supplier" });
-  await waitFor(() => expect(within(select).queryByRole("option", { name: RUBBER.partyName })).not.toBeNull());
-  fireEvent.change(select, { target: { value: "s1" } });
+  await pickRubber();
   await screen.findByText("PV-00001");
   await screen.findByText(/Rubber sheet 200 kg/);
 }
@@ -92,7 +95,9 @@ describe("SupplierLedgerPage with an archived ledger and an opening balance", ()
     expect(rows.map((row) => row.querySelectorAll("td")[1]?.textContent)).toEqual(["0", "5011", "OB", "PV-00001"]);
     for (const row of rows.slice(0, 2)) expect(within(row as HTMLElement).getByText("Archived")).toBeInTheDocument();
     expect(within(rows[2] as HTMLElement).getByText("Opening balance")).toBeInTheDocument();
-    expect((view.container.querySelector(".customer-ledger-highlight") as HTMLElement).textContent).toContain("Rs. 100,000");
+    const hero = view.container.querySelector(".cl-hero") as HTMLElement;
+    expect(hero.textContent).toContain("Rs. 100,000");
+    expect(hero.textContent).toContain("Payable");
     const totals = Array.from(view.container.querySelectorAll("tfoot tr")).map((row) => row.textContent ?? "");
     expect(totals[0]).toContain("Live total (2 entries)");
     expect(totals[1]).toContain("Archived total (2 rows)");
@@ -102,36 +107,42 @@ describe("SupplierLedgerPage with an archived ledger and an opening balance", ()
   it("filters to the archived rows and searches them", async () => {
     const { view } = renderPage();
     await chooseRubber();
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter transactions" }), { target: { value: "ARCHIVED" } });
+    fireEvent.click(screen.getByRole("button", { name: "Old software" }));
     expect(bodyRows(view).every((row) => row.classList.contains("ledger-archived-row"))).toBe(true);
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter transactions" }), { target: { value: "ALL" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Search transactions" }), { target: { value: "778" } });
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: /Search transactions/ }), { target: { value: "778" } });
     expect(bodyRows(view).map((row) => row.querySelectorAll("td")[1]?.textContent)).toEqual(["5011"]);
   });
 
   it("downloads a Supplier Ledger with both sources, and a PDF titled for suppliers", async () => {
     const { api } = renderPage();
     await chooseRubber();
-    fireEvent.click(screen.getByRole("button", { name: /Download Excel/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Download/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Download Excel" }));
     const sheet = downloads.sheets[0];
     expect(sheet?.preamble?.[0]).toContain("Supplier Ledger");
     expect(sheet?.rows.map((row) => row[0])).toEqual(["Archived", "Archived", "Live", "Live"]);
-    fireEvent.click(screen.getByRole("button", { name: /Download PDF/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Download/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Download PDF" }));
     await waitFor(() => expect(api.savePdfDocument).toHaveBeenCalled());
     expect((api.savePdfDocument.mock.calls[0]?.[0] as { html: string }).html).toContain("Supplier Ledger");
   });
 
   it("offers the import to accounts users only, worded for suppliers", async () => {
     renderPage();
-    expect(screen.queryByRole("button", { name: "Import old ledger" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /Old ledgers/ }));
+    expect(screen.queryByRole("menuitem", { name: "Import old ledger" })).toBeNull();
+    cleanup();
     renderPage([PERMISSION.SUPPLIER_LEDGER, PERMISSION.CASH_VOUCHER_FORM]);
-    fireEvent.click(await screen.findByRole("button", { name: "Import old ledger" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Old ledgers/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Import old ledger" }));
     expect(await screen.findByText(/Customer reports may be chosen with them/)).toBeInTheDocument();
   });
 
   it("the reconciliation says each supplier's status in words, with the difference", async () => {
     const { api } = renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Reconciliation" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Old ledgers/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Reconciliation" }));
     expect(await screen.findByText("⚠ Different")).toBeInTheDocument();
     expect(api.getLedgerReconciliation).toHaveBeenCalledWith("SUPPLIER");
     expect(screen.getByText("-102,500")).toBeInTheDocument();
@@ -142,11 +153,18 @@ describe("SupplierLedgerPage with an archived ledger and an opening balance", ()
   it("says when the ledger could not be loaded, and retries", async () => {
     const { api } = renderPage();
     api.getSupplierLedger.mockRejectedValueOnce(new Error("busy"));
-    const select = await screen.findByRole("combobox", { name: "Select supplier" });
-    await waitFor(() => expect(within(select).queryByRole("option", { name: RUBBER.partyName })).not.toBeNull());
-    fireEvent.change(select, { target: { value: "s1" } });
+    await pickRubber();
     expect(await screen.findByText(/The ledger could not be loaded./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Retry/ }));
     expect(await screen.findByText("PV-00001")).toBeInTheDocument();
+  });
+
+  it("opens a purchase bill from its row on its bill page", async () => {
+    const onNavigate = vi.fn();
+    const { api } = renderPage([PERMISSION.SUPPLIER_LEDGER], onNavigate);
+    api.getSupplierLedger.mockResolvedValue({ ...LIVE, entries: [...LIVE.entries, { voucherId: "pv9", voucherNumber: "PV-000012", voucherDate: "2026-11-20", voucherType: "PURCHASE", description: "", debitAmount: 0, creditAmount: 5_000, balance: 105_000 }] });
+    await chooseRubber();
+    fireEvent.click(await screen.findByRole("button", { name: "Open purchase bill PV-000012" }));
+    expect(onNavigate).toHaveBeenCalledWith("supplier-bill", "BILL:pv9");
   });
 });

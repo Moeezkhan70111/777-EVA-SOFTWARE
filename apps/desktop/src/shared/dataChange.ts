@@ -122,6 +122,8 @@ const KIND_OF_TYPE: Readonly<Record<string, DataKind>> = {
   PARTY_OPENING_BALANCE: DATA_KIND.CASH,
   // A purchase bill written on the accounts computer: a supplier balance moved (docs/54).
   PURCHASE_VOUCHER: DATA_KIND.CASH,
+  // A receiving session from the store: Pending Supplier Bills shows it, beside the bills it becomes.
+  RAW_MATERIAL_RECEIVING_SESSION: DATA_KIND.CASH,
   // Claims (docs/55): a request arriving from the store, and Accounts' posting, reversal or rejection. A posted claim
   // moves a party balance, so all three are CASH, and the Claims screen listens for it.
   PARTY_CLAIM_REQUEST: DATA_KIND.CASH,

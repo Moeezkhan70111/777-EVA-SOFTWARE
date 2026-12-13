@@ -132,6 +132,9 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
   { table: "employee_salary_changes", record: SYNC_AGGREGATE.EMPLOYEE, recordId: `${ROW}.employee_id` },
   // A picture of the Pictures page (local 128).
   { table: "pictures", record: SYNC_AGGREGATE.PICTURE, recordId: `${ROW}.id` },
+  // A Raw Material Input session and its first-time packets (local 138): opened, received into and closed at the store.
+  { table: "raw_material_receiving_sessions", record: SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION, recordId: `${ROW}.id` },
+  { table: "raw_material_receipt_lines", record: SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION, recordId: `${ROW}.session_id` },
 ];
 
 /**

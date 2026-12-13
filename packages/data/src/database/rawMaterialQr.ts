@@ -34,8 +34,10 @@ import {
   RAW_MATERIAL_KIND,
   RAW_MATERIAL_QR_STATUS,
   buildRawMaterialQrId,
+  formatReceivingSessionCode,
 } from "@erp/domain";
 import { KIND_JOINS, KIND_SQL } from "./machineProgramSql.js";
+import { writeReceiptLine } from "./supplierBills.js";
 import { allocateNumberInRange, requireSerialRange, reserveSerialRange } from "./numberRange.js";
 import {
   enqueueRawMaterialQr,
@@ -703,6 +705,8 @@ export const rawMaterialQrMethods = {
     if (Number(result.changes) === 0) {
       throw new Error("Raw material movement event insert failed.");
     }
+    // A packet received for the first time in a receiving session is a line of that delivery (local 138).
+    writeReceiptLine(context.db, payload);
   },
 
   /** A party as the Scan Out rule judges it: does it exist, is it active, what type is it. */
@@ -1068,7 +1072,7 @@ export const rawMaterialQrMethods = {
     const sessionNumber = Number(row.session_number);
     return {
       id: String(row.id),
-      code: `RMI-${String(sessionNumber).padStart(6, "0")}`,
+      code: formatReceivingSessionCode(sessionNumber),
       sessionNumber,
       partyId: String(row.party_id),
       partyName: String(row.party_name ?? ""),

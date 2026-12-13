@@ -73,6 +73,9 @@ export const APP_ROUTES = [
   "sale-voucher-form",
   "purchase-voucher-list",
   "purchase-voucher-form",
+  // Pending Supplier Bills (13 Dec 2026): the store's deliveries, billed by adding prices.
+  "pending-supplier-bills",
+  "supplier-bill",
   "supplier-ledger",
   "supplier-balance",
   "contractor-ledger",

@@ -177,6 +177,8 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
 
   "purchase-voucher-form": PERMISSION.PURCHASE_VOUCHER_FORM,
   "purchase-voucher-list": PERMISSION.PURCHASE_VOUCHER_LIST,
+  "pending-supplier-bills": PERMISSION.PURCHASE_VOUCHER_LIST,
+  "supplier-bill": PERMISSION.PURCHASE_VOUCHER_FORM,
   "supplier-ledger": PERMISSION.SUPPLIER_LEDGER,
   "supplier-balance": PERMISSION.SUPPLIER_BALANCE,
   "contractor-ledger": PERMISSION.CONTRACTOR_LEDGER,

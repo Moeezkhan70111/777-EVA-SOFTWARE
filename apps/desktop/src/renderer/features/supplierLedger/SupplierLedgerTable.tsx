@@ -4,9 +4,12 @@ import { formatWholeMoney } from "../../app/format";
 import { formatDate } from "../../utils/dates";
 import { ArchivedLedgerRow, archiveAmount } from "../ledgerArchive/ArchivedLedgerRow";
 import type { ArchiveSummary, LedgerTimelineItem } from "../ledgerArchive/unifiedLedger";
+import { balancePosition } from "../customerLedger/ledgerFigures";
 
-// The Supplier Ledger's table (docs/53): the live entries and the old software's archived rows in one date order.
-// The live totals and the archived totals are separate lines: an archived row never adds to the live balance.
+// The Supplier Ledger's table (docs/53), in the Customer Ledger's look: the live entries and the old software's
+// archived rows in one date order. Archived rows are shown for reference and never add to the live balance, so they
+// keep their own total line. The table ends on the closing balance: the last thing read is the answer. A purchase
+// bill's number opens the bill (Pending Supplier Bills, 13 Dec 2026).
 
 export type SupplierLedgerType = "PURCHASE" | "CASH_PAYMENT" | "CASH_RECEIPT" | "CLAIM" | "OPENING_BALANCE";
 
@@ -31,74 +34,101 @@ const TYPE_LABEL: Record<SupplierLedgerType, string> = {
 };
 export const supplierTypeLabel = (type: SupplierLedgerType): string => TYPE_LABEL[type] ?? type;
 
-const TYPE_CLASS: Record<SupplierLedgerType, string> = { PURCHASE: "cash_receipt", CASH_PAYMENT: "cash_payment", CASH_RECEIPT: "opening", CLAIM: "opening", OPENING_BALANCE: "opening" };
+const TYPE_CLASS: Record<SupplierLedgerType, string> = { PURCHASE: "sale", CASH_PAYMENT: "cash_payment", CASH_RECEIPT: "cash_receipt", CLAIM: "sale_return", OPENING_BALANCE: "opening" };
 
-const fmtNum = formatWholeMoney;
+const fmt = formatWholeMoney;
+const dash = "-";
 const archiveText = copy.ledgerArchive;
+const ledgerText = copy.customerLedger;
+const text = copy.supplierLedger;
+const COLUMNS = 7;
 
 interface Props {
-  loading: boolean;
-  hasParty: boolean;
   openingBalance: number;
+  closingBalance: number;
   fromDate: string;
+  toDate: string;
   timeline: readonly LedgerTimelineItem<SupplierLedgerEntry>[];
   liveCount: number;
   archiveSummary: ArchiveSummary;
-  totals: { debit: number; credit: number; net: number };
+  totals: { debit: number; credit: number };
+  refreshing: boolean;
+  onOpenBill: (voucherId: string) => void;
 }
 
-const LiveRow: React.FC<{ entry: SupplierLedgerEntry }> = ({ entry }) => (
-  <tr>
-    <td>{formatDate(entry.voucherDate, entry.voucherDate)}</td>
-    <td>{entry.voucherNumber}</td>
-    <td><span className={`customer-ledger-type customer-ledger-type-${TYPE_CLASS[entry.voucherType]}`}><span className="customer-ledger-type-dot" />{supplierTypeLabel(entry.voucherType)}</span></td>
-    <td>{entry.description}</td>
-    <td className="amount">{entry.debitAmount ? fmtNum(entry.debitAmount) : "-"}</td>
-    <td className="amount">{entry.creditAmount ? fmtNum(entry.creditAmount) : "-"}</td>
-    <td className="amount balance">{fmtNum(entry.balance)}</td>
+const TypeBadge: React.FC<{ type: SupplierLedgerType }> = ({ type }) => (
+  <span className={`customer-ledger-type customer-ledger-type-${TYPE_CLASS[type]}`}><span className="customer-ledger-type-dot" />{supplierTypeLabel(type)}</span>
+);
+
+const LiveRow: React.FC<{ entry: SupplierLedgerEntry; onOpenBill: (voucherId: string) => void }> = ({ entry, onOpenBill }) => {
+  const isBill = entry.voucherType === "PURCHASE";
+  return (
+    <tr className="customer-ledger-row" onClick={isBill ? () => onOpenBill(entry.voucherId) : undefined}>
+      <td>{formatDate(entry.voucherDate, entry.voucherDate)}</td>
+      <td>
+        {isBill
+          ? <button type="button" className="customer-ledger-voucher cl-voucher-open" aria-label={text.openBill(entry.voucherNumber)} onClick={(event) => { event.stopPropagation(); onOpenBill(entry.voucherId); }}>{entry.voucherNumber}</button>
+          : <span className="customer-ledger-voucher">{entry.voucherNumber}</span>}
+      </td>
+      <td><TypeBadge type={entry.voucherType} /></td>
+      <td>{entry.description || entry.modeOfTransfer || dash}</td>
+      <td className="amount debit">{entry.debitAmount ? fmt(entry.debitAmount) : dash}</td>
+      <td className="amount credit">{entry.creditAmount ? fmt(entry.creditAmount) : dash}</td>
+      <td className="amount balance">{fmt(entry.balance)}</td>
+    </tr>
+  );
+};
+
+const BroughtForwardRow: React.FC<{ amount: number; fromDate: string }> = ({ amount, fromDate }) => (
+  <tr className="opening-row">
+    <td>{formatDate(fromDate, fromDate)}</td><td>OB</td>
+    <td><span className="customer-ledger-type customer-ledger-type-opening"><span className="customer-ledger-type-dot" />{ledgerText.broughtForward}</span></td>
+    <td>{ledgerText.broughtForwardRow}</td>
+    <td className="amount">{amount < 0 ? fmt(Math.abs(amount)) : dash}</td>
+    <td className="amount">{amount > 0 ? fmt(amount) : dash}</td>
+    <td className="amount">{fmt(amount)}</td>
   </tr>
 );
 
-export const SupplierLedgerTable: React.FC<Props> = ({ loading, hasParty, openingBalance, fromDate, timeline, liveCount, archiveSummary, totals }) => {
-  if (loading) return <div className="customer-ledger-empty" role="status">{copy.common.loading}</div>;
-  if (!hasParty) return <div className="customer-ledger-empty">Select a supplier to view the ledger.</div>;
+const Footer: React.FC<Props> = ({ closingBalance, toDate, liveCount, archiveSummary, totals }) => {
+  const position = balancePosition(closingBalance);
   return (
-    <table className="customer-ledger-table">
-      <thead>
-        <tr><th>{copy.columns.date}</th><th>Voucher No.</th><th>{copy.columns.type}</th><th>{copy.columns.description}</th><th className="amount">Debit (Rs.)</th><th className="amount">Credit (Rs.)</th><th className="amount">Balance (Rs.)</th></tr>
-      </thead>
-      <tbody>
-        {openingBalance !== 0 && (
-          <tr className="opening-row">
-            <td>{fromDate}</td><td>OB</td>
-            <td><span className="customer-ledger-type customer-ledger-type-opening"><span className="customer-ledger-type-dot" />Opening Balance</span></td>
-            <td>Opening balance carried forward</td>
-            <td className="amount">{openingBalance < 0 ? fmtNum(Math.abs(openingBalance)) : "-"}</td>
-            <td className="amount">{openingBalance > 0 ? fmtNum(openingBalance) : "-"}</td>
-            <td className="amount balance">{fmtNum(openingBalance)}</td>
-          </tr>
-        )}
-        {timeline.map((item) => item.kind === "archived"
-          ? <ArchivedLedgerRow key={`archived-${item.entry.id}`} entry={item.entry} compact />
-          : <LiveRow key={`${item.entry.voucherId}-${item.entry.voucherType}`} entry={item.entry} />)}
-        {timeline.length === 0 && <tr><td colSpan={7} className="customer-ledger-empty">{archiveText.empty}</td></tr>}
-      </tbody>
-      <tfoot>
-        <tr className="customer-ledger-total-row">
-          <td colSpan={4}>{archiveSummary.rows > 0 ? archiveText.liveTotals(liveCount) : `Total (${liveCount} entries)`}</td>
-          <td className="amount debit">{fmtNum(totals.debit)}</td>
-          <td className="amount credit">{fmtNum(totals.credit)}</td>
-          <td className="amount balance">{fmtNum(totals.net)}</td>
+    <tfoot>
+      <tr className="customer-ledger-total-row">
+        <td colSpan={4}>{archiveSummary.rows > 0 ? archiveText.liveTotals(liveCount) : ledgerText.totalRow(liveCount)}</td>
+        <td className="amount debit">{fmt(totals.debit)}</td><td className="amount credit">{fmt(totals.credit)}</td><td className="amount balance">{dash}</td>
+      </tr>
+      {archiveSummary.rows > 0 && (
+        <tr className="customer-ledger-total-row ledger-archived-total">
+          <td colSpan={4}>{archiveText.archivedTotals(archiveSummary.rows)}</td>
+          <td className="amount debit">{archiveAmount(archiveSummary.debitPaisa)}</td>
+          <td className="amount credit">{archiveAmount(archiveSummary.creditPaisa)}</td>
+          <td className="amount balance">{archiveText.archived}</td>
         </tr>
-        {archiveSummary.rows > 0 && (
-          <tr className="customer-ledger-total-row ledger-archived-total">
-            <td colSpan={4}>{archiveText.archivedTotals(archiveSummary.rows)}</td>
-            <td className="amount debit">{archiveAmount(archiveSummary.debitPaisa)}</td>
-            <td className="amount credit">{archiveAmount(archiveSummary.creditPaisa)}</td>
-            <td className="amount balance">{archiveText.archived}</td>
-          </tr>
-        )}
-      </tfoot>
-    </table>
+      )}
+      <tr className="cl-closing-row" data-position={position}>
+        <td colSpan={6}>{ledgerText.closingRow(formatDate(toDate, toDate))} · {text.position[position]}</td>
+        <td className="amount balance">{fmt(Math.abs(closingBalance))}</td>
+      </tr>
+    </tfoot>
   );
 };
+
+export const SupplierLedgerTable: React.FC<Props> = (props) => (
+  <div className={props.refreshing ? "customer-ledger-table-wrap is-refreshing" : "customer-ledger-table-wrap"} aria-busy={props.refreshing || undefined}>
+    <table className="customer-ledger-table sl-table">
+      <thead><tr>
+        <th>{copy.columns.date}</th><th>Voucher No.</th><th>{copy.columns.type}</th><th>{copy.columns.description}</th>
+        <th className="amount">Debit (Rs.)</th><th className="amount">Credit (Rs.)</th><th className="amount">Balance (Rs.)</th>
+      </tr></thead>
+      <tbody>
+        {props.openingBalance !== 0 && <BroughtForwardRow amount={props.openingBalance} fromDate={props.fromDate} />}
+        {props.timeline.length === 0 && <tr><td colSpan={COLUMNS} className="customer-ledger-empty">{archiveText.empty}</td></tr>}
+        {props.timeline.map((item) => item.kind === "archived"
+          ? <ArchivedLedgerRow key={`archived-${item.entry.id}`} entry={item.entry} compact />
+          : <LiveRow key={`${item.entry.voucherId}-${item.entry.voucherType}`} entry={item.entry} onOpenBill={props.onOpenBill} />)}
+      </tbody>
+      <Footer {...props} />
+    </table>
+  </div>
+);

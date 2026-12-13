@@ -2,17 +2,13 @@ import { LEASE_DOMAIN } from "@erp/domain";
 import type { AppRoute } from "../../app/routes";
 import { useHeldLease } from "../sync/useHeldLease";
 
-// Customer and contractor ledgers show on every computer: their bills, payments and production entries now
-// travel (docs/43). Supplier ledgers show only on the computer holding the Accounts lease, because purchase vouchers
-// do not travel: anywhere else the figure would be computed from vouchers that are not there, and a wrong
-// balance on screen is worse than none. The balance on a party card or a cash voucher line can be any party's, so
-// it stays on the holder too.
+// Customer, contractor and supplier ledgers show on every computer: their bills, payments and production entries
+// travel (docs/43), and purchase bills have travelled under the Accounts lease since 21 Nov 2026 (cloud 038), so the
+// Supplier Ledger and Supplier Balance show everywhere too (owner, 13 Dec 2026). The balance on a party card
+// or a cash voucher line (usePartyBalance) still shows only on the Accounts holder.
 
-/** The screens whose figures are right only where the purchase vouchers are. */
-export const LEDGER_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
-  "supplier-ledger",
-  "supplier-balance",
-]);
+/** Screens shown only on the Accounts holder. None since 13 Dec 2026; kept so one can be added back in one place. */
+export const LEDGER_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([]);
 
 const NO_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>();
 

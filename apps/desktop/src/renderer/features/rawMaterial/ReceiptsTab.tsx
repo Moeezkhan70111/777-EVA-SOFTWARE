@@ -287,8 +287,8 @@ export const ReceiptsTab: React.FC<ReceiptsTabProps> = ({ username, onNavigate }
               {preset.label}
             </button>
           ))}
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("purchase-voucher-form")}>
-            + New purchase bill
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("pending-supplier-bills")}>
+            Pending supplier bills
           </button>
         </div>
       </div>
@@ -324,7 +324,7 @@ export const ReceiptsTab: React.FC<ReceiptsTabProps> = ({ username, onNavigate }
             kind="empty"
             title="No purchase bills in this range"
             hint="Widen the dates, clear the supplier, or enter a bill."
-            action={{ label: "+ New purchase bill", onClick: () => onNavigate("purchase-voucher-form") }}
+            action={{ label: "Pending supplier bills", onClick: () => onNavigate("pending-supplier-bills") }}
           />
         ) : (
           <>

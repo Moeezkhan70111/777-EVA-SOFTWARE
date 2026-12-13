@@ -58,6 +58,8 @@ export const PAGE_TITLES: Record<AppRoute, string> = {
   "sale-voucher-list": "Sale Vouchers",
   "purchase-voucher-form": "Purchase Bill",
   "purchase-voucher-list": "Purchase Bills",
+  "pending-supplier-bills": copy.nav.items.pendingSupplierBills.label,
+  "supplier-bill": "Supplier Bill",
   "supplier-ledger": "Supplier Ledger",
   "supplier-balance": "Supplier Balance",
   "contractor-ledger": "Contractor Ledger",

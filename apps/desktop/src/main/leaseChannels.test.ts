@@ -33,6 +33,8 @@ const GUARDED_MODULES = [
   "partyOpeningBalances",
   // Purchase bills (docs/54): written under the accounts lease, where supplier balances are.
   "purchases",
+  // Pending Supplier Bills (13 Dec 2026): a bill made from a store delivery, under the accounts lease.
+  "supplierBills",
   // Claims (docs/55): priced, posted, reversed and rejected under the accounts lease.
   "partyClaims",
   // Salaries (27 Nov 2026): an employee is written under the accounts lease.
@@ -94,6 +96,8 @@ const READS = new Set([
   "getPartyOpeningBalance", "getLedgerReconciliation", "previewBulkOpeningBalances",
   // purchases: the next number is read, not taken; the ledger and balances only read
   "getNextPurchaseVoucherNumber", "getPurchaseVoucher", "listPurchaseVouchers", "getSupplierLedger", "listSupplierBalances",
+  // supplierBills: the pending deliveries and one delivery only read
+  "listPendingSupplierBills", "getSupplierBillSource",
   // partyClaims: the requests and their history only read
   "listPartyClaimRequests", "getPartyClaimRequest",
   // salaries

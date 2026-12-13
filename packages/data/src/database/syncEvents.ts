@@ -135,6 +135,9 @@ export const SYNC_AGGREGATE = {
   /** One picture of the Pictures page (local 128, cloud 045): its name, kind and where its file is in the cloud's picture
    * store. The file itself is uploaded and downloaded beside the record (pictureFiles in the desktop). */
   PICTURE: "PICTURE",
+  /** One Raw Material Input session (RMI-) with the packets it received for the first time (local 138, cloud 060): written
+   * by the store, read by Pending Supplier Bills on the accounts computer. It moves no stock (the stock events do). */
+  RAW_MATERIAL_RECEIVING_SESSION: "RAW_MATERIAL_RECEIVING_SESSION",
   /**
    * One raw-material stock movement, as stored, with the change it made to its material's balance
    * (balanceDelta). Append-only: captured when inserted (masterCapture.ts, EVENT_CAPTURE), applied
@@ -208,6 +211,8 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.ACCOUNTS,
   // Added where Product Master is written (owner, 29 Nov 2026: the Pictures page), and seen everywhere.
   [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.MASTER_DATA,
+  // Received where the store is, like its hand vouchers, and billed where the accounts are (Pending Supplier Bills).
+  [SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION]: LEASE_DOMAIN.RAW_MATERIAL_STORE,
   [SYNC_AGGREGATE.CASH_VOUCHER]: LEASE_DOMAIN.ACCOUNTS,
   // Imported on the computer that writes cash vouchers: the archive belongs to the accounts, not to master data.
   [SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT]: LEASE_DOMAIN.ACCOUNTS,

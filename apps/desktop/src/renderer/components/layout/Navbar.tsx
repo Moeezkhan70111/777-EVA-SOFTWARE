@@ -125,6 +125,7 @@ export const NAV_PERMISSION_MODULES = [
       ["customer-balance", "Customer Balance"],
       ["purchase-voucher-form", "Purchase Bill"],
       ["purchase-voucher-list", "Purchase Bill List"],
+      ["pending-supplier-bills", "Pending Supplier Bills"],
       ["supplier-ledger", "Supplier Ledger"],
       ["supplier-balance", "Supplier Balance"],
       ["contractor-ledger", "Contractor Ledger"],

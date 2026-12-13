@@ -52,6 +52,7 @@ import { salesMethods, type SalesMethods } from "./database/sales.js";
 import { saleReturnsMethods, type SaleReturnsMethods } from "./database/saleReturns.js";
 import { cashMethods, type CashMethods } from "./database/cash.js";
 import { purchasesMethods, type PurchasesMethods } from "./database/purchases.js";
+import { supplierBillsMethods, type SupplierBillsMethods } from "./database/supplierBills.js";
 import { contractorLedgerMethods, type ContractorLedgerMethods } from "./database/contractorLedger.js";
 import { storeDailyReportMethods, type StoreDailyReportMethods } from "./database/storeDailyReport.js";
 import { DEVICE_ID_SETTING_KEY, numberRangeMethods, type NumberRangeMethods } from "./database/numberRange.js";
@@ -1756,6 +1757,7 @@ export interface SqliteDatabase
     SaleReturnsMethods,
     CashMethods,
     PurchasesMethods,
+    SupplierBillsMethods,
     ContractorLedgerMethods,
     StoreDailyReportMethods,
     NumberRangeMethods,
@@ -1826,6 +1828,7 @@ Object.assign(
   saleReturnsMethods,
   cashMethods,
   purchasesMethods,
+  supplierBillsMethods,
   contractorLedgerMethods,
   storeDailyReportMethods,
   numberRangeMethods,

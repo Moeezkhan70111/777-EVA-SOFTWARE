@@ -206,6 +206,8 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.createPurchaseVoucher]: ACCOUNTS,
   [IPC.updatePurchaseVoucher]: ACCOUNTS,
   [IPC.deletePurchaseVoucher]: ACCOUNTS,
+  [IPC.createSupplierBill]: ACCOUNTS,
+  [IPC.repriceSupplierBill]: ACCOUNTS,
   // Claims are priced, posted, reversed and rejected by Accounts, on the accounts computer (docs/55). The store only asks,
   // inside closing a program (completeMachineProgramProduction, STORE above): it can never post one.
   [IPC.postPartyClaim]: ACCOUNTS,

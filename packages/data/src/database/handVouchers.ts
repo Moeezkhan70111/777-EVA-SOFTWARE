@@ -29,6 +29,7 @@ import {
   STORE_HAND_VOUCHER_MAX_LINES,
   STORE_HAND_VOUCHER_NOTE_MAX,
   STORE_HAND_VOUCHER_STATUS,
+  SUPPLIER_BILL_SOURCE,
   businessDateOf,
   formatHandVoucherCode,
   handVoucherEditable,
@@ -325,6 +326,11 @@ export const handVoucherMethods = {
     const held = this.requireHandVoucher(text(voucherId));
     if (held.status === STORE_HAND_VOUCHER_STATUS.DELETED) throw new HandVoucherRefused(`${held.code} has been deleted. Nothing was changed.`);
     if (!held.editable) throw new HandVoucherRefused(`${held.code} was written on an earlier day. Only today's vouchers can be edited or deleted.`);
+    // Pending Supplier Bills (owner, 13 Dec 2026): a delivery on a live purchase bill stays as billed.
+    const bill = this.db
+      .prepare("SELECT voucher_number FROM purchase_vouchers WHERE source_kind = ? AND source_id = ? AND deleted_at IS NULL LIMIT 1")
+      .get(SUPPLIER_BILL_SOURCE.HAND_VOUCHER, held.id) as { voucher_number?: unknown } | undefined;
+    if (bill) throw new HandVoucherRefused(`${held.code} is on purchase bill ${String(bill.voucher_number ?? "")}. Ask Accounts to delete that bill first. Nothing was changed.`);
     return held;
   },
 

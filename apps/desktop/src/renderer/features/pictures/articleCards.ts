@@ -5,9 +5,9 @@ import type { Picture } from "../../types/desktopApi";
 // gallery; a picture of no article is a card of its own. The page's search and kind filter choose which cards show and
 // which picture is the cover; the count is every picture of the article, since opening it shows them all.
 //
-// An article's THUMBNAIL (owner, 2 Dec 2026: "set an image as a thumbnail and it does not show in image sliders or
-// anywhere else") is the card's cover and nothing more: it is never counted, filtered or shown in the viewer. An article
-// with only a thumbnail still gets a card (count 0), so its thumbnail can be reached and changed.
+// An article's THUMBNAIL is the card's cover. Since 13 Dec 2026 (owner: "if the image is thumbnail it should be shown after
+// clicking the card of that article") it is also the first picture of the article's gallery: the card opens on it and
+// counts it. It still stays out of the search and the kind filters, which choose cards, not covers.
 
 export interface ArticleCard {
   key: string;
@@ -16,9 +16,9 @@ export interface ArticleCard {
   article: string | null;
   /** The picture on the card: the article's thumbnail, or one of its pictures. */
   cover: Picture;
-  /** The picture the viewer opens on: one of the article's pictures, or the thumbnail when there is nothing else. */
+  /** The picture the viewer opens on: the article's thumbnail when it has one, otherwise one of its pictures. */
   opens: Picture;
-  /** Every picture of the article, thumbnail not counted (1 for a picture of no article). */
+  /** Every picture of the article, its thumbnail included (1 for a picture of no article). */
   count: number;
 }
 
@@ -59,10 +59,11 @@ export const articleCards = (
     const first = pictures[0]!;
     const opens = pickPicture(pictures, filter) ?? first;
     const thumbnail = first.article ? thumbnails.get(first.article) : undefined;
-    return { key, title: first.article ?? first.name, article: first.article, cover: thumbnail ?? opens, opens, count: first.article ? totals.get(first.article) ?? 1 : 1 };
+    const count = first.article ? (totals.get(first.article) ?? 1) + (thumbnail ? 1 : 0) : 1;
+    return { key, title: first.article ?? first.name, article: first.article, cover: thumbnail ?? opens, opens: thumbnail ?? opens, count };
   });
   const alone = thumbnailOnly.map((thumbnail): ArticleCard => ({
-    key: `article:${thumbnail.article}`, title: thumbnail.article ?? thumbnail.name, article: thumbnail.article, cover: thumbnail, opens: thumbnail, count: 0,
+    key: `article:${thumbnail.article}`, title: thumbnail.article ?? thumbnail.name, article: thumbnail.article, cover: thumbnail, opens: thumbnail, count: 1,
   }));
   return [...cards, ...alone];
 };

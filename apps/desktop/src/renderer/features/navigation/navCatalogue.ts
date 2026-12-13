@@ -264,6 +264,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       },
       item("purchase-voucher-form", t.purchaseVoucherForm, "purchase"),
       item("purchase-voucher-list", t.purchaseVoucherList, "history"),
+      item("pending-supplier-bills", t.pendingSupplierBills, "purchase"),
       item("supplier-ledger", t.supplierLedger, "ledger"),
       item("supplier-balance", t.supplierBalance, "balance"),
       item("contractor-ledger", t.contractorLedger, "ledger"),

@@ -33,7 +33,7 @@ interface PictureViewerProps {
   gallery: readonly Picture[];
   currentId: string;
   canWrite: boolean;
-  /** The article's thumbnail, never in the gallery: its menu can stop using it (local 130). */
+  /** The article's thumbnail, the first picture of its gallery: its menu can stop using it (local 130). */
   thumbnail: Picture | null;
   onSetThumbnail: (picture: Picture, isThumbnail: boolean) => void;
   onOpen: (id: string) => void;
