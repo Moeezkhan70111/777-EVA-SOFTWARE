@@ -11,9 +11,8 @@ test("Move In vouchers read SIV-, Move Out vouchers SOV-, six digits and a seven
 });
 
 test("only a posted voucher of today may be edited or deleted", () => {
-  assert.equal(handVoucherEditable("2026-11-15", "2026-11-15", STORE_HAND_VOUCHER_STATUS.POSTED), true);
-  assert.equal(handVoucherEditable("2026-11-14", "2026-11-15", STORE_HAND_VOUCHER_STATUS.POSTED), false);
-  assert.equal(handVoucherEditable("2026-11-15", "2026-11-15", STORE_HAND_VOUCHER_STATUS.DELETED), false);
+  assert.equal(handVoucherEditable(STORE_HAND_VOUCHER_STATUS.POSTED), true);
+  assert.equal(handVoucherEditable(STORE_HAND_VOUCHER_STATUS.DELETED), false);
 });
 
 test("a typed quantity is a number above zero, said for its direction; an empty box is not an error yet", () => {

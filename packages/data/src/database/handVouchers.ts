@@ -2,8 +2,8 @@
 // numbered voucher.
 //
 //   WRITE  saveHandVoucher     SIV-100012 IN from SHEHZAD RUBBER · SOV-100007 OUT to ASLAM for cutting: all or none
-//   WRITE  editHandVoucher     today only: every old line reversed, the new lines moved, all or none
-//   WRITE  deleteHandVoucher   today only: every line reversed, the voucher kept and marked DELETED
+//   WRITE  editHandVoucher     any date: every old line reversed, the new lines moved, all or none
+//   WRITE  deleteHandVoucher   any date: every line reversed, the voucher kept and marked DELETED
 //   READ   handVoucherView     one voucher of a direction by number (or the newest), with the numbers either side
 //
 // EVERY LINE IS A HAND MOVE, checked and written by rawMaterialHandMove.ts (checkHandMove, applyCheckedHandMove): the
@@ -16,7 +16,9 @@
 // side of the day (stockEventReportQuantity). A change may not take back material that has already gone out: when a
 // material's balance falls, what is left must still cover its labelled packets in the store, or nothing changes.
 //
-// TODAY ONLY (owner, 15 Nov 2026): a voucher may be edited or deleted on the business day it was written. Every write
+// ANY DATE (owner, 15 Dec 2026, replacing the 15 Nov today-only rule): the store operator may edit or delete any posted
+// voucher. The voucher keeps its own date; its reversals and new lines are movements made now, so an earlier day's
+// stock report stays as it was and today's shows the change. Every write
 // carries the revision the screen was showing, so a change made since is never overwritten blind. A save retried
 // after a lost answer finds the voucher it already made; an edit that changes nothing writes nothing.
 //
@@ -219,7 +221,7 @@ export const handVoucherMethods = {
     });
   },
 
-  /** Today's voucher, said again: every old line reversed and the new lines moved, or nothing. */
+  /** A voucher, said again: every old line reversed and the new lines moved, or nothing. */
   editHandVoucher(this: SqliteDatabase, input: HandVoucherEditInput): { voucher: HandVoucher; changed: boolean } {
     return this.inHandTransaction(() => {
       const held = this.changeableHandVoucher(input.voucherId);
@@ -242,7 +244,7 @@ export const handVoucherMethods = {
     });
   },
 
-  /** Today's voucher, taken back: every line reversed, the voucher kept under its number and marked DELETED. */
+  /** A voucher, taken back: every line reversed, the voucher kept under its number and marked DELETED. */
   deleteHandVoucher(this: SqliteDatabase, input: HandVoucherDeleteInput): HandVoucher {
     if (!text(input.actor).trim()) throw new HandVoucherRefused("This voucher must name who deleted it. Sign in again.");
     return this.inHandTransaction(() => {
@@ -303,7 +305,7 @@ export const handVoucherMethods = {
       updatedAt: text(row.updated_at),
       deletedBy: textOrNull(row.deleted_by),
       deletedAt: textOrNull(row.deleted_at),
-      editable: handVoucherEditable(text(row.business_date), todayDate(), status),
+      editable: handVoucherEditable(status),
       lines,
     };
   },
@@ -321,11 +323,10 @@ export const handVoucherMethods = {
     }
   },
 
-  /** @internal A voucher that may still be changed: here, posted, and written today. */
+  /** @internal A voucher that may still be changed: here, posted, and on no live purchase bill. */
   changeableHandVoucher(this: SqliteDatabase, voucherId: string): HandVoucher {
     const held = this.requireHandVoucher(text(voucherId));
     if (held.status === STORE_HAND_VOUCHER_STATUS.DELETED) throw new HandVoucherRefused(`${held.code} has been deleted. Nothing was changed.`);
-    if (!held.editable) throw new HandVoucherRefused(`${held.code} was written on an earlier day. Only today's vouchers can be edited or deleted.`);
     // Pending Supplier Bills (owner, 13 Dec 2026): a delivery on a live purchase bill stays as billed.
     const bill = this.db
       .prepare("SELECT voucher_number FROM purchase_vouchers WHERE source_kind = ? AND source_id = ? AND deleted_at IS NULL LIMIT 1")

@@ -1,8 +1,8 @@
 // Store hand vouchers: Store > Move in / Move out > By hand (docs/49; data layer, database/handVouchers.ts).
 //
 //   saveHandVoucher     a new voucher, in or out: every line moved, or none
-//   editHandVoucher     today's voucher, said again: old lines reversed, new lines moved in, or nothing
-//   deleteHandVoucher   today's voucher, taken back: every line reversed, the voucher kept as DELETED
+//   editHandVoucher     a voucher of any date, said again: old lines reversed, new lines moved in, or nothing
+//   deleteHandVoucher   a voucher of any date, taken back: every line reversed, the voucher kept as DELETED
 //   getHandVoucher      one voucher of a direction by number (or the newest), with the numbers either side
 //
 // IPC handlers are registered per feature; every call is authorised through ctx.authorizer (see ../authorize.ts) and

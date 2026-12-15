@@ -12,7 +12,7 @@ import { formatQuantity } from "../../rawMaterial/rawMaterial";
 //   #  Material               Quantity    In stock
 //   1  NAWAAR 5 SOOTAR BLACK  3 RULE      2,925 INCH
 //
-// Edit and Delete are offered only while it is today's and posted; the data layer decides that again.
+// Edit and Delete are offered on every posted voucher, of any date (owner, 15 Dec 2026); the data layer decides again.
 
 interface VoucherDetailsProps {
   voucher: HandVoucher;
@@ -103,7 +103,6 @@ export const VoucherDetails: React.FC<VoucherDetailsProps> = ({ voucher, busy, o
       </div>
 
       {deleted ? <p className="field-help">{words[voucher.direction].deletedNote}</p> : null}
-      {!deleted && !voucher.editable ? <p className="field-help">{words.lockedNote}</p> : null}
     </section>
   );
 };

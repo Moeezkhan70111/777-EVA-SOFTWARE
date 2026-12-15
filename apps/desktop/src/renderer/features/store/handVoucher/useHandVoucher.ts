@@ -9,7 +9,7 @@ import { parseVoucherReply, parseViewReply } from "./handVoucherReply";
 // The store hand voucher on screen, for one direction: which one, where it sits in that run, and what can be done.
 //
 //   NEW    a voucher being written. ◄ goes to the newest stored one.
-//   VIEW   a stored voucher, read by number. Edit and Delete are offered while it is today's.
+//   VIEW   a stored voucher, read by number. Edit and Delete are offered on any posted one.
 //   EDIT   the stored voucher's lines in the form, saved from the revision shown.
 //
 // Every write answers with the voucher as it now stands, and the screen shows that, never its own idea of it.

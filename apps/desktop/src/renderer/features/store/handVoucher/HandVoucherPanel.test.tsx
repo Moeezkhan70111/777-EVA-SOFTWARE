@@ -225,13 +225,12 @@ describe("Move In voucher", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("already been used: only 10 KG");
   });
 
-  it("an earlier day's voucher can be read and printed, not changed", async () => {
-    createFakeBackend([voucher(100000, { editable: false, businessDate: "2026-11-14" })]);
+  it("an earlier day's voucher offers Edit and Delete as well as Print (owner, 15 Dec 2026)", async () => {
+    createFakeBackend([voucher(100000, { editable: true, businessDate: "2026-11-14" })]);
     renderPanel();
     await press(() => screen.findByTestId("hand-voucher-prev"));
-    expect(await screen.findByText("Only today's vouchers can be edited or deleted.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Print slip" })).toBeEnabled();
   });
 });

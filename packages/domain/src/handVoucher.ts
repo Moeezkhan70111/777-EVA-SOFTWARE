@@ -42,9 +42,11 @@ export const isHandVoucherStatus = (value: unknown): value is HandVoucherStatus 
 
 export const isStoreDirection = (value: unknown): value is StoreDirection => value === STORE_DIRECTION.IN || value === STORE_DIRECTION.OUT;
 
-/** Whether a voucher written on `voucherDate` may still be edited or deleted on `today` (both Asia/Karachi days). */
-export const handVoucherEditable = (voucherDate: string, today: string, status: string): boolean =>
-  status === STORE_HAND_VOUCHER_STATUS.POSTED && voucherDate === today;
+/**
+ * Whether a voucher may be edited or deleted: any posted one, of any date (owner, 15 Dec 2026: "edit option in all
+ * dates. store operator can edit any voucher"; replaces the 15 Nov today-only rule). A deleted one stays as it is.
+ */
+export const handVoucherEditable = (status: string): boolean => status === STORE_HAND_VOUCHER_STATUS.POSTED;
 
 /** Why a typed line quantity cannot be saved, or null when it can. An empty box is not an error yet. */
 export function handQuantityProblem(typed: string, direction: StoreDirection = STORE_DIRECTION.IN): string | null {

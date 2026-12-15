@@ -161,15 +161,22 @@ test("a change that would take back material already gone out is refused, and no
   assert.equal(f.db.handVoucherView("IN", null).voucher?.status, "POSTED");
 });
 
-test("only today's vouchers can be edited or deleted", () => {
+test("a voucher of an earlier day can be edited and deleted, and keeps its own date (owner, 15 Dec 2026)", () => {
   const f = createFixture();
   const { voucher } = save(f, [{ itemId: f.dana, quantity: 10, unitCode: "KG" }]);
   f.raw.prepare("UPDATE store_hand_vouchers SET business_date = '2026-01-02' WHERE id = ?").run(voucher.id);
 
-  const view = f.db.handVoucherView("IN", voucher.voucherNumber);
-  assert.equal(view.voucher?.editable, false);
-  assert.throws(() => f.db.deleteHandVoucher({ voucherId: voucher.id, revision: 1, actor: "aslam" }), /earlier day/);
-  assert.equal(f.onHand(f.dana), 10);
+  assert.equal(f.db.handVoucherView("IN", voucher.voucherNumber).voucher?.editable, true);
+  const edited = f.db.editHandVoucher({ voucherId: voucher.id, revision: 1, partyId: f.supplier, note: null, lines: [{ itemId: f.dana, quantity: 4, unitCode: "KG" }], actor: "aslam" });
+  assert.equal(edited.changed, true);
+  assert.equal(edited.voucher.businessDate, "2026-01-02");
+  assert.equal(f.onHand(f.dana), 4);
+
+  const deleted = f.db.deleteHandVoucher({ voucherId: voucher.id, revision: 2, actor: "aslam" });
+  assert.equal(deleted.status, "DELETED");
+  assert.equal(deleted.editable, false);
+  assert.equal(f.onHand(f.dana), 0);
+  assert.throws(() => f.db.deleteHandVoucher({ voucherId: voucher.id, revision: 3, actor: "aslam" }), /has been deleted/);
 });
 
 test("vouchers are read by number, with the numbers either side for Previous and Next", () => {
