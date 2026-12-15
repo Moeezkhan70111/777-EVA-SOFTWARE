@@ -40,8 +40,9 @@ interface CustomerCardProps {
   customers: readonly Party[];
   value: string;
   onChange: (partyId: string) => void;
-  limit: number | null;
-  closingBalance: number;
+  /** The balance limit meter is shown when this is given (null: "No limit set"); left out, only the picker shows. */
+  limit?: number | null;
+  closingBalance?: number;
 }
 
 export const CustomerCard: React.FC<CustomerCardProps> = ({ customers, value, onChange, limit, closingBalance }) => {
@@ -53,7 +54,7 @@ export const CustomerCard: React.FC<CustomerCardProps> = ({ customers, value, on
         <SearchableCombobox ariaLabel={text.customer} placeholder={text.customerPlaceholder} searchPlaceholder={text.customerSearch}
           emptyLabel={text.noCustomers} value={value} options={options} onChange={onChange} />
       </label>
-      {value && <LimitMeter limit={limit} closingBalance={closingBalance} />}
+      {value && limit !== undefined && <LimitMeter limit={limit} closingBalance={closingBalance ?? 0} />}
     </section>
   );
 };

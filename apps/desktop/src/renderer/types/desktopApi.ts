@@ -2385,9 +2385,9 @@ export interface DesktopApi {
   ): Promise<RawMaterialHandMoveResult>;
   /** A new store hand voucher, in or out: every line moved, or none. `requestId` makes a retried Save safe. */
   saveHandVoucher(input: HandVoucherBodyInput & { direction: StoreDirection; requestId: string }, opts?: { token?: string }): Promise<unknown>;
-  /** Today's voucher, said again from the revision the screen shows. */
+  /** A voucher of any date, said again from the revision the screen shows. */
   editHandVoucher(input: HandVoucherBodyInput & { voucherId: string; revision: number }, opts?: { token?: string }): Promise<unknown>;
-  /** Today's voucher, taken back. It keeps its number, marked deleted. */
+  /** A voucher of any date, taken back. It keeps its number, marked deleted. */
   deleteHandVoucher(input: { voucherId: string; revision: number }, opts?: { token?: string }): Promise<unknown>;
   /** One voucher of a direction by number, or the newest when null, with its neighbours. Replies are read by handVoucherReply.ts. */
   getHandVoucher(direction: StoreDirection, voucherNumber: number | null, opts?: { token?: string }): Promise<unknown>;
@@ -2959,6 +2959,8 @@ export interface DesktopApi {
       chequeNumber?: string;
       chequeDate?: string;
       referenceNo?: string;
+      /** A cash voucher's kind: CLAIM for a customer's claim, CASH otherwise. */
+      voucherKind?: string;
       debitAmount: number;
       creditAmount: number;
       balance: number;

@@ -170,6 +170,8 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   "discount-policy": PERMISSION.DISCOUNT_POLICY,
 
   "customer-ledger": PERMISSION.CUSTOMER_LEDGER,
+  // The parcha reads the same ledger, so whoever may open the Customer Ledger may open it.
+  "party-parcha": PERMISSION.CUSTOMER_LEDGER,
   "customer-balance": PERMISSION.CUSTOMER_BALANCE,
 
   "sale-voucher-form": PERMISSION.SALE_VOUCHER_FORM,

@@ -122,6 +122,7 @@ export const NAV_PERMISSION_MODULES = [
       ["claim-voucher-list", "Claim Vouchers"],
       ["pictures", "Pictures"],
       ["customer-ledger", "Customer Ledger"],
+      ["party-parcha", "Party Parcha"],
       ["customer-balance", "Customer Balance"],
       ["purchase-voucher-form", "Purchase Bill"],
       ["purchase-voucher-list", "Purchase Bill List"],

@@ -48,6 +48,7 @@ import { QrJourneyPage } from "../pages/QrJourneyPage";
 import { PartyListPage } from "../pages/PartyListPage";
 import { PartyFormPage } from "../pages/PartyFormPage";
 import { CustomerLedgerPage } from "../pages/CustomerLedgerPage";
+import { PartyParchaPage } from "../pages/PartyParchaPage";
 import { CustomerBalancePage } from "../pages/CustomerBalancePage";
 import { ProductListPage } from "../pages/ProductListPage";
 import { ProductFormPage } from "../pages/ProductFormPage";
@@ -660,6 +661,8 @@ export const App = () => {
             onNavigate={navigateTo}
           />
         );
+      case "party-parcha":
+        return <PartyParchaPage />;
       case "customer-balance":
         return <CustomerBalancePage onNavigate={setRoute} onOpenLedger={openCustomerLedger} />;
       case "product-list":

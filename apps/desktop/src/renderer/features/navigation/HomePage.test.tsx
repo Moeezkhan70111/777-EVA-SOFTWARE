@@ -31,12 +31,14 @@ describe("HomePage", () => {
       "Raw Material",
       "Sale Voucher",
       "Customer Ledger",
+      // The Party Parcha reads the same ledger, so it comes with the Customer Ledger permission (15 Dec 2026).
+      "Party Parcha",
     ]);
   });
 
   it("leaves out the pages this computer does not offer, whatever the role", () => {
     render(<HomePage user={user(["sale-voucher-form", "customer-ledger", "supplier-balance"])} onNavigate={vi.fn()} hiddenRoutes={new Set<AppRoute>(["supplier-balance"])} listAllPages />);
-    expect(screen.getAllByRole("button").map((tile) => tile.querySelector("strong")?.textContent)).toEqual(["Sale Voucher", "Customer Ledger"]);
+    expect(screen.getAllByRole("button").map((tile) => tile.querySelector("strong")?.textContent)).toEqual(["Sale Voucher", "Customer Ledger", "Party Parcha"]);
   });
 
   it("opens the page behind a tile", () => {

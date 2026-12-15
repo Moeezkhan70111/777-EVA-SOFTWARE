@@ -58,6 +58,8 @@ export const APP_ROUTES = [
   "party-list",
   "party-form",
   "customer-ledger",
+  // One customer's bills and how their balance is made, for a period (owner, 15 Dec 2026).
+  "party-parcha",
   "customer-balance",
   "product-list",
   "product-form",

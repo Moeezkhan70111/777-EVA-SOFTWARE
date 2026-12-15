@@ -44,6 +44,7 @@ export const PAGE_TITLES: Record<AppRoute, string> = {
   "party-list": "Party Management",
   "party-form": "Party",
   "customer-ledger": "Customer Ledger",
+  "party-parcha": "Party Parcha",
   "customer-balance": "Customer Balance",
   "product-list": "Product Management",
   "product-form": "Product",

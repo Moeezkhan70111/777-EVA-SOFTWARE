@@ -445,6 +445,8 @@ export const cashMethods = {
       chequeNumber?: string;
       chequeDate?: string;
       referenceNo?: string;
+      /** A cash voucher's kind: CLAIM for a customer's claim (local 127), CASH otherwise. Absent on other entries. */
+      voucherKind?: string;
       debitAmount: number;  // Sales and Cash Payments
       creditAmount: number; // Cash Receipts and Sale Returns
       balance: number;
@@ -514,6 +516,7 @@ export const cashMethods = {
       description: string;
       modeOfTransfer?: string;
       subPartyUrdu?: string;
+      voucherKind?: string;
       amount: number;
       /** Only for OPENING_BALANCE: which column it is in. */
       debit?: boolean;
@@ -557,8 +560,8 @@ export const cashMethods = {
     // Add cash vouchers
     const cashVouchers = this.db
       .prepare(`
-        SELECT id, voucher_number, voucher_date, receipt_amount_paisa, payment_amount_paisa, description, mode_of_transfer
-        FROM live_cash_vouchers 
+        SELECT id, voucher_number, voucher_date, receipt_amount_paisa, payment_amount_paisa, description, mode_of_transfer, voucher_kind
+        FROM live_cash_vouchers
         WHERE (party_id = ? OR EXISTS (SELECT 1 FROM cash_voucher_lines l WHERE l.voucher_id = live_cash_vouchers.id AND l.party_id = ?))
           AND voucher_date BETWEEN ? AND ? AND status = 'ACTIVE' AND deleted_at IS NULL
         ORDER BY voucher_date ASC, created_at ASC
@@ -594,6 +597,7 @@ export const cashMethods = {
       if (!cvDescription && cv.mode_of_transfer) cvDescription = String(cv.mode_of_transfer);
 
       const cvExtra = {
+        voucherKind:       String(cv.voucher_kind ?? "CASH"),
         onlineFrom:        cvOnlineFrom   || undefined,
         onlineTo:          cvOnlineTo     || undefined,
         bankAccountTitle:  cvBankTitle    || undefined,
@@ -732,6 +736,7 @@ export const cashMethods = {
         voucherType: tx.type,
         description: saleDescription,
         modeOfTransfer: tx.modeOfTransfer,
+        voucherKind: tx.voucherKind,
         debitAmount,
         creditAmount,
         balance: addMoney(runningBalance, oldAt(tx.date)),

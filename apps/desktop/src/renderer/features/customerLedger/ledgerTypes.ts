@@ -26,6 +26,8 @@ export interface LedgerEntry {
   chequeNumber?: string;
   chequeDate?: string;
   referenceNo?: string;
+  /** A cash voucher's kind: CLAIM for a customer's claim (CASH_VOUCHER_KIND), CASH otherwise. */
+  voucherKind?: string;
   debitAmount: number;
   creditAmount: number;
   balance: number;

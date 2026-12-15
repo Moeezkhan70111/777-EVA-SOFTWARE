@@ -12640,3 +12640,28 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .mnp-date .form-input { max-width: 260px; }
 .mnp-date-hint { margin: 0; font-size: 0.75rem; color: var(--text-3); }
 .mnp-date .form-input { min-height: 44px; }
+
+/* Party Parcha (15 Dec 2026): the Customer Ledger's look (cl-*, customer-ledger-table) with the picker and the period
+   on one row, then the bills and the summary side by side from 1100px, stacked below it (mobile-first). */
+.pp-controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 16px; }
+.pp-controls .cl-customer { flex: 1 1 320px; margin: 0; }
+.pp-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+@media (min-width: 1100px) { .pp-grid { grid-template-columns: 3fr 2fr; } }
+.pp-page .pp-box.cl-workspace { padding: 18px 20px; min-width: 0; }
+.pp-box .cl-section-title { margin: 0 0 12px; }
+.pp-page .pp-box .customer-ledger-table-wrap { margin: 0; max-height: min(70vh, 760px); overflow: auto; border-color: var(--sp-line); box-shadow: none; }
+.pp-page .pp-table { min-width: 0; }
+.pp-period { margin-left: 8px; font-size: 0.8rem; font-weight: 500; color: var(--text-3); }
+.pp-table .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pp-figures td { border-bottom: 1px solid var(--border-soft); }
+.pp-figures .pp-sign { width: 24px; text-align: center; font-weight: 800; color: var(--text-3); }
+.pp-figures .pp-line.is-total td { background: var(--surface-2); font-weight: 800; color: var(--text); }
+.pp-figures .pp-less td { padding-top: 4px; padding-bottom: 4px; font-size: 0.8rem; color: var(--text-2); }
+.pp-figures .pp-less td:nth-child(2) { padding-left: 20px; }
+.pp-figures .pp-less-head td { padding-top: 6px; padding-bottom: 2px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.pp-warning { margin: 12px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--danger-strong); }
+.pp-page .cl-head-actions .btn { min-height: 44px; }
+
+/* Party Parcha's print preview (15 Dec 2026): the page as an A4 sheet on a grey stage, scrolled inside the dialog. */
+.pp-preview-stage { display: flex; justify-content: center; max-height: min(72vh, 900px); overflow: auto; padding: 20px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.pp-preview-sheet { flex: none; width: 210mm; height: 297mm; border: 0; background: var(--white); box-shadow: var(--shadow-md); }
