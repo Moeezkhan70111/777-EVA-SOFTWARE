@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { AppRoute } from "../../app/routes";
 import { copy } from "../../config/copy";
 import type { AuthUser } from "../../types/desktopApi";
@@ -9,8 +9,8 @@ import { RailLink } from "./RailLink";
 import { StoreNav } from "./StoreNav";
 
 // The sidebar's list: Home, then the same cards Home shows, as rows under their section.
-// Each section folds open and shut from its heading so a role with many pages can keep the
-// rail short; the rows are plain buttons in the rail (no hover flyouts), which also works
+// One section is open at a time (owner, 14 Dec 2026: "the navbar looks too messy"): the one
+// holding the open page, or the one last clicked. Opening another folds the first away; the rows are plain buttons in the rail (no hover flyouts), which also works
 // for touch. A standalone section (Machine Program) is one top-level row, like Home.
 //
 // A store operator gets a different rail (StoreNav): one row, Store (0.3.9).
@@ -83,21 +83,26 @@ const NavGroup: React.FC<NavGroupProps> = ({ section, open, current, onToggle, o
   );
 };
 
+/** The section that holds the open page, if any. */
+const sectionOf = (sections: readonly NavSection[], current: AppRoute): NavSectionId | null =>
+  sections.find((section) => section.items.some((entry) => isNavItemActive(entry, current)))?.id ?? null;
+
 export const SidebarNav: React.FC<SidebarNavProps> = ({ user, current, onSelect, hiddenRoutes }) => {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<NavSectionId>>(new Set());
   const sections = visibleNavSections(user, hiddenRoutes);
+  const currentSection = sectionOf(sections, current);
+  // A role with pages in one section only has nothing to fold: that section starts open.
+  const [openId, setOpenId] = useState<NavSectionId | null>(currentSection ?? (sections.length === 1 ? sections[0].id : null));
+
+  // Moving to a page in another section opens that section (and folds the rest).
+  useEffect(() => {
+    if (currentSection) setOpenId(currentSection);
+  }, [currentSection]);
 
   if (isStoreOperator(user)) {
     return <StoreNav current={current} onSelect={onSelect} />;
   }
 
-  const toggle = (id: NavSectionId) =>
-    setCollapsed((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = (id: NavSectionId) => setOpenId((previous) => (previous === id ? null : id));
 
   return (
     <div className="navbar-nav" role="navigation" aria-label={copy.nav.railLabel}>
@@ -120,7 +125,7 @@ export const SidebarNav: React.FC<SidebarNavProps> = ({ user, current, onSelect,
           <NavGroup
             key={section.id}
             section={section}
-            open={!collapsed.has(section.id)}
+            open={openId === section.id}
             current={current}
             onToggle={() => toggle(section.id)}
             onSelect={onSelect}

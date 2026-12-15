@@ -228,9 +228,10 @@ export const copy = {
     search: "Search pictures by name or article",
     searchPlaceholder: "Search by name or article…",
     filters: "Show",
-    kinds: { ALL: "All", WITH_RATE: "With rate", WITHOUT_RATE: "Without rate", POSTER: "Posters" },
+    // WITHOUT_RATE is shown as Colors (owner, 14 Dec 2026): pictures of an article's colours, kept without a price.
+    kinds: { ALL: "All", WITH_RATE: "With rate", WITHOUT_RATE: "Colors", POSTER: "Posters" },
     /** One picture's kind, on its tile, in the viewer and in the upload dialog. */
-    kind1: { WITH_RATE: "With rate", WITHOUT_RATE: "Without rate", POSTER: "Poster" },
+    kind1: { WITH_RATE: "With rate", WITHOUT_RATE: "Colors", POSTER: "Poster" },
     count: (n: number) => `${n} ${n === 1 ? "picture" : "pictures"}`,
     failed: "The pictures could not be loaded.",
     emptyTitle: "No pictures yet",
@@ -285,6 +286,24 @@ export const copy = {
     articleClearedTitle: "Article cleared",
     save: "Upload",
     saving: "Uploading…",
+    // A Colors picture's priced copy (ratePicture.ts).
+    /** The viewer panel's price, from the Product List. */
+    price: "Price",
+    /** The rate badge's two headings, as on the company's posters. */
+    badgeSize: "SIZE",
+    badgeRate: "RATE",
+    rateCopyHint: "A copy with the price from the Product List is added under With rate.",
+    rateCopyNeedsArticle: "Give it an article to add a copy with its price under With rate.",
+    rateCopyMade: (name: string) => `✓ ${name} added under With rate`,
+    rateCopyNotMade: "The copy with the price was not made",
+    rateCopyNoInfo: "The Product List could not be read. Upload the picture again to try once more.",
+    rateCopyNoPrice: (article: string) => `${article} has no price in the Product List. Add its price there, then upload the picture again.`,
+    /** The viewer's ⋯ menu on a Colors picture: draw its priced copy again, replacing the old one (15 Dec 2026). */
+    remakeRate: "Make rate picture again",
+    remakeRateHint: "Draws the price from the Product List on a new copy and removes the old one",
+    rateRemadeTitle: (name: string) => `✓ ${name} drawn again under With rate`,
+    rateCopyNoFile: "This picture's file is not on this computer yet. Try again once it has arrived.",
+    rateCopyFailed: "The price could not be written on the picture. Upload it again to try once more.",
     unreadable: "That file could not be read as a picture. Choose a JPG, PNG or WEBP.",
     uploadedTitle: (name: string) => `✓ ${name} uploaded`,
     uploadedBody: "Every other computer gets it at its next sync.",
@@ -4642,7 +4661,9 @@ export const copy = {
       machineProgram: "Machine Program",
       inventory: "Inventory",
       masters: "Setup",
-      billing: "Billing",
+      sales: "Sales",
+      purchases: "Suppliers & Staff",
+      pictures: "Pictures",
       system: "System",
     },
     /** The button beside the logo on every page but the Dashboard (PageHeader): a small lead line over the

@@ -46,20 +46,26 @@ export const usePictures = (search: string, kind: PictureKind | null): PicturesS
 
 /** One picture's thumbnail or full file, fetched when shown; null while it is still on its way to this computer. */
 /** enabled false: nothing is read yet (a gallery thumbnail scrolled out of sight). */
+/**
+ * The file belongs to the picture it was read for: while another picture's is still showing, this one answers null, so a
+ * screen that moves from one picture to the next never takes the last one's file for the new one (owner, 14 Dec 2026: the
+ * Colors picture showed the With rate picture, because its background cut-out was made from the previous file).
+ */
 export const usePictureImage = (id: string, size: "thumb" | "full", enabled = true): { src: string | null; loaded: boolean } => {
   const api = useDesktopApi();
-  const [state, setState] = useState<{ src: string | null; loaded: boolean }>({ src: null, loaded: false });
+  const [state, setState] = useState<{ id: string; src: string | null; loaded: boolean }>({ id, src: null, loaded: false });
   const [round, setRound] = useState(0);
   useDataChanged(CHANGES, () => setRound((value) => value + 1));
   useEffect(() => {
     if (!enabled) return undefined;
     let alive = true;
-    setState((current) => ({ src: current.src, loaded: current.src !== null }));
+    // A re-read of the same picture keeps its file in view until the new answer comes.
+    setState((current) => (current.id === id ? { ...current, loaded: current.src !== null } : { id, src: null, loaded: false }));
     void api.getPictureImage(id, size).then(
-      (reply) => { if (alive) setState({ src: reply.accepted ? reply.value : null, loaded: true }); },
-      () => { if (alive) setState({ src: null, loaded: true }); }
+      (reply) => { if (alive) setState({ id, src: reply.accepted ? reply.value : null, loaded: true }); },
+      () => { if (alive) setState({ id, src: null, loaded: true }); }
     );
     return () => { alive = false; };
   }, [api, id, size, round, enabled]);
-  return state;
+  return state.id === id ? { src: state.src, loaded: state.loaded } : { src: null, loaded: false };
 };

@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
+import type { PictureArticleInfo } from "../../types/desktopApi";
 
-export interface ArticleInfo {
-  /** The article's product group in Product Master, e.g. EVA SLIPPERS; null when it has none. */
-  groupName: string | null;
-  /** The article's live colours in Product Master. */
-  colours: string[];
-}
+/** Product Master's group, colours and size prices of an article. */
+export type ArticleInfo = PictureArticleInfo;
 
-const NONE: ArticleInfo = { groupName: null, colours: [] };
+const NONE: ArticleInfo = { groupName: null, colours: [], prices: [] };
 
 /** Product Master's group and colours of an article, for the picture viewer's panel. A picture of no article has none. */
 export const useArticleInfo = (article: string | null): ArticleInfo => {

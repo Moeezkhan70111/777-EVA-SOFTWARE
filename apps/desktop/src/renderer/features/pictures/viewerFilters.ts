@@ -1,12 +1,12 @@
-import { PICTURE_KIND, pictureShowsColour } from "@erp/domain";
-import type { Picture } from "../../types/desktopApi";
+import { PICTURE_KINDS, pictureShowsColour } from "@erp/domain";
+import type { Picture, PictureKind } from "../../types/desktopApi";
 
-// What the picture viewer shows (owner's gallery brief, 2 Dec 2026): an article's pictures narrowed by exactly two tabs,
-// All and Posters, and by one colour (or All colours). A colour is matched by the picture's name (pictureShowsColour).
+// What the picture viewer shows (owner's gallery brief, 2 Dec 2026): an article's pictures narrowed by a tab (All, or
+// one kind: With rate, Colors, Posters; owner 14 Dec 2026) and by one colour (or All colours). A colour is matched by the picture's name (pictureShowsColour).
 // ‹ › and the gallery go through the narrowed list only.
 
-export type KindTab = "ALL" | typeof PICTURE_KIND.POSTER;
-export const KIND_TABS: readonly KindTab[] = ["ALL", PICTURE_KIND.POSTER];
+export type KindTab = "ALL" | PictureKind;
+export const KIND_TABS: readonly KindTab[] = ["ALL", ...PICTURE_KINDS];
 
 export interface ViewerFilter {
   tab: KindTab;
@@ -14,7 +14,8 @@ export interface ViewerFilter {
   colour: string | null;
 }
 
-const inTab = (picture: Picture, tab: KindTab): boolean => tab === "ALL" || picture.kind === tab;
+// The article's thumbnail is its cover: shown under All only, never counted as a With rate, Colors or Poster picture.
+const inTab = (picture: Picture, tab: KindTab): boolean => tab === "ALL" || (!picture.isThumbnail && picture.kind === tab);
 const inColour = (picture: Picture, colour: string | null): boolean => colour === null || pictureShowsColour(picture.name, colour);
 
 export const shownPictures = (gallery: readonly Picture[], filter: ViewerFilter): Picture[] =>

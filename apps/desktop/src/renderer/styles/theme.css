@@ -12426,8 +12426,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-title::after { content: ""; display: block; width: 40px; height: 3px; margin-top: var(--space-3); border-radius: 999px; background: var(--pv-accent); }
 .pv-caption { margin: 0; color: var(--pv-panel-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
 
-/* All | Posters. */
-.pv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: 14px; background: var(--pv-panel-raise); }
+/* All | With rate | Colors | Posters: only the kinds the article has. */
+.pv-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: 14px; background: var(--pv-panel-raise); }
 .pv-tabs button { min-height: 44px; padding: 0 var(--space-2); border: 0; border-radius: 10px; background: transparent;
   color: var(--pv-panel-muted); font-weight: 700; font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
 .pv-tabs button span { margin-left: 2px; font-weight: 600; opacity: 0.85; }
@@ -12450,6 +12450,20 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-swatch-btn:disabled { opacity: 0.3; cursor: default; }
 .pv-swatch-btn:focus-visible, .pv-all-colours:focus-visible { outline: 3px solid var(--pv-accent-ring); outline-offset: 1px; }
 .pv-swatch { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+/* A colour, named (14 Dec 2026): a small dot and the colour's name, so it is read, not guessed. */
+.pv-colour-chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--pv-panel-line); border-radius: 999px; background: transparent; color: var(--pv-panel-ink);
+  font-weight: 700; font-size: 0.75rem; letter-spacing: 0.03em; cursor: pointer; }
+.pv-colour-chip .pv-swatch { width: 14px; height: 14px; }
+.pv-colour-chip:hover:not(:disabled) { background: var(--pv-panel-raise); }
+.pv-colour-chip[aria-checked="true"] { border-color: var(--pv-accent-ring); background: var(--pv-accent-soft); }
+.pv-colour-chip:disabled { color: var(--pv-panel-muted); opacity: 0.5; cursor: default; }
+.pv-colour-chip:focus-visible { outline: 3px solid var(--pv-accent-ring); outline-offset: 1px; }
+/* The open picture's name and kind, and the article's price beside them. */
+.pv-subline { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.pv-price { display: grid; justify-items: end; gap: 2px; margin: 0; }
+.pv-price dt { color: var(--pv-panel-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.pv-price dd { margin: 0; color: var(--pv-panel-ink); font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: pre; }
 
 /* The gallery: a box that scrolls; the open picture ringed, the rest quieter. */
 .pv-gallery { display: flex; flex-direction: column; gap: var(--space-3); flex: 1 1 auto; min-height: 120px; }
@@ -12468,13 +12482,14 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   linear-gradient(currentColor, currentColor) 0 calc(100% - 1px) / 100% 3px no-repeat; }
 .pv-gallery-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2);
   scrollbar-width: thin; scrollbar-color: var(--pv-panel-line) transparent; overscroll-behavior: contain; }
-.pv-gallery-items--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); align-content: start; gap: var(--space-2); }
+.pv-gallery-items--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); align-content: start; gap: var(--space-2); }
 .pv-gallery-items--list { display: flex; flex-direction: column; gap: 2px; }
 .pv-item { display: flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; border-radius: 12px; background: transparent;
   color: inherit; text-align: left; cursor: pointer; opacity: 0.62; transition: opacity 120ms ease; }
 .pv-item:hover, .pv-item.is-on { opacity: 1; }
 .pv-item-thumb { display: block; flex: 0 0 auto; overflow: hidden; border-radius: 10px; background: var(--pv-panel-raise); }
-.pv-item-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The whole picture, as uploaded (14 Dec 2026): fitted inside the tile, never cropped or cut out. */
+.pv-item-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* A cut-out tile: the whole slipper, on a soft light ground, a little inset. */
 .pv-item-thumb.is-cut { background: radial-gradient(circle at 50% 40%, var(--white) 0%, var(--pv-stage-end) 100%); }
 .pv-item-thumb.is-cut img { object-fit: contain; padding: 8%; box-sizing: border-box; }
@@ -12486,6 +12501,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-item--list .pv-item-thumb { width: 44px; height: 44px; }
 .pv-item.is-on .pv-item-thumb { box-shadow: 0 0 0 2px var(--pv-panel), 0 0 0 4px var(--pv-accent-ring); }
 .pv-item:focus-visible { outline: 3px solid var(--pv-accent-ring); outline-offset: 2px; opacity: 1; }
+.pv-item-kind { display: block; margin-top: var(--space-1); color: var(--pv-panel-muted); font-size: 0.72rem; font-weight: 700; text-align: center; }
 .pv-item-name { min-width: 0; font-weight: 600; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Buttons and the in-place edit. */
@@ -12495,8 +12511,6 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-btn--primary { background: var(--pv-accent); color: var(--white); }
 .pv-btn--primary:disabled { opacity: 0.6; cursor: default; }
 .pv-btn--ghost { border-color: var(--pv-panel-line); background: transparent; color: var(--pv-panel-ink); }
-.pv-btn--wide { flex: 0 0 auto; width: 100%; border-color: var(--pv-panel-line); background: var(--pv-panel-raise); color: var(--pv-panel-ink); }
-.pv-btn--wide:hover { background: rgba(255, 255, 255, 0.12); }
 .pv-edit { display: grid; gap: var(--space-2); padding: var(--space-4); border-radius: 14px; background: var(--pv-panel-raise); }
 .pv-edit label { font-size: 0.8rem; font-weight: 700; color: var(--pv-panel-muted); }
 .pv-edit input { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--pv-panel-line); border-radius: var(--sp-radius-control);

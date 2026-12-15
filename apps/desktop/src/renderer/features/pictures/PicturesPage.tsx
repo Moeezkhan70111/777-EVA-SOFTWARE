@@ -9,6 +9,7 @@ import type { Picture } from "../../types/desktopApi";
 import { useWriteLease } from "../sync/useWriteLease";
 import { ArticleCard } from "./ArticleCard";
 import { PictureViewer } from "./PictureViewer";
+import { followArticle, remakeRateCopy } from "./ratePicture";
 import { UploadPictureDialog } from "./UploadPictureDialog";
 import { galleryOf, usePictureCards, type PictureFilter } from "./usePictureCards";
 import { usePictures } from "./usePictures";
@@ -19,7 +20,7 @@ import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticl
 // image to magnify it"):
 //
 //   Pictures                                                   [ + Upload picture ]
-//   [ ⌕ Search by name… ]   ( All 12 ) ( With rate 5 ) ( Without rate 4 ) ( Posters 3 )
+//   [ ⌕ Search by name… ]   ( All 12 ) ( With rate 5 ) ( Colors 4 ) ( Posters 3 )
 //   ▣ ▣ ▣ ▣                one square card per article (ArticleCard); a click opens its gallery
 //
 // Every computer shows them. They are added, renamed and removed where Product Master is written (MASTER_DATA, PC1):
@@ -69,7 +70,21 @@ const usePictureActions = () => {
     else push("error", words.actionFailed, reply.reason);
     return reply.accepted;
   };
-  return { rename, remove, setArticle, setThumbnail, push };
+  const remakeRate = async (picture: Picture): Promise<void> => {
+    const outcome = await remakeRateCopy(api, picture);
+    if (outcome.made) push("success", words.rateRemadeTitle(outcome.picture.name), "");
+    else push("error", words.rateCopyNotMade, outcome.reason);
+  };
+  /** A new article draws the price again; the viewer moves to the new priced copy when the old one was open. */
+  const moveArticle = async (picture: Picture, article: string, all: readonly Picture[], onCopy: (copyId: string) => void): Promise<boolean> => {
+    const done = await setArticle(picture, article);
+    if (!done) return false;
+    const outcome = await followArticle(api, picture, article, all);
+    if (outcome?.made) { push("success", words.rateRemadeTitle(outcome.picture.name), ""); onCopy(outcome.picture.id); }
+    else if (outcome) push("error", words.rateCopyNotMade, outcome.reason);
+    return true;
+  };
+  return { rename, remove, setArticle, moveArticle, setThumbnail, remakeRate, push };
 };
 
 export const PicturesPage: React.FC = () => {
@@ -87,9 +102,13 @@ export const PicturesPage: React.FC = () => {
   // One card per article; a click opens the article's gallery on its thumbnail, which is the gallery's first picture (13 Dec 2026).
   const { pictures: visible, thumbnails, cards, counts } = usePictureCards(all, search, filter);
   const opened = all.find((picture) => picture.id === openId) ?? null;
-  const gallery = useMemo(() => galleryOf(opened, visible, thumbnails), [opened, visible, thumbnails]);
-  // A picture made the thumbnail stays open: it moves to the front of the gallery.
-  const setThumbnail = (picture: Picture, isThumbnail: boolean) => void actions.setThumbnail(picture, isThumbnail);
+  const gallery = useMemo(() => galleryOf(opened, visible), [opened, visible, thumbnails]);
+  // A picture made the thumbnail leaves the gallery (14 Dec 2026), so the viewer moves to another of the article's pictures.
+  const setThumbnail = (picture: Picture, isThumbnail: boolean) =>
+    void actions.setThumbnail(picture, isThumbnail).then((done) => {
+      const next = gallery.find((other) => other.id !== picture.id);
+      if (done && isThumbnail && picture.id === openId && next) setOpenId(next.id);
+    });
 
   const body = () => {
     if (pictures.error && pictures.rows === null) return <StateView kind="error" title={words.failed} message={pictures.error} onRetry={pictures.reload} />;
@@ -119,14 +138,21 @@ export const PicturesPage: React.FC = () => {
       {body()}
       <datalist id={PICTURE_ARTICLES_LIST_ID}>{articles.map((article) => <option key={article} value={article} />)}</datalist>
       {opened ? (
-        <PictureViewer gallery={gallery} currentId={opened.id} canWrite={lease.canWrite} thumbnail={opened.article ? thumbnails.get(opened.article) ?? null : null}
-          onSetThumbnail={setThumbnail}
-          onOpen={setOpenId} onClose={() => setOpenId(null)} onRename={actions.rename} onSetArticle={actions.setArticle}
+        <PictureViewer gallery={gallery} currentId={opened.id} initialTab={filter} canWrite={lease.canWrite} thumbnail={opened.article ? thumbnails.get(opened.article) ?? null : null}
+          onSetThumbnail={setThumbnail} onRemakeRate={(picture) => void actions.remakeRate(picture)}
+          onOpen={setOpenId} onClose={() => setOpenId(null)} onRename={actions.rename}
+          onSetArticle={(picture, article) => actions.moveArticle(picture, article, all, (copyId) => { if (picture.kind === PICTURE_KIND.WITH_RATE) setOpenId(copyId); })}
           onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpenId(null); })} />
       ) : null}
       {uploading ? (
-        <UploadPictureDialog initialKind={filter === "ALL" ? PICTURE_KIND.WITH_RATE : filter} onClose={() => setUploading(false)}
-          onUploaded={(picture) => { setUploading(false); actions.push("success", words.uploadedTitle(picture.name), words.uploadedBody); pictures.reload(); }} />
+        <UploadPictureDialog initialKind={filter === "ALL" ? PICTURE_KIND.WITHOUT_RATE : filter} onClose={() => setUploading(false)}
+          onUploaded={(picture, rateCopy) => {
+            setUploading(false);
+            actions.push("success", words.uploadedTitle(picture.name), words.uploadedBody);
+            if (rateCopy?.made) actions.push("success", words.rateCopyMade(rateCopy.picture.name), "");
+            else if (rateCopy) actions.push("error", words.rateCopyNotMade, rateCopy.reason);
+            pictures.reload();
+          }} />
       ) : null}
     </div>
   );

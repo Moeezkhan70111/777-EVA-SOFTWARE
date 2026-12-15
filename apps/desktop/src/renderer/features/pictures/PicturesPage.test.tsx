@@ -73,14 +73,14 @@ describe("Pictures", () => {
     expect(within(colours).getByRole("radio", { name: words.colourNone("BLACK") })).toBeDisabled();
     expect(within(colours).getByRole("radio", { name: words.colourNone("BROWN") })).toBeDisabled();
     const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
-    expect(within(gallery).getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO FRONT"), words.open("HUGO SIDE")]);
+    expect(within(gallery).getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO SIDE"), words.open("HUGO FRONT")]);
     fireEvent.click(within(gallery).getByRole("button", { name: words.open("HUGO SIDE") }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: words.previous }));
+    fireEvent.click(screen.getByRole("button", { name: words.next }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
-    // Exactly two tabs; Posters leaves HUGO SIDE out, so its first poster opens.
+    // All and each kind the article has (14 Dec 2026); Posters leaves HUGO SIDE out, so its first poster opens.
     const tabs = within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters });
-    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
+    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "With rate 1", "Posters 1"]);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.open("HUGO SIDE") }));
     fireEvent.click(within(tabs).getByRole("radio", { name: /Posters/ }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
@@ -104,9 +104,38 @@ describe("Pictures", () => {
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO BLACK SIDE") })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: words.next })).toBeNull();
     // The tab counts follow the colour.
-    expect(within(within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters })).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
+    expect(within(within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters })).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "With rate 1", "Posters 1"]);
     fireEvent.click(within(colours).getByRole("radio", { name: words.allColours }));
     expect(screen.getByRole("region", { name: words.gallery(4) })).toBeInTheDocument();
+  });
+
+  // Owner, 14 Dec 2026: the price from the Product List, colours by name, each gallery tile's kind, no second full-screen button.
+  it("shows the article's price, its colours by name, and each gallery picture's kind", async () => {
+    show();
+    api.getPictureArticleInfo.mockResolvedValue({ accepted: true, value: { groupName: "EVR GENTS", colours: ["BLACK"], prices: [{ size: "6-10", sellingPricePaisa: 62_000 }] } });
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
+    const viewer = await screen.findByRole("dialog");
+    expect(await within(viewer).findByText("Rs 620")).toBeInTheDocument();
+    expect(within(viewer).getByText(words.price)).toBeInTheDocument();
+    expect(within(within(viewer).getByRole("radiogroup", { name: words.colours })).getByText("BLACK")).toBeInTheDocument();
+    const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
+    expect(within(gallery).getByText(words.kind1.POSTER)).toBeInTheDocument();
+    expect(within(gallery).getByText(words.kind1.WITH_RATE)).toBeInTheDocument();
+    expect(within(viewer).getAllByRole("button", { name: words.fullScreen })).toHaveLength(1);
+  });
+
+  // Owner, 14 Dec 2026: "clicking colors and with rate shows me thumbnail".
+  it("keeps the thumbnail under All only, and a page filtered to one kind opens that kind", async () => {
+    show(true, [{ ...picture("9", "HUGO COVER", "WITHOUT_RATE", "HUGO"), isThumbnail: true }, ...ROWS]);
+    fireEvent.click(within(await screen.findByRole("radiogroup", { name: words.filters })).getByRole("radio", { name: /With rate/ }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
+    const tabs = within(viewer).getByRole("radiogroup", { name: words.filters });
+    expect(within(tabs).getByRole("radio", { name: /With rate/ })).toBeChecked();
+    // The thumbnail (a Colors picture) is not in the viewer at all, so there is no Colors tab.
+    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "With rate 1", "Posters 1"]);
+    fireEvent.click(within(tabs).getByRole("radio", { name: /Posters/ }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
   });
 
   it("gives a picture its article from the viewer", async () => {
@@ -130,7 +159,7 @@ describe("Pictures", () => {
     expect(within(viewer).queryByRole("complementary")).toBeNull();
     fireEvent.click(within(viewer).getByRole("button", { name: words.zoomIn }));
     expect(within(viewer).getByText("150%")).toBeInTheDocument();
-    fireEvent.click(within(viewer).getByRole("button", { name: words.previous }));
+    fireEvent.click(within(viewer).getByRole("button", { name: words.next }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
@@ -163,32 +192,33 @@ describe("Pictures", () => {
   });
 
   // Owner, 13 Dec 2026: "if the image is thumbnail it should be shown after clicking the card of that article".
-  it("shows an article's thumbnail as its cover and first picture, counted on the card, but not searched or filtered", async () => {
+  // Owner, 14 Dec 2026: "the thumbnail image should not be shown here. only colors and with rate".
+  it("shows an article's thumbnail as its cover only: not counted, searched, filtered or in the gallery", async () => {
     const rows = [{ ...picture("9", "HUGO COVER", "POSTER", "HUGO"), isThumbnail: true }, ...ROWS];
     show(true, rows);
-    const card = await screen.findByRole("button", { name: words.openArticle("HUGO", 3) });
+    const card = await screen.findByRole("button", { name: words.openArticle("HUGO", 2) });
     await waitFor(() => expect(api.getPictureImage).toHaveBeenCalledWith("9", "thumb"));
     expect(within(screen.getByRole("radiogroup", { name: words.filters })).getByRole("radio", { name: /Posters\s*2/ })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "cover" } });
     expect(await screen.findByText(words.noMatchTitle)).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: words.search }), { target: { value: "" } });
-    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 3) }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
     expect(card).toBeTruthy();
-    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO COVER") });
-    const gallery = within(viewer).getByRole("region", { name: words.gallery(3) });
-    expect(within(gallery).getByRole("button", { name: words.open("HUGO COVER") })).toBeInTheDocument();
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
+    const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
+    expect(within(gallery).queryByRole("button", { name: words.open("HUGO COVER") })).toBeNull();
   });
 
   it("makes the open picture the thumbnail from the menu, keeps it open, and can stop using it", async () => {
     const rows = [{ ...picture("9", "HUGO COVER", "POSTER", "HUGO"), isThumbnail: true }, ...ROWS];
     show(true, rows);
-    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 3) }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: words.viewer("HUGO COVER") })).getByRole("button", { name: words.open("HUGO SIDE") }));
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
     const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
     fireEvent.click(within(viewer).getByRole("button", { name: words.moreActions }));
     await act(async () => { fireEvent.click(within(viewer).getByRole("menuitem", { name: new RegExp(words.setThumbnail) })); });
     expect(api.setPictureThumbnail).toHaveBeenCalledWith("5", true);
-    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
+    // The new thumbnail leaves the gallery, so the viewer moves to the article's other picture.
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.moreActions }));
     await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("menuitem", { name: new RegExp(words.clearThumbnail) })); });
     expect(api.setPictureThumbnail).toHaveBeenLastCalledWith("9", false);
@@ -201,9 +231,13 @@ describe("Pictures", () => {
     await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
     expect(screen.getByRole("checkbox", { name: words.useAsThumbnail })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "HUGO" } });
+    expect(screen.getByRole("group", { name: words.kind })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: words.useAsThumbnail }));
+    // A thumbnail is not asked what it is (owner, 14 Dec 2026): it is kept as a colours picture, with no priced copy.
+    expect(screen.queryByRole("group", { name: words.kind })).not.toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
-    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ article: "HUGO", isThumbnail: true }));
+    expect(api.addPicture).toHaveBeenCalledTimes(1);
+    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ article: "HUGO", isThumbnail: true, kind: "WITHOUT_RATE" }));
   });
 
   it("keeps a card for an article that has only a thumbnail, which opens the thumbnail so it can be changed", async () => {

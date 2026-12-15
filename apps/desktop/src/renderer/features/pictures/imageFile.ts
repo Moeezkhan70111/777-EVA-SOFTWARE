@@ -22,7 +22,7 @@ const readDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-const loadImage = (src: string): Promise<HTMLImageElement> =>
+export const loadImage = (src: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
@@ -31,11 +31,11 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
   });
 
 /** The thumbnail: the picture scaled down to fit PICTURE_THUMB_SIDE, on white (a PNG's transparency), as JPEG. */
-const thumbnailOf = (image: HTMLImageElement): string => {
-  const scale = Math.min(1, PICTURE_THUMB_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+export const thumbnailOf = (image: CanvasImageSource, width: number, height: number): string => {
+  const scale = Math.min(1, PICTURE_THUMB_SIDE / Math.max(width, height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext("2d");
   if (!context) throw new Error("unreadable");
   context.fillStyle = "#ffffff";
@@ -51,7 +51,7 @@ export const readChosenPicture = async (file: File): Promise<ChosenPicture> => {
   const dataUrl = await readDataUrl(file);
   const image = await loadImage(dataUrl);
   return {
-    dataUrl, thumbDataUrl: thumbnailOf(image), mimeType: file.type, sizeBytes: file.size,
+    dataUrl, thumbDataUrl: thumbnailOf(image, image.naturalWidth, image.naturalHeight), mimeType: file.type, sizeBytes: file.size,
     width: image.naturalWidth, height: image.naturalHeight,
     suggestedName: cleanPictureName(file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ")).toUpperCase(),
   };

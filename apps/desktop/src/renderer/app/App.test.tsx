@@ -211,7 +211,9 @@ describe("App", () => {
     const heading = await screen.findByRole("heading", { level: 1, name: "Dashboard" });
     expect(heading).toHaveClass("page-head-title");
 
-    await userEvent.click(within(screen.getByRole("navigation", { name: /main navigation/i })).getByRole("button", { name: "Sale Vouchers" }));
+    const rail = within(screen.getByRole("navigation", { name: /main navigation/i }));
+    await userEvent.click(rail.getByRole("button", { name: "Sales" }));
+    await userEvent.click(rail.getByRole("button", { name: "Sale Vouchers" }));
     expect((await screen.findAllByRole("heading", { level: 1, name: "Sale Vouchers" })).some((h) => h.classList.contains("page-head-title"))).toBe(true);
     expect(screen.queryByRole("heading", { level: 1, name: "Dashboard" })).not.toBeInTheDocument();
   });

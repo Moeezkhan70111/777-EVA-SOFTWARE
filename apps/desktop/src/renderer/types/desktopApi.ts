@@ -1861,6 +1861,16 @@ export type ClaimRead<T> = { accepted: true; value: T } | { accepted: false; rea
 /** What a picture is (the Pictures page, 29 Nov 2026). */
 export type PictureKind = "WITH_RATE" | "WITHOUT_RATE" | "POSTER";
 
+/** What Product Master says about the article a picture shows: its group, its colours and each size's selling price. */
+export interface PictureArticleInfo {
+  /** The article's product group, e.g. EVA SLIPPERS; null when it has none. */
+  groupName: string | null;
+  /** The article's live colours. */
+  colours: string[];
+  /** Each live size's selling price as the Product List shows it, in paisa. Sizes without a price are left out. */
+  prices: { size: string; sellingPricePaisa: number }[];
+}
+
 /** One picture's record. Its files are fetched one at a time (getPictureImage). */
 export interface Picture {
   id: string;
@@ -2874,7 +2884,7 @@ export interface DesktopApi {
   setPictureThumbnail(id: string, isThumbnail: boolean): Promise<ClaimRead<Picture>>;
   listPictureArticles(): Promise<ClaimRead<string[]>>;
   /** An article's group and colours from Product Master, for the picture viewer's panel. */
-  getPictureArticleInfo(article: string): Promise<ClaimRead<{ groupName: string | null; colours: string[] }>>;
+  getPictureArticleInfo(article: string): Promise<ClaimRead<PictureArticleInfo>>;
   createClaimVoucher(input: Record<string, unknown>): Promise<
     { accepted: true; id: string; voucherNumber: number; outcome: "CREATED" | "ALREADY_SAVED" } | RequestConflictReply | { accepted: false; reason?: string; errorCode?: undefined }
   >;

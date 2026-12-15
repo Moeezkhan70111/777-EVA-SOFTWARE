@@ -37,6 +37,13 @@ export interface PictureRecord {
   readonly createdAt: string;
 }
 
+/** What Product Master says about the article a picture shows: its group, its colours and each size's selling price. */
+export interface PictureArticleInfo {
+  groupName: string | null;
+  colours: string[];
+  prices: { size: string; sellingPricePaisa: number }[];
+}
+
 export interface NewPicture {
   readonly id: string;
   readonly name: string;
@@ -169,9 +176,9 @@ export const pictureMethods = {
    * What Product Master says about an article a picture shows (owner's viewer design, 2 Dec 2026): its group ("EVR
    * GENTS") and every colour it is made in. An article Product Master does not have gets no group and no colours.
    */
-  getPictureArticleInfo(this: SqliteDatabase, article: string): { groupName: string | null; colours: string[] } {
+  getPictureArticleInfo(this: SqliteDatabase, article: string): PictureArticleInfo {
     const name = String(article ?? "").trim();
-    if (!name) return { groupName: null, colours: [] };
+    if (!name) return { groupName: null, colours: [], prices: [] };
     const group = this.db
       .prepare(
         `SELECT g.group_name AS name, COUNT(1) AS n FROM article_sizes s JOIN product_groups g ON g.id = s.product_group_id
@@ -185,7 +192,18 @@ export const pictureMethods = {
             AND v.deleted_at IS NULL AND COALESCE(v.status, 'ACTIVE') = 'ACTIVE' ORDER BY v.color`
       )
       .all(name) as Row[];
-    return { groupName: group?.name == null ? null : String(group.name), colours: colours.map((row) => String(row.color)) };
+    // Each size's selling price as the Product List shows it (owner, 14 Dec 2026: a Colors picture gets a priced copy).
+    const prices = this.db
+      .prepare(
+        `SELECT size, selling_price_paisa AS price FROM article_sizes
+          WHERE article = ? COLLATE NOCASE AND status = 'ACTIVE' AND deleted_at IS NULL AND selling_price_paisa IS NOT NULL ORDER BY size`
+      )
+      .all(name) as Row[];
+    return {
+      groupName: group?.name == null ? null : String(group.name),
+      colours: colours.map((row) => String(row.color)),
+      prices: prices.map((row) => ({ size: String(row.size ?? ""), sellingPricePaisa: Number(row.price) })),
+    };
   },
 
   /** The articles a picture can be of: every live article in Product Master, A to Z. */

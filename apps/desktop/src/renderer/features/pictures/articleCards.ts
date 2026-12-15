@@ -1,13 +1,14 @@
-import { PICTURE_KIND, type PictureKind } from "@erp/domain";
+import { byPictureKind, type PictureKind } from "@erp/domain";
 import type { Picture } from "../../types/desktopApi";
 
 // THE PICTURES PAGE'S CARDS (owner's square card brief, 2 Dec 2026): one card per article, opening the article's
 // gallery; a picture of no article is a card of its own. The page's search and kind filter choose which cards show and
 // which picture is the cover; the count is every picture of the article, since opening it shows them all.
 //
-// An article's THUMBNAIL is the card's cover. Since 13 Dec 2026 (owner: "if the image is thumbnail it should be shown after
-// clicking the card of that article") it is also the first picture of the article's gallery: the card opens on it and
-// counts it. It still stays out of the search and the kind filters, which choose cards, not covers.
+// An article's THUMBNAIL is the card's cover, and only that (owner, 14 Dec 2026: "the thumbnail image should not be shown
+// here. only colors and with rate"): the card opens on one of the article's pictures, counts only those, and the viewer's
+// gallery leaves the thumbnail out. It stays out of the search and the kind filters too. With a kind filter on, the card
+// shows a picture of that kind instead. An article with nothing but a thumbnail opens on it, so it can be changed.
 
 export interface ArticleCard {
   key: string;
@@ -16,9 +17,9 @@ export interface ArticleCard {
   article: string | null;
   /** The picture on the card: the article's thumbnail, or one of its pictures. */
   cover: Picture;
-  /** The picture the viewer opens on: the article's thumbnail when it has one, otherwise one of its pictures. */
+  /** The picture the viewer opens on: one of the article's pictures, never its thumbnail unless that is all it has. */
   opens: Picture;
-  /** Every picture of the article, its thumbnail included (1 for a picture of no article). */
+  /** Every picture of the article, its thumbnail left out (1 for a picture of no article). */
   count: number;
 }
 
@@ -33,8 +34,9 @@ export const splitThumbnails = (rows: readonly Picture[]): { pictures: Picture[]
   return { pictures, thumbnails };
 };
 
+/** With All, the article's first Colors picture, else its first With rate, else its first poster (14 Dec 2026). */
 const pickPicture = (pictures: readonly Picture[], filter: PictureKind | "ALL"): Picture | undefined =>
-  filter === "ALL" ? pictures.find((picture) => picture.kind !== PICTURE_KIND.POSTER) ?? pictures[0] : pictures[0];
+  filter === "ALL" ? byPictureKind(pictures)[0] : pictures[0];
 
 /**
  * The cards for what the search and filter leave (`shown`, thumbnails never among them), in the order their first picture
@@ -59,8 +61,9 @@ export const articleCards = (
     const first = pictures[0]!;
     const opens = pickPicture(pictures, filter) ?? first;
     const thumbnail = first.article ? thumbnails.get(first.article) : undefined;
-    const count = first.article ? (totals.get(first.article) ?? 1) + (thumbnail ? 1 : 0) : 1;
-    return { key, title: first.article ?? first.name, article: first.article, cover: thumbnail ?? opens, opens: thumbnail ?? opens, count };
+    const count = first.article ? totals.get(first.article) ?? 1 : 1;
+    const cover = filter === "ALL" ? thumbnail ?? opens : opens;
+    return { key, title: first.article ?? first.name, article: first.article, cover, opens, count };
   });
   const alone = thumbnailOnly.map((thumbnail): ArticleCard => ({
     key: `article:${thumbnail.article}`, title: thumbnail.article ?? thumbnail.name, article: thumbnail.article, cover: thumbnail, opens: thumbnail, count: 1,

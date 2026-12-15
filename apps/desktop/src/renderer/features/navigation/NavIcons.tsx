@@ -104,7 +104,9 @@ export const SECTION_ICONS: Record<NavSectionId, React.ReactNode> = {
   machineProgram: NAV_ICONS.machine,
   inventory: NAV_ICONS.stock,
   masters: LAYERS_ICON,
-  billing: BILLING_ICON,
+  sales: BILLING_ICON,
+  purchases: NAV_ICONS.purchase,
+  pictures: NAV_ICONS.picture,
   system: NAV_ICONS.settings,
 };
 

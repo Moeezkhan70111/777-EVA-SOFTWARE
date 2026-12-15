@@ -41,7 +41,7 @@ test("a picture is refused, in words, with no name, a wrong kind or type, or too
   const f = fixture();
   try {
     assert.throws(() => f.db.addPicture(picture("  ", "POSTER"), null), /picture's name/);
-    assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), kind: "OTHER" as never }, null), /With rate, Without rate or Poster/);
+    assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), kind: "OTHER" as never }, null), /Colors, With rate or Poster/);
     assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), mimeType: "image/gif" as never }, null), /JPG, PNG or WEBP/);
     assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), sizeBytes: 16 * 1024 * 1024 }, null), /larger than 15 MB/);
     assert.throws(() => f.db.addPicture({ ...picture("X", "POSTER"), id: "not-an-id" }, null), PictureRefused);
@@ -66,7 +66,9 @@ test("a picture says which article it shows, kept upper-case; set later or clear
     assert.deepEqual(f.db.listPictureArticles(), ["SK6"]);
     // The viewer's article panel (2 Dec 2026): Product Master's colours of the article, none for an unknown one.
     assert.deepEqual(f.db.getPictureArticleInfo("sk6").colours, ["BLACK"]);
-    assert.deepEqual(f.db.getPictureArticleInfo("HUGO"), { groupName: null, colours: [] });
+    // Each size's selling price, in paisa, for a Colors picture's priced copy (14 Dec 2026).
+    assert.deepEqual(f.db.getPictureArticleInfo("sk6").prices, [{ size: "7/10", sellingPricePaisa: 53_000 }]);
+    assert.deepEqual(f.db.getPictureArticleInfo("HUGO"), { groupName: null, colours: [], prices: [] });
   } finally { f.cleanup(); }
 });
 

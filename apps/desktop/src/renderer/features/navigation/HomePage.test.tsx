@@ -24,7 +24,7 @@ describe("HomePage", () => {
   it("shows a tile for each assigned page, grouped by section", () => {
     render(<HomePage user={user(["stock", "sale-voucher-form", "customer-ledger"])} onNavigate={vi.fn()} listAllPages />);
     expect(screen.getByRole("heading", { name: "Inventory" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Billing" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sales" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Scanning" })).not.toBeInTheDocument();
     // Stock opens the Raw Material workspace (routeAnyPermission); Current Stock itself is retired (13 Dec 2026).
     expect(screen.getAllByRole("button").map((tile) => tile.querySelector("strong")?.textContent)).toEqual([

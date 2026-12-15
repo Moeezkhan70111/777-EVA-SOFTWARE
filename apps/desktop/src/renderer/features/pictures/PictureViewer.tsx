@@ -6,7 +6,7 @@ import { useArticleInfo } from "./useArticleInfo";
 import { usePanZoom } from "./usePanZoom";
 import { ViewerPanel } from "./ViewerPanel";
 import { ViewerStage } from "./ViewerStage";
-import { shownPictures, type ViewerFilter } from "./viewerFilters";
+import { shownPictures, type KindTab, type ViewerFilter } from "./viewerFilters";
 
 // A PICTURE, OPENED (owner's design and gallery brief, 2 Dec 2026):
 //
@@ -17,7 +17,6 @@ import { shownPictures, type ViewerFilter } from "./viewerFilters";
 //   │                                         │ Available colours ●●●│
 //   │                                         │ Gallery (12)   ▦ ☰   │
 //   │                                         │ ▢▢▢▢  (scrolls)      │
-//   │                                         │ [ View in full screen]│
 //   └─────────────────────────────────────────┴──────────────────────┘
 //
 // The gallery is every picture of the open picture's article (or the page's list, for a picture of no article), narrowed
@@ -26,16 +25,19 @@ import { shownPictures, type ViewerFilter } from "./viewerFilters";
 // then closes; with the ⋯ menu open, Esc closes only the menu.
 
 const words = copy.pictures;
-const ALL_FILTER: ViewerFilter = { tab: "ALL", colour: null };
 
 interface PictureViewerProps {
   /** The pictures the open one is shown among. */
   gallery: readonly Picture[];
   currentId: string;
+  /** The tab it opens on: the kind the page was filtered to, or All. */
+  initialTab: KindTab;
   canWrite: boolean;
   /** The article's thumbnail, the first picture of its gallery: its menu can stop using it (local 130). */
   thumbnail: Picture | null;
   onSetThumbnail: (picture: Picture, isThumbnail: boolean) => void;
+  /** Draws a Colors picture's priced copy again. */
+  onRemakeRate: (picture: Picture) => void;
   onOpen: (id: string) => void;
   onClose: () => void;
   onRename: (picture: Picture, name: string) => Promise<boolean>;
@@ -64,8 +66,8 @@ const useKeys = (handlers: { onEscape: () => void; onStep: (by: number) => void;
 };
 
 export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
-  const { gallery, currentId, onOpen, onClose } = props;
-  const [filter, setFilter] = useState<ViewerFilter>(ALL_FILTER);
+  const { gallery, currentId, onOpen, onClose, initialTab } = props;
+  const [filter, setFilter] = useState<ViewerFilter>({ tab: initialTab, colour: null });
   const [fullScreen, setFullScreen] = useState(false);
   const zoom = usePanZoom();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -79,7 +81,7 @@ export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
   useKeys({ onEscape: () => (fullScreen ? setFullScreen(false) : onClose()), onStep: step, zoom });
   useEffect(() => { closeRef.current?.focus(); }, []);
   useEffect(() => { zoom.fit(); }, [currentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => setFilter(ALL_FILTER), [article]);
+  useEffect(() => setFilter({ tab: initialTab, colour: null }), [article]); // eslint-disable-line react-hooks/exhaustive-deps
   // A filter that leaves the open picture out opens its first.
   useEffect(() => { if (index < 0 && shown[0]) onOpen(shown[0].id); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!picture) return null;
@@ -90,8 +92,8 @@ export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
         <ViewerStage picture={picture} zoom={zoom} fullScreen={fullScreen} hasPrevious={index > 0} hasNext={index >= 0 && index < shown.length - 1}
           onPrevious={() => step(-1)} onNext={() => step(1)} onFullScreen={() => setFullScreen(!fullScreen)} />
         {fullScreen ? null : (
-          <ViewerPanel picture={picture} gallery={gallery} shown={shown} filter={filter} info={info} canWrite={props.canWrite} thumbnail={props.thumbnail} onSetThumbnail={props.onSetThumbnail} onFilter={setFilter}
-            onOpen={onOpen} onFullScreen={() => setFullScreen(true)} onClose={onClose} onRename={props.onRename} onSetArticle={props.onSetArticle}
+          <ViewerPanel picture={picture} gallery={gallery} shown={shown} filter={filter} info={info} canWrite={props.canWrite} thumbnail={props.thumbnail} onSetThumbnail={props.onSetThumbnail} onRemakeRate={props.onRemakeRate} onFilter={setFilter}
+            onOpen={onOpen} onClose={onClose} onRename={props.onRename} onSetArticle={props.onSetArticle}
             onRemove={props.onRemove} closeRef={closeRef} />
         )}
       </div>

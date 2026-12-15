@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { cleanPictureName, PICTURE_KINDS, type PictureKind } from "@erp/domain";
+import { byPictureKind, cleanPictureName, PICTURE_KINDS, type PictureKind } from "@erp/domain";
 import type { Picture } from "../../types/desktopApi";
 import { articleCards, splitThumbnails, type ArticleCard } from "./articleCards";
 
 // What the Pictures page shows from every picture: the cards for the search and the kind filter, each filter's count,
 // and the gallery the viewer opens with. Thumbnails (local 130) are card covers, kept out of the search and the kind
-// filters; in the viewer an article's thumbnail is the first picture of its gallery (owner, 13 Dec 2026).
+// filters, and out of the viewer's gallery too (owner, 14 Dec 2026: "the thumbnail image should not be shown here").
 
 export type PictureFilter = PictureKind | "ALL";
 
@@ -41,11 +41,14 @@ export const usePictureCards = (rows: readonly Picture[], search: string, filter
     return { pictures, thumbnails, cards: articleCards(shown, pictures, thumbnails, thumbnailOnly, filter), counts: countKinds(found) };
   }, [rows, search, filter]);
 
-/** The pictures the viewer shows the open one among: its article's, its thumbnail first; or itself alone. */
-export const galleryOf = (opened: Picture | null, pictures: readonly Picture[], thumbnails: ReadonlyMap<string, Picture>): Picture[] => {
+/**
+ * The pictures the viewer shows the open one among: its article's pictures, never its thumbnail; or itself alone. An
+ * article with nothing but a thumbnail opens on the thumbnail, so it can still be changed.
+ */
+export const galleryOf = (opened: Picture | null, pictures: readonly Picture[]): Picture[] => {
   if (!opened) return [];
   if (!opened.article) return [opened];
-  const thumbnail = thumbnails.get(opened.article);
-  const rest = pictures.filter((picture) => picture.article === opened.article);
-  return thumbnail ? [thumbnail, ...rest] : rest.length > 0 ? rest : [opened];
+  // Colors first, then With rate, then Posters (owner, 14 Dec 2026).
+  const rest = byPictureKind(pictures.filter((picture) => picture.article === opened.article));
+  return rest.length > 0 ? rest : [opened];
 };

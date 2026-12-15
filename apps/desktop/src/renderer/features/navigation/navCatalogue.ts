@@ -169,6 +169,8 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         ...item("gatepass-list", t.gatepassList, "history", ["gatepass-store-scan", "gatepass-dispatch-scan"]),
         feature: { artwork: GATEPASS_LIST_ARTWORK_URL, theme: "green" },
       },
+      // What left on gatepasses, day by day: beside the gatepasses rather than under Inventory.
+      item("gatepass-dispatch", t.gatepassDispatch, "daily"),
     ],
   },
   {
@@ -203,7 +205,6 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       },
       item("scan-production", t.scanProduction, "daily"),
       item("daily-dispatch", t.dailyDispatch, "daily"),
-      item("gatepass-dispatch", t.gatepassDispatch, "daily"),
       item("production-history", t.productionHistory, "history"),
       item("dispatch-history", t.dispatchHistory, "history"),
       item("return-history", t.returnHistory, "history"),
@@ -245,8 +246,9 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     ],
   },
   {
-    id: "billing",
-    label: s.billing,
+    // What customers are billed, pay and owe. Billing was one list of fifteen; split in two (14 Dec 2026).
+    id: "sales",
+    label: s.sales,
     tone: "ok",
     items: [
       item("sale-voucher-form", t.saleVoucherForm, "voucher"),
@@ -262,6 +264,14 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         ...item("customer-balance", t.customerBalance, "balance"),
         feature: { artwork: CUSTOMER_BALANCE_ARTWORK_URL, theme: "sky", tint: "ocean", artworkHasScene: true, badge: "balanceCard", onDashboard: true },
       },
+    ],
+  },
+  {
+    // What the company owes: suppliers, contractors and staff.
+    id: "purchases",
+    label: s.purchases,
+    tone: "ok",
+    items: [
       item("purchase-voucher-form", t.purchaseVoucherForm, "purchase"),
       item("purchase-voucher-list", t.purchaseVoucherList, "history"),
       item("pending-supplier-bills", t.pendingSupplierBills, "purchase"),
@@ -274,7 +284,15 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         ...item("salaries", t.salaries, "salary"),
         feature: { artwork: SALARIES_ARTWORK_URL, theme: "sky", tint: "mint", artworkHasScene: true, badge: "salary", onDashboard: true },
       },
-      // A Dashboard card (owner, 29 Nov 2026): rate lists and posters, searched and shown large.
+    ],
+  },
+  {
+    // A Dashboard card (owner, 29 Nov 2026): rate lists and posters, searched and shown large. One page on its own.
+    id: "pictures",
+    label: s.pictures,
+    tone: "info",
+    standalone: true,
+    items: [
       {
         ...item("pictures", t.pictures, "picture"),
         feature: { artwork: PICTURES_ARTWORK_URL, theme: "sky", tint: "ocean", artworkHasScene: true, badge: "picture", onDashboard: true },

@@ -1,10 +1,8 @@
 import React from "react";
-import { PICTURE_KIND } from "@erp/domain";
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
 import type { PanZoom } from "./usePanZoom";
 import { usePictureImage } from "./usePictures";
-import { useCutOut } from "./cutOutBackground";
 
 // THE PICTURE, LARGE: the left of the viewer (owner's design, 2 Dec 2026): the picture on a soft stage, round ‹ › to the
 // previous and next picture of the gallery, and full screen at the top right. Zoomed with the wheel (or, in full screen,
@@ -31,11 +29,12 @@ const ExpandIcon = () => (
 
 export const ViewerStage: React.FC<ViewerStageProps> = ({ picture, zoom, fullScreen, hasPrevious, hasNext, onPrevious, onNext, onFullScreen }) => {
   const image = usePictureImage(picture.id, "full");
-  const src = useCutOut(picture.id, image.src, "full", picture.kind !== PICTURE_KIND.POSTER);
+  // The picture exactly as it was uploaded, never with its background cut out (owner, 14 Dec 2026).
+  const src = image.src;
   return (
     <div className="pv-stage" onWheel={zoom.onWheel} onPointerDown={zoom.onPointerDown} onPointerMove={zoom.onPointerMove} onPointerUp={zoom.onPointerUp}>
       {src ? (
-        <img src={src} alt={picture.name} draggable={false} className={[zoom.zoom > 1 ? "is-zoomed" : "", picture.kind === PICTURE_KIND.POSTER ? "" : "is-cut"].join(" ").trim() || undefined}
+        <img src={src} alt={picture.name} draggable={false} className={zoom.zoom > 1 ? "is-zoomed" : undefined}
           style={{ transform: `translate(${zoom.offset.x}px, ${zoom.offset.y}px) scale(${zoom.zoom})` }} />
       ) : (
         <p className="pv-wait">{image.loaded ? words.onItsWay : ""}</p>

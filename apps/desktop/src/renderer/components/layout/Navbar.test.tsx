@@ -43,7 +43,7 @@ describe("Navbar sidebar", () => {
 
   it("shows an administrator every section still in use, and a row opens its page", () => {
     const { onSelect, rail } = renderNavbar(ADMIN);
-    for (const section of ["Gatepass", "Inventory", "Setup", "Billing", "System"]) {
+    for (const section of ["Gatepass", "Inventory", "Setup", "Sales", "Suppliers & Staff", "System"]) {
       expect(within(rail).getByRole("button", { name: section })).toBeInTheDocument();
     }
     // The Store section heading and its Store page row share the name; the heading is the one that folds.
@@ -52,12 +52,17 @@ describe("Navbar sidebar", () => {
     for (const name of ["Overview", "Scanning", "Munshi", "Machine Program", "Return Scanning", "Carton Move In", "Carton Move Out", "Raw Material Input", "Raw Material Output", "Current Stock"]) {
       expect(within(rail).queryByRole("button", { name }), name).not.toBeInTheDocument();
     }
+    fireEvent.click(within(rail).getByRole("button", { name: "Suppliers & Staff" }));
     fireEvent.click(within(rail).getByRole("button", { name: "Supplier Ledger" }));
     expect(onSelect).toHaveBeenCalledWith("supplier-ledger");
+    // Pictures is one page, a row of its own.
+    fireEvent.click(within(rail).getByRole("button", { name: "Pictures" }));
+    expect(onSelect).toHaveBeenCalledWith("pictures");
   });
 
   it("lists only the pages a role was given, and never a retired one", () => {
     const { rail } = renderNavbar(makeUser({ permissions: ["live-production", "gatepass"] }));
+    fireEvent.click(within(rail).getByRole("button", { name: "Gatepass" }));
     expect(within(rail).getByRole("button", { name: "Create Gatepass" })).toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: "Live Production" })).not.toBeInTheDocument();
     expect(within(rail).queryByRole("button", { name: "Store" })).not.toBeInTheDocument();
@@ -93,17 +98,30 @@ describe("Navbar sidebar", () => {
     expect(within(rail).getByRole("button", { name: /^Dashboard$/ })).toBeInTheDocument();
   });
 
-  it("folds a section's rows away from its heading and back", () => {
+  it("keeps one section open at a time, and folds it from its heading", () => {
     const { rail } = renderNavbar(ADMIN);
-    const heading = within(rail).getByRole("button", { name: "Inventory" });
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-
-    fireEvent.click(heading);
-    expect(heading).toHaveAttribute("aria-expanded", "false");
+    const inventory = within(rail).getByRole("button", { name: "Inventory" });
+    const sales = within(rail).getByRole("button", { name: "Sales" });
+    expect(inventory).toHaveAttribute("aria-expanded", "false");
     expect(within(rail).queryByRole("button", { name: "Daily Production" })).not.toBeInTheDocument();
 
-    fireEvent.click(heading);
+    fireEvent.click(inventory);
+    expect(inventory).toHaveAttribute("aria-expanded", "true");
     expect(within(rail).getByRole("button", { name: "Daily Production" })).toBeInTheDocument();
+
+    fireEvent.click(sales);
+    expect(sales).toHaveAttribute("aria-expanded", "true");
+    expect(inventory).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(sales);
+    expect(sales).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("opens the section holding the open page", () => {
+    const { rail } = renderNavbar(ADMIN, "supplier-ledger");
+    expect(within(rail).getByRole("button", { name: "Suppliers & Staff" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(rail).getByRole("button", { name: "Supplier Ledger" })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: "Inventory" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("gives a planner with only Machine Program nothing but Dashboard, now that Machine Program is retired", () => {
@@ -197,8 +215,8 @@ describe("Navbar rail", () => {
 
   it("names a picture beside the slim rail, and not once the rail is open", () => {
     renderNavbar(ADMIN);
-    fireEvent.mouseOver(within(panel()).getByRole("button", { name: "Billing" }));
-    expect(document.querySelector(".rail-tooltip")).toHaveTextContent("Billing");
+    fireEvent.mouseOver(within(panel()).getByRole("button", { name: "Sales" }));
+    expect(document.querySelector(".rail-tooltip")).toHaveTextContent("Sales");
 
     fireEvent.mouseEnter(panel());
     wait(OPEN_DELAY_MS);

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { PICTURE_ARTICLE_MAX, PICTURE_NAME_MAX } from "@erp/domain";
+import { PICTURE_ARTICLE_MAX, PICTURE_KIND, PICTURE_NAME_MAX } from "@erp/domain";
 import { ActionMenu, type ActionMenuItem } from "../../components/shared/ActionMenu";
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
 import { sizeText } from "./imageFile";
+import { pricesOf, rateLines } from "./ratePicture";
 import { EditField } from "./InlineEdit";
 import type { ArticleInfo } from "./useArticleInfo";
 import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
@@ -15,10 +16,11 @@ import type { ViewerFilter } from "./viewerFilters";
 //
 //   [ EVA SLIPPERS ]                  ⋯  ×      the article's group; Rename / Article / Remove in one menu
 //   HUGO                                         the article (or the picture's name), an accent line under it
-//   ( All 12 | Posters 3 )                       the two tabs, with their counts
-//   Available colours  (All colours) ● ● ●       Product Master's colours of the article
-//   Gallery (12)                       ▦ ☰       scrolls inside the panel, however many pictures
-//   [ View in full screen ]                      always in view at the foot
+//   hugo · Colors          Price  Rs 620         the open picture's name and kind; the Product List's price (14 Dec 2026)
+//   ( All 12 | With rate 4 | Colors 5 | Posters 3 )   All and each kind the article has, with their counts
+//   Available colours  (All colours) (● BLACK) …  Product Master's colours of the article, named
+//   Gallery (12)                       ▦ ☰       larger tiles, each with its kind; scrolls inside the panel
+// Full screen is the ⛶ button on the picture.
 
 const words = copy.pictures;
 
@@ -32,9 +34,9 @@ interface ViewerPanelProps {
   canWrite: boolean;
   thumbnail: Picture | null;
   onSetThumbnail: (picture: Picture, isThumbnail: boolean) => void;
+  onRemakeRate: (picture: Picture) => void;
   onFilter: (filter: ViewerFilter) => void;
   onOpen: (id: string) => void;
-  onFullScreen: () => void;
   onClose: () => void;
   onRename: (picture: Picture, name: string) => Promise<boolean>;
   onSetArticle: (picture: Picture, article: string) => Promise<boolean>;
@@ -56,6 +58,15 @@ const thumbnailActions = (picture: Picture, thumbnail: Picture | null, onSet: (p
   return items;
 };
 
+/** The article's selling price from the Product List: one price, one line a size, or lowest to highest. */
+const Price: React.FC<{ lines: readonly string[] }> = ({ lines }) =>
+  lines.length === 0 ? null : (
+    <dl className="pv-price">
+      <dt>{words.price}</dt>
+      {lines.map((line) => <dd key={line}>{line}</dd>)}
+    </dl>
+  );
+
 const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) => void }> = ({ props, onEdit }) => {
   const { picture, info, canWrite, onClose, closeRef } = props;
   const actions = [
@@ -63,6 +74,9 @@ const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) 
       { id: "rename", label: words.rename, onSelect: () => onEdit("name") },
       { id: "article", label: picture.article ? words.changeArticle : words.setArticle, onSelect: () => onEdit("article") },
       { id: "remove", label: words.remove, onSelect: () => props.onRemove(picture) },
+      ...(picture.kind === PICTURE_KIND.WITHOUT_RATE && picture.article
+        ? [{ id: "remake-rate", label: words.remakeRate, hint: words.remakeRateHint, onSelect: () => props.onRemakeRate(picture) }]
+        : []),
     ] },
     { label: words.thumbnailGroup, items: thumbnailActions(picture, props.thumbnail, props.onSetThumbnail) },
   ];
@@ -76,13 +90,16 @@ const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) 
         </div>
       </div>
       <h2 className="pv-title">{picture.article ?? picture.name}</h2>
-      {picture.article ? <p className="pv-caption">{picture.name}</p> : null}
+      <div className="pv-subline">
+        <p className="pv-caption">{picture.article ? `${picture.name} · ${words.kind1[picture.kind]}` : words.kind1[picture.kind]}</p>
+        <Price lines={picture.article ? rateLines(pricesOf(info)) : []} />
+      </div>
     </header>
   );
 };
 
 export const ViewerPanel: React.FC<ViewerPanelProps> = (props) => {
-  const { picture, gallery, shown, filter, info, onFilter, onOpen, onFullScreen } = props;
+  const { picture, gallery, shown, filter, info, onFilter, onOpen } = props;
   const [layout, setLayout] = useState<GalleryLayout>("grid");
   const [editing, setEditing] = useState<Editing>(null);
   useEffect(() => setEditing(null), [picture.id]);
@@ -98,7 +115,6 @@ export const ViewerPanel: React.FC<ViewerPanelProps> = (props) => {
       <KindTabs gallery={gallery} filter={filter} onFilter={onFilter} />
       <ColourSwatches gallery={gallery} filter={filter} colours={info.colours} onFilter={onFilter} />
       <ViewerGallery pictures={shown} currentId={picture.id} layout={layout} onLayout={setLayout} onOpen={onOpen} />
-      <button type="button" className="pv-btn pv-btn--wide" onClick={onFullScreen}>{words.fullScreen}</button>
     </aside>
   );
 };
