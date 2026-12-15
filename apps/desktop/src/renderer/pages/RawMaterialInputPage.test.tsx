@@ -52,6 +52,7 @@ function createFakeBackend() {
       return { accepted: false, outcome: "ALREADY_IN_STORE", qrId: raw, reason: "This packet has already been received." };
     }
     received.push({
+      eventId: `event-${raw}`,
       qrId: raw,
       itemDisplayName: "RUBBER UPPER — SK6 — RED — 7/10",
       quantity: 2,

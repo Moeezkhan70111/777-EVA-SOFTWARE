@@ -2389,6 +2389,11 @@ export interface DesktopApi {
   editHandVoucher(input: HandVoucherBodyInput & { voucherId: string; revision: number }, opts?: { token?: string }): Promise<unknown>;
   /** A voucher of any date, taken back. It keeps its number, marked deleted. */
   deleteHandVoucher(input: { voucherId: string; revision: number }, opts?: { token?: string }): Promise<unknown>;
+  /**
+   * Packets taken off a scanned receipt (IN) or move out (OUT) of any date; eventIds null takes every packet off (delete).
+   * Each is undone by an opposite movement written now. Replies are read by features/store/scanReversal/reversalReply.ts.
+   */
+  reverseStoreScans(input: { direction: StoreDirection; sessionId: string; eventIds: string[] | null }, opts?: { token?: string }): Promise<unknown>;
   /** One voucher of a direction by number, or the newest when null, with its neighbours. Replies are read by handVoucherReply.ts. */
   getHandVoucher(direction: StoreDirection, voucherNumber: number | null, opts?: { token?: string }): Promise<unknown>;
   // Customer orders and Pending Orders (docs/52). Every reply is read by features/orders/orderReply.ts (R25).
@@ -3459,6 +3464,8 @@ export interface RawMaterialReceivingSessionSummary {
   /** categoryLabel is where the material sits now: "TOP — SUB", or "" when its item cannot be found. */
   byMaterial: Array<{ itemDisplayName: string; categoryLabel?: string; packets: number; quantity: number; unitCode: string }>;
   scans: Array<{
+    /** The scan itself: what is named to take it back (store scan reversals, local 139). */
+    eventId: string;
     qrId: string;
     itemDisplayName: string;
     /** Where the material sits now: "TOP — SUB", or "TOP", or "" when its item cannot be found. */
@@ -3543,6 +3550,8 @@ export interface RawMaterialIssueSessionSummary {
     materials: Array<{ itemDisplayName: string; packets: number; quantity: number; unitCode: string }>;
   }>;
   scans: Array<{
+    /** The scan itself: what is named to take it back (store scan reversals, local 139). */
+    eventId: string;
     qrId: string;
     itemDisplayName: string;
     /** Where the material sits now: "TOP — SUB", or "TOP", or "" when its item cannot be found. */

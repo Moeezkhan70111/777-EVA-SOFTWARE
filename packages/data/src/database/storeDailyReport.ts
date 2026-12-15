@@ -47,6 +47,11 @@ interface DayWindow {
 }
 
 const PACKET_EVENT: Record<StoreDirection, string> = { IN: "STORE_ENTRY", OUT: "STORE_EXIT" };
+// A scan taken back (local 139) is undone by an event of the OTHER kind, written on the day it was taken back. It is
+// counted on the scan's own side, as a minus, so the scan's day stays as it was and this day nets it out.
+const UNDO_EVENT: Record<StoreDirection, string> = { IN: "STORE_EXIT", OUT: "STORE_ENTRY" };
+/** What a taken-back scan's row says in the report. */
+const SCAN_REMOVED_NOTE = "Scan removed";
 const CARTON_EVENT: Record<StoreDirection, string> = { IN: "STORE_ENTRY", OUT: "STORE_EXIT" };
 
 const CARTON_PROGRAM_SQL = `(
@@ -86,7 +91,7 @@ export const storeDailyReportMethods = {
   storeDayPacketScans(this: SqliteDatabase, window: DayWindow, direction: StoreDirection): StoreDayMaterialEntry[] {
     const rows = this.db
       .prepare(
-        `SELECT e.id, e.qr_id, e.item_id, e.item_display_name, e.quantity, u.code AS unit_code,
+        `SELECT e.id, e.qr_id, e.item_id, e.item_display_name, e.quantity, u.code AS unit_code, e.reverses_event_id,
                 e.event_ts_local, e.actor, p.party_name, ws.name AS section_name, mp.program_number
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id
@@ -95,10 +100,11 @@ export const storeDailyReportMethods = {
          LEFT JOIN machine_program_upper_lines mul ON mul.id = e.machine_program_upper_line_id
          LEFT JOIN machine_program_runs mpr ON mpr.id = mul.run_id
          LEFT JOIN machine_programs mp ON mp.id = mpr.program_id
-         WHERE e.event_type = ? AND e.event_date BETWEEN ? AND ?
+         WHERE ((e.event_type = ? AND e.reverses_event_id IS NULL) OR (e.event_type = ? AND e.reverses_event_id IS NOT NULL))
+           AND e.event_date BETWEEN ? AND ?
            AND e.event_ts_local >= ? AND e.event_ts_local < ?`
       )
-      .all(PACKET_EVENT[direction], window.fromDate, window.toDate, window.fromIso, window.toIso) as Row[];
+      .all(PACKET_EVENT[direction], UNDO_EVENT[direction], window.fromDate, window.toDate, window.fromIso, window.toIso) as Row[];
 
     return rows.map((row) => ({
       kind: "MATERIAL",
@@ -107,13 +113,13 @@ export const storeDailyReportMethods = {
       at: text(row.event_ts_local),
       itemId: text(row.item_id),
       itemDisplayName: text(row.item_display_name),
-      quantity: Math.abs(Number(row.quantity ?? 0)),
+      quantity: row.reverses_event_id ? -Math.abs(Number(row.quantity ?? 0)) : Math.abs(Number(row.quantity ?? 0)),
       unitCode: text(row.unit_code),
       qrId: textOrNull(row.qr_id),
       partyName: textOrNull(row.party_name),
       sectionName: textOrNull(row.section_name),
       programCode: programCode(row.program_number),
-      note: null,
+      note: row.reverses_event_id ? SCAN_REMOVED_NOTE : null,
       actor: textOrNull(row.actor),
     }));
   },

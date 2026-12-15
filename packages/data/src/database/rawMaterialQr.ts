@@ -7,6 +7,7 @@
 // `this` is the database instance.
 
 import type { SqliteDatabase } from "../sqliteDatabase.js";
+import { NOT_REVERSED_SQL } from "./storeScanReversal.js";
 import { MAX_RAW_MATERIAL_QR_BATCH_QUANTITY } from "./types.js";
 import type {
   QrDetail,
@@ -658,6 +659,8 @@ export const rawMaterialQrMethods = {
        * because 0.3.6 ships no migration -- getRawMaterialQrJourney reads it back with json_extract.
        */
       issuedToPartyId?: string | null;
+      /** The scan this event takes back (store scan reversals, local 139). Null for an ordinary scan. */
+      reversesEventId?: string | null;
     },
     tx: TransactionContext
   ): void {
@@ -668,8 +671,9 @@ export const rawMaterialQrMethods = {
            (id, qr_id, item_id, party_id, event_type, event_ts_local, event_date,
             factory_id, workstation_id, device_id, actor, session_id,
             quantity, unit_id, previous_status, new_status, section_id, item_display_name,
-            machine_program_upper_line_id, machine_program_batch_id, machine_id, metadata_json, created_at, sync_status, source_app)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 'desktop-store-scanner')`
+            machine_program_upper_line_id, machine_program_batch_id, machine_id, metadata_json, created_at, sync_status, source_app,
+            reverses_event_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 'desktop-store-scanner', ?)`
       )
       .run(
         payload.eventId,
@@ -698,8 +702,10 @@ export const rawMaterialQrMethods = {
           actor: payload.actor ?? null,
           sessionId: payload.sessionId ?? null,
           ...(payload.issuedToPartyId ? { issuedToPartyId: payload.issuedToPartyId } : {}),
+          ...(payload.reversesEventId ? { reversesEventId: payload.reversesEventId } : {}),
         }),
-        payload.occurredAt
+        payload.occurredAt,
+        payload.reversesEventId ?? null
       );
 
     if (Number(result.changes) === 0) {
@@ -824,7 +830,7 @@ export const rawMaterialQrMethods = {
     const events = this.db
       .prepare(
         `SELECT e.id, e.event_type, e.event_ts_local, e.device_id, e.actor, e.quantity,
-                e.previous_status, e.new_status, e.sync_status,
+                e.previous_status, e.new_status, e.sync_status, e.reverses_event_id,
                 u.code AS unit_code, ws.name AS section_name,
                 f.name AS factory_name, w.name AS workstation_name,
                 issued_to.party_name AS issued_to_party_name
@@ -904,6 +910,8 @@ export const rawMaterialQrMethods = {
    */
   rawMaterialEventNote(row: Record<string, unknown>): string {
     const amount = `${Number(row.quantity)} ${row.unit_code ? String(row.unit_code) : ""}`.trim();
+    // A scan taken back (local 139): its packet went back to where it was before that scan.
+    if (row.reverses_event_id) return String(row.event_type) === "STORE_EXIT" ? `${amount} scan in removed` : `${amount} scan out removed`;
     if (String(row.event_type) === "STORE_EXIT") {
       const to = row.issued_to_party_name ?? row.section_name;
       return `${amount} issued${to ? ` to ${String(to)}` : ""}`;
@@ -918,7 +926,7 @@ export const rawMaterialQrMethods = {
     const rows = this.db
       .prepare(
         `SELECT e.id, e.event_type, e.event_ts_local, e.device_id, e.actor, e.quantity,
-                e.previous_status, e.new_status, e.sync_status,
+                e.previous_status, e.new_status, e.sync_status, e.reverses_event_id,
                 u.code AS unit_code, ws.name AS section_name,
                 f.name AS factory_name, w.name AS workstation_name,
                 issued_to.party_name AS issued_to_party_name
@@ -1174,10 +1182,10 @@ export const rawMaterialQrMethods = {
 
     const scans = this.db
       .prepare(
-        `SELECT e.qr_id, e.item_display_name, e.quantity, e.event_ts_local, e.actor, u.code AS unit_code, ii.category_id
+        `SELECT e.id, e.qr_id, e.item_display_name, e.quantity, e.event_ts_local, e.actor, u.code AS unit_code, ii.category_id
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id${EVENT_ITEM_JOINS}
-         WHERE e.session_id = ? AND e.event_type = 'STORE_ENTRY'
+         WHERE e.session_id = ? AND e.event_type = 'STORE_ENTRY' AND ${NOT_REVERSED_SQL("e")}
          ORDER BY e.event_ts_local ASC, e.rowid ASC`
       )
       .all(session.id) as Array<Record<string, unknown>>;
@@ -1201,6 +1209,7 @@ export const rawMaterialQrMethods = {
       totalPackets: scans.length,
       byMaterial: [...byMaterial.values()].sort((a, b) => a.itemDisplayName.localeCompare(b.itemDisplayName)),
       scans: scans.map((scan) => ({
+        eventId: String(scan.id),
         qrId: String(scan.qr_id),
         itemDisplayName: String(scan.item_display_name),
         categoryLabel: scan.category_id ? this.categoryPathName(String(scan.category_id)) : "",
@@ -1340,10 +1349,10 @@ export const rawMaterialQrMethods = {
   rawMaterialIssueSessionPartyId(this: SqliteDatabase, sessionId: string): string | null {
     const row = this.db
       .prepare(
-        `SELECT json_extract(metadata_json, '$.issuedToPartyId') AS party_id FROM raw_material_qr_events
-          WHERE session_id = ? AND event_type = 'STORE_EXIT'
-            AND json_extract(metadata_json, '$.issuedToPartyId') IS NOT NULL
-          ORDER BY event_ts_local ASC, rowid ASC LIMIT 1`
+        `SELECT json_extract(e.metadata_json, '$.issuedToPartyId') AS party_id FROM raw_material_qr_events e
+          WHERE e.session_id = ? AND e.event_type = 'STORE_EXIT' AND ${NOT_REVERSED_SQL("e")}
+            AND json_extract(e.metadata_json, '$.issuedToPartyId') IS NOT NULL
+          ORDER BY e.event_ts_local ASC, e.rowid ASC LIMIT 1`
       )
       .get(String(sessionId ?? "").trim()) as { party_id: unknown } | undefined;
     return typeof row?.party_id === "string" && row.party_id !== "" ? row.party_id : null;
@@ -1373,9 +1382,10 @@ export const rawMaterialQrMethods = {
     const firstDay = sessions.reduce((min, s) => (s.startedAt < min ? s.startedAt : min), sessions[0].startedAt).slice(0, 10);
     const exits = this.db
       .prepare(
-        `SELECT session_id, json_extract(metadata_json, '$.issuedToPartyId') AS party_id FROM raw_material_qr_events
-          WHERE event_type = 'STORE_EXIT' AND event_date >= ? AND session_id IN (${sessions.map(() => "?").join(", ")})
-          ORDER BY event_ts_local ASC, rowid ASC`
+        `SELECT e.session_id, json_extract(e.metadata_json, '$.issuedToPartyId') AS party_id FROM raw_material_qr_events e
+          WHERE e.event_type = 'STORE_EXIT' AND e.event_date >= ? AND e.session_id IN (${sessions.map(() => "?").join(", ")})
+            AND ${NOT_REVERSED_SQL("e")}
+          ORDER BY e.event_ts_local ASC, e.rowid ASC`
       )
       .all(firstDay, ...sessions.map((s) => s.id)) as Array<{ session_id: string; party_id: unknown }>;
 
@@ -1444,12 +1454,12 @@ export const rawMaterialQrMethods = {
 
     const rows = this.db
       .prepare(
-        `SELECT e.qr_id, e.item_display_name, e.quantity, e.event_ts_local, e.actor,
+        `SELECT e.id, e.qr_id, e.item_display_name, e.quantity, e.event_ts_local, e.actor,
                 u.code AS unit_code, ws.name AS section_name, ii.category_id
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id
          LEFT JOIN work_sections ws ON ws.id = e.section_id${EVENT_ITEM_JOINS}
-         WHERE e.session_id = ? AND e.event_type = 'STORE_EXIT'
+         WHERE e.session_id = ? AND e.event_type = 'STORE_EXIT' AND ${NOT_REVERSED_SQL("e")}
          ORDER BY e.event_ts_local ASC, e.rowid ASC`
       )
       .all(session.id) as Array<Record<string, unknown>>;
@@ -1500,6 +1510,7 @@ export const rawMaterialQrMethods = {
           materials: [...section.materials.values()].sort((a, b) => a.itemDisplayName.localeCompare(b.itemDisplayName)),
         })),
       scans: rows.map((row) => ({
+        eventId: String(row.id),
         qrId: String(row.qr_id),
         itemDisplayName: String(row.item_display_name),
         categoryLabel: row.category_id ? this.categoryPathName(String(row.category_id)) : "",

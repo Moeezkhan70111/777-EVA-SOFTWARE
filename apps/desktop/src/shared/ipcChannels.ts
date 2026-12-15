@@ -143,6 +143,8 @@ export const IPC = {
   editHandVoucher: "erp:edit-hand-voucher",
   deleteHandVoucher: "erp:delete-hand-voucher",
   getHandVoucher: "erp:get-hand-voucher",
+  // Packets taken off a scanned receipt or move out of any date, or all of them (store scan reversals, local 139).
+  reverseStoreScans: "erp:reverse-store-scans",
   // Customer orders and Pending Orders (docs/52)
   saveCustomerOrder: "erp:save-customer-order",
   editCustomerOrder: "erp:edit-customer-order",

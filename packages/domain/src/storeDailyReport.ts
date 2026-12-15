@@ -152,7 +152,7 @@ export interface StoreDayMaterialEntry {
   at: string;
   itemId: string;
   itemDisplayName: string;
-  /** Positive — the direction is the report's — except a Move In voucher's reversal, which counts against the day. */
+  /** Positive — the direction is the report's — except a hand voucher's reversal or a scan taken back, which count against the day. */
   quantity: number;
   unitCode: string;
   qrId: string | null;
@@ -228,6 +228,9 @@ export interface StoreDailyReport {
 /** Stock is kept to three decimals; a day's sum is too, so 0.1 + 0.2 reads 0.3. */
 const roundStock = (value: number): number => Number(value.toFixed(3));
 
+/** A scanned packet counts one; a scan taken back on this day (a minus quantity, local 139) counts minus one. */
+const packetCount = (entry: StoreDayMaterialEntry): number => (entry.quantity < 0 ? -1 : 1);
+
 const sourceTotals = (entries: readonly StoreDayEntry[]): StoreDaySourceTotal[] => {
   const counts = new Map<StoreMovementSource, number>();
   for (const entry of entries) counts.set(entry.source, (counts.get(entry.source) ?? 0) + 1);
@@ -242,7 +245,7 @@ const materialTotals = (entries: readonly StoreDayMaterialEntry[]): StoreDayMate
     const key = `${entry.itemId}|${entry.unitCode}`;
     const total = totals.get(key) ?? { itemId: entry.itemId, itemDisplayName: entry.itemDisplayName, unitCode: entry.unitCode, quantity: 0, packets: 0, typed: 0 };
     total.quantity = roundStock(total.quantity + entry.quantity);
-    if (entry.source === STORE_MOVEMENT_SOURCE.SCAN) total.packets += 1;
+    if (entry.source === STORE_MOVEMENT_SOURCE.SCAN) total.packets += packetCount(entry);
     else total.typed += 1;
     totals.set(key, total);
   }
@@ -265,7 +268,7 @@ const cartonTotals = (entries: readonly StoreDayCartonEntry[]): StoreDayCartonTo
 /** The day's totals, counted over every movement — never over a capped list. */
 export const summariseStoreDay = (materials: readonly StoreDayMaterialEntry[], cartons: readonly StoreDayCartonEntry[]): StoreDaySummary => ({
   movements: materials.length + cartons.length,
-  packets: materials.filter((entry) => entry.source === STORE_MOVEMENT_SOURCE.SCAN).length,
+  packets: materials.filter((entry) => entry.source === STORE_MOVEMENT_SOURCE.SCAN).reduce((sum, entry) => sum + packetCount(entry), 0),
   cartons: cartons.length,
   bySource: sourceTotals([...materials, ...cartons]),
   byMaterial: materialTotals(materials),

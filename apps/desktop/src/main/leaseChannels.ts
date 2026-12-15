@@ -53,6 +53,8 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.saveHandVoucher]: STORE,
   [IPC.editHandVoucher]: STORE,
   [IPC.deleteHandVoucher]: STORE,
+  // Taking a scan back moves the balance back the other way (local 139).
+  [IPC.reverseStoreScans]: STORE,
   [IPC.adjustInventoryStock]: STORE,
   // Approving a correction changes the stock it corrects.
   [IPC.reviewStockCorrectionRequest]: STORE,

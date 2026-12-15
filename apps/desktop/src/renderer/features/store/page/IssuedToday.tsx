@@ -7,10 +7,12 @@ import type { RawMaterialIssueSessionRow } from "../../../types/desktopApi";
 import { useNotifications } from "../../../state/NotificationsContext";
 import { printIssueSlip } from "../../rawMaterial/issueSlip";
 import { announceVoucherPrint } from "../../rawMaterial/storeVoucher";
+import { STORE_DIRECTION } from "@erp/domain";
+import { ScanSessionActions } from "../scanReversal/ScanSessionActions";
 
-// ISSUED TODAY — every issue session started today, on every computer, as Receipts lists every
-// receiving session (owner, 0.3.9). Each says who its packets went to and how many, whether it is
-// still open, and offers its slip again.
+// ISSUED — every issue session started on one day (today unless another is chosen), on every computer, as Receipts
+// lists every receiving session (owner, 0.3.9). Each says who its packets went to and how many, whether it is still
+// open, and offers its slip again, and Edit and Delete on any day (owner, 15 Dec 2026, local 139).
 
 const text = copy.storePage.issuedToday;
 
@@ -34,7 +36,7 @@ const useReprint = (username?: string) => {
   );
 };
 
-const useIssuedToday = (refreshKey: string) => {
+const useIssuedOn = (day: string, refreshKey: string) => {
   const api = useDesktopApi();
   const [rows, setRows] = useState<RawMaterialIssueSessionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,21 +45,20 @@ const useIssuedToday = (refreshKey: string) => {
     setLoading(true);
     setError(null);
     try {
-      const today = toIsoDate();
-      setRows(await api.listRawMaterialIssueSessions({ dateFrom: today, dateTo: today }));
+      setRows(await api.listRawMaterialIssueSessions({ dateFrom: day, dateTo: day }));
     } catch {
       setError(text.failed);
     } finally {
       setLoading(false);
     }
-  }, [api]);
+  }, [api, day]);
   useEffect(() => {
     void reload();
   }, [reload, refreshKey]);
   return { rows, loading, error, reload };
 };
 
-const IssuedRow: React.FC<{ row: RawMaterialIssueSessionRow; onReprint: (sessionId: string) => void }> = ({ row, onReprint }) => (
+const IssuedRow: React.FC<{ row: RawMaterialIssueSessionRow; onReprint: (sessionId: string) => void; onChanged: () => void }> = ({ row, onReprint, onChanged }) => (
   <li className="sp-issued-row">
     <span className="sp-issued-code">{row.session.code}</span>
     <span>{row.partyName ?? text.noParty}</span>
@@ -74,11 +75,19 @@ const IssuedRow: React.FC<{ row: RawMaterialIssueSessionRow; onReprint: (session
     >
       {copy.storeStation.reprintSlip}
     </button>
+    <span className="sp-issued-actions">
+      <ScanSessionActions
+        session={{ direction: STORE_DIRECTION.OUT, sessionId: row.session.id, code: row.session.code, partyName: row.partyName, startedAt: row.session.startedAt }}
+        disabled={row.packets === 0}
+        onChanged={onChanged}
+      />
+    </span>
   </li>
 );
 
 export const IssuedToday: React.FC<IssuedTodayProps> = ({ refreshKey, username }) => {
-  const { rows, loading, error, reload } = useIssuedToday(refreshKey);
+  const [day, setDay] = useState(() => toIsoDate());
+  const { rows, loading, error, reload } = useIssuedOn(day, refreshKey);
   const reprint = useReprint(username);
   const onReprint = (sessionId: string) => void reprint(sessionId);
   return (
@@ -87,13 +96,19 @@ export const IssuedToday: React.FC<IssuedTodayProps> = ({ refreshKey, username }
         {text.title}
       </h2>
       <p className="field-help">{text.line}</p>
+      <div className="form-group sp-issued-day">
+        <label className="input-label" htmlFor="sp-issued-day">
+          {text.dayLabel}
+        </label>
+        <input id="sp-issued-day" type="date" className="form-input" value={day} max={toIsoDate()} onChange={(event) => setDay(event.target.value || toIsoDate())} />
+      </div>
       {loading && rows.length === 0 ? <StateView kind="loading" compact message={text.loading} /> : null}
       {error ? <StateView kind="error" compact message={error} onRetry={() => void reload()} /> : null}
       {!loading && !error && rows.length === 0 ? <StateView kind="empty" compact title={text.empty} hint={text.emptyHint} /> : null}
       {rows.length > 0 ? (
         <ul className="sp-issued-list">
           {rows.map((row) => (
-            <IssuedRow key={row.session.id} row={row} onReprint={onReprint} />
+            <IssuedRow key={row.session.id} row={row} onReprint={onReprint} onChanged={() => void reload()} />
           ))}
         </ul>
       ) : null}

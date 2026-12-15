@@ -35,6 +35,7 @@ import { registerCartonCloudHandlers } from "./cartonCloud";
 import { registerColorTranslationHandlers } from "./colorTranslations";
 import { registerCartonStockAdjustmentHandlers } from "./cartonStockAdjustments";
 import { registerHandVoucherHandlers } from "./handVouchers";
+import { registerStoreScanReversalHandlers } from "./storeScanReversals";
 import { registerLedgerArchiveHandlers } from "./ledgerArchive";
 import { registerPartyOpeningBalanceHandlers } from "./partyOpeningBalances";
 import { registerPartyClaimHandlers } from "./partyClaims";
@@ -85,6 +86,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerColorTranslationHandlers(ctx);
   registerCartonStockAdjustmentHandlers(ctx);
   registerHandVoucherHandlers(ctx);
+  registerStoreScanReversalHandlers(ctx);
   // A bulk opening balance or a withdrawn import changes what open ledger screens show: they are told, as after a sync.
   const announce = (kinds: Parameters<typeof announceDataChanged>[0]) => void announceDataChanged(kinds);
   registerLedgerArchiveHandlers({ ...ctx, announce });

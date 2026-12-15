@@ -1679,6 +1679,8 @@ export interface RawMaterialReceivingSessionSummary {
   /** categoryLabel is where the material sits now: "TOP — SUB", or "" when its item cannot be found. */
   byMaterial: Array<{ itemDisplayName: string; categoryLabel: string; packets: number; quantity: number; unitCode: string }>;
   scans: Array<{
+    /** The scan itself: what is named to take it back (store scan reversals, local 139). */
+    eventId: string;
     qrId: string;
     itemDisplayName: string;
     /** Where the material sits now: "TOP — SUB", or "TOP", or "" when its item cannot be found. */
@@ -1728,6 +1730,8 @@ export interface RawMaterialIssueSessionSummary {
     materials: Array<{ itemDisplayName: string; packets: number; quantity: number; unitCode: string }>;
   }>;
   scans: Array<{
+    /** The scan itself: what is named to take it back (store scan reversals, local 139). */
+    eventId: string;
     qrId: string;
     itemDisplayName: string;
     /** Where the material sits now: "TOP — SUB", or "TOP", or "" when its item cannot be found. */

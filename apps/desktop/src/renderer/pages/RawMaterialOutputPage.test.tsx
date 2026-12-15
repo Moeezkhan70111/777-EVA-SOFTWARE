@@ -85,6 +85,7 @@ function createFakeBackend(options: { open?: RawMaterialIssueSession | null; ope
       }
       party ??= opts?.issuedToPartyId ?? null;
       issued.push({
+        eventId: `event-${raw}`,
         qrId: raw,
         itemDisplayName: "RUBBER UPPER — SK6 — RED — 7/10",
         quantity: 2,

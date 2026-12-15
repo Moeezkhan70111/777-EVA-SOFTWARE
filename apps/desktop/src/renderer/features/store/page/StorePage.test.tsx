@@ -150,7 +150,7 @@ describe("Store page — layout", () => {
     // The inactive mode is hidden, from assistive technology too: Issuing's tabs appear with Issuing.
     expect(screen.queryByRole("tablist", { name: "Move out sections" })).toBeNull();
     fireEvent.click(modeButton(/Move out/));
-    expect(tabsOf("Move out sections")).toEqual(["By hand", "Issued today", "Stock", "QR Journey", "Daily report"]);
+    expect(tabsOf("Move out sections")).toEqual(["By hand", "Issued", "Stock", "QR Journey", "Daily report"]);
   });
 
   it("shows only the tabs the account may open", async () => {
@@ -199,7 +199,7 @@ describe("Store page — the two modes", () => {
   it("lists every session issued today, with its party, packets, and a reprint", async () => {
     const api = installApi();
     renderPage({ start: "issuing" });
-    fireEvent.click(within(screen.getByRole("tablist", { name: "Move out sections" })).getByRole("tab", { name: "Issued today" }));
+    fireEvent.click(within(screen.getByRole("tablist", { name: "Move out sections" })).getByRole("tab", { name: "Issued" }));
     const list = await screen.findByRole("list");
     const row = within(list).getByText("RMO-000173").closest("li") as HTMLElement;
     expect(row).toHaveTextContent("DANIYAL");

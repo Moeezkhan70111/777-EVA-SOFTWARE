@@ -158,6 +158,7 @@ contextBridge.exposeInMainWorld("desktop", {
     saveHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.saveHandVoucher, input, opts),
     editHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editHandVoucher, input, opts),
     deleteHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.deleteHandVoucher, input, opts),
+    reverseStoreScans: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.reverseStoreScans, input, opts),
     getHandVoucher: (direction: string, voucherNumber: number | null, opts?: { token?: string }) => ipcRenderer.invoke(IPC.getHandVoucher, direction, voucherNumber, opts),
     saveCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.saveCustomerOrder, input, opts),
     editCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editCustomerOrder, input, opts),

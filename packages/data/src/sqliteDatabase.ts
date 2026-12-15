@@ -81,6 +81,7 @@ import { claimVoucherMethods, type ClaimVoucherMethods } from "./database/claimV
 import { pictureMethods, type PictureMethods } from "./database/pictures.js";
 import { gatepassDispatchDayMethods, type GatepassDispatchDayMethods } from "./database/gatepassDispatchDay.js";
 import { handVoucherMethods, type HandVoucherMethods } from "./database/handVouchers.js";
+import { storeScanReversalMethods, type StoreScanReversalMethods } from "./database/storeScanReversal.js";
 import { ledgerArchiveMethods, type LedgerArchiveMethods } from "./database/ledgerArchive.js";
 import { partyOpeningBalanceMethods, type PartyOpeningBalanceMethods } from "./database/partyOpeningBalances.js";
 import { partyLedgerReconciliationMethods, type PartyLedgerReconciliationMethods } from "./database/partyLedgerReconciliation.js";
@@ -1785,6 +1786,7 @@ export interface SqliteDatabase
     PictureMethods,
     GatepassDispatchDayMethods,
     HandVoucherMethods,
+    StoreScanReversalMethods,
     LedgerArchiveMethods,
     PartyOpeningBalanceMethods,
     PartyLedgerReconciliationMethods,
@@ -1856,6 +1858,7 @@ Object.assign(
   pictureMethods,
   gatepassDispatchDayMethods,
   handVoucherMethods,
+  storeScanReversalMethods,
   ledgerArchiveMethods,
   partyOpeningBalanceMethods,
   partyLedgerReconciliationMethods,

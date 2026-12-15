@@ -14,6 +14,8 @@ import { announceVoucherPrint } from "./storeVoucher";
 import { downloadCsv, exportFileName } from "../../utils/exportFile";
 import { buildPurchaseLinesSheet } from "./rawMaterialExports";
 import { formatQuantity } from "./rawMaterial";
+import { STORE_DIRECTION } from "@erp/domain";
+import { ScanSessionActions } from "../store/scanReversal/ScanSessionActions";
 
 // What came in — told twice, because it genuinely is two facts.
 //
@@ -522,6 +524,10 @@ export const ReceiptsTab: React.FC<ReceiptsTabProps> = ({ username, onNavigate }
                         <button type="button" className="btn btn-sm btn-secondary" onClick={() => void printSession(session)}>
                           🖨 Receipt
                         </button>
+                        <ScanSessionActions
+                          session={{ direction: STORE_DIRECTION.IN, sessionId: session.id, code: session.code, partyName: session.partyName, startedAt: session.startedAt }}
+                          onChanged={() => void loadSessions()}
+                        />
                       </td>
                     </tr>
                   );
