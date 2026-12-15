@@ -219,3 +219,23 @@ test("the edit grid starts from today's live figures for one machine and article
     assert.equal(f.db.manualProductionArticleToday({ machineName: "MACHINE 3", article: "SK12" }).machineId, null);
   });
 });
+
+test("an earlier day is edited on that day, by an administrator only; today's production is not touched", async () => {
+  await withFixture(async (f) => {
+    const m1 = await f.machine("Machine 1");
+    const day = businessDateOf(new Date(Date.now() - 2 * 86_400_000).toISOString());
+    f.db.recordManualProductionBatch({ lines: [{ requestId: crypto.randomUUID(), machineId: m1, articleSizeId: f.big, color: "GREEN", dozens: "5" }], date: day, storeLocationId: STORE, createdBy: "operator" });
+    f.record(m1, f.big, "GREEN", "4"); // today's
+    assert.deepEqual(f.db.manualProductionArticleToday({ machineName: "MACHINE 1", article: "SK12", date: day }).cells.map((cell) => cell.cartons), [10]);
+
+    const cells = [{ articleSizeId: f.big, color: "GREEN", dozens: "3" }];
+    assert.throws(() => f.db.editManualProduction({ requestId: crypto.randomUUID(), machineId: m1, article: "SK12", cells, date: day, storeLocationId: STORE, editedBy: "operator" }), /Only an administrator/);
+    const result = f.db.editManualProduction({ requestId: crypto.randomUUID(), machineId: m1, article: "SK12", cells, date: day, mayEditEarlierDays: true, storeLocationId: STORE, editedBy: "admin" });
+    assert.equal(result.date, day);
+    assert.deepEqual(result.changes.map((change) => [change.fromCartons, change.toCartons]), [[10, 6]]);
+    const recorded = f.raw.prepare("SELECT entry_ts FROM manual_production_entries WHERE voided_at IS NULL ORDER BY entry_number DESC LIMIT 1").get() as { entry_ts: string };
+    assert.equal(businessDateOf(recorded.entry_ts), day, "the new figure is filed on that day");
+    assert.deepEqual(f.db.manualProductionArticleToday({ machineName: "MACHINE 1", article: "SK12" }).cells.map((cell) => cell.cartons), [8], "today's 4 dozen stand");
+    assert.equal(f.storeStock("SK12", "GREEN"), 14, "3 dozen for that day + 4 today");
+  });
+});

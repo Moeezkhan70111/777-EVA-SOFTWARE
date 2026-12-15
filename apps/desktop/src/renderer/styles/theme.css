@@ -12634,3 +12634,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .gd-chip { padding: 4px 10px; border-radius: 999px; background: var(--sp-ground); font-size: 0.8rem; font-weight: 700; color: var(--sp-navy-2); white-space: nowrap; }
 .gd-chip b { font-variant-numeric: tabular-nums; color: var(--sp-navy); }
 @media (max-width: 768px) { .gd-figures { grid-template-columns: repeat(2, 1fr); } }
+
+/* Manual Production's production date (15 Dec 2026): above Save, today by default. */
+.mnp-date { margin-bottom: 0; }
+.mnp-date .form-input { max-width: 260px; }
+.mnp-date-hint { margin: 0; font-size: 0.75rem; color: var(--text-3); }
+.mnp-date .form-input { min-height: 44px; }

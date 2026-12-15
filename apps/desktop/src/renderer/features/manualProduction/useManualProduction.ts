@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { useLoaded, type Loaded } from "../../hooks/useLoaded";
 import { usePolledRead, type PolledReply } from "../../hooks/usePolledRead";
@@ -33,13 +33,15 @@ export interface ManualProductionDay {
   reload: () => Promise<void>;
 }
 
-export const useManualProductionDay = (): ManualProductionDay => {
+/** One day's entries: today, or the earlier production date the page shows (owner, 15 Dec 2026). */
+export const useManualProductionDay = (date: string = toIsoDate()): ManualProductionDay => {
   const api = useDesktopApi();
   const [pageNo, setPageNo] = useState(1);
+  useEffect(() => setPageNo(1), [date]);
   const read = useCallback(async (): Promise<PolledReply<ManualProductionPage>> => {
-    const reply = await api.listManualProduction({ date: toIsoDate(), page: pageNo, pageSize: PAGE_SIZE });
+    const reply = await api.listManualProduction({ date, page: pageNo, pageSize: PAGE_SIZE });
     return reply.accepted && reply.page ? { accepted: true, value: reply.page } : { accepted: false, reason: reply.reason };
-  }, [api, pageNo]);
+  }, [api, date, pageNo]);
   const polled = usePolledRead(read, { intervalMs: POLL_MS, failed: text.failed });
   return { page: polled.value, loading: polled.loading, error: polled.error, stale: polled.stale, pageNo, setPageNo, reload: polled.reload };
 };

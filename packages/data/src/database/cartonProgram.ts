@@ -83,10 +83,10 @@ export const cartonProgramMethods = {
    */
   openMachineDayProgramInTransaction(
     this: SqliteDatabase,
-    input: { machineId: string; createdBy: string | null; nowIso: string }
+    input: { machineId: string; createdBy: string | null; nowIso: string; /** The day's moment, when it is not today (a past production date). */ dayIso?: string }
   ): MachineDayProgramRef {
     const machine = this.machineForProgram(input.machineId);
-    const programDate = businessDateOf(input.nowIso);
+    const programDate = businessDateOf(input.dayIso ?? input.nowIso);
     const existing = this.db
       .prepare(
         `SELECT id, program_number, machine_name_snapshot FROM machine_programs

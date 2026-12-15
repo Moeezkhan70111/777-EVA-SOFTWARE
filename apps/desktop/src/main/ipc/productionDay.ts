@@ -22,7 +22,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
-import { MANUAL_PRODUCTION_MOST_LINES, PERMISSION, asRecord, asString } from "@erp/domain";
+import { MANUAL_PRODUCTION_MOST_LINES, PERMISSION, USER_ROLE, asRecord, asString } from "@erp/domain";
 import { rejection } from "../authorize";
 import { refusalReason } from "../writeRefusal";
 
@@ -93,6 +93,8 @@ export function registerProductionDayHandlers(ctx: IpcContext): void {
     try {
       const result = db.recordManualProductionBatch({
         lines: linesOf(asRecord(input).lines),
+        // The production day the operator chose; the data layer refuses a future one or one too far back.
+        date: asString(asRecord(input).date),
         // The store Store In credits on this computer: the same location a scanned carton goes to.
         storeLocationId: scanContext.factoryId,
         createdBy: who.user.username,
@@ -115,7 +117,7 @@ export function registerProductionDayHandlers(ctx: IpcContext): void {
     if (!who.ok) return { accepted: false, reason: who.reason };
     const fields = asRecord(query);
     try {
-      return { accepted: true, article: db.manualProductionArticleToday({ machineName: asString(fields.machineName), article: asString(fields.article) }) };
+      return { accepted: true, article: db.manualProductionArticleToday({ machineName: asString(fields.machineName), article: asString(fields.article), date: asString(fields.date) }) };
     } catch (error) {
       log("WARNING", "edit-read", error instanceof Error ? error.message : String(error), who.user.id);
       return { accepted: false, reason: refusalReason(error, PRODUCTION_DAY_MESSAGES.NOT_LOADED, PRODUCTION_DAY_MESSAGES.NOT_LOADED) };
@@ -135,6 +137,9 @@ export function registerProductionDayHandlers(ctx: IpcContext): void {
         // The store Store In credits on this computer, as for Save.
         storeLocationId: scanContext.factoryId,
         editedBy: who.user.username,
+        // The day the page shows; an earlier one is for an administrator, read from the session, never the screen.
+        date: asString(fields.date),
+        mayEditEarlierDays: who.user.role === USER_ROLE.ADMIN,
       });
       log("INFO", "edit", JSON.stringify({ article: asString(fields.article), changes: result.changes }), who.user.id);
       return { accepted: true, changes: result.changes };

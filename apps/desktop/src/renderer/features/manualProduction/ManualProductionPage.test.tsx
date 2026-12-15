@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QrGeneratorWorkspace } from "../qrGenerator/QrGeneratorWorkspace";
@@ -7,7 +7,7 @@ import { NotificationsProvider } from "../../state/NotificationsContext";
 import { NotificationCenter } from "../../components/layout/NotificationCenter";
 import { copy } from "../../config/copy";
 import type { MachineRecord, ManualProductionEntry, ManualProductionPage as DayPage } from "../../types/desktopApi";
-import { toIsoDate } from "../../utils/dates";
+import { formatDate, isoDateDaysAgo, toIsoDate } from "../../utils/dates";
 import { buildProductionDay } from "@erp/domain";
 import { ManualProductionPage } from "./ManualProductionPage";
 import { SessionProvider } from "../auth/SessionContext";
@@ -187,6 +187,27 @@ describe("Manual Production page", () => {
     expect(within(list).getByText(text.listEmptyTitle)).toBeInTheDocument();
   });
 
+  it("saves for an earlier production date when one is chosen, and says so", async () => {
+    const api = baseApi();
+    await openPage(api);
+    await chooseMachine("MACHINE 1");
+    await chooseArticle("SK6");
+    await userEvent.type(box("RED", "7/10"), "10{Enter}");
+    const dateBox = screen.getByLabelText(text.dateLabel);
+    expect(dateBox).toHaveValue(toIsoDate());
+    const earlier = isoDateDaysAgo(3);
+    fireEvent.change(dateBox, { target: { value: earlier } });
+    expect(screen.getByText(text.pastDateNote(formatDate(earlier)))).toBeInTheDocument();
+    // The lists below show that day: its entries are asked for, under its own heading, and Edit is not offered.
+    await waitFor(() => expect(api.listManualProduction).toHaveBeenCalledWith(expect.objectContaining({ date: earlier })));
+    expect(api.getProductionDay).toHaveBeenCalledWith({ date: earlier });
+    expect(screen.getByRole("heading", { name: copy.manualProduction.activityTitleFor(formatDate(earlier)) })).toBeInTheDocument();
+    await saveAndConfirm();
+    await waitFor(() => expect(api.saveManualProduction).toHaveBeenCalledTimes(1));
+    expect((api.saveManualProduction.mock.calls[0]?.[0] as { date: string }).date).toBe(earlier);
+    expect(await screen.findByText(text.savedFor(formatDate(earlier)), { exact: false })).toBeInTheDocument();
+  });
+
   it("the same machine, size and colour added again replaces its line; a line can be removed", async () => {
     await openPage(baseApi());
     await chooseMachine("MACHINE 1");
@@ -290,7 +311,7 @@ describe("Manual Production page", () => {
     const editManualProduction = vi.fn().mockResolvedValue({ accepted: true, changes: [{ size: "7/10", color: "RED", fromCartons: 20, toCartons: 12, voided: ["MAN-000001"], recorded: "MAN-000002" }] });
     await openPage(baseApi({ getProductionDay, getManualProductionArticle, editManualProduction }));
     const { dialog, red } = await openEdit();
-    expect(getManualProductionArticle).toHaveBeenCalledWith({ machineName: "MACHINE 1", article: "SK6" });
+    expect(getManualProductionArticle).toHaveBeenCalledWith({ machineName: "MACHINE 1", article: "SK6", date: toIsoDate() });
     expect(red).toHaveValue("10");
     await userEvent.clear(red);
     await userEvent.type(red, "6");
@@ -299,7 +320,7 @@ describe("Manual Production page", () => {
     await reviewAndSave(dialog);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(editManualProduction).toHaveBeenCalledWith({
-      requestId: expect.any(String), machineId: "m-1", article: "SK6", cells: [{ articleSizeId: "as-SK6-7/10", color: "RED", dozens: "6" }],
+      date: toIsoDate(), requestId: expect.any(String), machineId: "m-1", article: "SK6", cells: [{ articleSizeId: "as-SK6-7/10", color: "RED", dozens: "6" }],
     });
     expect(await screen.findByText(copy.productionEdit.savedBody(1))).toBeInTheDocument();
     await waitFor(() => expect(getProductionDay.mock.calls.length).toBeGreaterThan(readsBefore));

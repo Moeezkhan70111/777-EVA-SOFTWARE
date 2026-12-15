@@ -2565,6 +2565,9 @@ export const copy = {
     noProductsHint: "Add products in Product Master, then record production here.",
     // The list
     activityTitle: "Manual production today",
+    /** The list's heading when an earlier production date is chosen (15 Dec 2026). */
+    activityTitleFor: (date: string) => `Manual production on ${date}`,
+    emptyTitleFor: (date: string) => `No manual production on ${date}`,
     activityNote: "Updates on its own",
     sectionsLabel: "Manual production sections",
     sectionDetails: "Details",
@@ -2605,7 +2608,7 @@ export const copy = {
   // "Complete today's production".
   manualProductionPage: {
     // The UI/UX pass (owner, 25 Nov 2026)
-    machineSaved: (dozens: string) => `✓ ${dozens} dozen saved today`,
+    machineSaved: (dozens: string) => `✓ ${dozens} dozen saved`,
     progressLabel: "Machines in today",
     progressFigure: (done: number, total: number) => `${done.toLocaleString()} of ${total.toLocaleString()} machines in`,
     progressMissing: (names: string) => `Still to add: ${names}`,
@@ -2656,6 +2659,12 @@ export const copy = {
     factMachines: "Machines",
     factDozens: "Dozens",
     factCartons: "Cartons",
+    // The production date (owner, 15 Dec 2026): today, or an earlier day to add production for the past.
+    dateLabel: "Production date",
+    dateHint: (days: number) => `Today, or up to ${String(days)} days back to add production for an earlier day.`,
+    factProductionDate: "Production date",
+    pastDateNote: (date: string) => `This production is added for ${date}, on that day's machine programs and the Daily Production of that day.`,
+    savedFor: (date: string) => `Filed for ${date}.`,
     saved: (lines: number, dozens: string) => `✓ Saved ${String(lines)} ${lines === 1 ? "line" : "lines"} · ${dozens} dozen added to stock.`,
     savedAgain: "Already saved: nothing was added twice.",
     notSaved: "⚠ Not saved",
@@ -2794,8 +2803,9 @@ export const copy = {
     productionFailed: "Today's production could not be loaded.",
     edit: "Edit",
     editLabel: (article: string, machine: string) => `Edit ${article} on ${machine}`,
-    title: (article: string, machine: string) => `Edit ${article} · ${machine} · today`,
+    title: (article: string, machine: string, day?: string) => `Edit ${article} · ${machine} · ${day ?? "today"}`,
     intro: "Type the dozens actually made today in any box. Clear a box or type 0 to remove it.",
+    introFor: (day: string) => `Type the dozens actually made on ${day} in any box. Clear a box or type 0 to remove it. Only an administrator can save an earlier day.`,
     loading: "Loading today's figures…",
     failed: "Today's figures could not be loaded.",
     productsMissing: "This article is no longer in Product Master, so it cannot be edited here. Use Void in the Entries list.",

@@ -8,10 +8,36 @@
 // Pure: the data layer reads the rows, this arranges them. Voided entries are never among the rows.
 
 import { buildCartonStockMatrix, CARTON_STOCK_MOST_SHOWN, type CartonMatrixArticle } from "./cartonStockMatrix.js";
+import { businessDateOf, businessDayStartIso } from "./contractorLedger.js";
 import { roundQuantity } from "./machineProgram.js";
 
 /** The most lines one Save of the Manual Production page may carry. */
 export const MANUAL_PRODUCTION_MOST_LINES = 300;
+
+/** How far back Manual Production may be entered, in days (owner, 15 Dec 2026: production added for a past date). */
+export const MANUAL_PRODUCTION_MOST_DAYS_BACK = 31;
+
+export type ManualProductionMoment = { ok: true; date: string; iso: string } | { ok: false; reason: string };
+
+/**
+ * The moment a Save of Manual Production is filed at (owner, 15 Dec 2026: "if user wanna add production in past it
+ * should be added by date"). No date, or today, is now. A past date is that day at the same time of day as now, so the
+ * entry falls inside that business day (Asia/Karachi) and joins that day's machine program. A future date, a date more
+ * than MANUAL_PRODUCTION_MOST_DAYS_BACK days back, or one that is not a real `YYYY-MM-DD`, is refused with the reason.
+ */
+export const manualProductionMoment = (date: string, nowIso: string): ManualProductionMoment => {
+  const today = businessDateOf(nowIso);
+  const day = String(date ?? "").trim();
+  if (!day || day === today) return { ok: true, date: today, iso: nowIso };
+  const start = businessDayStartIso(day);
+  const todayStart = businessDayStartIso(today);
+  const earliestStart = businessDayStartIso(today, -MANUAL_PRODUCTION_MOST_DAYS_BACK);
+  if (!start || !todayStart || !earliestStart || businessDateOf(start) !== day) return { ok: false, reason: "Choose a valid production date." };
+  if (day > today) return { ok: false, reason: "Production cannot be entered for a future date." };
+  if (start < earliestStart) return { ok: false, reason: `Production can be entered at most ${String(MANUAL_PRODUCTION_MOST_DAYS_BACK)} days back.` };
+  const timeOfDay = Date.parse(nowIso) - Date.parse(todayStart);
+  return { ok: true, date: day, iso: new Date(Date.parse(start) + timeOfDay).toISOString() };
+};
 
 /** The same day is the same record on every computer. */
 export const productionDayId = (date: string): string => `production-day:${date}`;

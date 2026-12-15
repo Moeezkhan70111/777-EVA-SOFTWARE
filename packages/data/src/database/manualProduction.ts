@@ -26,7 +26,7 @@
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import type { ManualProductionBatchResult, ManualProductionEntry, ManualProductionPage, ManualProductionResult, ProductionReceiptSummaryLine } from "./types.js";
 import { formatMachineProgramCodeNumber } from "@erp/application";
-import { CARTON_STOCK_EVENT_TYPE, MANUAL_PRODUCTION_MOST_LINES, RATE_SOURCE, businessDayStartIso, cartonsToDozens, formatManualProductionCode, manualProductionCartons } from "@erp/domain";
+import { CARTON_STOCK_EVENT_TYPE, MANUAL_PRODUCTION_MOST_LINES, RATE_SOURCE, manualProductionMoment, businessDayStartIso, cartonsToDozens, formatManualProductionCode, manualProductionCartons } from "@erp/domain";
 import { allocateNumberInRange } from "./numberRange.js";
 import { recordCartonStockMovement } from "./cartonStock.js";
 
@@ -66,6 +66,8 @@ export interface ManualProductionBatchLine {
 
 export interface ManualProductionBatchInput {
   lines: readonly ManualProductionBatchLine[];
+  /** The production day, `YYYY-MM-DD`; empty or absent is today. Checked by manualProductionMoment. */
+  date?: string;
   storeLocationId: string;
   createdBy: string | null;
 }
@@ -152,9 +154,11 @@ export const manualProductionMethods = {
     this.db.exec("BEGIN IMMEDIATE TRANSACTION");
     try {
       const nowIso = new Date().toISOString();
+      const moment = manualProductionMoment(text(input.date), nowIso);
+      if (!moment.ok) throw new Error(moment.reason);
       const results = lines.map((line) => {
         try {
-          return this.recordManualProductionInTransaction({ ...line, storeLocationId, createdBy: input.createdBy }, line.cartons, nowIso);
+          return this.recordManualProductionInTransaction({ ...line, storeLocationId, createdBy: input.createdBy }, line.cartons, nowIso, moment.iso);
         } catch (error) {
           throw new Error(`Line ${String(line.lineNo)}: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -170,13 +174,15 @@ export const manualProductionMethods = {
   /**
    * @internal One entry: the machine's program for today, the entry, its movement. A request id already used
    * returns the entry it made. Call ONLY inside BEGIN IMMEDIATE, with the quantity already checked.
+   * producedIso is when the work was done (a past production date, manualProductionMoment): the entry and its machine
+   * program are filed on that day. The stock movement and the entry's created_at stay at nowIso, when it was recorded.
    */
-  recordManualProductionInTransaction(this: SqliteDatabase, input: ManualProductionInput, cartons: number, nowIso: string): ManualProductionResult {
+  recordManualProductionInTransaction(this: SqliteDatabase, input: ManualProductionInput, cartons: number, nowIso: string, producedIso: string = nowIso): ManualProductionResult {
     const already = this.findManualProductionByRequest(input.requestId);
     if (already) return { entry: already, duplicate: true };
     const variant = this.stockableVariant(input.articleSizeId, input.color);
-    const program = this.openMachineDayProgramInTransaction({ machineId: input.machineId, createdBy: input.createdBy, nowIso });
-    const id = this.insertManualProductionEntry({ requestId: input.requestId, variant, cartons, programId: program.id, storeLocationId: input.storeLocationId, createdBy: input.createdBy, nowIso });
+    const program = this.openMachineDayProgramInTransaction({ machineId: input.machineId, createdBy: input.createdBy, nowIso, dayIso: producedIso });
+    const id = this.insertManualProductionEntry({ requestId: input.requestId, variant, cartons, programId: program.id, storeLocationId: input.storeLocationId, createdBy: input.createdBy, nowIso, entryIso: producedIso });
     recordCartonStockMovement(this.db, {
       variantId: variant.id,
       eventType: CARTON_STOCK_EVENT_TYPE.MANUAL_PRODUCE,
@@ -215,7 +221,7 @@ export const manualProductionMethods = {
   /** @internal Writes the entry under the next number. Call ONLY inside BEGIN IMMEDIATE. */
   insertManualProductionEntry(
     this: SqliteDatabase,
-    input: { requestId: string; variant: StockableVariant; cartons: number; programId: string; storeLocationId: string; createdBy: string | null; nowIso: string }
+    input: { requestId: string; variant: StockableVariant; cartons: number; programId: string; storeLocationId: string; createdBy: string | null; nowIso: string; entryIso?: string }
   ): string {
     const next = { n: allocateNumberInRange(this, "manualProduction") };
     const id = crypto.randomUUID();
@@ -235,7 +241,7 @@ export const manualProductionMethods = {
       )
       .run(
         id, Number(next.n), input.requestId, input.programId, text(program.machine_id), variant.articleSizeId, variant.id,
-        variant.article, variant.size, variant.color, input.cartons, input.storeLocationId, input.nowIso, input.createdBy, input.nowIso,
+        variant.article, variant.size, variant.color, input.cartons, input.storeLocationId, input.entryIso ?? input.nowIso, input.createdBy, input.nowIso,
         input.programId, Number(program.program_number), text(program.machine_name_snapshot), textOrNull(program.contractor_party_id), textOrNull(program.packing_contractor_party_id),
         rates.machine, rates.packing, rates.printing, rates.source
       );

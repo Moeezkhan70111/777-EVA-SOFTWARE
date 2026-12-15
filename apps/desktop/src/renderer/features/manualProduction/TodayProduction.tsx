@@ -29,13 +29,16 @@ const text = copy.productionEdit;
 interface TodayProductionProps {
   production: PolledRead<ProductionDayView>;
   products: readonly ProductChoice[];
+  /** The day shown: today, or an earlier production date. Edit changes that day's figures. */
+  date: string;
+  emptyTitle: string;
   /** A change was saved: the page reads its figures again. */
   onEdited: () => void;
   /** A colour was added to Product Master from the Edit grid: the products are read again. */
   onColourAdded: () => void;
 }
 
-const MachineSection: React.FC<{ day: ProductionDayView; index: number; pdf: ReturnType<typeof useProductionPdf>; onEdit: (machine: string, article: string) => void }> = ({ day, index, pdf, onEdit }) => {
+const MachineSection: React.FC<{ day: ProductionDayView; index: number; pdf: ReturnType<typeof useProductionPdf>; onEdit: ((machine: string, article: string) => void) | null }> = ({ day, index, pdf, onEdit }) => {
   const machine = day.machines[index];
   const headingId = `mpe-machine-${String(index)}`;
   return (
@@ -45,17 +48,17 @@ const MachineSection: React.FC<{ day: ProductionDayView; index: number; pdf: Ret
         <ProductionPdfButton day={day} machineName={machine.machineName} pdf={pdf} className="btn btn-ghost btn-sm" />
       </div>
       <CartonMatrixList articles={machine.articles} tableLabel={copy.productionDay.tableLabel}
-        renderAction={(article) => (
+        renderAction={(article) => (onEdit === null ? null : (
           <button type="button" className="btn btn-secondary btn-sm" aria-label={text.editLabel(article.article, machine.machineName)}
             onClick={() => onEdit(machine.machineName, article.article)}>
             {text.edit}
           </button>
-        )} />
+        ))} />
     </section>
   );
 };
 
-export const TodayProduction: React.FC<TodayProductionProps> = ({ production, products, onEdited, onColourAdded }) => {
+export const TodayProduction: React.FC<TodayProductionProps> = ({ production, products, date, emptyTitle, onEdited, onColourAdded }) => {
   const pdf = useProductionPdf();
   const notices = useOptionalNotifications();
   const [editing, setEditing] = useState<{ machine: string; article: string } | null>(null);
@@ -63,7 +66,7 @@ export const TodayProduction: React.FC<TodayProductionProps> = ({ production, pr
 
   if (!day && production.error) return <StateView kind="error" compact message={production.error} onRetry={() => void production.reload()} />;
   if (!day) return <StateView kind="loading" compact message={text.productionLoading} />;
-  if (day.machines.length === 0) return <StateView kind="empty" compact title={copy.manualProduction.emptyTitle} hint={copy.manualProduction.emptyHint} />;
+  if (day.machines.length === 0) return <StateView kind="empty" compact title={emptyTitle} hint={copy.manualProduction.emptyHint} />;
 
   const saved = (changed: number) => {
     notices?.push("success", text.savedTitle, changed > 0 ? text.savedBody(changed) : text.unchangedBody);
@@ -80,7 +83,7 @@ export const TodayProduction: React.FC<TodayProductionProps> = ({ production, pr
         <MachineSection key={machine.machineName} day={day} index={index} pdf={pdf} onEdit={(name, article) => setEditing({ machine: name, article })} />
       ))}
       {editing ? (
-        <EditProductionDialog machineName={editing.machine} article={editing.article} products={products} onSaved={saved} onClose={() => setEditing(null)} onColourAdded={onColourAdded} />
+        <EditProductionDialog date={date} machineName={editing.machine} article={editing.article} products={products} onSaved={saved} onClose={() => setEditing(null)} onColourAdded={onColourAdded} />
       ) : null}
     </div>
   );

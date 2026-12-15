@@ -170,3 +170,22 @@ test("a completed day is this computer's own change: it is marked to travel as P
     assert.deepEqual(dirty.map((row) => row.record_id), [productionDayId(today())]);
   });
 });
+
+test("a Save for an earlier day is filed on that day and its machine program; stock moves now; a later day is refused", async () => {
+  await withFixture(async (f) => {
+    const m1 = await f.machine("Machine 1");
+    const sk6 = f.product("SK6", "7/10", ["RED"]);
+    const day = businessDateOf(new Date(Date.now() - 3 * 86_400_000).toISOString());
+    const saved = f.db.recordManualProductionBatch({ lines: [line(m1, sk6, "RED", "5")], date: day, storeLocationId: STORE, createdBy: "admin" });
+    const [entry] = saved.entries;
+    assert.equal(businessDateOf(entry!.enteredAt), day);
+    const program = f.raw.prepare("SELECT program_date FROM machine_programs").get() as { program_date: string };
+    assert.equal(program.program_date, day);
+    const created = f.raw.prepare("SELECT created_at FROM manual_production_entries").get() as { created_at: string };
+    assert.equal(businessDateOf(created.created_at), today(), "when it was recorded stays true");
+    assert.equal(f.storeStock("SK6", "RED"), 10);
+    const later = businessDateOf(new Date(Date.now() + 2 * 86_400_000).toISOString());
+    assert.throws(() => f.db.recordManualProductionBatch({ lines: [line(m1, sk6, "RED", "1")], date: later, storeLocationId: STORE, createdBy: "admin" }), /future/);
+    assert.equal(f.count("manual_production_entries"), 1);
+  });
+});

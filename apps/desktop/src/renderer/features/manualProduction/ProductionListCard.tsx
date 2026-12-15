@@ -3,6 +3,7 @@ import { ColorSwatch } from "../../components/shared/ColorSwatch";
 import { ConfirmDialog } from "../../components/shared/ConfirmDialog";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
+import { formatDate, toIsoDate } from "../../utils/dates";
 import { byMachine, cartonsOf, dozensText, type DraftLine, type MachineGroup } from "./manualProductionDraft";
 import type { SaveOutcome } from "./useProductionList";
 import { COMPLETE_BUTTON_ID } from "./TodayStrip";
@@ -22,6 +23,8 @@ interface ProductionListCardProps {
   onRemove: (key: string) => void;
   onClear: () => void;
   onSave: () => Promise<string | null>;
+  /** The production day, `YYYY-MM-DD`: today unless an earlier day is chosen. */
+  date: string;
   /** Every machine has production saved today and the day is not complete yet. */
   allIn: boolean;
 }
@@ -72,7 +75,7 @@ const MachineBlock: React.FC<{ group: MachineGroup; onRemove: (key: string) => v
 const Outcome: React.FC<{ outcome: SaveOutcome; allIn: boolean }> = ({ outcome, allIn }) =>
   outcome.kind === "saved" ? (
     <div className="mpr-outcome is-saved" role="status">
-      <p>✓ {text.saved(outcome.lines, dozensText(outcome.cartons))} {outcome.duplicates > 0 ? text.savedAgain : null}</p>
+      <p>✓ {text.saved(outcome.lines, dozensText(outcome.cartons))} {outcome.date ? text.savedFor(formatDate(outcome.date)) : null} {outcome.duplicates > 0 ? text.savedAgain : null}</p>
       {allIn ? (
         <p className="mnp-all-in">
           {text.allInNext} <button type="button" className="btn btn-secondary btn-sm" onClick={goToComplete}>{text.goToComplete} ↑</button>
@@ -83,8 +86,9 @@ const Outcome: React.FC<{ outcome: SaveOutcome; allIn: boolean }> = ({ outcome, 
     <p className="mpr-outcome is-refused" role="alert"><strong>{text.notSaved}</strong> {outcome.message}</p>
   );
 
-export const ProductionListCard: React.FC<ProductionListCardProps> = ({ lines, saving, outcome, onRemove, onClear, onSave, allIn }) => {
+export const ProductionListCard: React.FC<ProductionListCardProps> = ({ lines, saving, outcome, onRemove, onClear, onSave, allIn, date }) => {
   const [confirming, setConfirming] = useState(false);
+  const past = date !== toIsoDate();
   const groups = byMachine(lines);
   const cartons = cartonsOf(lines);
   return (
@@ -109,12 +113,13 @@ export const ProductionListCard: React.FC<ProductionListCardProps> = ({ lines, s
         <ConfirmDialog
           title={text.saveTitle}
           facts={[
+            { label: text.factProductionDate, value: formatDate(date) },
             { label: text.factLines, value: lines.length.toLocaleString() },
             { label: text.factMachines, value: groups.map((group) => group.machineName).join(", ") },
             { label: text.factDozens, value: dozensText(cartons) },
             { label: text.factCartons, value: cartons.toLocaleString() },
           ]}
-          explain={text.saveExplain}
+          explain={past ? text.pastDateNote(formatDate(date)) : text.saveExplain}
           confirmLabel={text.save}
           busyLabel={text.saving}
           tone="primary"

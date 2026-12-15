@@ -5,6 +5,7 @@ import { Modal } from "../../components/shared/Modal";
 import { SizeColourGrid, type GridBoxProps, type GridSize } from "../../components/shared/SizeColourGrid";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
+import { formatDate, toIsoDate } from "../../utils/dates";
 import { cellKey, dozensText, productionGrid, sizesNotMadeIn, type ProductionGrid } from "./manualProductionDraft";
 import { useCanAddColour } from "../../hooks/useCanAddColour";
 import type { ProductChoice } from "./productChoices";
@@ -25,6 +26,8 @@ import { useEditProduction } from "./useEditProduction";
 const text = copy.productionEdit;
 
 interface EditProductionDialogProps {
+  /** The production day the page shows: today, or an earlier day. */
+  date: string;
   machineName: string;
   article: string;
   products: readonly ProductChoice[];
@@ -81,9 +84,9 @@ const ChangeList: React.FC<{ changes: readonly EditChange[] }> = ({ changes }) =
   </div>
 );
 
-export const EditProductionDialog: React.FC<EditProductionDialogProps> = ({ machineName, article, products, onSaved, onClose, onColourAdded }) => {
+export const EditProductionDialog: React.FC<EditProductionDialogProps> = ({ date, machineName, article, products, onSaved, onClose, onColourAdded }) => {
   const canAddColour = useCanAddColour();
-  const edit = useEditProduction(machineName, article);
+  const edit = useEditProduction(machineName, article, date);
   const grid = useMemo(() => productionGrid(products, article), [products, article]);
   const saved = useMemo(() => (edit.today?.ok ? savedByCell(edit.today.value) : new Map<string, number>()), [edit.today]);
   const problems = editProblems(edit.typed);
@@ -115,7 +118,7 @@ export const EditProductionDialog: React.FC<EditProductionDialogProps> = ({ mach
     if (grid.sizes.length === 0 || grid.colours.length === 0) return <StateView kind="empty" compact title={text.productsMissing} />;
     return (
       <>
-        <p className="mnp-hint">{text.intro}</p>
+        <p className="mnp-hint">{date === toIsoDate() ? text.intro : text.introFor(formatDate(date))}</p>
         <SizeColourGrid label={text.gridLabel(article)} sizeHeader={text.sizeHeader} sizes={grid.sizes} colours={grid.colours}
           onEnter={() => { if (changes.length > 0 && problems.size === 0) setReviewing(true); }}
           renderCell={(size, colour, box) => (
@@ -128,7 +131,7 @@ export const EditProductionDialog: React.FC<EditProductionDialogProps> = ({ mach
   };
 
   return (
-    <Modal title={text.title(article, machineName)} onClose={onClose} wide="xl" className="mpe-dialog"
+    <Modal title={text.title(article, machineName, date === toIsoDate() ? undefined : formatDate(date))} onClose={onClose} wide="xl" className="mpe-dialog"
       footer={<button type="button" className="btn btn-primary" disabled={changes.length === 0 || problems.size > 0} onClick={() => setReviewing(true)}>{text.review}</button>}>
       {body()}
     </Modal>

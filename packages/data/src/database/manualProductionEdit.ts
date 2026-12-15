@@ -19,14 +19,15 @@
 // hand, not 5. A figure that would take the store below what has already gone out is refused, naming the gatepass,
 // by the void's own check.
 //
-// TODAY ONLY. An edit is recorded now, so it can only correct today's figures; an earlier day's entries stay
-// void-only, for an administrator (manualProductionVoid.ts). A figure that already equals what is asked for is left
+// TODAY, OR AN EARLIER DAY (owner, 15 Dec 2026: production may be entered for a past date, and edited there too).
+// The day's window is that business day's; the new entry is filed on it (manualProductionMoment), the stock moves now.
+// An earlier day is edited by an administrator only, as only an administrator voids an earlier day's entry. A figure that already equals what is asked for is left
 // alone, so a Save retried after a lost answer changes nothing.
 //
 // These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
 
 import type { SqliteDatabase } from "../sqliteDatabase.js";
-import { MANUAL_PRODUCTION_MOST_LINES, businessDateOf, businessDayStartIso, cartonsToDozens, formatManualProductionCode, manualProductionCartons } from "@erp/domain";
+import { MANUAL_PRODUCTION_MOST_LINES, businessDateOf, businessDayStartIso, cartonsToDozens, formatManualProductionCode, manualProductionCartons, manualProductionMoment } from "@erp/domain";
 import { LIVE_MANUAL_ENTRY_SQL } from "./manualProduction.js";
 import type { EntryToVoid } from "./manualProductionVoid.js";
 
@@ -65,6 +66,10 @@ export interface ManualProductionEditInput {
   cells: readonly ManualProductionEditCell[];
   storeLocationId: string;
   editedBy: string | null;
+  /** The production day, `YYYY-MM-DD`; empty or absent is today. */
+  date?: string;
+  /** True only for an administrator: an earlier day may then be edited. */
+  mayEditEarlierDays?: boolean;
 }
 
 /** What one changed size and colour became. */
@@ -101,20 +106,22 @@ const editReason = (from: number, to: number, recorded: string | null): string =
     ? `Edited on the Manual Production page: ${dozensWords(from)} became ${dozensWords(to)} (now ${recorded}).`
     : `Edited on the Manual Production page: ${dozensWords(from)} removed.`;
 
-const todayWindow = (nowIso: string): { date: string; fromIso: string; toIso: string } => {
-  const date = businessDateOf(nowIso);
-  const fromIso = businessDayStartIso(date);
-  const toIso = businessDayStartIso(date, 1);
-  if (!fromIso || !toIso) throw new Error("Today's date could not be worked out on this computer. Nothing was changed.");
-  return { date, fromIso, toIso };
+/** The window of the day being edited, and the moment a new entry of it is filed at. Throws the reason for a bad day. */
+const dayWindow = (day: string | undefined, nowIso: string): { date: string; fromIso: string; toIso: string; producedIso: string } => {
+  const moment = manualProductionMoment(text(day), nowIso);
+  if (!moment.ok) throw new Error(moment.reason);
+  const fromIso = businessDayStartIso(moment.date);
+  const toIso = businessDayStartIso(moment.date, 1);
+  if (!fromIso || !toIso) throw new Error("That day could not be worked out on this computer. Nothing was changed.");
+  return { date: moment.date, fromIso, toIso, producedIso: moment.iso };
 };
 
 export const manualProductionEditMethods = {
-  /** One machine and one article, today: what the edit grid starts from. Voided entries count nowhere. */
-  manualProductionArticleToday(this: SqliteDatabase, input: { machineName: string; article: string }): ManualProductionArticleToday {
+  /** One machine and one article, on today or the day given: what the edit grid starts from. Voided entries count nowhere. */
+  manualProductionArticleToday(this: SqliteDatabase, input: { machineName: string; article: string; date?: string }): ManualProductionArticleToday {
     const machineName = text(input.machineName).trim();
     const article = text(input.article).trim();
-    const { date, fromIso, toIso } = todayWindow(new Date().toISOString());
+    const { date, fromIso, toIso } = dayWindow(input.date, new Date().toISOString());
     const rows = this.db
       .prepare(
         `SELECT e.machine_id, e.article_size_id, e.size, e.color, SUM(e.cartons) AS cartons
@@ -154,10 +161,13 @@ export const manualProductionEditMethods = {
     this.db.exec("BEGIN IMMEDIATE TRANSACTION");
     try {
       const nowIso = new Date().toISOString();
-      const day = todayWindow(nowIso);
+      const { producedIso, ...day } = dayWindow(input.date, nowIso);
+      if (day.date !== businessDateOf(nowIso) && !input.mayEditEarlierDays) {
+        throw new Error(`Only an administrator can edit production of an earlier day (${day.date}). Nothing was changed.`);
+      }
       const changes: ManualProductionEditChange[] = [];
       for (const cell of input.cells) {
-        const change = this.editManualProductionCell({ requestId, machineId, article, storeLocationId, editedBy: input.editedBy, cell, nowIso, ...day });
+        const change = this.editManualProductionCell({ requestId, machineId, article, storeLocationId, editedBy: input.editedBy, cell, nowIso, producedIso, ...day });
         if (change) changes.push(change);
       }
       this.db.exec("COMMIT");
@@ -174,7 +184,7 @@ export const manualProductionEditMethods = {
    */
   editManualProductionCell(
     this: SqliteDatabase,
-    input: { requestId: string; machineId: string; article: string; storeLocationId: string; editedBy: string | null; cell: ManualProductionEditCell; nowIso: string; fromIso: string; toIso: string }
+    input: { requestId: string; machineId: string; article: string; storeLocationId: string; editedBy: string | null; cell: ManualProductionEditCell; nowIso: string; producedIso: string; fromIso: string; toIso: string }
   ): ManualProductionEditChange | null {
     const articleSizeId = text(input.cell.articleSizeId);
     const color = text(input.cell.color);
@@ -200,7 +210,8 @@ export const manualProductionEditMethods = {
           ? this.recordManualProductionInTransaction(
               { requestId: `${input.requestId}|${articleSizeId}|${color}`, machineId: input.machineId, articleSizeId, color, dozens: cartonsToDozens(target), storeLocationId: input.storeLocationId, createdBy: input.editedBy },
               target,
-              input.nowIso
+              input.nowIso,
+              input.producedIso
             ).entry.code
           : null;
       const reason = editReason(from, target, recorded);

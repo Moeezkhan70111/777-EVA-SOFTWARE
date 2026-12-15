@@ -2652,7 +2652,7 @@ export interface DesktopApi {
    */
   voidManualProduction(input: { entryId: string; reason: string }): Promise<{ accepted: boolean; entry: ManualProductionEntry | null; reason?: string }>;
   /** The Manual Production page's Save: every line recorded, or none (docs/48). Checked by the page. */
-  saveManualProduction(input: { lines: ReadonlyArray<{ requestId: string; machineId: string; articleSizeId: string; color: string; dozens: string }> }): Promise<unknown>;
+  saveManualProduction(input: { date?: string; lines: ReadonlyArray<{ requestId: string; machineId: string; articleSizeId: string; color: string; dozens: string }> }): Promise<unknown>;
   /** Marks today's production complete, once. Checked by the page. */
   completeProductionDay(): Promise<unknown>;
   /** One business day's production (YYYY-MM-DD), per machine and together. Checked by the page. */
@@ -2660,9 +2660,11 @@ export interface DesktopApi {
   /** Whether a business day (YYYY-MM-DD) is marked complete. Checked by the page. */
   getProductionDayMark(query: { date: string }): Promise<unknown>;
   /** Today's live figures of one article on one machine: what the edit grid starts from. Checked by the page. */
-  getManualProductionArticle(query: { machineName: string; article: string }): Promise<unknown>;
+  getManualProductionArticle(query: { machineName: string; article: string; date?: string }): Promise<unknown>;
   /** Sets one article's figures on one machine today; each changed one is reversed and recorded again. Checked by the page. */
   editManualProduction(input: {
+    /** The production day; absent is today. */
+    date?: string;
     requestId: string;
     machineId: string;
     article: string;

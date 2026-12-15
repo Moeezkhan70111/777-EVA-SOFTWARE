@@ -9,7 +9,8 @@ import { editCells, parseArticleTodayReply, parseEditReply, startingTyped, type 
 
 const text = copy.productionEdit;
 
-export const useEditProduction = (machineName: string, article: string) => {
+/** date: the production day the page shows (today, or an earlier day). */
+export const useEditProduction = (machineName: string, article: string, date: string) => {
   const api = useDesktopApi();
   const [today, setToday] = useState<Reply<ArticleToday> | null>(null);
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -19,7 +20,7 @@ export const useEditProduction = (machineName: string, article: string) => {
     let live = true;
     void (async () => {
       try {
-        const reply = parseArticleTodayReply(await api.getManualProductionArticle({ machineName, article }), text.failed);
+        const reply = parseArticleTodayReply(await api.getManualProductionArticle({ machineName, article, date }), text.failed);
         if (!live) return;
         setToday(reply);
         if (reply.ok) setTyped(startingTyped(reply.value));
@@ -28,7 +29,7 @@ export const useEditProduction = (machineName: string, article: string) => {
       }
     })();
     return () => { live = false; };
-  }, [api, machineName, article]);
+  }, [api, machineName, article, date]);
 
   const type = useCallback((key: string, value: string) => setTyped((current) => ({ ...current, [key]: value })), []);
 
@@ -37,13 +38,13 @@ export const useEditProduction = (machineName: string, article: string) => {
     async (changes: readonly EditChange[]): Promise<Reply<number>> => {
       if (!today?.ok || !today.value.machineId) return { ok: false, reason: text.failed };
       try {
-        const reply = await api.editManualProduction({ requestId: requestId.current, machineId: today.value.machineId, article, cells: editCells(changes) });
+        const reply = await api.editManualProduction({ date, requestId: requestId.current, machineId: today.value.machineId, article, cells: editCells(changes) });
         return parseEditReply(reply, text.failed);
       } catch (error) {
         return { ok: false, reason: error instanceof Error && error.message ? error.message : text.failed };
       }
     },
-    [api, article, today]
+    [api, article, date, today]
   );
 
   return { today, typed, type, save };

@@ -6,7 +6,7 @@ import { TabStrip } from "../../components/shared/TabStrip";
 import { copy } from "../../config/copy";
 import type { PolledRead } from "../../hooks/usePolledRead";
 import type { ManualProductionEntry, ManualProductionPage } from "../../types/desktopApi";
-import { formatTime } from "../../utils/dates";
+import { formatDate, formatTime, toIsoDate } from "../../utils/dates";
 import type { ProductChoice } from "./productChoices";
 import { TodayProduction } from "./TodayProduction";
 import type { ManualProductionDay } from "./useManualProduction";
@@ -98,6 +98,8 @@ const Details: React.FC<{ day: ManualProductionDay; page: ManualProductionPage; 
 };
 
 interface ManualProductionListProps {
+  /** The earlier production date shown, or null for today: an earlier day's heading names it, and has no Edit. */
+  date: string | null;
   day: ManualProductionDay;
   onVoid: OnVoid;
   /** Today's production per machine and article: the Production section (TodayProduction). */
@@ -107,20 +109,22 @@ interface ManualProductionListProps {
   onColourAdded: () => void;
 }
 
-export const ManualProductionList: React.FC<ManualProductionListProps> = ({ day, onVoid, production, products, onEdited, onColourAdded }) => {
+export const ManualProductionList: React.FC<ManualProductionListProps> = ({ date, day, onVoid, production, products, onEdited, onColourAdded }) => {
   const [section, setSection] = useState<Section>("production");
   const page = day.page;
+  const title = date ? text.activityTitleFor(formatDate(date)) : text.activityTitle;
+  const emptyTitle = date ? text.emptyTitleFor(formatDate(date)) : text.emptyTitle;
   const entries = () => {
     if (day.loading && !page) return <StateView kind="loading" compact message={text.loading} />;
     if (day.error && !page) return <StateView kind="error" compact message={day.error} onRetry={() => void day.reload()} />;
-    if (!page || page.totalEntries === 0) return <StateView kind="empty" compact title={text.emptyTitle} hint={text.emptyHint} />;
+    if (!page || page.totalEntries === 0) return <StateView kind="empty" compact title={emptyTitle} hint={text.emptyHint} />;
     return <Details day={day} page={page} onVoid={onVoid} />;
   };
 
   return (
     <section className="card rp-activity" aria-labelledby="mpr-activity-title">
       <div className="rp-activity-head">
-        <h2 id="mpr-activity-title" className="card-title">{text.activityTitle}</h2>
+        <h2 id="mpr-activity-title" className="card-title">{title}</h2>
       </div>
       <TabStrip
         items={[
@@ -133,7 +137,7 @@ export const ManualProductionList: React.FC<ManualProductionListProps> = ({ day,
       />
       {day.stale ? <p className="rp-stale" role="status">⚠ {text.offline}</p> : null}
       <div role="tabpanel" aria-labelledby={`tab-${section}`} className="rp-section">
-        {section === "production" ? <TodayProduction production={production} products={products} onEdited={onEdited} onColourAdded={onColourAdded} /> : entries()}
+        {section === "production" ? <TodayProduction production={production} products={products} date={date ?? toIsoDate()} emptyTitle={emptyTitle} onEdited={onEdited} onColourAdded={onColourAdded} /> : entries()}
       </div>
     </section>
   );

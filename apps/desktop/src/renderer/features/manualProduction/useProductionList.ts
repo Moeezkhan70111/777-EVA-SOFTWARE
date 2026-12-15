@@ -21,7 +21,8 @@ import { mergeLines, readStoredLines, type DraftLine } from "./manualProductionD
 const STORAGE_KEY = "erp.manual-production.list";
 const text = copy.manualProductionPage;
 
-export type SaveOutcome = { kind: "saved"; lines: number; cartons: number; duplicates: number } | { kind: "refused"; message: string };
+/** date: the earlier day it was filed for, or null for today. */
+export type SaveOutcome = { kind: "saved"; lines: number; cartons: number; duplicates: number; date: string | null } | { kind: "refused"; message: string };
 
 const loadStored = (): DraftLine[] => {
   try {
@@ -41,7 +42,8 @@ const store = (lines: readonly DraftLine[]): void => {
   }
 };
 
-export const useProductionList = (onSaved: () => void) => {
+/** date: the production day the page shows; the list is saved for it. */
+export const useProductionList = (onSaved: () => void, date: string) => {
   const api = useDesktopApi();
   const [lines, setLines] = useState<DraftLine[]>(loadStored);
   const [saving, setSaving] = useState(false);
@@ -63,6 +65,7 @@ export const useProductionList = (onSaved: () => void) => {
     setOutcome(null);
     try {
       const reply = await api.saveManualProduction({
+        date,
         lines: lines.map((line) => ({ requestId: line.requestId, machineId: line.machineId, articleSizeId: line.articleSizeId, color: line.color, dozens: String(cartonsToDozens(line.cartons)) })),
       });
       const parsed = parseSaveReply(reply, text.unreachable);
@@ -70,7 +73,7 @@ export const useProductionList = (onSaved: () => void) => {
         setOutcome({ kind: "refused", message: parsed.reason });
         return parsed.reason;
       }
-      setOutcome({ kind: "saved", lines: parsed.value.entries, cartons: parsed.value.cartons, duplicates: parsed.value.duplicates });
+      setOutcome({ kind: "saved", lines: parsed.value.entries, cartons: parsed.value.cartons, duplicates: parsed.value.duplicates, date: date === toIsoDate() ? null : date });
       setLines([]);
       onSaved();
       return null;
@@ -81,7 +84,7 @@ export const useProductionList = (onSaved: () => void) => {
     } finally {
       setSaving(false);
     }
-  }, [api, lines, onSaved, saving]);
+  }, [api, date, lines, onSaved, saving]);
 
   return { lines, saving, outcome, add, remove, clear, save };
 };

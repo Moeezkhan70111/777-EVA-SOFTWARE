@@ -52,7 +52,12 @@ describe("Manual Production's Save and the production day at the process boundar
   it("saves every line with who and where from the session and this computer, whatever the screen sends", async () => {
     const reply = await invoke(IPC.saveManualProduction, { lines: [{ ...LINE, createdBy: "someone else", cartons: 999 }], storeLocationId: "elsewhere", createdBy: "someone else" });
     expect(reply).toEqual({ accepted: true, entries: 2, cartons: 22, duplicates: 0 });
-    expect(save).toHaveBeenCalledWith({ lines: [LINE], storeLocationId: "factory-777", createdBy: "aslam" });
+    expect(save).toHaveBeenCalledWith({ lines: [LINE], date: "", storeLocationId: "factory-777", createdBy: "aslam" });
+  });
+
+  it("passes the production date the screen chose on as text, for the data layer to check", async () => {
+    await invoke(IPC.saveManualProduction, { lines: [LINE], date: "2026-12-10" });
+    expect(save).toHaveBeenCalledWith({ lines: [LINE], date: "2026-12-10", storeLocationId: "factory-777", createdBy: "aslam" });
   });
 
   it("refuses to save or complete without Live Production, and writes nothing", async () => {

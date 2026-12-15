@@ -13,11 +13,13 @@ import { ArticleEntryCard, savedKey } from "./ArticleEntryCard";
 import { dayProgress } from "./dayProgress";
 import { dozensText, listedFor } from "./manualProductionDraft";
 import { ManualProductionList } from "./ManualProductionList";
+import { ProductionDateField } from "./ProductionDateField";
 import { ProductionListCard } from "./ProductionListCard";
 import { TodayStrip } from "./TodayStrip";
 import { useArticleEntry } from "./useArticleEntry";
 import { useManualProductionDay, useProductChoices, useVoidManualProduction } from "./useManualProduction";
 import { useProductionList } from "./useProductionList";
+import { toIsoDate } from "../../utils/dates";
 import { useCanAddColour } from "../../hooks/useCanAddColour";
 
 // MANUAL PRODUCTION, A PAGE OF ITS OWN (owner, 14 Nov 2026; it was a QR Generator tab):
@@ -61,9 +63,14 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
     setMachine((current) => (current ? machines.rows.find((row) => row.id === current.id) ?? null : null));
   }, [machines.rows]);
   const products = useProductChoices();
-  const day = useManualProductionDay();
-  // Today's production per machine and article: the Production section's matrices (TodayProduction).
+  // The production date (owner, 15 Dec 2026): what is saved, and what the lists below show, is this day's.
+  const [date, setDate] = useState(() => toIsoDate());
+  const isToday = date === toIsoDate();
+  const day = useManualProductionDay(date);
+  // The day's production per machine and article: the Production section's matrices (TodayProduction).
   const production = useProductionDay();
+  const setProductionDate = production.setDate;
+  useEffect(() => setProductionDate(date), [date, setProductionDate]);
   const today = useTodayMark();
   const reloadDay = day.reload;
   const reloadProduction = production.reload;
@@ -71,7 +78,7 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
     void reloadDay();
     void reloadProduction();
   }, [reloadDay, reloadProduction]);
-  const list = useProductionList(onSaved);
+  const list = useProductionList(onSaved, date);
   const entry = useArticleEntry(products, machine, list.add);
   const voidEntry = useVoidManualProduction(onSaved);
   // Adding a colour to an article: the one rule every quantity-by-colour page asks; after it, the products are read again.
@@ -93,7 +100,7 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
     // Only the machines that are in say so; the tile at the top names the ones still to add (no repeating).
     return new Map([...progress.cartonsByMachine].map(([id, cartons]) => [id, copy.manualProductionPage.machineSaved(dozensText(cartons))] as const));
   }, [machines.rows, progress]);
-  const allIn = progress !== null && progress.missing.length === 0 && progress.done.length > 0 && today.value?.mark == null;
+  const allIn = isToday && progress !== null && progress.missing.length === 0 && progress.done.length > 0 && today.value?.mark == null;
 
   const productsBody = () => {
     if (products.loading && products.value.length === 0) return <StateView kind="loading" compact message={text.productsLoading} />;
@@ -105,19 +112,21 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
   return (
     <div className="page-stack mnp-page">
       <CartonCloudOffNotice />
-      <TodayStrip today={today} savedCartons={day.page?.totalCartons ?? null} savedEntries={day.page?.totalEntries ?? 0}
-        unsavedLines={list.lines.length} onOpenDaily={onOpenDaily} progress={progress} />
+      <TodayStrip today={today} savedCartons={isToday ? day.page?.totalCartons ?? null : null} savedEntries={isToday ? day.page?.totalEntries ?? 0 : 0}
+        unsavedLines={list.lines.length} onOpenDaily={onOpenDaily} progress={isToday ? progress : null} />
+      <ProductionDateField date={date} disabled={list.saving} onDate={setDate} />
       <div className="mnp-step">
         <MachinePicker machines={machines} selectedId={machine?.id ?? null} onSelect={setMachine} onSetUpMachines={onSetUpMachines} step={1} notes={machineNotes} showHint={false}
           onEditContractors={canChangeContractors ? setEditingMachine : undefined} />
       </div>
       {productsBody()}
-      <ProductionListCard lines={list.lines} saving={list.saving} outcome={list.outcome} allIn={allIn} onRemove={list.remove} onClear={list.clear} onSave={list.save} />
+      <ProductionListCard lines={list.lines} saving={list.saving} outcome={list.outcome} allIn={allIn} onRemove={list.remove} onClear={list.clear} onSave={list.save}
+        date={date} />
       {editingMachine ? (
         <MachineDialog machine={editingMachine} onAddParty={onAddParty} onClose={() => setEditingMachine(null)}
           onSaved={(title, body) => { push("success", title, body); setEditingMachine(null); void machines.reload(); }} />
       ) : null}
-      <ManualProductionList day={day} onVoid={voidEntry} production={production} products={products.value} onEdited={onSaved} onColourAdded={onColourAdded} />
+      <ManualProductionList date={isToday ? null : date} day={day} onVoid={voidEntry} production={production} products={products.value} onEdited={onSaved} onColourAdded={onColourAdded} />
     </div>
   );
 };

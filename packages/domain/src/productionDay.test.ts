@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildProductionDay, productionDayId, type ProductionDayLine } from "./productionDay.js";
+import { buildProductionDay, manualProductionMoment, productionDayId, type ProductionDayLine } from "./productionDay.js";
 
 const line = (machineName: string, article: string, size: string, color: string, cartons: number, entries = 1): ProductionDayLine => ({ machineName, article, size, color, cartons, entries });
 
@@ -28,4 +28,18 @@ test("an empty day is empty, and the mark is carried as given", () => {
   const day = buildProductionDay("2026-11-14", [], mark);
   assert.deepEqual([day.machines, day.articles, day.totalCartons, day.completed], [[], [], 0, mark]);
   assert.equal(productionDayId("2026-11-14"), "production-day:2026-11-14");
+});
+
+test("a Save is filed today, or on an earlier day at the same time of day; never later, nor more than 31 days back", () => {
+  const now = "2026-12-15T09:30:00.000Z"; // 14:30 in Karachi, 15 Dec
+  assert.deepEqual(manualProductionMoment("", now), { ok: true, date: "2026-12-15", iso: now });
+  assert.deepEqual(manualProductionMoment("2026-12-15", now), { ok: true, date: "2026-12-15", iso: now });
+  assert.deepEqual(manualProductionMoment("2026-12-10", now), { ok: true, date: "2026-12-10", iso: "2026-12-10T09:30:00.000Z" });
+  assert.deepEqual(manualProductionMoment("2026-11-14", now), { ok: true, date: "2026-11-14", iso: "2026-11-14T09:30:00.000Z" });
+  assert.equal(manualProductionMoment("2026-11-13", now).ok, false, "32 days back");
+  assert.equal(manualProductionMoment("2026-12-16", now).ok, false, "tomorrow");
+  assert.equal(manualProductionMoment("2026-02-31", now).ok, false, "no such day");
+  assert.equal(manualProductionMoment("15-12-2026", now).ok, false);
+  // 02:00 in Karachi on 15 Dec is still 14 Dec in UTC: the earlier day keeps the Karachi day.
+  assert.deepEqual(manualProductionMoment("2026-12-12", "2026-12-14T21:00:00.000Z"), { ok: true, date: "2026-12-12", iso: "2026-12-11T21:00:00.000Z" });
 });
