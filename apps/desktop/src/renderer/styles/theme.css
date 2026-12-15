@@ -8550,13 +8550,13 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sp-rail .ssn .ssn-scan-party .party-type-badge-icon svg { width: 17px; height: 17px; }
 .sp-rail .ssn .ssn-scan-party .badge-info { background: var(--sp-blue-soft); border: 1px solid var(--sp-blue-line); color: var(--sp-title-top); }
 .sp-rail .ssn .ssn-scan-party .badge-ok { background: var(--success-soft); border: 1px solid var(--success-line); color: var(--success-strong); }
-/* The Store's red (its main action, 0.3.9) for what ends or finishes a session: End Session in the
-   scan panel, Print Receipt in the rail's head. White on it is 4.8:1. */
-.sp-rail .ssn .ssn-btn--end-session {
+/* Owner, 15 Dec 2026: no session yet is red, an open session is blue. Start Session takes the Store's
+   red (white on it 4.8:1); End Session keeps the hero's blue gradient above. */
+.sp-rail .ssn .ssn-btn--start-session {
   background: var(--sp-red);
   box-shadow: 0 10px 24px color-mix(in srgb, var(--sp-red) 28%, transparent);
 }
-.sp-rail .ssn .ssn-btn--end-session:hover:not(:disabled) { background: var(--sp-red-hover); }
+.sp-rail .ssn .ssn-btn--start-session:hover:not(:disabled) { background: var(--sp-red-hover); }
 .sp-rail .si-scan-print { padding: 0 22px; font-size: 15px; font-weight: 700; }
 .sp-rail .ssn .ssn-btn--hero:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 3px; }
 .sp-page .si-manual-open, .sp-page .rm-new-page { padding: 22px 24px; }
