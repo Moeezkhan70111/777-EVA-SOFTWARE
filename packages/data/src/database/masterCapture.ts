@@ -19,6 +19,7 @@
 //   * Suppressed, inside a transaction, for writes that are not this computer's own changes:
 //     applying another computer's revision, and the backfill (withCaptureSuppressed).
 
+import { SITE, STOCK_TRANSFER_DIRECTION, TRANSFER_STEP, writerSite } from "@erp/domain";
 import { LEASED_AGGREGATE_DOMAIN, SYNC_AGGREGATE, type SyncAggregateType } from "./syncEvents.js";
 
 /** The narrow surface needed: run SQL, read a row, and say whether a transaction is open. */
@@ -38,9 +39,28 @@ export interface MasterTableCapture {
   readonly record: SyncAggregateType;
   /** The record's id as SQL over the row; `{row}` is NEW or OLD. Null means "no record" (skipped). */
   readonly recordId: string;
+  /**
+   * Rows of one table that belong to another record type, written under another lease: SQL over the row, as recordId.
+   * A row it is true for is marked as split.record, every other row as record. One trigger, two guarded marks.
+   */
+  readonly split?: { readonly record: SyncAggregateType; readonly when: string; readonly needsColumn?: string };
 }
 
 const ROW = "{row}";
+
+/** True for a transfer movement the showroom writes (@erp/domain writerSite): generated, so the rule lives once. */
+const SHOWROOM_WRITES_MOVEMENT = (() => {
+  const pairs: string[] = [];
+  for (const direction of Object.values(STOCK_TRANSFER_DIRECTION)) {
+    const steps = Object.values(TRANSFER_STEP).filter((step) => writerSite(direction, step) === SITE.SHOWROOM);
+    pairs.push(`(${ROW}.transfer_direction = '${direction}' AND ${ROW}.transfer_step IN (${steps.map((step) => `'${step}'`).join(", ")}))`);
+  }
+  return `(${pairs.join(" OR ")})`;
+})();
+
+/** A Stock Transfer document sent by the showroom: a return, written under the showroom's lease. */
+const RETURN_DOCUMENT = (transferId: string): string =>
+  `(SELECT direction FROM stock_transfers WHERE id = ${transferId}) = '${STOCK_TRANSFER_DIRECTION.TO_FACTORY}'`;
 
 /**
  * Every master table, and the record each of its rows belongs to. A row of a child table changes
@@ -135,6 +155,20 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
   // A Raw Material Input session and its first-time packets (local 138): opened, received into and closed at the store.
   { table: "raw_material_receiving_sessions", record: SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION, recordId: `${ROW}.id` },
   { table: "raw_material_receipt_lines", record: SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION, recordId: `${ROW}.session_id` },
+  // A Stock Transfer and its lines (local 141, docs/65): the sender's document. The factory's under its carton lease, a
+  // return from the showroom under the showroom's.
+  {
+    table: "stock_transfers",
+    record: SYNC_AGGREGATE.STOCK_TRANSFER,
+    recordId: `${ROW}.id`,
+    split: { record: SYNC_AGGREGATE.STOCK_RETURN, when: RETURN_DOCUMENT(`${ROW}.id`) },
+  },
+  {
+    table: "stock_transfer_lines",
+    record: SYNC_AGGREGATE.STOCK_TRANSFER,
+    recordId: `${ROW}.transfer_id`,
+    split: { record: SYNC_AGGREGATE.STOCK_RETURN, when: RETURN_DOCUMENT(`${ROW}.transfer_id`) },
+  },
 ];
 
 /**
@@ -150,7 +184,14 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
 export const EVENT_CAPTURE: readonly MasterTableCapture[] = [
   { table: "inventory_stock_events", record: SYNC_AGGREGATE.STOCK_EVENT, recordId: `${ROW}.id` },
   // Never updated or deleted at all: a carton movement is undone by an opposite movement (docs/42).
-  { table: "carton_stock_events", record: SYNC_AGGREGATE.CARTON_STOCK_EVENT, recordId: `${ROW}.id` },
+  // A transfer step the showroom writes goes under the showroom's lease (docs/65 phase 3).
+  {
+    table: "carton_stock_events",
+    record: SYNC_AGGREGATE.CARTON_STOCK_EVENT,
+    recordId: `${ROW}.id`,
+    // A database from before local 141 has no transfer columns: its movements are all the factory's, unsplit.
+    split: { record: SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT, when: SHOWROOM_WRITES_MOVEMENT, needsColumn: "transfer_direction" },
+  },
 ];
 
 /** Every capture trigger's name starts with this, so they can all be found and dropped. */
@@ -165,14 +206,21 @@ const OPERATIONS = [
 export const captureTriggerName = (table: string, suffix: "ins" | "upd" | "del"): string =>
   `${CAPTURE_TRIGGER_PREFIX}${table}_${suffix}`;
 
-/** One mark: the record, the master-data lease epoch held now, and when. Coalesced per record. */
+/** The marks for one row: one, or with a split, two guarded ones of which exactly one applies. */
 function markStatement(capture: MasterTableCapture, row: "NEW" | "OLD"): string {
-  const id = capture.recordId.split(ROW).join(row);
-  const domain = LEASED_AGGREGATE_DOMAIN[capture.record] ?? "MASTER_DATA";
+  const at = (sql: string): string => sql.split(ROW).join(row);
+  if (capture.split === undefined) return markOne(capture.record, at(capture.recordId), "1");
+  const when = `COALESCE(${at(capture.split.when)}, 0)`;
+  return [markOne(capture.record, at(capture.recordId), `NOT ${when}`), markOne(capture.split.record, at(capture.recordId), when)].join("\n  ");
+}
+
+/** One mark: the record, the epoch of its lease held now, and when. Coalesced per record. */
+function markOne(record: SyncAggregateType, id: string, guard: string): string {
+  const domain = LEASED_AGGREGATE_DOMAIN[record] ?? "MASTER_DATA";
   return `INSERT INTO sync_dirty_records (aggregate_type, record_id, lease_epoch, marked_at)
-    SELECT '${capture.record}', ${id}, (SELECT epoch FROM sync_domain_leases WHERE domain = '${domain}'),
+    SELECT '${record}', ${id}, (SELECT epoch FROM sync_domain_leases WHERE domain = '${domain}'),
            strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-    WHERE ${id} IS NOT NULL
+    WHERE ${id} IS NOT NULL AND ${guard}
     ON CONFLICT (aggregate_type, record_id) DO UPDATE SET lease_epoch = excluded.lease_epoch, marked_at = excluded.marked_at;`;
 }
 
@@ -201,6 +249,14 @@ BEGIN
 END`;
 }
 
+/** The capture as it fits this database: without its split when the column the split reads is not there yet. */
+function splitThatFits(db: CaptureHandle, capture: MasterTableCapture): MasterTableCapture {
+  const column = capture.split?.needsColumn;
+  if (column === undefined) return capture;
+  const columns = db.prepare(`PRAGMA table_info(${capture.table})`).all() as Array<{ name: string }>;
+  return columns.some((info) => info.name === column) ? capture : { table: capture.table, record: capture.record, recordId: capture.recordId };
+}
+
 /** Drops every capture trigger. Opens no transaction of its own: the migration runner calls it inside its own. */
 export function dropCaptureTriggers(db: CaptureHandle): void {
   const triggers = db
@@ -224,7 +280,7 @@ export function installCaptureTriggers(db: CaptureHandle): boolean {
         for (const sql of captureTriggerSql(capture)) db.exec(sql);
       }
       for (const capture of EVENT_CAPTURE) {
-        if (tableExists(db, capture.table)) db.exec(eventCaptureTriggerSql(capture));
+        if (tableExists(db, capture.table)) db.exec(eventCaptureTriggerSql(splitThatFits(db, capture)));
       }
     }
     db.exec("COMMIT");

@@ -7,6 +7,10 @@
 //   WRITE  settleStockTransferLine a short line received late, back to the sender, or written off
 //   READ   getStockTransfer, listStockTransfers
 //
+// THE MOVEMENTS ARE THE RECORD after sending (@erp/domain stockTransfer.ts): what was received, by whom and when,
+// and how a short was settled are read from them (transferMovements), never kept twice. stock_transfers holds the
+// sender's document: its lines, its revision, and whether it was cancelled.
+//
 // Each write is ONE BEGIN IMMEDIATE transaction, all or nothing. Its movements are worked out by @erp/domain
 // stockTransfer.ts and recorded by recordCartonStockMovement, the one place the carton figure moves. A send or
 // edit that would take the sender below zero is refused whole. Edit, cancel and receive name the revision the
@@ -20,6 +24,7 @@ import {
   SITE_STOCK_LOCATION_TYPE,
   STOCK_TRANSFER_MAX_LINES,
   STOCK_TRANSFER_STATUS,
+  TRANSFER_STEP,
   TRANSIT_LOCATION_TYPE,
   formatStockTransferCode,
   isBusinessDate,
@@ -30,7 +35,9 @@ import {
   reverseMoves,
   sendMoves,
   settleMoves,
+  settlementFrom,
   transferCartonsProblem,
+  transferSites,
   type StockTransferDirection,
   type StockTransferStatus,
   type TransferMove,
@@ -43,6 +50,10 @@ import { CartonAdjustmentRefused } from "./cartonStockDocuments.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_PAGE_SIZE = 50;
+/** A transfer's status as a list filters it: cancelled on its document, received when a receipt movement exists. */
+const STATUS_SQL = `CASE WHEN stock_transfers.status = 'CANCELLED' THEN 'CANCELLED'
+  WHEN EXISTS (SELECT 1 FROM carton_stock_events e WHERE e.transfer_id = stock_transfers.id AND e.transfer_revision = stock_transfers.revision
+    AND e.transfer_step IN ('RECEIVE', 'EXTRA')) THEN 'RECEIVED' ELSE 'SENT' END`;
 /** The one showroom's places: a single showroom and a single road between it and the factory. */
 const SHOWROOM_LOCATION_ID = "SHOWROOM";
 const TRANSIT_LOCATION_ID = "TRANSIT";
@@ -141,9 +152,41 @@ function inTransaction<T>(database: SqliteDatabase, work: () => T): T {
   }
 }
 
-const toLine = (row: Row): StockTransferLine => {
+/** What a transfer's movements of one revision say happened after sending. */
+interface AfterSending {
+  readonly received: boolean;
+  readonly receivedBy: string | null;
+  readonly receivedAt: string | null;
+  /** Per line: cartons counted in (RECEIVE and EXTRA), and how its short was settled. */
+  readonly byLine: ReadonlyMap<string, { counted: number; settlement: TransferSettlement | null }>;
+}
+
+function afterSending(movements: readonly Row[], direction: StockTransferDirection): AfterSending {
+  const receiver = SITE_STOCK_LOCATION_TYPE[transferSites(direction).to];
+  const byLine = new Map<string, { counted: number; settledInto: string | null; settled: boolean }>();
+  let first: Row | null = null;
+  for (const move of movements) {
+    const line = byLine.get(text(move.transfer_line_id)) ?? { counted: 0, settledInto: null, settled: false };
+    const step = text(move.transfer_step);
+    const isIn = text(move.event_type) === CARTON_STOCK_EVENT_TYPE.TRANSFER_IN;
+    if ((step === TRANSFER_STEP.RECEIVE || step === TRANSFER_STEP.EXTRA) && isIn && text(move.location_type) === receiver) {
+      line.counted += Number(move.quantity);
+      if (first === null || text(move.created_at) < text(first.created_at)) first = move;
+    }
+    if (step === TRANSFER_STEP.SETTLE) {
+      line.settled = true;
+      if (isIn) line.settledInto = text(move.location_type);
+    }
+    byLine.set(text(move.transfer_line_id), line);
+  }
+  const settled = new Map([...byLine].map(([id, line]) => [id, { counted: line.counted, settlement: line.settled ? settlementFrom(direction, line.settledInto) : null }]));
+  return { received: first !== null, receivedBy: first === null ? null : text(first.created_by), receivedAt: first === null ? null : text(first.created_at), byLine: settled };
+}
+
+const toLine = (row: Row, after: AfterSending): StockTransferLine => {
   const sent = Number(row.cartons_sent);
-  const received = row.cartons_received == null ? null : Number(row.cartons_received);
+  const seen = after.byLine.get(text(row.id));
+  const received = after.received ? seen?.counted ?? 0 : null;
   const outcome = received === null ? { short: 0, extra: 0 } : lineOutcome(sent, received);
   return {
     id: text(row.id),
@@ -156,16 +199,21 @@ const toLine = (row: Row): StockTransferLine => {
     cartonsReceived: received,
     short: outcome.short,
     extra: outcome.extra,
-    settlement: isTransferSettlement(row.settlement) ? row.settlement : null,
+    settlement: seen?.settlement ?? null,
   };
 };
 
-const toTransfer = (row: Row, lines: readonly StockTransferLine[]): StockTransfer => ({
+function statusOf(row: Row, after: AfterSending): StockTransferStatus {
+  if (text(row.status) === STOCK_TRANSFER_STATUS.CANCELLED) return STOCK_TRANSFER_STATUS.CANCELLED;
+  return after.received ? STOCK_TRANSFER_STATUS.RECEIVED : STOCK_TRANSFER_STATUS.SENT;
+}
+
+const toTransfer = (row: Row, lines: readonly StockTransferLine[], after: AfterSending): StockTransfer => ({
   id: text(row.id),
   code: formatStockTransferCode(Number(row.transfer_number)),
   transferNumber: Number(row.transfer_number),
   direction: text(row.direction) as StockTransferDirection,
-  status: text(row.status) as StockTransferStatus,
+  status: statusOf(row, after),
   revision: Number(row.revision),
   businessDate: text(row.business_date),
   remarks: row.remarks == null ? null : text(row.remarks),
@@ -174,8 +222,8 @@ const toTransfer = (row: Row, lines: readonly StockTransferLine[]): StockTransfe
   editedAt: row.edited_at == null ? null : text(row.edited_at),
   cancelledAt: row.cancelled_at == null ? null : text(row.cancelled_at),
   cancelReason: row.cancel_reason == null ? null : text(row.cancel_reason),
-  receivedBy: row.received_by == null ? null : text(row.received_by),
-  receivedAt: row.received_at == null ? null : text(row.received_at),
+  receivedBy: after.receivedBy,
+  receivedAt: after.receivedAt,
   cartonsSent: lines.reduce((sum, line) => sum + line.cartonsSent, 0),
   shortOpen: lines.reduce((sum, line) => sum + (line.settlement === null ? line.short : 0), 0),
   extra: lines.reduce((sum, line) => sum + line.extra, 0),
@@ -236,7 +284,7 @@ export const stockTransferMethods = {
     inTransaction(this, () => {
       const transfer = this.openTransfer(input.transferId, input.revision);
       const nowIso = new Date().toISOString();
-      this.reverseTransferLines(transfer, by, nowIso);
+      this.reverseTransferLines(transfer, by, nowIso, TRANSFER_STEP.CANCEL);
       this.db
         .prepare("UPDATE stock_transfers SET status = 'CANCELLED', cancelled_by = ?, cancelled_at = ?, cancel_reason = ? WHERE id = ?")
         .run(by, nowIso, reason, transfer.id);
@@ -258,9 +306,7 @@ export const stockTransferMethods = {
       for (const line of transfer.lines) {
         const received = counts.get(line.id) ?? 0;
         this.recordTransferMoves(transfer, line, receiveMoves(transfer.direction, line.cartonsSent, received), store, by, nowIso);
-        this.db.prepare("UPDATE stock_transfer_lines SET cartons_received = ? WHERE id = ?").run(received, line.id);
       }
-      this.db.prepare("UPDATE stock_transfers SET status = 'RECEIVED', received_by = ?, received_at = ? WHERE id = ?").run(by, nowIso, transfer.id);
     });
     return this.getStockTransfer(input.transferId);
   },
@@ -279,7 +325,6 @@ export const stockTransferMethods = {
       const nowIso = new Date().toISOString();
       const store = this.transferStore(transfer.id, null);
       this.recordTransferMoves(transfer, line, settleMoves(transfer.direction, line.short, settlement), store, by, nowIso);
-      this.db.prepare("UPDATE stock_transfer_lines SET settlement = ?, settled_by = ?, settled_at = ? WHERE id = ?").run(settlement, by, nowIso, line.id);
     });
     return this.getStockTransfer(input.transferId);
   },
@@ -288,17 +333,22 @@ export const stockTransferMethods = {
   getStockTransfer(this: SqliteDatabase, transferId: string): StockTransfer {
     const row = this.db.prepare("SELECT * FROM stock_transfers WHERE id = ?").get(text(transferId)) as Row | undefined;
     if (!row) throw new StockTransferRefused("That transfer is not on this computer.");
+    const revision = Number(row.revision);
+    const movements = this.db
+      .prepare("SELECT * FROM carton_stock_events WHERE transfer_id = ? AND transfer_revision = ?")
+      .all(text(row.id), revision) as Row[];
+    const after = afterSending(movements, text(row.direction) as StockTransferDirection);
     const lines = (
-      this.db.prepare("SELECT * FROM stock_transfer_lines WHERE transfer_id = ? AND revision = ? ORDER BY line_no").all(row.id as string, Number(row.revision)) as Row[]
-    ).map(toLine);
-    return toTransfer(row, lines);
+      this.db.prepare("SELECT * FROM stock_transfer_lines WHERE transfer_id = ? AND revision = ? ORDER BY line_no").all(text(row.id), revision) as Row[]
+    ).map((line) => toLine(line, after));
+    return toTransfer(row, lines, after);
   },
 
   /** The transfers, newest first, a page at a time, optionally one status only. */
   listStockTransfers(this: SqliteDatabase, input: { page?: number; pageSize?: number; status?: string | null } = {}): StockTransferPage {
     const pageSize = Math.max(1, Math.min(MAX_PAGE_SIZE, Math.trunc(Number(input.pageSize) || 20)));
     const status = Object.values(STOCK_TRANSFER_STATUS).find((known) => known === input.status) ?? null;
-    const where = status === null ? "" : "WHERE status = ?";
+    const where = status === null ? "" : `WHERE ${STATUS_SQL} = ?`;
     const params = status === null ? [] : [status];
     const total = Number((this.db.prepare(`SELECT COUNT(1) AS n FROM stock_transfers ${where}`).get(...params) as { n: number }).n);
     const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -364,7 +414,7 @@ export const stockTransferMethods = {
     by: string,
     nowIso: string
   ): void {
-    const transfer = { id: transferId, direction };
+    const transfer = { id: transferId, direction, revision };
     lines.forEach((line, index) => {
       const lineId = crypto.randomUUID();
       this.db
@@ -379,17 +429,23 @@ export const stockTransferMethods = {
   },
 
   /** @internal Puts back every current line of a sent transfer. Call inside the transaction. */
-  reverseTransferLines(this: SqliteDatabase, transfer: StockTransfer, by: string, nowIso: string): void {
+  reverseTransferLines(
+    this: SqliteDatabase,
+    transfer: StockTransfer,
+    by: string,
+    nowIso: string,
+    step: typeof TRANSFER_STEP.REVERSE | typeof TRANSFER_STEP.CANCEL = TRANSFER_STEP.REVERSE
+  ): void {
     const store = transfer.direction === "TO_SHOWROOM" ? this.transferStore(transfer.id, null) : null;
     for (const line of transfer.lines) {
-      this.recordTransferMoves(transfer, line, reverseMoves(transfer.direction, line.cartonsSent), store, by, nowIso);
+      this.recordTransferMoves(transfer, line, reverseMoves(transfer.direction, line.cartonsSent, step), store, by, nowIso);
     }
   },
 
   /** @internal Records one step's movements for a line. A movement that would go below zero refuses the whole write. */
   recordTransferMoves(
     this: SqliteDatabase,
-    transfer: { id: string; direction: StockTransferDirection },
+    transfer: { id: string; direction: StockTransferDirection; revision: number },
     line: { id: string; variantId: string; article: string; size: string; color: string },
     moves: readonly TransferMove[],
     store: string | null,
@@ -406,7 +462,7 @@ export const stockTransferMethods = {
           locationId: locationIdOf(move.locationType, store),
           createdBy: by,
           createdAt: nowIso,
-          transfer: { transferId: transfer.id, lineId: line.id, step: move.step },
+          transfer: { transferId: transfer.id, lineId: line.id, step: move.step, direction: transfer.direction, revision: transfer.revision },
         });
       } catch (error) {
         if (error instanceof CartonStockWouldGoNegative) {
@@ -448,6 +504,9 @@ function checkedCounts(transfer: StockTransfer, counts: ReadonlyArray<{ lineId: 
     counted.set(count.lineId, Number(count.cartons));
   }
   if (counted.size !== known.size) throw new StockTransferRefused("Count every line before receiving. Enter 0 for a line that did not arrive.");
+  if ([...counted.values()].every((cartons) => cartons === 0)) {
+    throw new StockTransferRefused("Nothing arrived? Ask the sender to cancel this transfer instead.");
+  }
   return counted;
 }
 

@@ -15,6 +15,10 @@
 // report shows it, and nothing of it is written.
 //
 // Applied with capture suppressed: a movement received is not this computer's own to send.
+//
+// A STOCK TRANSFER'S MOVEMENTS (docs/65 phase 3) come the same way, from the factory or the showroom (the cloud sends
+// both down as CARTON_STOCK_EVENT): stored with their transfer, line, step, direction and revision, and moving the
+// place they name -- the store, SHOWROOM or TRANSIT. The transfer document is a reference, never waited for.
 
 import {
   CartonStockWouldGoNegative,
@@ -49,13 +53,16 @@ function writeCartonStockEvent(sql: SyncSqlHandle, event: CartonStockEventPayloa
         .prepare(
           `INSERT INTO carton_stock_events (
              id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_by, created_at,
-             origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
+             transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO NOTHING`
         )
         .run(
           event.eventId, event.productVariantId, event.eventType, event.quantity, event.balanceDelta, event.locationType, event.locationId,
-          event.createdBy, event.createdAt, sender, replicatedAt, event.manualProductionEntryId, event.gatepassId, event.gatepassLineId, event.reason
+          event.createdBy, event.createdAt, sender, replicatedAt, event.manualProductionEntryId, event.gatepassId, event.gatepassLineId, event.reason,
+          event.transfer?.transferId ?? null, event.transfer?.lineId ?? null, event.transfer?.step ?? null,
+          event.transfer?.direction ?? null, event.transfer?.revision ?? null
         )
     ) > 0;
   if (!inserted) return false;
@@ -63,6 +70,7 @@ function writeCartonStockEvent(sql: SyncSqlHandle, event: CartonStockEventPayloa
     // The same rule as the computer that made it: a gatepass may take the figure below zero, nothing else may.
     moveCartonStock(sql, {
       variantId: event.productVariantId,
+      locationType: event.locationType,
       locationId: event.locationId,
       delta: event.balanceDelta,
       nowIso: replicatedAt,
@@ -79,13 +87,14 @@ function writeCartonStockEvent(sql: SyncSqlHandle, event: CartonStockEventPayloa
 /** An event already here under this id must be the same movement: same variant, type, cartons, store row and time. */
 function eventConflict(sql: SyncSqlHandle, event: CartonStockEventPayload): string | null {
   const here = asRow(
-    sql.prepare("SELECT product_variant_id, event_type, quantity, location_id, created_at FROM carton_stock_events WHERE id = ?").get(event.eventId)
+    sql.prepare("SELECT product_variant_id, event_type, quantity, location_type, location_id, created_at FROM carton_stock_events WHERE id = ?").get(event.eventId)
   );
   const same =
     here !== null &&
     here.product_variant_id === event.productVariantId &&
     here.event_type === event.eventType &&
     Number(here.quantity) === event.quantity &&
+    here.location_type === event.locationType &&
     here.location_id === event.locationId &&
     here.created_at === event.createdAt;
   return same ? null : `CARTON_STOCK_EVENT_IDENTITY_CONFLICT:${event.eventId}`;

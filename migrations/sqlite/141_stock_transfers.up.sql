@@ -10,6 +10,11 @@
 -- is still the store's, WAREHOUSE, and names no transfer. A step happens once per line and place: the unique
 -- index below makes a second send, reversal, receipt, extra or settlement of one line impossible in the database.
 --
+-- THE MOVEMENTS ARE THE RECORD OF WHAT HAPPENED AFTER SENDING. What was received, by whom and when, and how a
+-- short was settled, are read from the transfer's movements and kept nowhere else. stock_transfers is the
+-- sender's document only: its lines, its revision, and whether it was cancelled. Each movement names its
+-- transfer's direction and revision too, so the cloud can keep each transfer's steps in order (cloud 064).
+--
 -- AN EDIT NEVER OVERWRITES. The transfer's revision goes up, the lines of the old revision stay as they were
 -- with their send and its reversal, and the new revision's lines are sent afresh. A cancel reverses the current
 -- revision. Neither is possible once the transfer is received.
@@ -24,7 +29,7 @@ CREATE TABLE IF NOT EXISTS stock_transfers (
   id TEXT PRIMARY KEY,
   transfer_number INTEGER NOT NULL,
   direction TEXT NOT NULL CHECK (direction IN ('TO_SHOWROOM', 'TO_FACTORY')),
-  status TEXT NOT NULL CHECK (status IN ('SENT', 'RECEIVED', 'CANCELLED')),
+  status TEXT NOT NULL CHECK (status IN ('SENT', 'CANCELLED')),
   revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
   business_date TEXT NOT NULL CHECK (length(business_date) = 10),
   remarks TEXT,
@@ -39,11 +44,8 @@ CREATE TABLE IF NOT EXISTS stock_transfers (
   cancelled_by TEXT,
   cancelled_at TEXT,
   cancel_reason TEXT,
-  received_by TEXT,
-  received_at TEXT,
   origin_device_id TEXT,
-  CHECK (status <> 'CANCELLED' OR (cancelled_by IS NOT NULL AND cancelled_at IS NOT NULL AND length(trim(coalesce(cancel_reason, ''))) > 0)),
-  CHECK (status <> 'RECEIVED' OR (received_by IS NOT NULL AND received_at IS NOT NULL))
+  CHECK (status <> 'CANCELLED' OR (cancelled_by IS NOT NULL AND cancelled_at IS NOT NULL AND length(trim(coalesce(cancel_reason, ''))) > 0))
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_transfers_number ON stock_transfers(transfer_number);
@@ -58,11 +60,6 @@ CREATE TABLE IF NOT EXISTS stock_transfer_lines (
   size TEXT NOT NULL,
   color TEXT NOT NULL,
   cartons_sent INTEGER NOT NULL CHECK (cartons_sent > 0),
-  cartons_received INTEGER CHECK (cartons_received IS NULL OR cartons_received >= 0),
-  settlement TEXT CHECK (settlement IS NULL OR settlement IN ('RECEIVED_LATE', 'BACK_TO_SENDER', 'WRITTEN_OFF')),
-  settled_by TEXT,
-  settled_at TEXT,
-  CHECK (settlement IS NULL OR (cartons_received IS NOT NULL AND cartons_received < cartons_sent AND settled_by IS NOT NULL AND settled_at IS NOT NULL)),
   UNIQUE (transfer_id, revision, line_no),
   UNIQUE (transfer_id, revision, product_variant_id)
 );
@@ -87,14 +84,18 @@ CREATE TABLE carton_stock_events_with_transfers (
   reason TEXT,
   transfer_id TEXT,
   transfer_line_id TEXT,
-  transfer_step TEXT CHECK (transfer_step IS NULL OR transfer_step IN ('SEND', 'REVERSE', 'RECEIVE', 'EXTRA', 'SETTLE')),
+  transfer_step TEXT CHECK (transfer_step IS NULL OR transfer_step IN ('SEND', 'REVERSE', 'CANCEL', 'RECEIVE', 'EXTRA', 'SETTLE')),
+  transfer_direction TEXT CHECK (transfer_direction IS NULL OR transfer_direction IN ('TO_SHOWROOM', 'TO_FACTORY')),
+  transfer_revision INTEGER CHECK (transfer_revision IS NULL OR transfer_revision >= 1),
   CHECK (balance_delta = CASE WHEN event_type IN ('GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT', 'TRANSFER_OUT') THEN -quantity ELSE quantity END),
   CHECK (event_type NOT IN ('MANUAL_PRODUCE', 'MANUAL_PRODUCTION_VOID') OR manual_production_entry_id IS NOT NULL),
   CHECK (event_type NOT IN ('GATEPASS_ISSUE', 'GATEPASS_CANCEL') OR (gatepass_id IS NOT NULL AND gatepass_line_id IS NOT NULL)),
   CHECK (event_type NOT IN ('CARTON_ADJUST_IN', 'CARTON_ADJUST_OUT') OR (reason IS NOT NULL AND length(trim(reason)) > 0 AND created_by IS NOT NULL)),
   CHECK (
-    (event_type IN ('TRANSFER_OUT', 'TRANSFER_IN') AND transfer_id IS NOT NULL AND transfer_line_id IS NOT NULL AND transfer_step IS NOT NULL)
-    OR (event_type NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') AND location_type = 'WAREHOUSE' AND transfer_id IS NULL AND transfer_line_id IS NULL AND transfer_step IS NULL)
+    (event_type IN ('TRANSFER_OUT', 'TRANSFER_IN') AND transfer_id IS NOT NULL AND transfer_line_id IS NOT NULL AND transfer_step IS NOT NULL
+      AND transfer_direction IS NOT NULL AND transfer_revision IS NOT NULL)
+    OR (event_type NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') AND location_type = 'WAREHOUSE' AND transfer_id IS NULL AND transfer_line_id IS NULL
+      AND transfer_step IS NULL AND transfer_direction IS NULL AND transfer_revision IS NULL)
   )
 );
 

@@ -150,6 +150,17 @@ export const SYNC_AGGREGATE = {
    * moving both projections by balanceDelta (cartonStock.ts, cloud migration 026, docs/42).
    */
   CARTON_STOCK_EVENT: "CARTON_STOCK_EVENT",
+  /**
+   * A carton movement the SHOWROOM writes (docs/65 phase 3): receiving a transfer, or sending cartons back. The same
+   * movement as CARTON_STOCK_EVENT, under the showroom's lease. The cloud stores it with every other carton movement and
+   * sends it down as CARTON_STOCK_EVENT (cloud 064), so a receiver has one kind of movement to apply.
+   */
+  SHOWROOM_STOCK_EVENT: "SHOWROOM_STOCK_EVENT",
+  /** A Stock Transfer the factory sent to the showroom, with its lines (local 141, cloud 064, docs/65). Its cartons move by
+   * transfer movements; what was received and how a short was settled are read from them. */
+  STOCK_TRANSFER: "STOCK_TRANSFER",
+  /** The same document, sent by the showroom back to the factory: written under the showroom's lease. */
+  STOCK_RETURN: "STOCK_RETURN",
   // ── Accounts: written only by the cloud (migrations 020, 021), received by every PC ──
   // Never captured or pushed from a PC. Each is a whole snapshot at a revision (accounts.ts).
   PERSON: "PERSON",
@@ -187,6 +198,9 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   [SYNC_AGGREGATE.MACHINE]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.STOCK_EVENT]: LEASE_DOMAIN.RAW_MATERIAL_STORE,
   [SYNC_AGGREGATE.CARTON_STOCK_EVENT]: LEASE_DOMAIN.CARTON_STOCK,
+  [SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT]: LEASE_DOMAIN.SHOWROOM_STOCK,
+  [SYNC_AGGREGATE.STOCK_TRANSFER]: LEASE_DOMAIN.CARTON_STOCK,
+  [SYNC_AGGREGATE.STOCK_RETURN]: LEASE_DOMAIN.SHOWROOM_STOCK,
   [SYNC_AGGREGATE.MAIN_GROUP]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.PRODUCT_GROUP]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.ARTICLE_SERIES]: LEASE_DOMAIN.MASTER_DATA,

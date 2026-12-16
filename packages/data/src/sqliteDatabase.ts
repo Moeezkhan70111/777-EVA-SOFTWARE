@@ -197,8 +197,9 @@ export {
   moveCartonStock,
   resendCartonMovementsRefusedForLease,
   readCartonStockEventPayload,
+  cartonStockEventWire,
 } from "./database/cartonStock.js";
-export type { CartonSql, CartonStockBuildResult, CartonStockEventPayload } from "./database/cartonStock.js";
+export type { CartonSql, CartonStockBuildResult, CartonStockEventPayload, CartonTransferRef } from "./database/cartonStock.js";
 export { CARTON_ADJUST_DIRECTION, type CartonAdjustDirection, type CartonAdjustInput, type CartonAdjustResult } from "./database/cartonStockAdjust.js";
 export {
   CartonAdjustmentRefused,

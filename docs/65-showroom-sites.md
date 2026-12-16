@@ -122,7 +122,7 @@ added to `stock_projection_by_location` beside `SHOWROOM` (local 140). Each step
 |---|---|
 | Send 50 | WAREHOUSE −50 · TRANSIT +50 |
 | Edit to 40 | the 50 reversed (TRANSIT −50 · WAREHOUSE +50), then the 40 sent |
-| Cancel | TRANSIT −50 · WAREHOUSE +50 |
+| Cancel | TRANSIT −50 · WAREHOUSE +50 (its own step, CANCEL, so every computer knows it was a cancel) |
 | Receive 47 of 50 | TRANSIT −47 · SHOWROOM +47 (3 stay in transit, **Short by 3**) |
 | Receive 52 of 50 | TRANSIT −50 · SHOWROOM +50, and SHOWROOM +2 marked extra (**Extra 2**) |
 | Settle short: received late | TRANSIT −3 · SHOWROOM +3 |
@@ -132,12 +132,25 @@ added to `stock_projection_by_location` beside `SHOWROOM` (local 140). Each step
 The total of all places (`stock_projection_by_variant`) does not change on a send, an edit, a cancel or a receipt;
 it changes only by an extra (up) or a write-off (down), each named on its transfer.
 
-**Who may write which step.** Send, edit, cancel and settle are the sending site's; receive is the receiving
-site's. The factory's steps go under the carton lease (`CARTON_STOCK`), as today. The showroom's steps need a
-showroom lease, which phase 4 adds; until then the receiving screen is built and tested but no showroom computer
-exists to use it. The cloud keeps the order: it refuses an edit or cancel once a receipt exists, and a receipt for
-a revision that is no longer current, so a factory edit and a showroom receipt made offline at the same time can
-never both count.
+**The movements are the record.** What was received, by whom and when, and how a short was settled are read from
+the transfer's movements (`settlementFrom`: a settle into the receiver's place is *received late*, into the sender's
+*back to sender*, into no place *written off*), never kept a second time. The only thing that travels besides them is
+the sender's document: its lines, its revision, and whether it was cancelled. A receipt where every line is 0 is
+refused: the sender cancels instead.
+
+**Who may write which step** (`@erp/domain writerSite`). Send, edit and cancel are the sender's; receive (and the
+extra) the receiver's; settling a short is always the factory's, whichever way the transfer went. The factory writes
+under the carton lease (`CARTON_STOCK`), as today; the showroom under a new lease, `SHOWROOM_STOCK`, which phase 4
+gives a showroom computer. A showroom movement is queued as `SHOWROOM_STOCK_EVENT` (the capture trigger decides by
+step and direction), pushed through the same `push_carton_stock_event`, and sent down as `CARTON_STOCK_EVENT`, so a
+receiver has one kind of movement to apply. The document is the leased record `STOCK_TRANSFER` (factory) or
+`STOCK_RETURN` (showroom).
+
+**The cloud keeps each transfer's steps in order** (`stock_transfer_states`; the same rule as
+`transferOrderProblem`). Whichever reaches the cloud first stands: a receipt of a revision since edited or cancelled is
+refused (`STALE_REVISION`, `TRANSFER_CLOSED`), and so is an edit or cancel once a receipt is there
+(`ALREADY_RECEIVED`). So a factory edit and a showroom receipt made offline at the same time never both count; the
+refused one waits on its computer, visible, for the owner.
 
 **Built in steps:**
 

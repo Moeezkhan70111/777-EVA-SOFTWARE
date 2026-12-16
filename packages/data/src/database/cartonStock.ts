@@ -25,7 +25,13 @@ import {
   isCartonAdjustment,
   isCartonStockEventType,
   isCartonTransferMovement,
+  isTransferStep,
+  SITE_STOCK_LOCATION_TYPE,
+  STOCK_TRANSFER_DIRECTION,
+  TRANSIT_LOCATION_TYPE,
   type CartonStockEventType,
+  type StockTransferDirection,
+  type TransferStep,
 } from "@erp/domain";
 import { IN_STORE_LOCATION_TYPE } from "@erp/application";
 import { enqueueProductVariant, enqueueSyncEvent, heldLeaseEpoch, leaseDomainOf, SYNC_AGGREGATE, type SyncWriteHandle } from "./syncEvents.js";
@@ -144,7 +150,13 @@ export interface CartonStockMovement {
   /** Refuse below zero even where the type may go there: carton QR scanning is on (see CartonMove). */
   readonly refuseBelowZero?: boolean;
   /** A Stock Transfer's movement names its transfer, line and step (local 141). */
-  readonly transfer?: { readonly transferId: string; readonly lineId: string; readonly step: string } | null;
+  readonly transfer?: {
+    readonly transferId: string;
+    readonly lineId: string;
+    readonly step: string;
+    readonly direction: string;
+    readonly revision: number;
+  } | null;
 }
 
 /**
@@ -180,13 +192,13 @@ export function recordCartonStockMovement(sql: CartonSql, movement: CartonStockM
       `INSERT INTO carton_stock_events (
          id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id,
          created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
-         transfer_id, transfer_line_id, transfer_step
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       id, movement.variantId, movement.eventType, movement.cartons, delta, locationType, movement.locationId,
       movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null,
-      transfer?.transferId ?? null, transfer?.lineId ?? null, transfer?.step ?? null
+      transfer?.transferId ?? null, transfer?.lineId ?? null, transfer?.step ?? null, transfer?.direction ?? null, transfer?.revision ?? null
     );
   moveCartonStock(sql, {
     variantId: movement.variantId,
@@ -244,7 +256,8 @@ export interface CartonStockEventPayload {
   readonly eventType: CartonStockEventType;
   readonly quantity: number;
   readonly balanceDelta: number;
-  readonly locationType: typeof IN_STORE_LOCATION_TYPE;
+  /** WAREHOUSE for every movement but a Stock Transfer's, which may also be SHOWROOM or TRANSIT (docs/65). */
+  readonly locationType: string;
   readonly locationId: string;
   readonly createdBy: string | null;
   readonly createdAt: string;
@@ -252,6 +265,39 @@ export interface CartonStockEventPayload {
   readonly gatepassId: string | null;
   readonly gatepassLineId: string | null;
   readonly reason: string | null;
+  /** A Stock Transfer's movement names its transfer, line, step, direction and revision; every other movement null. */
+  readonly transfer: CartonTransferRef | null;
+}
+
+export interface CartonTransferRef {
+  readonly transferId: string;
+  readonly lineId: string;
+  readonly step: TransferStep;
+  readonly direction: StockTransferDirection;
+  readonly revision: number;
+}
+
+const TRANSFER_PLACES: ReadonlySet<unknown> = new Set([...Object.values(SITE_STOCK_LOCATION_TYPE), TRANSIT_LOCATION_TYPE]);
+const DIRECTIONS: ReadonlySet<unknown> = new Set(Object.values(STOCK_TRANSFER_DIRECTION));
+
+/** A transfer movement's references, or null when any is missing or not what it must be. */
+function readTransferRef(payload: Record<string, unknown>): CartonTransferRef | null {
+  const transferId = requiredText(payload.transferId);
+  const lineId = requiredText(payload.transferLineId);
+  const { transferStep: step, transferDirection: direction, transferRevision: revision } = payload;
+  if (transferId === null || lineId === null || !isTransferStep(step) || !DIRECTIONS.has(direction)) return null;
+  if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) return null;
+  return { transferId, lineId, step, direction: direction as StockTransferDirection, revision };
+}
+
+/** Where a movement may be, and what it names: a transfer's in its places with its references, any other in the store. */
+function movementPlaceOk(eventType: CartonStockEventType, payload: Record<string, unknown>, transfer: CartonTransferRef | null): boolean {
+  if (!isCartonTransferMovement(eventType)) {
+    const named = [payload.transferId, payload.transferLineId, payload.transferStep, payload.transferDirection, payload.transferRevision];
+    return payload.locationType === IN_STORE_LOCATION_TYPE && named.every((value) => value === null || value === undefined);
+  }
+  const others = [payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId];
+  return transfer !== null && TRANSFER_PLACES.has(payload.locationType) && others.every((value) => value === null || value === undefined);
 }
 
 export const cartonStockEventDedupeKey = (eventId: string): string => `${SYNC_AGGREGATE.CARTON_STOCK_EVENT}:${eventId}`;
@@ -276,22 +322,22 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
   const { eventType, quantity, balanceDelta } = payload;
   const references = [payload.createdBy, payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.reason].map(optionalText);
   if (eventId === null || productVariantId === null || locationId === null || createdAt === null) return null;
-  if (!isCartonStockEventType(eventType) || payload.locationType !== IN_STORE_LOCATION_TYPE) return null;
-  // A Stock Transfer's movements do not travel yet (docs/65 phase 3, step 2 teaches the cloud): until then
-  // they are neither sent nor accepted, and their marks wait.
-  if (isCartonTransferMovement(eventType)) return null;
+  if (!isCartonStockEventType(eventType)) return null;
+  const transfer = isCartonTransferMovement(eventType) ? readTransferRef(payload) : null;
+  if (!movementPlaceOk(eventType, payload, transfer)) return null;
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) return null;
   if (balanceDelta !== cartonStockDelta(eventType, quantity)) return null;
   if (references.some((reference) => !reference.ok)) return null;
   const [createdBy, manualProductionEntryId, gatepassId, gatepassLineId, reason] = references.map((reference) => reference.value);
   if (isCartonAdjustment(eventType) && (!reason || !createdBy)) return null;
   return {
-    eventId, productVariantId, eventType, quantity, balanceDelta, locationType: IN_STORE_LOCATION_TYPE, locationId, createdAt,
+    eventId, productVariantId, eventType, quantity, balanceDelta, locationType: String(payload.locationType), locationId, createdAt,
     createdBy: createdBy ?? null,
     manualProductionEntryId: manualProductionEntryId ?? null,
     gatepassId: gatepassId ?? null,
     gatepassLineId: gatepassLineId ?? null,
     reason: reason ?? null,
+    transfer,
   };
 }
 
@@ -311,7 +357,25 @@ export function cartonStockEventPayloadOf(row: Record<string, unknown>): CartonS
     gatepassId: row.gatepass_id ?? null,
     gatepassLineId: row.gatepass_line_id ?? null,
     reason: row.reason ?? null,
+    transferId: row.transfer_id ?? null,
+    transferLineId: row.transfer_line_id ?? null,
+    transferStep: row.transfer_step ?? null,
+    transferDirection: row.transfer_direction ?? null,
+    transferRevision: row.transfer_revision == null ? null : Number(row.transfer_revision),
   });
+}
+
+/** The payload as it goes on the wire: the transfer's references flat, as the reader reads them. */
+export function cartonStockEventWire(event: CartonStockEventPayload): Record<string, unknown> {
+  const { transfer, ...rest } = event;
+  return {
+    ...rest,
+    transferId: transfer?.transferId ?? null,
+    transferLineId: transfer?.lineId ?? null,
+    transferStep: transfer?.step ?? null,
+    transferDirection: transfer?.direction ?? null,
+    transferRevision: transfer?.revision ?? null,
+  };
 }
 
 // ─── Queueing for sending ───────────────────────────────────────────────────
@@ -333,9 +397,21 @@ export interface CartonStockBuildResult {
  * computer's to send. An event is never deleted, so a mark always finds its row.
  */
 export function buildCartonStockEvents(db: BuildHandle, nowIso: string, limit = 500): CartonStockBuildResult {
-  const type = SYNC_AGGREGATE.CARTON_STOCK_EVENT;
   // Off until activated: no carton movement is built at all, and none of these marks is touched.
   if (!cartonCloudIsActive(db)) return { queued: 0, unqueued: 0, heldBack: 0, notActivated: true };
+  // The factory's movements, then the showroom's (docs/65): each under its own lease, the same in every other way.
+  const factory = buildMovementsOfType(db, SYNC_AGGREGATE.CARTON_STOCK_EVENT, nowIso, limit);
+  const showroom = buildMovementsOfType(db, SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT, nowIso, limit);
+  return {
+    queued: factory.queued + showroom.queued,
+    unqueued: factory.unqueued + showroom.unqueued,
+    heldBack: (factory.heldBack ?? 0) + (showroom.heldBack ?? 0),
+  };
+}
+
+type MovementType = typeof SYNC_AGGREGATE.CARTON_STOCK_EVENT | typeof SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT;
+
+function buildMovementsOfType(db: BuildHandle, type: MovementType, nowIso: string, limit: number): CartonStockBuildResult {
   const marks = db
     .prepare(
       `SELECT d.record_id, d.lease_epoch FROM sync_dirty_records d
@@ -358,7 +434,7 @@ export function buildCartonStockEvents(db: BuildHandle, nowIso: string, limit = 
         heldBack += 1;
         continue;
       }
-      if (queueOne(db, mark, nowIso)) {
+      if (queueOne(db, type, mark, nowIso)) {
         db.prepare("DELETE FROM sync_dirty_records WHERE aggregate_type = ? AND record_id = ?").run(type, mark.record_id);
         queued += 1;
       } else {
@@ -374,17 +450,18 @@ export function buildCartonStockEvents(db: BuildHandle, nowIso: string, limit = 
 }
 
 /** True when the movement is in the outbox: queued now, or by an earlier pass. */
-function queueOne(db: BuildHandle, mark: { record_id: string; lease_epoch: number }, nowIso: string): boolean {
+function queueOne(db: BuildHandle, type: MovementType, mark: { record_id: string; lease_epoch: number }, nowIso: string): boolean {
   const row = db.prepare("SELECT * FROM carton_stock_events WHERE id = ?").all(mark.record_id)[0] as Record<string, unknown> | undefined;
   const payload = row === undefined ? null : cartonStockEventPayloadOf(row);
   if (payload === null) return false;
+  // One dedupe key for a movement, whichever lease it goes under: it can never be queued twice.
   const dedupeKey = cartonStockEventDedupeKey(payload.eventId);
   const ok = enqueueSyncEvent(db, {
     outboxId: crypto.randomUUID(),
-    aggregateType: SYNC_AGGREGATE.CARTON_STOCK_EVENT,
+    aggregateType: type,
     aggregateId: payload.eventId,
     dedupeKey,
-    payload: { ...payload },
+    payload: cartonStockEventWire(payload),
     nowIso,
     leaseEpoch: Number(mark.lease_epoch),
   });
@@ -432,6 +509,9 @@ export function resendCartonMovementsRefusedForLease(db: BuildHandle, nowIso: st
 
 const RESENT_WHEN_LEASE_RETURNS = [
   SYNC_AGGREGATE.CARTON_STOCK_EVENT,
+  SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT,
+  SYNC_AGGREGATE.STOCK_TRANSFER,
+  SYNC_AGGREGATE.STOCK_RETURN,
   SYNC_AGGREGATE.MANUAL_PRODUCTION_ENTRY,
   SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT,
   SYNC_AGGREGATE.PRODUCTION_DAY,

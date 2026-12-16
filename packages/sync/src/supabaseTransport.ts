@@ -139,8 +139,9 @@ export const SUPABASE_PUSHABLE_AGGREGATES: readonly string[] = [
   ...MASTER_RECORD_TYPES,
   // Raw-material stock movements (cloud migration 015), after the materials they move.
   SYNC_AGGREGATE.STOCK_EVENT,
-  // Carton stock movements (cloud migration 026), after the products they move.
+  // Carton stock movements (cloud migration 026), after the products they move, and the showroom's (cloud 064).
   SYNC_AGGREGATE.CARTON_STOCK_EVENT,
+  SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT,
 ];
 
 /** What one computer reports about itself (cloud migration 014). Counts and words only. */
@@ -388,7 +389,8 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
         records.push(envelope);
       } else if (envelope.aggregateType === SYNC_AGGREGATE.STOCK_EVENT) {
         movements.push(envelope);
-      } else if (envelope.aggregateType === SYNC_AGGREGATE.CARTON_STOCK_EVENT) {
+      } else if (envelope.aggregateType === SYNC_AGGREGATE.CARTON_STOCK_EVENT || envelope.aggregateType === SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT) {
+        // The showroom's carton movements go the same way, under its own lease (cloud 064, docs/65).
         cartonMovements.push(envelope);
       } else {
         acks.push({
@@ -704,6 +706,12 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
         gatepass_id: event.gatepassId,
         gatepass_line_id: event.gatepassLineId,
         reason: event.reason,
+        // A Stock Transfer's step (cloud 064): the cloud keeps each transfer's steps in order, and knows the writer by them.
+        transfer_id: event.transfer?.transferId ?? null,
+        transfer_line_id: event.transfer?.lineId ?? null,
+        transfer_step: event.transfer?.step ?? null,
+        transfer_direction: event.transfer?.direction ?? null,
+        transfer_revision: event.transfer?.revision ?? null,
         lease_epoch: leaseEpoch,
       });
     }

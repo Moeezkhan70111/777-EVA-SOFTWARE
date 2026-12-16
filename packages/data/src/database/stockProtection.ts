@@ -63,7 +63,13 @@ const TABLE_NAMES: readonly string[] = [...new Set([...Object.values(STOCK_TABLE
  * only exists from local 107, after go-live, so it is judged by its movements instead: a document is local exactly
  * when one of the movements it made is (isLocalAdjustmentDocument).
  */
-const DERIVED_STOCK_TYPES = [SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT] as const;
+const DERIVED_STOCK_TYPES = [
+  SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT,
+  // A Stock Transfer's document and the showroom's movements (docs/65): judged by the movements, like an adjustment.
+  SYNC_AGGREGATE.STOCK_TRANSFER,
+  SYNC_AGGREGATE.STOCK_RETURN,
+  SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT,
+] as const;
 
 export const STOCK_RECORD_TYPES: ReadonlySet<string> = new Set([...Object.keys(STOCK_TABLES), ...DERIVED_STOCK_TYPES]);
 export const NEVER_SENT_TYPES: ReadonlySet<string> = new Set([SYNC_AGGREGATE.QR_MASTER, SYNC_AGGREGATE.PRODUCTION_PRODUCED]);
@@ -152,6 +158,8 @@ export const cartonCloudIsActive = (db: BuildHandle): boolean => activeCutoff(db
  */
 export function isLocalStockRecord(db: BuildHandle, type: string, recordId: string): boolean {
   if (type === SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT) return isLocalAdjustmentDocument(db, recordId);
+  if (type === SYNC_AGGREGATE.STOCK_TRANSFER || type === SYNC_AGGREGATE.STOCK_RETURN) return isLocalTransferDocument(db, type, recordId);
+  if (type === SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT) return isLocalCartonMovement(db, recordId);
   const table = (STOCK_TABLES as Record<string, string>)[type];
   if (table === undefined) return false;
   const cutoff = activeCutoff(db);
@@ -187,6 +195,15 @@ function isLocalAdjustmentDocument(db: BuildHandle, documentId: string): boolean
   return lines.some((line) => isLocalStockRecord(db, SYNC_AGGREGATE.CARTON_STOCK_EVENT, String(line.event)));
 }
 
+/** True when a Stock Transfer may never be sent: as an adjustment, by the movements it made. */
+function isLocalTransferDocument(db: BuildHandle, type: string, transferId: string): boolean {
+  if (activeCutoff(db) === null) return true;
+  if (!tableExists(db, "stock_transfers")) return true;
+  const moves = db.prepare("SELECT id FROM carton_stock_events WHERE transfer_id = ? AND transfer_step = 'SEND'").all(transferId) as Row[];
+  if (moves.length === 0) return !hasCloudPresence(db, type, transferId);
+  return moves.some((move) => isLocalStockRecord(db, SYNC_AGGREGATE.CARTON_STOCK_EVENT, String(move.id)));
+}
+
 /**
  * True when a carton movement may never be sent: it is local itself, or it belongs to a Manual Production entry or a
  * gatepass that is (a cancel made after activation of a test gatepass moves test stock).
@@ -212,7 +229,9 @@ export function stockRefusalForOutboxRow(db: BuildHandle, outboxId: string): str
   const type = String(row.aggregate_type);
   const id = String(row.aggregate_id);
   if (NEVER_SENT_TYPES.has(type)) return LOCAL_STOCK_MESSAGE;
-  if (type === SYNC_AGGREGATE.CARTON_STOCK_EVENT) return isLocalCartonMovement(db, id) ? LOCAL_STOCK_MESSAGE : null;
+  if (type === SYNC_AGGREGATE.CARTON_STOCK_EVENT || type === SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT) {
+    return isLocalCartonMovement(db, id) ? LOCAL_STOCK_MESSAGE : null;
+  }
   return isLocalStockRecord(db, type, id) ? LOCAL_STOCK_MESSAGE : null;
 }
 

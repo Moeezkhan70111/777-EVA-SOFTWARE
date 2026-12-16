@@ -10,7 +10,12 @@ import {
   sendMoves,
   settleMoves,
   transferCartonsProblem,
+  settlementFrom,
+  transferOrderProblem,
+  writerSite,
   type TransferMove,
+  type TransferOrderState,
+  type TransferStep,
 } from "./stockTransfer.js";
 
 // STOCK TRANSFER (docs/65 phase 3, owner's rules 17 Dec 2026). Every step's movements, and the one promise:
@@ -58,4 +63,46 @@ test("cartons are whole and above zero, zero allowed only when counting what arr
   assert.notEqual(transferCartonsProblem(-1, true), null);
   assert.notEqual(transferCartonsProblem(100_001), null);
   assert.equal(formatStockTransferCode(12), "ST-000012");
+});
+
+test("each step has one writer: the sender sends, edits and cancels, the receiver receives, the factory settles", () => {
+  assert.equal(writerSite(DIRECTION.TO_SHOWROOM, "SEND"), "FACTORY");
+  assert.equal(writerSite(DIRECTION.TO_SHOWROOM, "RECEIVE"), "SHOWROOM");
+  assert.equal(writerSite(DIRECTION.TO_SHOWROOM, "EXTRA"), "SHOWROOM");
+  assert.equal(writerSite(DIRECTION.TO_FACTORY, "SEND"), "SHOWROOM");
+  assert.equal(writerSite(DIRECTION.TO_FACTORY, "CANCEL"), "SHOWROOM");
+  assert.equal(writerSite(DIRECTION.TO_FACTORY, "RECEIVE"), "FACTORY");
+  assert.equal(writerSite(DIRECTION.TO_FACTORY, "SETTLE"), "FACTORY");
+  assert.equal(settlementFrom(DIRECTION.TO_SHOWROOM, "SHOWROOM"), SETTLE.RECEIVED_LATE);
+  assert.equal(settlementFrom(DIRECTION.TO_SHOWROOM, "WAREHOUSE"), SETTLE.BACK_TO_SENDER);
+  assert.equal(settlementFrom(DIRECTION.TO_FACTORY, null), SETTLE.WRITTEN_OFF);
+});
+
+/** Runs steps through the order rule, as the cloud does, and says where each was refused. */
+function run(steps: Array<[TransferStep, number]>): string[] {
+  let state: TransferOrderState | null = null;
+  return steps.map(([step, revision]) => {
+    const verdict = transferOrderProblem(state, step, revision);
+    if (verdict.problem !== null) return verdict.problem;
+    state = verdict.next;
+    return "ok";
+  });
+}
+
+test("the cloud's order: sent lines, then an edit, then the new revision received and settled", () => {
+  assert.deepEqual(
+    run([["SEND", 1], ["SEND", 1], ["REVERSE", 1], ["REVERSE", 1], ["SEND", 2], ["RECEIVE", 2], ["EXTRA", 2], ["SETTLE", 2]]),
+    ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]
+  );
+});
+
+test("whichever reaches the cloud first stands: an edit beats an older receipt, a receipt beats a later edit or cancel", () => {
+  assert.deepEqual(run([["SEND", 1], ["REVERSE", 1], ["RECEIVE", 1]]), ["ok", "ok", "TRANSFER_CLOSED"]);
+  assert.deepEqual(run([["SEND", 1], ["REVERSE", 1], ["SEND", 2], ["RECEIVE", 1]]), ["ok", "ok", "ok", "STALE_REVISION"]);
+  assert.deepEqual(run([["SEND", 1], ["RECEIVE", 1], ["REVERSE", 1]]), ["ok", "ok", "ALREADY_RECEIVED"]);
+  assert.deepEqual(run([["SEND", 1], ["RECEIVE", 1], ["CANCEL", 1]]), ["ok", "ok", "ALREADY_RECEIVED"]);
+  assert.deepEqual(run([["SEND", 1], ["CANCEL", 1], ["RECEIVE", 1]]), ["ok", "ok", "TRANSFER_CLOSED"]);
+  assert.deepEqual(run([["SEND", 1], ["SETTLE", 1]]), ["ok", "TRANSFER_CLOSED"]);
+  assert.deepEqual(run([["RECEIVE", 1]]), ["UNKNOWN_TRANSFER"]);
+  assert.deepEqual(run([["SEND", 1], ["SEND", 2]]), ["ok", "STALE_REVISION"], "a new revision only after the old one is put back");
 });

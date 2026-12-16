@@ -65,7 +65,10 @@ const queued = (db: SqliteDatabase) =>
 
 test("the record specs cover exactly the captured tables, each under the record that captures it", () => {
   const fromSpecs = MASTER_RECORD_TYPES.flatMap((type) => specTables(MASTER_RECORDS[type]).map((spec) => `${spec.table}=${type}`)).sort();
-  const fromCapture = MASTER_CAPTURE.map((capture) => `${capture.table}=${capture.record}`).sort();
+  // A table split between two senders (a Stock Transfer and its return) is captured for both records.
+  const fromCapture = MASTER_CAPTURE.flatMap((capture) =>
+    [capture.record, ...(capture.split ? [capture.split.record] : [])].map((record) => `${capture.table}=${record}`)
+  ).sort();
   assert.deepEqual(fromSpecs, fromCapture);
 });
 

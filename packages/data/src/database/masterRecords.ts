@@ -38,6 +38,8 @@ export type MasterRecordType =
   | typeof SYNC_AGGREGATE.CASH_VOUCHER
   | typeof SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT
   | typeof SYNC_AGGREGATE.PRODUCTION_DAY
+  | typeof SYNC_AGGREGATE.STOCK_TRANSFER
+  | typeof SYNC_AGGREGATE.STOCK_RETURN
   | typeof SYNC_AGGREGATE.STORE_HAND_VOUCHER
   | typeof SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT
   | typeof SYNC_AGGREGATE.LEDGER_ARCHIVE_ENTRY_PAGE
@@ -80,6 +82,12 @@ const unitRef = (column: string): RecordReference => ({ column, table: "inventor
 const partyRef = (column: string): RecordReference => ({ column, table: "parties", record: SYNC_AGGREGATE.PARTY });
 const variantRef: RecordReference = { column: "product_variant_id", table: "product_variants", record: SYNC_AGGREGATE.ARTICLE_SIZE };
 /** What a product and its colours are classified by. */
+/** One shape for both senders' documents: the factory's STOCK_TRANSFER and the showroom's STOCK_RETURN. */
+const STOCK_TRANSFER_RECORD: RecordTableSpec = {
+  table: "stock_transfers",
+  children: [{ table: "stock_transfer_lines", parentColumn: "transfer_id", references: [variantRef] }],
+};
+
 const PRODUCT_GROUPING: readonly RecordReference[] = [
   { column: "main_group_id", table: "main_groups", record: SYNC_AGGREGATE.MAIN_GROUP },
   { column: "product_group_id", table: "product_groups", record: SYNC_AGGREGATE.PRODUCT_GROUP },
@@ -115,6 +123,8 @@ export const MASTER_RECORD_TYPES: readonly MasterRecordType[] = [
   SYNC_AGGREGATE.CASH_VOUCHER,
   SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT,
   SYNC_AGGREGATE.PRODUCTION_DAY,
+  SYNC_AGGREGATE.STOCK_TRANSFER,
+  SYNC_AGGREGATE.STOCK_RETURN,
   SYNC_AGGREGATE.STORE_HAND_VOUCHER,
   SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT,
   // After its statement: a page names the statement it belongs to.
@@ -268,6 +278,10 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
   },
   // A completed production day (docs/48): one row, referring to nothing. It is a mark, not stock.
   [SYNC_AGGREGATE.PRODUCTION_DAY]: { table: "production_days" },
+  // A Stock Transfer (docs/65 phase 3): the sender's document, every revision's lines kept. Its movements travel on their
+  // own; what was received and settled is read from them, never from here. Its store is the factory's own row id.
+  [SYNC_AGGREGATE.STOCK_TRANSFER]: STOCK_TRANSFER_RECORD,
+  [SYNC_AGGREGATE.STOCK_RETURN]: STOCK_TRANSFER_RECORD,
   // A store hand voucher (docs/49): its party, and each line's material. Its movements travel as STOCK_EVENT.
   [SYNC_AGGREGATE.STORE_HAND_VOUCHER]: {
     table: "store_hand_vouchers",

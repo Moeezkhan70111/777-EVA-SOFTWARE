@@ -4,7 +4,7 @@
 // IDENTITY flows are deliberately absent: they stay multi-writer, because their identities are
 // deduplicated by construction. The carton stock FIGURE is not an identity, and is leased (docs/42).
 //
-// Must match the rows cloud migrations 011, 026 and 035 seed into lease_domains. cloudSchema.test.ts checks it.
+// Must match the rows cloud migrations 011, 026, 035, 042 and 064 seed into lease_domains. cloudSchema.test.ts checks it.
 
 export const LEASE_DOMAIN = {
   RAW_MATERIAL_STORE: "RAW_MATERIAL_STORE",
@@ -34,6 +34,11 @@ export const LEASE_DOMAIN = {
    * order, so the two computers never write the same record.
    */
   ORDERS: "ORDERS",
+  /**
+   * The showroom's own carton steps (docs/65 phase 3, cloud 064): receiving what the factory sent, and sending cartons
+   * back. Held by one showroom computer. Its movements are the same carton movements as the factory's, in other places.
+   */
+  SHOWROOM_STOCK: "SHOWROOM_STOCK",
 } as const;
 
 export type LeaseDomain = (typeof LEASE_DOMAIN)[keyof typeof LEASE_DOMAIN];

@@ -1600,6 +1600,7 @@ export const copy = {
       CARTON_STOCK: "Carton stock (Manual Production, gatepasses)",
       PARTIES: "Parties",
       ORDERS: "Customer orders",
+      SHOWROOM_STOCK: "Showroom stock",
     },
   },
 
@@ -3527,6 +3528,7 @@ export const copy = {
       CARTON_STOCK: "carton stock (Manual Production and gatepasses)",
       PARTIES: "parties",
       ORDERS: "customer orders",
+      SHOWROOM_STOCK: "showroom stock",
     },
     heldElsewhere: (what: string, holder: string | null) =>
       `${what.charAt(0).toUpperCase()}${what.slice(1)} is written on ${holder ?? "another computer"} only. You can look things up here, but not change them.`,

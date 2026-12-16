@@ -38,9 +38,6 @@ const NOT_MASTER: Readonly<Record<string, readonly string[]>> = {
   "Which pictures' files this computer has put in the cloud's picture store (local 128): never travels": [
     "picture_uploads",
   ],
-  "Stock Transfer (local 141, docs/65 phase 3 step 1): local only until step 2 makes it a leased record": [
-    "stock_transfers", "stock_transfer_lines",
-  ],
   "Installation identity, provisioned per computer and mirrored by the owner, not replicated as master data": [
     "factories", "workstations", "devices", "operators",
   ],

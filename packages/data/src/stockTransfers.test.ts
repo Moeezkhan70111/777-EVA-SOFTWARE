@@ -7,7 +7,7 @@ import path from "node:path";
 import { AddMachineUseCase, InMemoryEventBus } from "@erp/application";
 import { SqliteDatabase } from "./sqliteDatabase.js";
 import type { StockTransfer } from "./database/stockTransfers.js";
-import { cartonStockEventPayloadOf } from "./database/cartonStock.js";
+import { cartonStockEventPayloadOf, cartonStockEventWire, readCartonStockEventPayload } from "./database/cartonStock.js";
 
 // STOCK TRANSFER ON ONE COMPUTER (docs/65 phase 3, owner's rules 17 Dec 2026), against a real database:
 // every carton is somewhere at every moment, a short waits in transit until it is settled, an extra is
@@ -101,6 +101,7 @@ test("a short stays in transit until the owner settles it, three ways", async ()
     const [red, blue] = transfer.lines;
     const late = db.settleStockTransferLine({ transferId: transfer.id, lineId: red!.id, settlement: "RECEIVED_LATE", settledBy: "owner" });
     assert.equal(late.shortOpen, 2);
+    assert.equal(late.lines[0]!.settlement, "RECEIVED_LATE", "read back from the movements");
     assert.deepEqual(everywhere(db), { factory: 14, transit: 2, showroom: 14 });
     assert.throws(() => db.settleStockTransferLine({ transferId: transfer.id, lineId: red!.id, settlement: "WRITTEN_OFF", settledBy: "owner" }), /already settled/);
 
@@ -156,6 +157,8 @@ test("a cancel puts everything back; a received transfer can be neither edited n
     assert.throws(() => db.cancelStockTransfer({ transferId: sent.id, revision: 1, reason: " ", cancelledBy: "owner" }), /reason/);
     const cancelled = db.cancelStockTransfer({ transferId: sent.id, revision: 1, reason: "wrong colour", cancelledBy: "owner" });
     assert.equal(cancelled.status, "CANCELLED");
+    const steps = db.db.prepare("SELECT DISTINCT transfer_step AS step FROM carton_stock_events WHERE transfer_id = ? ORDER BY step").all(sent.id) as Array<{ step: string }>;
+    assert.deepEqual(steps.map((row) => row.step), ["CANCEL", "SEND"], "a cancel is its own step, so every computer knows it");
     assert.deepEqual(everywhere(db), { factory: 30, transit: 0, showroom: 0 });
     assert.throws(() => receive(fixture, cancelled, [12]), /cancelled/);
 
@@ -187,8 +190,11 @@ test("every line is counted once before receiving, zero allowed for one that did
     const [red] = sent.lines;
     assert.throws(() => db.receiveStockTransfer({ transferId: sent.id, revision: 1, receivedBy: "s", storeLocationId: STORE, counts: [{ lineId: red!.id, cartons: 4 }] }), /Count every line/);
     assert.throws(() => db.receiveStockTransfer({ transferId: sent.id, revision: 1, receivedBy: "s", storeLocationId: STORE, counts: [{ lineId: red!.id, cartons: 4 }, { lineId: red!.id, cartons: 4 }] }), /once/);
+    assert.throws(() => receive(fixture, sent, [0, 0]), /Nothing arrived/);
     const received = receive(fixture, sent, [4, 0]);
     assert.equal(received.shortOpen, 2);
+    assert.equal(received.lines[1]!.cartonsReceived, 0, "a line that did not come is counted as 0");
+    assert.equal(received.receivedBy, "showroom");
     assert.deepEqual(everywhere(db), { factory: 24, transit: 2, showroom: 4 });
   });
 });
@@ -211,8 +217,8 @@ test("the database refuses a transfer movement that names no transfer, and a sec
     const insert = (over: Record<string, unknown>) => {
       const row = { id: crypto.randomUUID(), event_type: "TRANSFER_IN", location_type: "SHOWROOM", transfer_id: "t", transfer_line_id: "l", transfer_step: "RECEIVE", ...over };
       db.db.prepare(
-        `INSERT INTO carton_stock_events (id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_at, transfer_id, transfer_line_id, transfer_step)
-         SELECT ?, id, ?, 1, 1, ?, 'SHOWROOM', '2026-12-17', ?, ?, ? FROM product_variants LIMIT 1`
+        `INSERT INTO carton_stock_events (id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_at, transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision)
+         SELECT ?, id, ?, 1, 1, ?, 'SHOWROOM', '2026-12-17', ?, ?, ?, 'TO_SHOWROOM', 1 FROM product_variants LIMIT 1`
       ).run(row.id, row.event_type, row.location_type, row.transfer_id as string | null, row.transfer_line_id as string | null, row.transfer_step as string | null);
     };
     assert.throws(() => insert({ transfer_id: null }), /CHECK/);
@@ -222,13 +228,48 @@ test("the database refuses a transfer movement that names no transfer, and a sec
   });
 });
 
-test("a transfer's movements do not travel until the cloud knows them, not even the one out of the store", async () => {
+test("a transfer's movements travel with their transfer, each marked under its one writer's lease", async () => {
   await withFixture((fixture) => {
     const { db } = fixture;
-    send(fixture, [["RED", 2]]);
+    const sent = send(fixture, [["RED", 2]]);
+    receive(fixture, sent, [2]);
     const rows = db.db.prepare("SELECT * FROM carton_stock_events WHERE transfer_id IS NOT NULL").all() as Array<Record<string, unknown>>;
-    assert.equal(rows.length, 2);
-    assert.ok(rows.some((row) => row.location_type === "WAREHOUSE"));
-    for (const row of rows) assert.equal(cartonStockEventPayloadOf(row), null);
+    assert.equal(rows.length, 4);
+    for (const row of rows) {
+      const payload = cartonStockEventPayloadOf(row);
+      assert.ok(payload, `${String(row.transfer_step)} ${String(row.location_type)} reads`);
+      assert.deepEqual(readCartonStockEventPayload(cartonStockEventWire(payload)), payload, "the wire reads back the same");
+      assert.equal(payload.transfer?.revision, 1);
+    }
+    const marks = db.db
+      .prepare("SELECT d.aggregate_type AS type, e.transfer_step AS step FROM sync_dirty_records d JOIN carton_stock_events e ON e.id = d.record_id WHERE e.transfer_id IS NOT NULL ORDER BY step")
+      .all() as Array<{ type: string; step: string }>;
+    assert.deepEqual(
+      marks.map((mark) => `${mark.step}:${mark.type}`),
+      ["RECEIVE:SHOWROOM_STOCK_EVENT", "RECEIVE:SHOWROOM_STOCK_EVENT", "SEND:CARTON_STOCK_EVENT", "SEND:CARTON_STOCK_EVENT"]
+    );
+    const documents = db.db.prepare("SELECT aggregate_type AS type FROM sync_dirty_records WHERE record_id = ?").all(sent.id) as Array<{ type: string }>;
+    assert.deepEqual(documents.map((row) => row.type), ["STOCK_TRANSFER"], "the factory's document");
+  });
+});
+
+test("a return from the showroom is its own record, and a movement names its transfer or nothing", async () => {
+  await withFixture((fixture) => {
+    const { db } = fixture;
+    receive(fixture, send(fixture, [["RED", 2]]), [2]);
+    const back = send(fixture, [["RED", 1]], "TO_FACTORY");
+    const documents = db.db.prepare("SELECT aggregate_type AS type FROM sync_dirty_records WHERE record_id = ?").all(back.id) as Array<{ type: string }>;
+    assert.deepEqual(documents.map((row) => row.type), ["STOCK_RETURN"], "sent by the showroom, under its lease");
+    const marks = db.db
+      .prepare("SELECT DISTINCT d.aggregate_type AS type FROM sync_dirty_records d JOIN carton_stock_events e ON e.id = d.record_id WHERE e.transfer_id = ?")
+      .all(back.id) as Array<{ type: string }>;
+    assert.deepEqual(marks.map((row) => row.type), ["SHOWROOM_STOCK_EVENT"]);
+    const first = db.db.prepare("SELECT * FROM carton_stock_events WHERE transfer_id IS NOT NULL LIMIT 1").get() as Record<string, unknown>;
+    const wire = cartonStockEventWire(cartonStockEventPayloadOf(first)!);
+    assert.equal(readCartonStockEventPayload({ ...wire, transferStep: "NOPE" }), null);
+    assert.equal(readCartonStockEventPayload({ ...wire, transferRevision: 0 }), null);
+    assert.equal(readCartonStockEventPayload({ ...wire, gatepassId: "g-1" }), null, "a transfer's movement names no gatepass");
+    assert.equal(readCartonStockEventPayload({ ...wire, eventType: "MANUAL_PRODUCE", balanceDelta: 2, quantity: 2, manualProductionEntryId: "m" }), null,
+      "any other movement names no transfer");
   });
 });

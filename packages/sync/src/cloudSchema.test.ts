@@ -1,4 +1,4 @@
-import { CARTON_STOCK_EVENT_TYPE, isCartonTransferMovement } from "@erp/domain";
+import { CARTON_STOCK_EVENT_TYPE, isCartonTransferMovement, STOCK_TRANSFER_DIRECTION, TRANSFER_STEP, writerSite } from "@erp/domain";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -1504,7 +1504,7 @@ test("009: every event type this computer can apply is a type the cloud log acce
   // records, 015 stock movements, 020 and 021 the account types, 026 carton stock movements, 028 the
   // production-to-cash records, 029 the colour list, 030 the Stock Adjustment documents, 032 the completed production days, 033 the Move In vouchers, 034 the ledger archive statements, 036 the customer orders and their allocations, 037 the opening balances.
   const seeds = new Set(seededTypes().keys());
-  for (const migration of [LEASED_RECORDS, STOCK_EVENTS, CLOUD_ACCOUNTS, PERMISSION_REQUESTS, CARTON_STOCK_EVENTS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS]) {
+  for (const migration of [LEASED_RECORDS, STOCK_EVENTS, CLOUD_ACCOUNTS, PERMISSION_REQUESTS, CARTON_STOCK_EVENTS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS, STOCK_TRANSFERS]) {
     const insert = migration.slice(migration.indexOf("insert into public.sync_aggregate_types"));
     for (const match of insert.slice(0, insert.indexOf(";")).matchAll(/\('([A-Z_]+)', (true|false), '/g)) {
       seeds.add(match[1] ?? "");
@@ -1561,7 +1561,7 @@ test("011: the cloud's lease domains are exactly this computer's", () => {
     const from = sql.slice(sql.indexOf("insert into public.lease_domains"));
     return from.slice(0, from.indexOf(";"));
   };
-  const seeded = [LEASES, insertOf(CARTON_STOCK_EVENTS), insertOf(PARTIES_LEASE), insertOf(ORDERS_LEASE)].flatMap((sql) =>
+  const seeded = [LEASES, insertOf(CARTON_STOCK_EVENTS), insertOf(PARTIES_LEASE), insertOf(ORDERS_LEASE), insertOf(STOCK_TRANSFERS)].flatMap((sql) =>
     [...sql.matchAll(/^\s+\('([A-Z_]+)', '/gm)].map((match) => match[1])
   );
   assert.deepEqual([...seeded].sort(), Object.values(LEASE_DOMAIN).sort());
@@ -1771,12 +1771,13 @@ const COLOUR_REQUESTS = read("migrations/supabase/043_article_color_request_reco
 const EMPLOYEES = read("migrations/supabase/044_employee_records.up.sql");
 const PICTURES = read("migrations/supabase/045_pictures.up.sql");
 const RECEIVING_SESSIONS = read("migrations/supabase/060_receiving_session_records.up.sql");
+const STOCK_TRANSFERS = read("migrations/supabase/064_stock_transfers.up.sql");
 const LEASED_RECORDS_DOWN = read("migrations/supabase/013_leased_records.down.sql");
 
 /** The (type, lease domain) rows 013 seeds into leased_record_types. */
 const leasedRecordTypes = (): Map<string, string> => {
   const types = new Map<string, string>();
-  for (const migration of [LEASED_RECORDS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS]) {
+  for (const migration of [LEASED_RECORDS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS, STOCK_TRANSFERS]) {
     const insert = migration.slice(migration.indexOf("insert into public.leased_record_types"));
     for (const match of insert.slice(0, insert.indexOf(";")).matchAll(/\('([A-Z_]+)', '([A-Z_]+)'\)/g)) {
       types.set(match[1] ?? "", match[2] ?? "");
@@ -1797,8 +1798,8 @@ const leasedRecordTypes = (): Map<string, string> => {
 
 test("013: every record type is a log type, unscoped, under a lease this computer knows", () => {
   const types = leasedRecordTypes();
-  assert.equal(types.size, 36, "013's eight master-data record types of docs/37 W.1, 028's ten, 029's colour list, 030's Stock Adjustment documents, 032's completed production days, 033's Move In vouchers, 034's ledger archive statements, 036's customer orders and allocations, 037's opening balances, 038's purchase bills, 039's claim requests, claims and rejections, 040's sale returns, 041's ledger archive pages, 043's colour requests, 044's employees, 045's pictures, and 060's receiving sessions");
-  const logTypes = [LEASED_RECORDS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS].map((migration) => migration.slice(migration.indexOf("insert into public.sync_aggregate_types"))).join("\n");
+  assert.equal(types.size, 38, "013's eight master-data record types of docs/37 W.1, 028's ten, 029's colour list, 030's Stock Adjustment documents, 032's completed production days, 033's Move In vouchers, 034's ledger archive statements, 036's customer orders and allocations, 037's opening balances, 038's purchase bills, 039's claim requests, claims and rejections, 040's sale returns, 041's ledger archive pages, 043's colour requests, 044's employees, 045's pictures, 060's receiving sessions, and 064's stock transfers and returns");
+  const logTypes = [LEASED_RECORDS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS, STOCK_TRANSFERS].map((migration) => migration.slice(migration.indexOf("insert into public.sync_aggregate_types"))).join("\n");
   for (const [type, domain] of types) {
     assert.match(logTypes, new RegExp(String.raw`\('${type}', false, '`), `${type} is seeded into the log's types, unscoped`);
     assert.ok((Object.values(LEASE_DOMAIN) as string[]).includes(domain), `${type}'s domain ${domain} is a lease domain`);
@@ -1807,7 +1808,8 @@ test("013: every record type is a log type, unscoped, under a lease this compute
   const local = Object.fromEntries(Object.entries(LEASED_AGGREGATE_DOMAIN).filter(([type]) => types.has(type)));
   assert.deepEqual(local, Object.fromEntries(types));
   assert.equal(types.get("GATEPASS"), types.get("SALE_VOUCHER"), "a bill is locked to its gatepass: one lease");
-  const captured = new Set(MASTER_CAPTURE.map((capture) => capture.record as string));
+  // A table split between two senders (Stock Transfer and its return, docs/65) captures both records.
+  const captured = new Set(MASTER_CAPTURE.flatMap((capture) => [capture.record as string, ...(capture.split ? [capture.split.record as string] : [])]));
   assert.deepEqual([...captured].sort(), [...types.keys()].sort(), "every cloud record type is captured here, and nothing else");
 });
 
@@ -2044,7 +2046,7 @@ test("026: the cloud log's payload is one the receiving computer accepts, field 
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", issue, CARTON_STOCK_EVENTS)), {
     eventId: "ce-1", productVariantId: "v-1", eventType: "GATEPASS_ISSUE", quantity: 5, balanceDelta: -5, locationType: "WAREHOUSE",
     locationId: "factory-777", createdBy: "clerk", createdAt: "2026-11-03T05:00:00.000Z",
-    manualProductionEntryId: null, gatepassId: "g-1", gatepassLineId: "gl-1", reason: null,
+    manualProductionEntryId: null, gatepassId: "g-1", gatepassLineId: "gl-1", reason: null, transfer: null,
   });
 });
 
@@ -2059,13 +2061,12 @@ test("027: an adjustment in the cloud's log is one the receiving computer accept
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", adjustment, CARTON_ADJUSTMENTS)), {
     eventId: "ce-2", productVariantId: "v-1", eventType: "CARTON_ADJUST_OUT", quantity: 3, balanceDelta: -3, locationType: "WAREHOUSE",
     locationId: "factory-777", createdBy: "owner", createdAt: "2026-11-06T05:00:00.000Z",
-    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: "counted",
+    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: "counted", transfer: null,
   });
 });
 
 test("027: the cloud knows every movement type the computers do, by the same sign, and stores the reason it is sent", () => {
-  // A Stock Transfer's movements are not sent yet (docs/65 phase 3 step 1: readCartonStockEventPayload refuses
-  // them). Step 2's cloud migration teaches the cloud them, and must take this exception away.
+  // 027 is history: a Stock Transfer's movements came with 064 (tested below).
   for (const type of Object.values(CARTON_STOCK_EVENT_TYPE).filter((known) => !isCartonTransferMovement(known))) {
     const listed = CARTON_ADJUSTMENTS.match(new RegExp(`'${type}'`, "g")) ?? [];
     assert.ok(listed.length >= 2, `${type} is in the table's check and the push's`);
@@ -2153,4 +2154,47 @@ test("035: parties move to their own lease, granted to nobody, with every other 
   const down = sqlOnly(PARTIES_LEASE_DOWN);
   assert.match(down, /set lease_domain = 'MASTER_DATA'\s+where aggregate_type in \('PARTY', 'PARTY_GROUP'\)/);
   assert.match(down, /delete from public\.domain_leases where domain = 'PARTIES'/);
+});
+
+test("064: the cloud knows a Stock Transfer's movements, by the same sign, and stores and sends their transfer", () => {
+  const body = sqlOnly(STOCK_TRANSFERS);
+  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE)) {
+    assert.ok((body.match(new RegExp(`'${type}'`, "g")) ?? []).length >= 2, `${type} is in the table's check and the push's`);
+  }
+  assert.match(body, /'CARTON_ADJUST_OUT', 'TRANSFER_OUT'\) then -v_quantity/, "a transfer out takes, as here");
+  for (const step of Object.values(TRANSFER_STEP)) assert.ok(body.includes(`'${step}'`), `the cloud knows the step ${step}`);
+  // Sent down under the keys every receiver's reader reads (readCartonStockEventPayload).
+  for (const key of ["transferId", "transferLineId", "transferStep", "transferDirection", "transferRevision"]) {
+    assert.ok(body.includes(`'${key}', new.`), `the log sends ${key}`);
+  }
+  assert.ok(body.includes("item->>'transfer_revision')::integer\n    )"), "the push stores the transfer's revision");
+  assert.ok(!/\brevoke\b[^;]*push_carton_stock_event/i.test(body), "create or replace keeps the push's grants");
+});
+
+test("064: each step is checked against its one writer's lease, as this computer captures it", () => {
+  const lease = functionBody(STOCK_TRANSFERS, "carton_movement_lease");
+  for (const direction of Object.values(STOCK_TRANSFER_DIRECTION)) {
+    for (const step of Object.values(TRANSFER_STEP)) {
+      const showroom = writerSite(direction, step) === "SHOWROOM";
+      const clause = new RegExp(String.raw`transfer_direction' = '${direction}' and item->>'transfer_step' in \(([^)]*)\)`).exec(lease);
+      const listed = (clause?.[1] ?? "").includes(`'${step}'`);
+      assert.equal(listed, showroom, `${direction} ${step} goes under ${showroom ? "SHOWROOM_STOCK" : "CARTON_STOCK"}`);
+    }
+  }
+  assert.ok(functionBody(STOCK_TRANSFERS, "push_carton_stock_event").includes("public.lease_holds(public.carton_movement_lease(item)"));
+  // The same order rule, with the same answers, as @erp/domain transferOrderProblem.
+  const order = functionBody(STOCK_TRANSFERS, "transfer_step_problem");
+  for (const answer of ["UNKNOWN_TRANSFER", "STALE_REVISION", "TRANSFER_CLOSED", "ALREADY_RECEIVED"]) assert.ok(order.includes(`'${answer}'`), answer);
+});
+
+test("064: a transfer's movement in the cloud's log is one the receiving computer accepts, with its transfer", () => {
+  const receipt = {
+    id: "ce-3", product_variant_id: "v-1", event_type: "TRANSFER_IN", quantity: 4, balance_delta: 4, location_type: "SHOWROOM",
+    location_id: "SHOWROOM", created_by: "showroom", created_at: "2026-12-17T05:00:00.000Z",
+    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null,
+    transfer_id: "st-1", transfer_line_id: "stl-1", transfer_step: "RECEIVE", transfer_direction: "TO_SHOWROOM", transfer_revision: 2,
+  };
+  assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", receipt, STOCK_TRANSFERS))?.transfer, {
+    transferId: "st-1", lineId: "stl-1", step: "RECEIVE", direction: "TO_SHOWROOM", revision: 2,
+  });
 });
