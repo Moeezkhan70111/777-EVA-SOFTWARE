@@ -1466,6 +1466,32 @@ export const copy = {
 
   // What this computer is waiting on (features/sync/syncWaiting.ts). A wait under an hour is
   // ordinary and only marks the rows it touches; over an hour it is stuck, over a day stale.
+  // Profile page, administrators: every computer syncing with the cloud and what it may write.
+  connectedComputers: {
+    title: "Connected computers",
+    intro: "Every computer that syncs with the cloud, and what each one may change. A computer with no rights only reads.",
+    refresh: "Refresh",
+    loading: "Reading the computers from the cloud…",
+    failed: "The connected computers could not be read.",
+    empty: "No computer has reported to the cloud yet.",
+    thisComputer: "This computer",
+    lastSeen: (ago: string) => `Last seen ${ago}`,
+    neverSeen: "Has not reported yet",
+    readOnly: "Reads only — may not change anything",
+    rightsLabel: (label: string) => `What ${label} may change`,
+    domainTitle: {
+      RAW_MATERIAL_STORE: "Raw material store",
+      MASTER_DATA: "Products, machines and colours",
+      SALES_DISPATCH: "Sales and dispatch",
+      ACCOUNTS: "Accounts",
+      MACHINE_PROGRAMS: "Machine programs",
+      APPROVALS: "Approvals",
+      CARTON_STOCK: "Carton stock (Manual Production, gatepasses)",
+      PARTIES: "Parties",
+      ORDERS: "Customer orders",
+    },
+  },
+
   syncWaiting: {
     record: {
       PARTY_GROUP: "party group",

@@ -368,6 +368,7 @@ contextBridge.exposeInMainWorld("desktop", {
     requeueDeadLetterEvent: (outboxId: string) => ipcRenderer.invoke(IPC.requeueDeadLetterEvent, outboxId),
     getSyncWaiting: () => ipcRenderer.invoke(IPC.getSyncWaiting),
     getFactorySyncHealth: () => ipcRenderer.invoke(IPC.getFactorySyncHealth),
+    getConnectedComputers: () => ipcRenderer.invoke(IPC.getConnectedComputers),
     sendMasterRecordAgain: (recordKey: string) => ipcRenderer.invoke(IPC.sendMasterRecordAgain, recordKey),
     getBackfillPlan: () => ipcRenderer.invoke(IPC.getBackfillPlan),
     runBackfill: () => ipcRenderer.invoke(IPC.runBackfill),

@@ -365,6 +365,7 @@ export const IPC = {
   // a computer that waits for it -- see main/ipc/syncWaiting.ts.
   getSyncWaiting: "erp:get-sync-waiting",
   getFactorySyncHealth: "erp:get-factory-sync-health",
+  getConnectedComputers: "erp:get-connected-computers",
   sendMasterRecordAgain: "erp:send-master-record-again",
 
   // Main to renderer, not a request: what kind of data a sync just changed (shared/dataChange.ts).

@@ -5,6 +5,7 @@ import type { Member } from "../users/types";
 import type { AuthUser, MemberAccessChange, MemberAccessReport } from "../../types/desktopApi";
 import { CloudAccountsSwitchCard } from "./CloudAccountsSwitchCard";
 import { CloudRoleCopyCard } from "./CloudRoleCopyCard";
+import { ConnectedComputersCard } from "../sync/ConnectedComputersCard";
 
 export const ProfilePage = ({
   username,
@@ -76,6 +77,7 @@ export const ProfilePage = ({
         <>
           {onSwitchedToCloud && <CloudAccountsSwitchCard onSwitched={onSwitchedToCloud} />}
           <CloudRoleCopyCard />
+          <ConnectedComputersCard />
           <RolesSection
             roles={roles}
             onCreate={onCreateRole}

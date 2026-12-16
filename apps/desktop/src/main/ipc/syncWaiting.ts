@@ -6,6 +6,8 @@
 //                           marks its rows from it.
 //   getFactorySyncHealth    every computer's last report (cloud migration 014), read through the
 //                           pass's own signed-in transport. Administrators.
+//   getConnectedComputers   every computer that syncs, with the write rights (leases) each holds,
+//                           for the Profile page. Administrators.
 //   sendMasterRecordAgain   marks one master record so the next pass sends a new revision of it --
 //                           the fix for a record another computer waits for and never received. A
 //                           master-data write: leased (leaseChannels.ts), so only the holder may.
@@ -15,6 +17,8 @@ import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
 import { rejection } from "../authorize";
 import { readFactorySyncHealth } from "../cloudSyncPass";
+import { LEASE_DOMAIN } from "@erp/domain";
+import { connectedComputers } from "../connectedComputers";
 
 /** "TYPE:id", as a wait names the record that would end it. */
 const RECORD_KEY = /^([A-Z_]+):(.+)$/;
@@ -76,6 +80,26 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       return { accepted: true as const, value: devices };
     } catch (error) {
       return rejection(error, "The other computers' reports could not be read.");
+    }
+  });
+
+  ipcMain.handle(IPC.getConnectedComputers, async (event) => {
+    try {
+      authorizer.requireAdmin(event);
+    } catch (error) {
+      return rejection(error, "The connected computers could not be read.");
+    }
+    try {
+      const reports = await readFactorySyncHealth();
+      if (reports === null) return { accepted: false as const, reason: "This computer has not reached the cloud yet. Sync once, then look again." };
+      const sync = await import("@erp/sync");
+      const leases = Object.values(LEASE_DOMAIN).flatMap((domain) => {
+        const lease = sync.cachedLease(db.db, domain);
+        return lease === null ? [] : [lease];
+      });
+      return { accepted: true as const, value: connectedComputers(reports, leases, deviceId) };
+    } catch (error) {
+      return rejection(error, "The connected computers could not be read.");
     }
   });
 

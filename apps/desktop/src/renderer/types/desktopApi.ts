@@ -108,6 +108,15 @@ export interface SyncWaiting {
   deadLetters: number;
 }
 
+/** A computer syncing with the cloud, and the domains it may write (main/connectedComputers.ts). */
+export interface ConnectedComputer {
+  deviceId: string;
+  label: string;
+  lastSeenAt: string | null;
+  thisComputer: boolean;
+  domains: LeaseDomain[];
+}
+
 /** Another computer's last report (cloud migration 014). Mirrors DeviceSyncHealth in @erp/sync. */
 export interface DeviceSyncHealthReport {
   deviceId: string;
@@ -2771,6 +2780,8 @@ export interface DesktopApi {
   getSyncWaiting(): Promise<SyncReply<SyncWaiting>>;
   /** Every computer's last sync-health report. Administrators. Reads the cloud. */
   getFactorySyncHealth(): Promise<SyncReply<DeviceSyncHealthReport[]>>;
+  /** Every computer syncing with the cloud and the write rights it holds. Administrators. */
+  getConnectedComputers(): Promise<SyncReply<ConnectedComputer[]>>;
   /** Marks one master record ("TYPE:id") to be sent again on the next pass. Leased: holder only. */
   sendMasterRecordAgain(recordKey: string): Promise<{ accepted: boolean; reason?: string }>;
   /**

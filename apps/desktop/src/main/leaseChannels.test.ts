@@ -20,6 +20,8 @@ const GUARDED_MODULES = [
   "manualProduction", "productionDay", "gatepass", "cartonStockAdjustments",
   // Move In vouchers (docs/49): a voucher moves the raw-material balance.
   "handVouchers",
+  // Scanned receipts and Move Out sessions reversed (Edit/Delete): the same balance, the store lease.
+  "storeScanReversals",
   // Customer orders (docs/52): written where gatepasses are, under the sales lease.
   "customerOrders",
   // The production-to-cash workflow (docs/43): products, bills and cash vouchers replicate.
@@ -111,7 +113,7 @@ const READS = new Set([
   // manualProduction
   "getCartonStockReconciliation", "getCartonStockMatrix",
   // syncWaiting
-  "getSyncWaiting", "getFactorySyncHealth",
+  "getSyncWaiting", "getFactorySyncHealth", "getConnectedComputers",
   // backfill
   "getBackfillPlan",
   // manualProduction

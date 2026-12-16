@@ -1,0 +1,32 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { connectedComputers } from "./connectedComputers";
+
+describe("connected computers", () => {
+  it("lists every reporting computer with the leases it holds, this computer first", () => {
+    const rows = connectedComputers(
+      [
+        { deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z" },
+        { deviceId: "pc1", label: "PC1", reportedAt: "2026-12-16T09:00:00.000Z" },
+        { deviceId: "pc2", label: "PC2", reportedAt: "2026-12-16T09:01:00.000Z" },
+      ],
+      [
+        { domain: "ORDERS", holderDeviceId: "pc3", holderLabel: "PC3" },
+        { domain: "CARTON_STOCK", holderDeviceId: "pc1", holderLabel: "PC1" },
+        { domain: "ACCOUNTS", holderDeviceId: "pc1", holderLabel: "PC1" },
+        { domain: "APPROVALS", holderDeviceId: null, holderLabel: null },
+      ],
+      "pc1",
+    );
+    expect(rows.map((row) => [row.label, row.thisComputer, row.domains])).toEqual([
+      ["PC1", true, ["ACCOUNTS", "CARTON_STOCK"]],
+      ["PC2", false, []],
+      ["PC3", false, ["ORDERS"]],
+    ]);
+  });
+
+  it("still lists a lease holder that has never reported", () => {
+    const rows = connectedComputers([], [{ domain: "PARTIES", holderDeviceId: "pc4", holderLabel: "PC4" }], "pc1");
+    expect(rows).toEqual([{ deviceId: "pc4", label: "PC4", lastSeenAt: null, thisComputer: false, domains: ["PARTIES"] }]);
+  });
+});

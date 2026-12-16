@@ -38,6 +38,8 @@ vi.mock("@erp/sync", () => ({
   waitingSummary: () => ({ entries: [ENTRY, RUN, OTHER], waiting: 0, stuck: 0, stale: 3, oldestSince: ENTRY.since }),
   unsentMarkCount: () => 2,
   outboxCounts: () => ({ DEAD_LETTER: 1 }),
+  cachedLease: (_db: unknown, domain: string) =>
+    domain === "ORDERS" ? { domain, holderDeviceId: "pc3", holderLabel: "PC3" } : domain === "ACCOUNTS" ? { domain, holderDeviceId: "device-under-test", holderLabel: "PC1" } : null,
 }));
 
 const windowEvent = { sender: { id: 1 } } as unknown as IpcMainInvokeEvent;
@@ -103,6 +105,19 @@ describe("waits at the process boundary", () => {
     await expect(invoke(IPC.getFactorySyncHealth)).resolves.toEqual({ accepted: true, value: [] });
     factoryHealth = null;
     await expect(invoke(IPC.getFactorySyncHealth)).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Sync once") });
+  });
+
+  it("lists every connected computer with its leases, for an administrator only", async () => {
+    await expect(invoke(IPC.getConnectedComputers)).resolves.toMatchObject({ accepted: false });
+    signedIn = ADMIN;
+    factoryHealth = [{ deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z" }];
+    const reply = await invoke(IPC.getConnectedComputers);
+    expect(reply.value).toEqual([
+      { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"] },
+      { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"] },
+    ]);
+    factoryHealth = null;
+    await expect(invoke(IPC.getConnectedComputers)).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Sync once") });
   });
 
   it("sends one named record again, for an administrator, under the master-data lease, and logs who", async () => {
