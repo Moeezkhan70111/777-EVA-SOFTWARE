@@ -30,14 +30,14 @@ const bTypeCell = (sellingPrice: number | null): string => {
 export const ProductDetailSizeTable: React.FC<ProductDetailSizeTableProps> = ({ sizes, stockRowsFor }) => {
   const labels = copy.products.detail;
   return (
-    <table className="product-detail-table">
+    <table className="doc-table pdm-table">
       <thead>
         <tr>
           <th scope="col">{copy.columns.size}</th>
           <th scope="col">{labels.colors}</th>
           <th scope="col">{labels.stock}</th>
-          <th scope="col" className="is-numeric">{labels.priceA}</th>
-          <th scope="col" className="is-numeric">{labels.priceB}</th>
+          <th scope="col" className="doc-num">{labels.priceA}</th>
+          <th scope="col" className="doc-num">{labels.priceB}</th>
         </tr>
       </thead>
       <tbody>
@@ -51,11 +51,11 @@ export const ProductDetailSizeTable: React.FC<ProductDetailSizeTableProps> = ({ 
               <th scope="row">{sizeProduct.size}</th>
               <td>
                 {colors.length === 0 ? (
-                  <span className="product-detail-muted">—</span>
+                  <span className="pdm-muted">—</span>
                 ) : (
-                  <span className="product-detail-colors">
+                  <span className="pdm-colors">
                     {colors.map((color) => (
-                      <span key={color} className="product-detail-color">
+                      <span key={color} className="pdm-color">
                         <ColorSwatch color={color} />
                         {color}
                       </span>
@@ -64,13 +64,13 @@ export const ProductDetailSizeTable: React.FC<ProductDetailSizeTableProps> = ({ 
                 )}
               </td>
               <td>
-                <span className="product-detail-stock">
+                <span className="pdm-stock">
                   <strong>{formatDozens(stock)}</strong> {labels.dozen}
                   <span className={`badge ${stockStatusBadgeClass[status]}`}>{stockStatusLabel(status)}</span>
                 </span>
               </td>
-              <td className="is-numeric">{priceCell(sizeProduct.sellingPrice)}</td>
-              <td className="is-numeric">{bTypeCell(sizeProduct.sellingPrice)}</td>
+              <td className="doc-num">{priceCell(sizeProduct.sellingPrice)}</td>
+              <td className="doc-num">{bTypeCell(sizeProduct.sellingPrice)}</td>
             </tr>
           );
         })}

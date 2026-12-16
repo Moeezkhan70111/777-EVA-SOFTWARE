@@ -39,6 +39,7 @@ import {
   readLeasedRecordPayload,
 } from "@erp/data";
 import { readDomainLeases, type DomainLease } from "./leases.js";
+import { readScreenPolicy, type ScreenPolicies, type ScreenPolicy } from "./screenPolicies.js";
 import type { AccountCall, AccountFunctionName } from "./accountsClient.js";
 import { CLOUD_ORIGIN, type SyncEnvelope } from "./contract.js";
 import { measureClockSkew } from "./clockSkew.js";
@@ -151,13 +152,31 @@ export interface SyncHealthReport {
   readonly sample: ReadonlyArray<{ readonly subject: string; readonly waitingFor: string; readonly since: string; readonly needs?: string }>;
   readonly deadLetters: number;
   readonly unsentMarks: number;
+  /** Who is signed in on this computer (cloud 061). A cloud before 061 ignores it. */
+  readonly signedIn?: ReadonlyArray<SignedInAccount>;
 }
 
+/** One account signed in on a computer: its name, and whether it is the one on screen. */
+export interface SignedInAccount {
+  readonly username: string;
+  readonly active: boolean;
+  /** The screens this account can open on that computer, as route ids; absent until it has been on screen. */
+  readonly screens?: readonly string[];
+}
+
+/** A route id as the app names its screens ("manual-production"). Anything else is dropped. */
+const SCREEN_ID = /^[a-z0-9-]{1,60}$/;
+
+/** The most screens one account carries; the cloud keeps no more (061). */
+export const MOST_SCREENS = 80;
+
 /** One computer's last report, as another computer of the factory reads it. */
-export interface DeviceSyncHealth extends SyncHealthReport {
+export interface DeviceSyncHealth extends Omit<SyncHealthReport, "signedIn"> {
   readonly deviceId: string;
   readonly label: string;
   readonly reportedAt: string;
+  /** Null when the cloud keeps no list (before cloud 061). */
+  readonly signedIn: SignedInAccount[] | null;
 }
 
 /** What fetchLeases learned. Not knowing is an answer too: the cache then keeps what it had. */
@@ -883,7 +902,8 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
    */
   async fetchFactorySyncHealth(): Promise<DeviceSyncHealth[]> {
     const query = new URLSearchParams({
-      select: "device_id,label,waiting,stuck,stale,oldest_waiting_since,sample,dead_letters,unsent_marks,reported_at",
+      // Every column, so a project with signed_in (061) gives it and one without still answers.
+      select: "*",
       order: "label.asc",
     });
     let response;
@@ -908,6 +928,74 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
       throw new SyncTransportError("the sync health answer was not readable");
     }
     return Array.isArray(parsed) ? parsed.map(readDeviceSyncHealth).filter((row): row is DeviceSyncHealth => row !== null) : [];
+  }
+
+  /**
+   * Every computer's hidden screens and the computer allowed to change them (cloud 062), validated
+   * row by row (R25). "NOT_SUPPORTED" on a project without 062.
+   */
+  async fetchScreenPolicies(): Promise<ScreenPolicies | "NOT_SUPPORTED"> {
+    const rows = await this.readTable("device_screen_policies", "device_id,hidden_screens,changed_at");
+    if (rows === null) return "NOT_SUPPORTED";
+    const controllers = (await this.readTable("screen_policy_controllers", "controller_device_id")) ?? [];
+    const controller = asRow(controllers[0]);
+    return {
+      controllerDeviceId: typeof controller?.controller_device_id === "string" ? controller.controller_device_id : null,
+      policies: rows.map(readScreenPolicy).filter((policy): policy is ScreenPolicy => policy !== null),
+    };
+  }
+
+  /**
+   * Replaces one computer's hidden screens (cloud 062). Only the factory's controller is accepted;
+   * any other refusal is said by its reason. "NOT_SUPPORTED" on a project without 062.
+   */
+  async setDeviceHiddenScreens(deviceId: string, screens: readonly string[]): Promise<{ accepted: true } | { accepted: false; reason: string }> {
+    const held = this.held;
+    if (held === null) throw new SyncTransportError("this computer has not claimed its device identity");
+    let response;
+    try {
+      response = await this.authedRequest((headers) => ({
+        url: `${this.base()}/rest/v1/rpc/set_device_hidden_screens`,
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_epoch: held.epoch, p_holder: held.holder, p_device_id: deviceId, p_screens: screens }),
+        timeoutMs: this.options.timeoutMs,
+      }));
+    } catch (error) {
+      throw asTransportError(error);
+    }
+    if (response.status === 404) return { accepted: false, reason: "NOT_SUPPORTED" };
+    if (response.status < 200 || response.status >= 300) {
+      throw asTransportError(readServiceError(response.status, response.text));
+    }
+    const answer = parseJsonObject(response.text, "the hidden screens answer was not readable");
+    return answer.accepted === true ? { accepted: true } : { accepted: false, reason: typeof answer.reason === "string" ? answer.reason : "REFUSED" };
+  }
+
+  /** Every row of a table this computer may read, or null when the project has no such table (404). */
+  private async readTable(table: string, select: string): Promise<unknown[] | null> {
+    let response;
+    try {
+      response = await this.authedRequest((headers) => ({
+        url: `${this.base()}/rest/v1/${table}?${new URLSearchParams({ select }).toString()}`,
+        method: "GET",
+        headers,
+        timeoutMs: this.options.timeoutMs,
+      }));
+    } catch (error) {
+      throw asTransportError(error);
+    }
+    if (response.status === 404) return null;
+    if (response.status < 200 || response.status >= 300) {
+      throw asTransportError(readServiceError(response.status, response.text));
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(response.text);
+    } catch {
+      throw new SyncTransportError(`the ${table} answer was not readable`);
+    }
+    return Array.isArray(parsed) ? parsed : [];
   }
 
   /** One RPC call carrying the claim. Throws, so the drain gives the whole batch back. */
@@ -1117,7 +1205,23 @@ function readDeviceSyncHealth(value: unknown): DeviceSyncHealth | null {
     unsentMarks: unsentMarks ?? 0,
     oldestWaitingSince: typeof row.oldest_waiting_since === "string" ? row.oldest_waiting_since : null,
     sample,
+    signedIn: readSignedIn(row.signed_in),
   };
+}
+
+/** The signed_in list (cloud 061), item by item; null when the row has none at all. */
+function readSignedIn(value: unknown): SignedInAccount[] | null {
+  if (!Array.isArray(value)) return null;
+  return value
+    .map(asRow)
+    .filter((item): item is Record<string, unknown> => item !== null)
+    .filter((item) => typeof item.username === "string" && item.username.trim() !== "" && typeof item.active === "boolean")
+    .map((item) => {
+      const account = { username: String(item.username).trim(), active: item.active === true };
+      if (!Array.isArray(item.screens)) return account;
+      const screens = item.screens.filter((screen): screen is string => typeof screen === "string" && SCREEN_ID.test(screen));
+      return { ...account, screens: screens.slice(0, MOST_SCREENS) };
+    });
 }
 
 /** A JSON object body, or a transport error naming what was unreadable. */

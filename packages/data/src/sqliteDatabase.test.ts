@@ -386,6 +386,23 @@ test("role assignment resolves effective permissions and additional overrides", 
   }
 });
 
+test("sessionUsername names a live session's user and changes nothing, so a background read keeps the user's notice", () => {
+  const fixture = createDbFixture();
+  try {
+    const ali = fixture.db.createUserAccount("ali", "Password123");
+    const token = fixture.db.createUserSession(ali.id);
+    fixture.db.db.prepare("UPDATE app_users SET role_notification = 'Your role changed' WHERE id = ?").run(ali.id);
+    const before = fixture.db.db.prepare("SELECT last_seen_at FROM user_sessions WHERE token = ?").get(token);
+
+    assert.equal(fixture.db.sessionUsername(token), "ali");
+    assert.equal(fixture.db.sessionUsername("no-such-token"), null);
+    assert.deepEqual(fixture.db.db.prepare("SELECT last_seen_at FROM user_sessions WHERE token = ?").get(token), before);
+    assert.equal(fixture.db.getUserBySessionToken(token)?.roleNotification, "Your role changed", "the notice is still there for the user");
+  } finally {
+    fixture.cleanup();
+  }
+});
+
 test("a session carries the name of the user's role, for titling their Dashboard", () => {
   const fixture = createDbFixture();
   try {

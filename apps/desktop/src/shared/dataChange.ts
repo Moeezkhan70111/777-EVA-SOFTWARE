@@ -34,6 +34,8 @@ export const DATA_KIND = {
   SALARIES: "SALARIES",
   /** The Pictures page: a picture added, renamed or removed, or its file arrived (29 Nov 2026). */
   PICTURES: "PICTURES",
+  /** The pages hidden on this computer, set from PC1's Computers tab (cloud 062). */
+  SCREENS: "SCREENS",
 } as const;
 
 export type DataKind = (typeof DATA_KIND)[keyof typeof DATA_KIND];

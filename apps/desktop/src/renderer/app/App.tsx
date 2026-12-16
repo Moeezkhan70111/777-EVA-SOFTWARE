@@ -91,6 +91,8 @@ import { AuthScreen } from "../features/auth/AuthScreen";
 import { BootstrapAdminScreen } from "../features/auth/BootstrapAdminScreen";
 import { RookieScreen } from "../features/auth/RookieScreen";
 import { ProfilePage } from "../features/auth/ProfilePage";
+import { useReportVisibleScreens } from "../features/sync/useReportVisibleScreens";
+import { useHiddenScreens } from "../features/sync/useHiddenScreens";
 import { ChangePasswordPage } from "../features/auth/ChangePasswordPage";
 import { FloatingProfileMenu } from "../features/auth/FloatingProfileMenu";
 import { SessionProvider } from "../features/auth/SessionContext";
@@ -177,7 +179,14 @@ export const App = () => {
   // Salaries show only on PC1 (with its password) and PC3 (owner, 8 Dec 2026; features/salaries/salariesAccess.ts).
   const salariesAccess = useSalariesAccess(session?.id);
   const hiddenSalaries = hiddenSalariesRoutes(salariesAccess.status);
-  const hiddenRoutes = useMemo<ReadonlySet<AppRoute>>(() => new Set([...hiddenLedgers, ...hiddenSalaries]), [hiddenLedgers, hiddenSalaries]);
+  // Pages PC1 has hidden on this computer (cloud 062), for every account here.
+  const hiddenFromPc1 = useHiddenScreens(session?.id);
+  const hiddenRoutes = useMemo<ReadonlySet<AppRoute>>(
+    () => new Set([...hiddenLedgers, ...hiddenSalaries, ...hiddenFromPc1]),
+    [hiddenLedgers, hiddenSalaries, hiddenFromPc1]
+  );
+  // What this account sees here, for the Computers tab on PC1 (via this computer's sync report).
+  useReportVisibleScreens(session, hiddenRoutes);
 
   // App version for the navbar; settings are read once so the main process warms its cache.
   React.useEffect(() => {

@@ -5,8 +5,20 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConnectedComputersCard } from "./ConnectedComputersCard";
 import { copy } from "../../config/copy";
+import { NotificationsProvider } from "../../state/NotificationsContext";
 
-const api = { getConnectedComputers: vi.fn() };
+const text = copy.connectedComputers;
+const api = { getConnectedComputers: vi.fn(), setComputerHiddenScreens: vi.fn() };
+
+const COMPUTERS = [
+  {
+    deviceId: "pc1", label: "PC1", lastSeenAt: new Date().toISOString(), thisComputer: true, domains: ["ACCOUNTS", "PARTIES"],
+    signedIn: [{ username: "Owner", active: true, screens: ["dashboard", "salaries", "some-new-page"] }, { username: "Clerk", active: false }],
+    hiddenScreens: [],
+  },
+  { deviceId: "pc5", label: "PC5", lastSeenAt: null, thisComputer: false, domains: [], signedIn: [], hiddenScreens: ["pictures"] },
+];
+const ANSWER = { computers: COMPUTERS, canHideScreens: true };
 
 beforeEach(() => {
   api.getConnectedComputers.mockReset();
@@ -14,29 +26,77 @@ beforeEach(() => {
 });
 
 describe("connected computers on the Profile page", () => {
-  it("lists every computer with what it may change, and says when one only reads", async () => {
-    api.getConnectedComputers.mockResolvedValue({
-      accepted: true,
-      value: [
-        { deviceId: "pc1", label: "PC1", lastSeenAt: new Date().toISOString(), thisComputer: true, domains: ["ACCOUNTS", "PARTIES"] },
-        { deviceId: "pc5", label: "PC5", lastSeenAt: null, thisComputer: false, domains: [] },
-      ],
-    });
-    render(<ConnectedComputersCard />);
-    const rights = await screen.findByRole("list", { name: copy.connectedComputers.rightsLabel("PC1") });
-    expect(within(rights).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["✓ Accounts", "✓ Parties"]);
-    expect(screen.getByText(copy.connectedComputers.thisComputer)).toBeInTheDocument();
-    expect(screen.getByText(copy.connectedComputers.readOnly)).toBeInTheDocument();
-    expect(screen.getByText(copy.connectedComputers.neverSeen)).toBeInTheDocument();
+  it("shows a tile per computer with its counts, and this computer's details first", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: ANSWER });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    const pc1 = await screen.findByRole("button", { name: text.openComputer("PC1") });
+    expect(pc1).toHaveAttribute("aria-pressed", "true");
+    expect(pc1).toHaveTextContent(text.tileSignedIn(2));
+    expect(pc1).toHaveTextContent(text.tileRights(2));
+    expect(screen.getByRole("button", { name: text.openComputer("PC5") })).toHaveTextContent(text.tileReadsOnly);
+
+    const detail = screen.getByRole("region", { name: text.detailLabel("PC1") });
+    const rights = within(detail).getByRole("list", { name: text.rightsLabel("PC1") });
+    expect(within(rights).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Accounts", "Parties"]);
+    expect(within(detail).getByText(text.signedInTitle(2))).toBeInTheDocument();
+    expect(within(detail).getByText(text.screensUnknown)).toBeInTheDocument();
+  });
+
+  it("opens one account's screens on request, by the sidebar's names", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: ANSWER });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: text.screensButton(3) }));
+    const screens = screen.getByRole("group", { name: text.screensLabel("Owner", "PC1") });
+    expect(within(screens).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      copy.nav.items.dashboard.label, copy.nav.items.salaries.label, text.unknownScreen("some-new-page"),
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: text.hideScreens }));
+    expect(screen.queryByRole("group", { name: text.screensLabel("Owner", "PC1") })).not.toBeInTheDocument();
+  });
+
+  it("shows another computer when its tile is chosen", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: ANSWER });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: text.openComputer("PC5") }));
+    const detail = screen.getByRole("region", { name: text.detailLabel("PC5") });
+    expect(within(detail).getByText(text.readOnly)).toBeInTheDocument();
+    expect(within(detail).getByText(text.nobodySignedIn)).toBeInTheDocument();
+    expect(within(detail).getByText(text.neverSeen)).toBeInTheDocument();
+  });
+
+  it("hides screens on a computer from PC1, as one list, and reads the computers again", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: ANSWER });
+    api.setComputerHiddenScreens.mockResolvedValue({ accepted: true });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: text.openComputer("PC5") }));
+    const hidden = screen.getByRole("list", { name: text.hiddenLabel("PC5") });
+    expect(within(hidden).getAllByRole("listitem").map((item) => item.textContent)).toEqual([copy.nav.items.pictures.label]);
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(text.editHiddenButton) }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("checkbox", { name: text.hideScreenLabel(copy.nav.items.pictures.label) })).toBeChecked();
+    expect(within(dialog).queryByRole("checkbox", { name: text.hideScreenLabel(copy.nav.items.dashboard.label) })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: text.hideScreenLabel(copy.nav.items.salaries.label) }));
+    await userEvent.click(within(dialog).getByRole("button", { name: text.dialogSave }));
+    expect(api.setComputerHiddenScreens).toHaveBeenCalledWith("pc5", ["pictures", "salaries"]);
+    expect(api.getConnectedComputers).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the list without the button on a computer that is not PC1", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: { ...ANSWER, canHideScreens: false } });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: text.openComputer("PC5") }));
+    expect(screen.getByText(text.hideOnlyPc1)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: new RegExp(text.editHiddenButton) })).not.toBeInTheDocument();
   });
 
   it("says why it could not read them, and tries again on Retry", async () => {
     api.getConnectedComputers
       .mockResolvedValueOnce({ accepted: false, reason: "This computer has not reached the cloud yet. Sync once, then look again." })
-      .mockResolvedValueOnce({ accepted: true, value: [] });
-    render(<ConnectedComputersCard />);
+      .mockResolvedValueOnce({ accepted: true, value: { computers: [], canHideScreens: false } });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
     expect(await screen.findByText(/Sync once/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /retry/i }));
-    expect(await screen.findByText(copy.connectedComputers.empty)).toBeInTheDocument();
+    expect(await screen.findByText(text.empty)).toBeInTheDocument();
   });
 });

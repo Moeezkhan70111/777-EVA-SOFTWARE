@@ -6,7 +6,7 @@
 // pass. A row whose reported_at goes hours stale then says "this computer is off or offline".
 
 import { describeWaiting, type WaitingSummary } from "./waiting.js";
-import type { SyncHealthReport } from "./supabaseTransport.js";
+import type { SignedInAccount, SyncHealthReport } from "./supabaseTransport.js";
 import { asRow, type SyncSqlHandle } from "./sqlPort.js";
 
 export const HEALTH_KEEPALIVE_MS = 15 * 60 * 1000;
@@ -23,7 +23,15 @@ export function unsentMarkCount(sql: SyncSqlHandle): number {
   }
 }
 
-export function buildHealthReport(summary: WaitingSummary, deadLetters: number, unsentMarks: number): SyncHealthReport {
+/** The most accounts a report names; the cloud keeps no more (061). */
+const MOST_SIGNED_IN = 20;
+
+export function buildHealthReport(
+  summary: WaitingSummary,
+  deadLetters: number,
+  unsentMarks: number,
+  signedIn: readonly SignedInAccount[] = []
+): SyncHealthReport {
   // Only waits worth reporting go in the sample: an under-an-hour wait is ordinary ordering lag.
   const worth = summary.entries.filter((entry) => entry.tier !== "WAITING");
   return {
@@ -34,7 +42,26 @@ export function buildHealthReport(summary: WaitingSummary, deadLetters: number, 
     sample: worth.slice(0, SAMPLE_SIZE).map((entry) => ({ ...describeWaiting(entry), since: entry.since })),
     deadLetters,
     unsentMarks,
+    signedIn: fitScreens(signedIn.slice(0, MOST_SIGNED_IN), worth.length),
   };
+}
+
+/**
+ * The size every cloud accepts: 014 refuses a report over 8 KB, and a computer may report to one
+ * before 061 is applied. A refused report would hide this computer's waits, which matter more than
+ * the screens, so screens give way: the other accounts' first, then the one on screen's.
+ */
+export const REPORT_SAFE_BYTES = 7500;
+
+function fitScreens(accounts: readonly SignedInAccount[], sampleCount: number): SignedInAccount[] {
+  // The rest of the report is small and bounded: counts, a date and up to five short waits.
+  const budget = REPORT_SAFE_BYTES - 300 - sampleCount * 700;
+  const size = (list: readonly SignedInAccount[]) => JSON.stringify(list).length;
+  const withoutScreens = ({ screens: _dropped, ...account }: SignedInAccount): SignedInAccount => account;
+  if (size(accounts) <= budget) return [...accounts];
+  const activeOnly = accounts.map((account) => (account.active ? account : withoutScreens(account)));
+  if (size(activeOnly) <= budget) return activeOnly;
+  return accounts.map(withoutScreens);
 }
 
 export interface LastReport {

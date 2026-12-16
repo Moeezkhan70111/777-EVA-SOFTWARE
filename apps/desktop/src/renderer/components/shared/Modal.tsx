@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { copy } from "../../config/copy";
 
@@ -34,8 +34,39 @@ interface ModalProps {
   children: React.ReactNode;
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Tab and Shift+Tab go round the dialog's own controls and never reach the page behind it (docs/56: dialogs trap focus). */
+function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Tab") return;
+  const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE));
+  if (controls.length === 0) {
+    event.preventDefault();
+    return;
+  }
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === event.currentTarget)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 export const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, footer, wide = false, className, headerAction, themed = false, dismissLabel, onDismiss, children }) => {
   const titleId = useId();
+  const dialogRef = useRef<HTMLElement | null>(null);
+
+  // Focus moves into the dialog when it opens (unless a field already took it) and back to where it was when it closes.
+  useEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
+    return () => before?.focus();
+  }, []);
   const widthClass = (wide === "xl" ? " rm-modal--xl" : wide ? " rm-modal--wide" : "") + (themed ? " doc-themed" : "") + (className ? ` ${className}` : "");
 
   useEffect(() => {
@@ -62,6 +93,9 @@ export const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, footer, 
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        ref={dialogRef}
+        tabIndex={-1}
+        onKeyDown={keepTabInside}
       >
         <div className="member-modal-header">
           <div>

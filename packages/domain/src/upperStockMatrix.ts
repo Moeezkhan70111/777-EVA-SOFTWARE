@@ -115,9 +115,13 @@ const rowKey = (size: string, type: string): string => `${size}|${type}`;
  */
 export const UPPER_SIZE_ORDER: readonly string[] = ["10/12", "7/10", "4/6", "1/3", "11/13", "8/10", "1/6", "8/13"];
 
+/** A size's place in that sequence; a size written with a note after it ("10/12 (XL)") takes its size's place. */
 const sizeRank = (size: string): number => {
   const rank = UPPER_SIZE_ORDER.indexOf(size);
-  return rank < 0 ? UPPER_SIZE_ORDER.length : rank;
+  if (rank >= 0) return rank;
+  const leading = /^\s*(\d+\/\d+)/.exec(size)?.[1];
+  const noted = leading ? UPPER_SIZE_ORDER.indexOf(leading) : -1;
+  return noted < 0 ? UPPER_SIZE_ORDER.length : noted;
 };
 
 /** The store's size order, for uppers and cartons alike: the sequence above first, then by number. */

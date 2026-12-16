@@ -1,26 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { copy } from "../../config/copy";
 import type { DesktopApi } from "../../types/desktopApi";
-import { addRateCopy, followArticle, pricesOf, remakeRateCopy, rateCopyName, rateLines, rateRows } from "./ratePicture";
+import { addRateCopy, followArticle, pricesOf, remakeRateCopy, rateCopyName, rateRows, sizePriceLines } from "./ratePicture";
 
 // A Colors picture's priced copy (owner, 14 Dec 2026): the price comes from the Product List, in paisa until it is words.
 
 describe("the price tag's words", () => {
-  it("shows one price when every size costs the same", () => {
-    expect(rateLines([{ size: "6-10", sellingPricePaisa: 45_000 }, { size: "7-11", sellingPricePaisa: 45_000 }])).toEqual(["Rs 450"]);
+  // Owner, 16 Dec 2026: "the size hierarchy is this 10/12, 7/10, 4/6, 1/3, 11/13, 8/10".
+  it("lists every size with its own price in the store's size order, even when they cost the same", () => {
+    const sizes = ["8/10", "1/3", "11/13", "4/6", "10/12", "7/10"].map((size) => ({ size, sellingPricePaisa: 45_000 }));
+    expect(sizePriceLines(sizes).map((line) => line.size)).toEqual(["10/12", "7/10", "4/6", "1/3", "11/13", "8/10"]);
+    expect(sizePriceLines(sizes).every((line) => line.price === "Rs 450")).toBe(true);
   });
 
-  it("shows a line a size when a few sizes differ, and paisa only when there are some", () => {
-    expect(rateLines([{ size: "6-10", sellingPricePaisa: 45_000 }, { size: "11-13", sellingPricePaisa: 47_550 }])).toEqual([
-      "6-10   Rs 450",
-      "11-13   Rs 475.50",
-    ]);
-  });
-
-  it("shows lowest to highest when many sizes differ, and nothing when none has a price", () => {
+  it("never turns many sizes into a range, shows paisa only when there are some, and nothing when none has a price", () => {
     const many = [1, 2, 3, 4, 5, 6].map((n) => ({ size: `S${n}`, sellingPricePaisa: 40_000 + n * 1_000 }));
-    expect(rateLines(many)).toEqual(["Rs 410 – Rs 460"]);
-    expect(rateLines([])).toEqual([]);
+    expect(sizePriceLines(many).map((line) => line.price)).toEqual(["Rs 410", "Rs 420", "Rs 430", "Rs 440", "Rs 450", "Rs 460"]);
+    expect(sizePriceLines([{ size: "11-13", sellingPricePaisa: 47_550 }])).toEqual([{ size: "11-13", price: "Rs 475.50" }]);
+    expect(sizePriceLines([])).toEqual([]);
   });
 
   it("keeps only well-formed prices from a reply", () => {
@@ -31,12 +28,12 @@ describe("the price tag's words", () => {
     expect(pricesOf(null)).toEqual([]);
   });
 
-  // Owner's SK59 poster, 15 Dec 2026: SIZE | RATE, smallest size first, the rate without Rs.
-  it("writes the badge's rows smallest size first, each rate without Rs", () => {
-    expect(rateRows([{ size: "10/12 (XL)", sellingPricePaisa: 63_000 }, { size: "7/10", sellingPricePaisa: 58_000 }, { size: "1/3", sellingPricePaisa: 42_050 }])).toEqual([
-      { size: "1/3", rate: "420.50" },
-      { size: "7/10", rate: "580" },
+  // Owner's SK59 poster, 15 Dec 2026: SIZE | RATE, the rate without Rs; since 16 Dec in the store's size order.
+  it("writes the badge's rows in the store's size order, each rate without Rs", () => {
+    expect(rateRows([{ size: "1/3", sellingPricePaisa: 42_050 }, { size: "7/10", sellingPricePaisa: 58_000 }, { size: "10/12 (XL)", sellingPricePaisa: 63_000 }])).toEqual([
       { size: "10/12 (XL)", rate: "630" },
+      { size: "7/10", rate: "580" },
+      { size: "1/3", rate: "420.50" },
     ]);
   });
 

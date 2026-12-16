@@ -366,6 +366,9 @@ export const IPC = {
   getSyncWaiting: "erp:get-sync-waiting",
   getFactorySyncHealth: "erp:get-factory-sync-health",
   getConnectedComputers: "erp:get-connected-computers",
+  reportVisibleScreens: "erp:report-visible-screens",
+  getHiddenScreens: "erp:get-hidden-screens",
+  setComputerHiddenScreens: "erp:set-computer-hidden-screens",
   sendMasterRecordAgain: "erp:send-master-record-again",
 
   // Main to renderer, not a request: what kind of data a sync just changed (shared/dataChange.ts).

@@ -10,11 +10,14 @@
 // Nothing here decides anything. The cloud refuses a write from a computer without the lease.
 
 import { LEASE_DOMAIN, type LeaseDomain } from "@erp/domain";
+import type { SignedInAccount } from "@erp/sync";
 
 export interface ComputerReport {
   readonly deviceId: string;
   readonly label: string;
   readonly reportedAt: string;
+  /** Null when the cloud keeps no list (before cloud 061). */
+  readonly signedIn: SignedInAccount[] | null;
 }
 
 export interface ComputerLease {
@@ -31,6 +34,10 @@ export interface ConnectedComputer {
   readonly thisComputer: boolean;
   /** The domains it may write, in LEASE_DOMAIN order. Empty: it only reads. */
   readonly domains: LeaseDomain[];
+  /** Who is signed in on it, as it last reported; null when that is not known (cloud before 061). */
+  readonly signedIn: SignedInAccount[] | null;
+  /** The pages hidden on it from PC1; null when the cloud keeps no lists (before 062). */
+  readonly hiddenScreens: string[] | null;
 }
 
 const DOMAIN_ORDER: readonly LeaseDomain[] = Object.values(LEASE_DOMAIN);
@@ -40,10 +47,12 @@ export function connectedComputers(
   reports: readonly ComputerReport[],
   leases: readonly ComputerLease[],
   ownDeviceId: string,
+  /** Each computer's hidden pages by device id; null when the cloud keeps no lists (before 062). */
+  hidden: ReadonlyMap<string, string[]> | null = null,
 ): ConnectedComputer[] {
-  const byId = new Map<string, { label: string; lastSeenAt: string | null; domains: Set<LeaseDomain> }>();
+  const byId = new Map<string, { label: string; lastSeenAt: string | null; domains: Set<LeaseDomain>; signedIn: SignedInAccount[] | null }>();
   for (const report of reports) {
-    byId.set(report.deviceId, { label: report.label, lastSeenAt: report.reportedAt, domains: new Set() });
+    byId.set(report.deviceId, { label: report.label, lastSeenAt: report.reportedAt, domains: new Set(), signedIn: report.signedIn });
   }
   for (const lease of leases) {
     if (lease.holderDeviceId === null) continue;
@@ -52,7 +61,7 @@ export function connectedComputers(
       known.domains.add(lease.domain);
     } else {
       const label = lease.holderLabel ?? lease.holderDeviceId;
-      byId.set(lease.holderDeviceId, { label, lastSeenAt: null, domains: new Set([lease.domain]) });
+      byId.set(lease.holderDeviceId, { label, lastSeenAt: null, domains: new Set([lease.domain]), signedIn: null });
     }
   }
   const rows = [...byId.entries()].map(([deviceId, row]) => ({
@@ -61,6 +70,8 @@ export function connectedComputers(
     lastSeenAt: row.lastSeenAt,
     thisComputer: deviceId === ownDeviceId,
     domains: DOMAIN_ORDER.filter((domain) => row.domains.has(domain)),
+    signedIn: row.signedIn,
+    hiddenScreens: hidden === null ? null : hidden.get(deviceId) ?? [],
   }));
   return rows.sort((a, b) => Number(b.thisComputer) - Number(a.thisComputer) || a.label.localeCompare(b.label));
 }

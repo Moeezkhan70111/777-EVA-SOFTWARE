@@ -4,7 +4,7 @@ import { ActionMenu, type ActionMenuItem } from "../../components/shared/ActionM
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
 import { sizeText } from "./imageFile";
-import { pricesOf, rateLines } from "./ratePicture";
+import { pricesOf, sizePriceLines, type SizePriceLine } from "./ratePicture";
 import { EditField } from "./InlineEdit";
 import type { ArticleInfo } from "./useArticleInfo";
 import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
@@ -16,7 +16,8 @@ import type { ViewerFilter } from "./viewerFilters";
 //
 //   [ EVA SLIPPERS ]                  ⋯  ×      the article's group; Rename / Article / Remove in one menu
 //   HUGO                                         the article (or the picture's name), an accent line under it
-//   hugo · Colors          Price  Rs 620         the open picture's name and kind; the Product List's price (14 Dec 2026)
+//   hugo · Colors                                the open picture's name and kind
+//   Price by size  1/3 Rs 420 · 7/10 Rs 580 …   every size and its Product List price (16 Dec 2026: no range)
 //   ( All 12 | With rate 4 | Colors 5 | Posters 3 )   All and each kind the article has, with their counts
 //   Available colours  (All colours) (● BLACK) …  Product Master's colours of the article, named
 //   Gallery (12)                       ▦ ☰       larger tiles, each with its kind; scrolls inside the panel
@@ -58,13 +59,20 @@ const thumbnailActions = (picture: Picture, thumbnail: Picture | null, onSet: (p
   return items;
 };
 
-/** The article's selling price from the Product List: one price, one line a size, or lowest to highest. */
-const Price: React.FC<{ lines: readonly string[] }> = ({ lines }) =>
+/** The article's selling price from the Product List, one row a size: the size, then its price. */
+const PriceBySize: React.FC<{ lines: readonly SizePriceLine[] }> = ({ lines }) =>
   lines.length === 0 ? null : (
-    <dl className="pv-price">
-      <dt>{words.price}</dt>
-      {lines.map((line) => <dd key={line}>{line}</dd>)}
-    </dl>
+    <section className="pv-prices" aria-label={words.priceBySize}>
+      <h3 className="pv-prices-title">{words.priceBySize}</h3>
+      <dl className="pv-prices-list">
+        {lines.map((line) => (
+          <div key={line.size} className="pv-prices-row">
+            <dt>{line.size}</dt>
+            <dd>{line.price}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 
 const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) => void }> = ({ props, onEdit }) => {
@@ -90,10 +98,8 @@ const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) 
         </div>
       </div>
       <h2 className="pv-title">{picture.article ?? picture.name}</h2>
-      <div className="pv-subline">
-        <p className="pv-caption">{picture.article ? `${picture.name} · ${words.kind1[picture.kind]}` : words.kind1[picture.kind]}</p>
-        <Price lines={picture.article ? rateLines(pricesOf(info)) : []} />
-      </div>
+      <p className="pv-caption">{picture.article ? `${picture.name} · ${words.kind1[picture.kind]}` : words.kind1[picture.kind]}</p>
+      <PriceBySize lines={picture.article ? sizePriceLines(pricesOf(info)) : []} />
     </header>
   );
 };

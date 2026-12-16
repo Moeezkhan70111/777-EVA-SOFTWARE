@@ -269,6 +269,50 @@ export function moveStoredScreensToExtrasOnce(db: SqlHandle, normalize: Normaliz
   }
 }
 
+/**
+ * A session's user row while the session is live: not revoked, and for a daily-login role signed in
+ * today (Karachi). Reads only. Shared by getUserBySessionToken and sessionUsername, so the two never
+ * disagree on whether a session is live.
+ */
+function liveSessionRow(db: SqliteDatabase["db"], token: string) {
+  const row = db
+    .prepare(
+      `SELECT u.id, u.username, u.role, u.access_status, u.permissions_json, u.last_login_at, u.role_notification,
+              u.job_role, r.role_name, r.login_policy, s.login_date
+       FROM user_sessions s
+       JOIN app_users u ON u.id = s.user_id
+       LEFT JOIN user_role_assignments ura ON ura.user_id = u.id
+       LEFT JOIN roles r ON r.role_code = ura.role_code
+       WHERE s.token = ? AND s.revoked_at IS NULL`
+    )
+    .get(token) as {
+      id: string;
+      username: string;
+      role: "USER" | "ADMIN";
+      access_status: "PENDING" | "APPROVED" | "REJECTED";
+      permissions_json: string;
+      last_login_at: string | null;
+      role_notification: string | null;
+      job_role?: string | null;
+      role_name?: string | null;
+      login_policy?: string | null;
+      login_date?: string | null;
+    } | undefined;
+
+  if (!row) return null;
+
+  // Karachi, not UTC, and the stored login_date below is written the same way --
+  // BOTH SIDES MOVE TOGETHER or the comparison breaks. While both were UTC the comparison
+  // agreed with itself but a "day" ended at 05:00 Karachi, so a daily-login user was signed
+  // out mid-shift instead of at midnight.
+  const today = businessToday();
+  const requiresDailyLogin = row.role !== "ADMIN" && row.login_policy === "DAILY_LOGIN";
+  if (requiresDailyLogin && row.login_date && row.login_date !== today) {
+    return null;
+  }
+  return row;
+}
+
 export const usersMethods = {
   hashPassword(this: SqliteDatabase, password: string): { hash: string; salt: string } {
     const salt = randomBytes(16);
@@ -634,41 +678,8 @@ export const usersMethods = {
    * with it. Null when they have neither.
    */
   getUserBySessionToken(this: SqliteDatabase, token: string): { id: string; username: string; role: "USER" | "ADMIN"; accessStatus: "PENDING" | "APPROVED" | "REJECTED"; permissions: string[]; lastLoginAt: string | null; roleNotification: string | null; roleName: string | null } | null {
-    const row = this.db
-      .prepare(
-        `SELECT u.id, u.username, u.role, u.access_status, u.permissions_json, u.last_login_at, u.role_notification,
-                u.job_role, r.role_name, r.login_policy, s.login_date
-         FROM user_sessions s
-         JOIN app_users u ON u.id = s.user_id
-         LEFT JOIN user_role_assignments ura ON ura.user_id = u.id
-         LEFT JOIN roles r ON r.role_code = ura.role_code
-         WHERE s.token = ? AND s.revoked_at IS NULL`
-      )
-      .get(token) as {
-        id: string;
-        username: string;
-        role: "USER" | "ADMIN";
-        access_status: "PENDING" | "APPROVED" | "REJECTED";
-        permissions_json: string;
-        last_login_at: string | null;
-        role_notification: string | null;
-        job_role?: string | null;
-        role_name?: string | null;
-        login_policy?: string | null;
-        login_date?: string | null;
-      } | undefined;
-
+    const row = liveSessionRow(this.db, token);
     if (!row) return null;
-
-    // Karachi, not UTC, and the stored login_date below is written the same way --
-    // BOTH SIDES MOVE TOGETHER or the comparison breaks. While both were UTC the comparison
-    // agreed with itself but a "day" ended at 05:00 Karachi, so a daily-login user was signed
-    // out mid-shift instead of at midnight.
-    const today = businessToday();
-    const requiresDailyLogin = row.role !== "ADMIN" && row.login_policy === "DAILY_LOGIN";
-    if (requiresDailyLogin && row.login_date && row.login_date !== today) {
-      return null;
-    }
 
     this.db
       .prepare("UPDATE user_sessions SET last_seen_at = ? WHERE token = ?")
@@ -679,6 +690,11 @@ export const usersMethods = {
     this.db.prepare("UPDATE app_users SET role_notification = NULL WHERE id = ?").run(row.id);
     const roleName = row.role_name?.trim() || row.job_role?.trim() || null;
     return { id: row.id, username: row.username, role: row.role, accessStatus: row.access_status, permissions, lastLoginAt: row.last_login_at, roleNotification: row.role_notification, roleName };
+  },
+
+  /** The username behind a live session, or null. Reads only: touches no last-seen time or notice. */
+  sessionUsername(this: SqliteDatabase, token: string): string | null {
+    return liveSessionRow(this.db, token)?.username ?? null;
   },
 
   createAccessRequest(this: SqliteDatabase, userId: string): { status: "PENDING" | "APPROVED" | "REJECTED" } {

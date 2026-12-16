@@ -5,7 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { SyncEnvelope } from "./contract.js";
 import { parkEvent } from "./parking.js";
-import { HEALTH_KEEPALIVE_MS, buildHealthReport, shouldReport } from "./healthReport.js";
+import { HEALTH_KEEPALIVE_MS, REPORT_SAFE_BYTES, buildHealthReport, shouldReport } from "./healthReport.js";
 import { describeWaiting, recordNeeded, waitCause, waitingSummary, waitTier } from "./waiting.js";
 
 // A WAIT IS NEVER SILENT (waiting.ts). The park says what waits, for what, since when, and which
@@ -108,6 +108,27 @@ test("a report goes when it says something new, or as a keepalive -- not every p
   assert.equal(shouldReport(last, quiet, NOW + 60_000), false, "the same, a minute later: nothing sent");
   assert.equal(shouldReport(last, { ...quiet, deadLetters: 1 }, NOW + 60_000), true, "something changed");
   assert.equal(shouldReport(last, quiet, NOW + HEALTH_KEEPALIVE_MS), true, "the keepalive");
+});
+
+test("a report names who is signed in, at most twenty, and a sign-in or sign-out is news", () => {
+  const nobody = buildHealthReport(waitingSummary(openPark(), NOW), 0, 0);
+  assert.deepEqual(nobody.signedIn, [], "an older caller passes no list: none is sent");
+  const many = Array.from({ length: 25 }, (_, n) => ({ username: `user-${String(n)}`, active: n === 0 }));
+  const report = buildHealthReport(waitingSummary(openPark(), NOW), 0, 0, many);
+  assert.equal(report.signedIn?.length, 20);
+  assert.equal(shouldReport({ report: nobody, sentAtMs: NOW }, report, NOW + 60_000), true, "someone signed in: sent at once");
+});
+
+test("screens give way before a report grows past what every cloud accepts: the other accounts' first", () => {
+  const screens = Array.from({ length: 80 }, (_, n) => `screen-number-${String(n)}`);
+  const accounts = Array.from({ length: 6 }, (_, n) => ({ username: `user-${String(n)}`, active: n === 0, screens }));
+  const report = buildHealthReport(waitingSummary(openPark(), NOW), 0, 0, accounts);
+  assert.ok(JSON.stringify(report).length <= REPORT_SAFE_BYTES);
+  assert.equal(report.signedIn?.length, 6, "every account is still named");
+  assert.deepEqual(report.signedIn?.[0]?.screens, screens, "the one on screen keeps its screens");
+  assert.ok(report.signedIn?.slice(1).every((account) => account.screens === undefined));
+  const few = buildHealthReport(waitingSummary(openPark(), NOW), 0, 0, [{ username: "a", active: false, screens: ["dashboard"] }]);
+  assert.deepEqual(few.signedIn, [{ username: "a", active: false, screens: ["dashboard"] }], "a small report keeps everything");
 });
 
 test("a record moved aside for another's name is incomplete too, under the name it really had", () => {

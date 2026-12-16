@@ -1,8 +1,8 @@
-import { PICTURE_KIND, PICTURE_NAME_MAX, fromPaisa } from "@erp/domain";
+import { PICTURE_KIND, PICTURE_NAME_MAX, compareSizes, fromPaisa } from "@erp/domain";
 import { formatMoney, formatWholeMoney } from "../../app/format";
 import { copy } from "../../config/copy";
 import type { DesktopApi, Picture } from "../../types/desktopApi";
-import { GRID_SIDE, detailOf, lightOf, placeBadge } from "./emptySpace";
+import type { Corner } from "./emptySpace";
 import { loadImage, thumbnailOf } from "./imageFile";
 import { cornerBox, measureBadge, paintBadge, type RateRow } from "./rateBadge";
 
@@ -17,25 +17,17 @@ export interface SizePrice {
   sellingPricePaisa: number;
 }
 
-/** More sizes than this, at different prices, and the tag shows the range instead of one line a size. */
-const MAX_SIZE_LINES = 5;
 
 const rupees = (paisa: number): string => {
   const value = fromPaisa(paisa);
   return `Rs ${Number.isInteger(value) ? formatWholeMoney(value) : formatMoney(value)}`;
 };
 
-/** The number a size starts with ("7/10" → 7, "10/12 (XL)" → 10), for putting sizes in order; Infinity for none. */
-const sizeStart = (size: string): number => {
-  const match = /\d+/.exec(size);
-  return match ? Number(match[0]) : Number.POSITIVE_INFINITY;
-};
-
-/** Sizes smallest first: 1/3, 4/6, 7/10, 10/12. */
+/** Sizes in the store's order (owner, 16 Dec 2026): 10/12, 7/10, 4/6, 1/3, 11/13, 8/10, then any other by number. */
 export const bySize = <T extends { size: string }>(prices: readonly T[]): T[] =>
-  [...prices].sort((a, b) => sizeStart(a.size) - sizeStart(b.size) || a.size.localeCompare(b.size));
+  [...prices].sort((a, b) => compareSizes(a.size, b.size));
 
-/** The size prices in a reply, kept only when well formed (R25: the reply is checked, not trusted), smallest size first. */
+/** The size prices in a reply, kept only when well formed (R25: the reply is checked, not trusted), in the store's size order. */
 export const pricesOf = (value: unknown): SizePrice[] => {
   const prices = typeof value === "object" && value !== null ? (value as { prices?: unknown }).prices : undefined;
   if (!Array.isArray(prices)) return [];
@@ -55,59 +47,40 @@ export const rateRows = (prices: readonly SizePrice[]): RateRow[] =>
     return { size: price.size, rate: Number.isInteger(value) ? formatWholeMoney(value) : formatMoney(value) };
   });
 
+/** One size and its price, as the viewer shows it. */
+export interface SizePriceLine {
+  size: string;
+  price: string;
+}
+
 /**
- * What the price tag says: one price when every size costs the same, one line a size when a few sizes differ, and the
- * lowest to highest price when many do. Nothing when no size has a price.
+ * What the viewer's price list says (owner, 16 Dec 2026: "price by size, not a range"): every size with its own price,
+ * in the store's size order, however many sizes there are. Nothing when no size has a price.
  */
-export const rateLines = (prices: readonly SizePrice[]): string[] => {
-  if (prices.length === 0) return [];
-  const distinct = [...new Set(prices.map((price) => price.sellingPricePaisa))].sort((a, b) => a - b);
-  if (distinct.length === 1) return [rupees(distinct[0])];
-  if (prices.length <= MAX_SIZE_LINES) return prices.map((price) => `${price.size}   ${rupees(price.sellingPricePaisa)}`);
-  return [`${rupees(distinct[0])} – ${rupees(distinct[distinct.length - 1])}`];
-};
+export const sizePriceLines = (prices: readonly SizePrice[]): SizePriceLine[] =>
+  bySize(prices).map((price) => ({ size: price.size, price: rupees(price.sellingPricePaisa) }));
 
 /** The priced copy's name: the picture's own name and RATE, within the longest name a picture may have. */
 export const rateCopyName = (name: string): string => `${name.trim().slice(0, PICTURE_NAME_MAX - 5)} RATE`;
 
+/** Where the rate badge goes on every priced picture. */
+const BADGE_CORNER: Corner = "bottom-right";
+/** The badge's text size as a share of the picture's shorter side (owner, 16 Dec 2026: 0.045 covered the picture). */
+const BADGE_FONT_SHARE = 0.025;
+const BADGE_MIN_FONT_PX = 12;
+
 const token = (name: string, fallback: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
-/** The picture's detail, cell by cell, on a small grid (emptySpace.ts), and how many cells one pixel is. */
-const detailGrid = (canvas: HTMLCanvasElement) => {
-  const cell = GRID_SIDE / Math.max(canvas.width, canvas.height);
-  const small = document.createElement("canvas");
-  small.width = Math.max(1, Math.round(canvas.width * cell));
-  small.height = Math.max(1, Math.round(canvas.height * cell));
-  const context = small.getContext("2d");
-  if (!context) return null;
-  context.drawImage(canvas, 0, 0, small.width, small.height);
-  const pixels = context.getImageData(0, 0, small.width, small.height).data;
-  return { cell, width: small.width, height: small.height, detail: detailOf(lightOf(pixels, small.width, small.height), small.width, small.height) };
-};
-
 /**
- * Draws the rate badge on the picture already on the canvas: flush in a clear corner, or in clear space, as large as
- * fits (emptySpace.ts). Without a grid it goes in the bottom right corner.
+ * Draws the rate badge on the picture already on the canvas, always flush in the bottom right corner (owner, 16 Dec
+ * 2026: "put the rate box at bottom right"), small enough to leave the picture's details clear.
  */
 const drawBadge = (context: CanvasRenderingContext2D, canvas: HTMLCanvasElement, rows: readonly RateRow[]): void => {
   const headings = { size: copy.pictures.badgeSize, rate: copy.pictures.badgeRate };
   const unit = Math.min(canvas.width, canvas.height);
-  const baseFont = Math.max(16, Math.round(unit * 0.045));
-  const margin = Math.round(unit * 0.02);
-  const grid = detailGrid(canvas);
-  const placed = grid
-    ? placeBadge(grid.detail, grid.width, grid.height, Math.ceil(margin * grid.cell), (scale) => {
-        const size = measureBadge(context, rows, headings, Math.round(baseFont * scale));
-        return { width: Math.ceil(size.width * grid.cell) + 1, height: Math.ceil(size.height * grid.cell) + 1 };
-      })
-    : null;
-  const layout = measureBadge(context, rows, headings, Math.round(baseFont * (placed?.scale ?? 1)));
-  const corner = placed ? placed.corner : "bottom-right";
-  const box = corner || !placed || !grid
-    ? cornerBox(corner ?? "bottom-right", canvas, layout)
-    : { x: Math.round(placed.spot.x / grid.cell), y: Math.round(placed.spot.y / grid.cell), width: layout.width, height: layout.height };
-  paintBadge(context, layout, rows, headings, box, corner);
+  const layout = measureBadge(context, rows, headings, Math.max(BADGE_MIN_FONT_PX, Math.round(unit * BADGE_FONT_SHARE)));
+  paintBadge(context, layout, rows, headings, cornerBox(BADGE_CORNER, canvas, layout), BADGE_CORNER);
 };
 
 export interface MadePicture {

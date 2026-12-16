@@ -22,6 +22,7 @@ import { isCloudSyncConfigured, signedInTransport } from "../cloudSyncPass";
 import { changeOwnPassword } from "../cloudAdmin";
 import type { IpcContext } from "./context";
 import type { StoredProfile } from "../sessionStore";
+import { rememberScreens, screensShown, setSignedInReader, signedInAccounts } from "../signedInAccounts";
 import { USER_ROLE } from "@erp/domain";
 import { app } from "electron";
 import { readBuildInfo } from "../buildInfo";
@@ -29,6 +30,21 @@ import { readBuildInfo } from "../buildInfo";
 export function registerSessionHandlers(ctx: IpcContext): void {
   const { db, logger, deviceId, authorizer, sessionStore, paths, dbPath, dataMigration, useCases } = ctx;
   const { processScanUseCase, dispatchScanUseCase, returnScanUseCase, storeEntryScanUseCase, storeExitScanUseCase, createGatepassUseCase, cancelGatepassUseCase } = useCases;
+
+  // Who is signed in here, for the sync-health report (cloud 061). Read-only: sessionUsername
+  // touches no last-seen time or notice, unlike getUserBySessionToken.
+  setSignedInReader(() => signedInAccounts(sessionStore.load(), (token) => db.sessionUsername(token), screensShown));
+
+  // What the window shows the account on screen (route ids), for the same report. Kept against the
+  // signed-in user's own name only: a window cannot report screens for someone else.
+  ipcMain.handle(IPC.reportVisibleScreens, (event, screens?: unknown) => {
+    try {
+      const user = authorizer.requireUser(event);
+      return { accepted: rememberScreens(user.username, screens) };
+    } catch {
+      return { accepted: false };
+    }
+  });
 
   ipcMain.handle(IPC.getRuntime, () => ({
     dbPath,

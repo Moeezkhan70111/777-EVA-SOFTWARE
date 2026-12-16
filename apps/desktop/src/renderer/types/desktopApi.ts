@@ -115,6 +115,17 @@ export interface ConnectedComputer {
   lastSeenAt: string | null;
   thisComputer: boolean;
   domains: LeaseDomain[];
+  /** Who is signed in on it, the one on screen marked active; null when it has not said (cloud before 061). */
+  signedIn: Array<{ username: string; active: boolean; screens?: string[] }> | null;
+  /** The pages hidden on it from PC1 (cloud 062); null when the cloud has no lists yet. */
+  hiddenScreens: string[] | null;
+}
+
+/** The Computers tab's answer: every computer, and whether this one may hide their pages. */
+export interface ConnectedComputers {
+  computers: ConnectedComputer[];
+  /** This computer is the factory's controller (PC1), so it may hide pages on any computer. */
+  canHideScreens: boolean;
 }
 
 /** Another computer's last report (cloud migration 014). Mirrors DeviceSyncHealth in @erp/sync. */
@@ -2781,7 +2792,13 @@ export interface DesktopApi {
   /** Every computer's last sync-health report. Administrators. Reads the cloud. */
   getFactorySyncHealth(): Promise<SyncReply<DeviceSyncHealthReport[]>>;
   /** Every computer syncing with the cloud and the write rights it holds. Administrators. */
-  getConnectedComputers(): Promise<SyncReply<ConnectedComputer[]>>;
+  getConnectedComputers(): Promise<SyncReply<ConnectedComputers>>;
+  /** The pages hidden on this computer, as PC1 set them (cloud 062); empty when none are. */
+  getHiddenScreens(): Promise<string[]>;
+  /** Hides pages on one computer. PC1 only: the cloud refuses any other computer. Administrators. */
+  setComputerHiddenScreens(deviceId: string, screens: string[]): Promise<{ accepted: boolean; reason?: string }>;
+  /** Tells this computer which screens the account on screen can open (route ids), for its sync report. */
+  reportVisibleScreens(screens: string[]): Promise<{ accepted: boolean }>;
   /** Marks one master record ("TYPE:id") to be sent again on the next pass. Leased: holder only. */
   sendMasterRecordAgain(recordKey: string): Promise<{ accepted: boolean; reason?: string }>;
   /**

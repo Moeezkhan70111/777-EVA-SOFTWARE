@@ -61,8 +61,7 @@ describe("ProductDetailModal", () => {
     renderModal();
 
     const dialog = screen.getByRole("dialog", { name: "SK6" });
-    expect(within(dialog).getByText("GENTS")).toBeInTheDocument();
-    expect(within(dialog).getByText("CLASSIC")).toBeInTheDocument();
+    expect(within(dialog).getByText("GENTS · EVA · CLASSIC")).toBeInTheDocument();
     expect(within(dialog).getByText("A-Type")).toBeInTheDocument();
     expect(within(dialog).getByText("480 – 620")).toBeInTheDocument();
 
@@ -77,21 +76,29 @@ describe("ProductDetailModal", () => {
     expect(within(rows[2]).getByText("Out of stock")).toBeInTheDocument();
   });
 
-  it("closes on Escape, on the close button, and on the backdrop — but not on the card itself", async () => {
+  it("is the shared dialog: closes on Escape, ×, Close and the backdrop, but not on the card itself, and holds focus", async () => {
     const { onClose } = renderModal();
-    expect(document.querySelector("[data-suppress-esc]")).not.toBeNull();
+    const dialog = screen.getByRole("dialog", { name: "SK6" });
+    expect(dialog).toHaveFocus();
 
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    await userEvent.click(screen.getByRole("button", { name: /close product details/i }));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    const [cross, close] = within(dialog).getAllByRole("button", { name: "Close" });
+    await userEvent.click(cross);
+    await userEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(3);
 
     await userEvent.click(screen.getByRole("heading", { name: "SK6" }));
-    expect(onClose).toHaveBeenCalledTimes(2);
-
-    await userEvent.click(document.querySelector(".product-detail-backdrop") as HTMLElement);
     expect(onClose).toHaveBeenCalledTimes(3);
+
+    await userEvent.click(document.querySelector(".member-modal-backdrop") as HTMLElement);
+    expect(onClose).toHaveBeenCalledTimes(4);
+
+    const edit = within(dialog).getByRole("button", { name: "Edit Product" });
+    edit.focus();
+    await userEvent.tab();
+    expect(cross).toHaveFocus();
   });
 
   it("hands the product id to onEdit", async () => {

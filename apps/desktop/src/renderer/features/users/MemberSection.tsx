@@ -10,14 +10,9 @@ import { CloudPasswordReset } from "../auth/CloudPasswordReset";
 import { CloudAdminToggle } from "../auth/CloudAdminToggle";
 import { MemberAccessButton } from "./MemberAccessButton";
 import { MemberSaveResult } from "./MemberSaveResult";
+import { MemberRow } from "./MemberRow";
+import { StateView } from "../../components/shared/StateView";
 
-/** The list's label: the role, except for someone whose access ended -- that is said in words. */
-const memberLabel = (member: Member): string => {
-  if (member.role === "ADMIN") return "Admin";
-  if (member.accessStatus === MEMBER_STATUS.REVOKED) return copy.auth.statusRevoked;
-  if (member.accessStatus === MEMBER_STATUS.REJECTED) return copy.auth.statusRejected;
-  return (member.roleName ?? member.jobRole) || member.accessStatus;
-};
 
 export const MemberSection = ({
   members,
@@ -95,66 +90,38 @@ export const MemberSection = ({
     setDraftJobRole(stored.jobRole);
     setSaveReport(report);
   };
+  const waiting = members.filter((member) => member.accessStatus === MEMBER_STATUS.PENDING).length;
+  // Requests still waiting come first (Zeigarnik); otherwise the order the list arrived in.
+  const ordered = [...members].sort(
+    (a, b) => Number(b.accessStatus === MEMBER_STATUS.PENDING) - Number(a.accessStatus === MEMBER_STATUS.PENDING),
+  );
   return (
     <>
-      <section className="members-section">
-        <div className="card-eyebrow">Members</div>
-        {members.map((member) => (
-          <React.Fragment key={member.id}>
-          <button
-            type="button"
-            className="member-row member-row-button"
-            onClick={() => openMember(member)}
-            disabled={member.role === "ADMIN"}
-          >
-            <span className="member-avatar">
-              {member.username.slice(0, 2).toUpperCase()}
-            </span>
-            <span className="member-row-main">
-              <span className="member-heading">
-                <strong>{member.username}</strong>
-                <span
-                  className={`member-status ${member.accessStatus.toLowerCase()}`}
-                >
-                  {memberLabel(member)}
-                </span>
-              </span>
-              <span className="member-login">
-                Last login:{" "}
-                {member.lastLoginAt
-                  ? formatDateTime(member.lastLoginAt)
-                  : "Never"}
-                {(member.additionalPermissions ?? []).length > 0 && (
-                  <span
-                    style={{
-                      marginLeft: 12,
-                      color: "var(--accent)",
-                      fontWeight: 500,
-                      borderRadius: 4,
-                      padding: "1px 6px",
-                      fontSize: 11,
-                      background: "var(--accent-soft)",
-                      border: "1px solid var(--accent-line)",
-                    }}
-                  >
-                    +{" "}
-                    {(member.additionalPermissions ?? [])
-                      .slice(0, 2)
-                      .map(describePerm)
-                      .join(", ")}
-                    {(member.additionalPermissions ?? []).length > 2 &&
-                      ` +${(member.additionalPermissions ?? []).length - 2} more`}
-                  </span>
+      <section className="prf-panel" aria-labelledby="profile-people-title">
+        <div className="prf-panel-head">
+          <div>
+            <h2 className="prf-panel-title" id="profile-people-title">{copy.profilePage.peopleTitle}</h2>
+            <p className="prf-panel-intro">{copy.profilePage.peopleIntro}</p>
+          </div>
+          {waiting > 0 ? (
+            <span className="badge badge-warn prf-waiting">⏳ {copy.profilePage.peopleWaiting(waiting)}</span>
+          ) : null}
+        </div>
+        {members.length === 0 ? (
+          <StateView kind="empty" compact title={copy.profilePage.peopleEmpty} />
+        ) : (
+          <ul className="prf-list">
+            {ordered.map((member) => (
+              <li key={member.id} className="prf-list-item">
+                <MemberRow member={member} onOpen={() => openMember(member)} />
+                {/* An admin's row does not open; under cloud accounts their rights can be taken away here. */}
+                {member.role === "ADMIN" && (
+                  <CloudAdminToggle userId={member.id} username={member.username} isAdmin approved={member.accessStatus === "APPROVED"} />
                 )}
-              </span>
-            </span>
-          </button>
-          {/* An admin's row does not open; under cloud accounts their rights can be taken away here. */}
-          {member.role === "ADMIN" && (
-            <CloudAdminToggle userId={member.id} username={member.username} isAdmin approved={member.accessStatus === "APPROVED"} />
-          )}
-          </React.Fragment>
-        ))}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       {selectedMember && selectedMember.role !== "ADMIN" && (
         <div

@@ -1,7 +1,10 @@
 import React, { useState } from "react";
 import { NAV_PERMISSION_MODULES } from "../../components/layout/Navbar";
-import { describePerm } from "./permissions";
 import { copy } from "../../config/copy";
+import { ConfirmDialog } from "../../components/shared/ConfirmDialog";
+import { StateView } from "../../components/shared/StateView";
+import { PROFILE_ICONS } from "../auth/ProfileIcons";
+import { RoleRow } from "./RoleRow";
 
 export const RolesSection = ({
   roles,
@@ -35,6 +38,7 @@ export const RolesSection = ({
   const [draftLoginPolicy, setDraftLoginPolicy] = useState<"ALWAYS_LOGGED_IN" | "DAILY_LOGIN">("ALWAYS_LOGGED_IN");
   const [saving, setSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
+  const [deletingCode, setDeletingCode] = useState<string | null>(null);
 
   const openNew = () => {
     setEditing({ mode: "new" });
@@ -80,90 +84,48 @@ export const RolesSection = ({
       setSaving(false);
     }
   };
-  const doDelete = async (code: string) => {
-    if (!window.confirm("Delete this role? It can only be deleted if no member is using it.")) return;
-    await onDelete(code);
-  };
+  const deleting = roles.find((role) => role.code === deletingCode) ?? null;
 
   return (
-    <section className="members-section">
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: 6,
-        }}
-      >
-        <div className="card-eyebrow" style={{ marginBottom: 0 }}>
-          Roles
+    <section className="prf-panel" aria-labelledby="profile-roles-title">
+      <div className="prf-panel-head">
+        <div>
+          <h2 className="prf-panel-title" id="profile-roles-title">{copy.profilePage.rolesTitle}</h2>
+          <p className="prf-panel-intro">{copy.profilePage.rolesIntro}</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={openNew}
-        >
-          + Create Role
+        <button type="button" className="btn btn-primary prf-head-btn" onClick={openNew}>
+          <span className="prf-btn-icon">{PROFILE_ICONS.plus}</span>
+          {copy.profilePage.createRole}
         </button>
       </div>
-      {roles.map((role) => (
-        <div
-          key={role.code}
-          className="member-row"
-          style={{ alignItems: "flex-start" }}
-        >
-          <span className="member-avatar" style={{ background: "#e0e7ff", color: "#4338ca" }}>
-            {role.name.slice(0, 2).toUpperCase()}
-          </span>
-          <span className="member-row-main">
-            <span className="member-heading" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <strong>{role.name}</strong>
-              <span className="member-status approved">
-                {role.memberCount} {role.memberCount === 1 ? "member" : "members"}
-              </span>
-              <span
-                className="member-status"
-                style={{
-                  background: role.loginPolicy === "DAILY_LOGIN" ? "rgba(249,115,22,0.12)" : "rgba(34,197,94,0.12)",
-                  color: role.loginPolicy === "DAILY_LOGIN" ? "#ea580c" : "var(--ok)",
-                  fontSize: "0.68rem",
-                  fontWeight: 700,
-                }}
-              >
-                {role.loginPolicy === "DAILY_LOGIN" ? "Daily Login" : "Always Logged In"}
-              </span>
-            </span>
-            <span className="member-login">
-              {role.description || "No description"}
-              <br />
-              {role.permissions.length === 0 ? (
-                <span style={{ color: "#9ca3af" }}>No permissions</span>
-              ) : (
-                <span style={{ color: "var(--text-2-soft)" }}>
-                  {role.permissions.slice(0, 4).map(describePerm).join(" · ")}
-                  {role.permissions.length > 4 &&
-                    ` · +${role.permissions.length - 4} more`}
-                </span>
-              )}
-            </span>
-          </span>
-          <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => openEdit(role)}
-            >{copy.actions.edit}</button>
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              onClick={() => void doDelete(role.code)}
-              disabled={role.memberCount > 0}
-              title={role.memberCount > 0 ? "Cannot delete role in use" : undefined}
-            >{copy.actions.delete}</button>
-          </div>
-        </div>
-      ))}
-
+      {roles.length === 0 ? (
+        <StateView kind="empty" compact title={copy.profilePage.rolesEmpty} />
+      ) : (
+        <ul className="prf-list">
+          {roles.map((role) => (
+            <li key={role.code} className="prf-list-item">
+              <RoleRow role={role} onEdit={() => openEdit(role)} onDelete={() => setDeletingCode(role.code)} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {deleting !== null ? (
+        <ConfirmDialog
+          title={copy.profilePage.deleteTitle(deleting.name)}
+          facts={[
+            { label: copy.profilePage.deleteFactRole, value: deleting.name },
+            { label: copy.profilePage.deleteFactScreens, value: String(deleting.permissions.length) },
+          ]}
+          explain={copy.profilePage.deleteExplain}
+          confirmLabel={copy.profilePage.deleteConfirm}
+          tone="danger"
+          onConfirm={async () => {
+            await onDelete(deleting.code);
+            return null;
+          }}
+          onClose={() => setDeletingCode(null)}
+        />
+      ) : null}
       {editing && (
         <div
           className="member-modal-backdrop"

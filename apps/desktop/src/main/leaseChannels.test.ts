@@ -113,7 +113,7 @@ const READS = new Set([
   // manualProduction
   "getCartonStockReconciliation", "getCartonStockMatrix",
   // syncWaiting
-  "getSyncWaiting", "getFactorySyncHealth", "getConnectedComputers",
+  "getSyncWaiting", "getFactorySyncHealth", "getConnectedComputers", "getHiddenScreens",
   // backfill
   "getBackfillPlan",
   // manualProduction

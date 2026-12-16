@@ -24,7 +24,20 @@ vi.mock("../leaseGuard", () => ({
 }));
 
 let factoryHealth: unknown;
-vi.mock("../cloudSyncPass", () => ({ readFactorySyncHealth: () => Promise.resolve(factoryHealth) }));
+let policies: unknown = "NOT_SUPPORTED";
+let written: Array<[string, string[]]> = [];
+let writeAnswer: unknown = { accepted: true };
+vi.mock("../cloudSyncPass", () => ({
+  readFactorySyncHealth: () => Promise.resolve(factoryHealth),
+  readScreenPolicies: () => Promise.resolve(policies),
+  writeHiddenScreens: (deviceId: string, screens: string[]) => {
+    written.push([deviceId, screens]);
+    return Promise.resolve(writeAnswer);
+  },
+}));
+const announced: string[][] = [];
+vi.mock("../dataChanged", () => ({ announceDataChanged: (kinds: string[]) => announced.push(kinds) }));
+let keptList: string[] = [];
 
 const ENTRY = {
   dedupeKey: "INVENTORY_ITEM:i-1:2", aggregateType: "INVENTORY_ITEM", aggregateId: "i-1", name: "NAWAAR",
@@ -38,6 +51,13 @@ vi.mock("@erp/sync", () => ({
   waitingSummary: () => ({ entries: [ENTRY, RUN, OTHER], waiting: 0, stuck: 0, stale: 3, oldestSince: ENTRY.since }),
   unsentMarkCount: () => 2,
   outboxCounts: () => ({ DEAD_LETTER: 1 }),
+  readScreenList: (value: unknown) => (Array.isArray(value) && value.every((v) => typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v)) ? [...value].sort() : null),
+  keepHiddenScreens: (_db: unknown, list: string[]) => {
+    const changed = JSON.stringify(list) !== JSON.stringify(keptList);
+    keptList = list;
+    return changed;
+  },
+  keptHiddenScreens: () => keptList,
   cachedLease: (_db: unknown, domain: string) =>
     domain === "ORDERS" ? { domain, holderDeviceId: "pc3", holderLabel: "PC3" } : domain === "ACCOUNTS" ? { domain, holderDeviceId: "device-under-test", holderLabel: "PC1" } : null,
 }));
@@ -82,6 +102,10 @@ beforeEach(() => {
   markOutcome = "MARKED";
   logged = [];
   factoryHealth = [];
+  policies = "NOT_SUPPORTED";
+  written = [];
+  writeAnswer = { accepted: true };
+  keptList = [];
   registerSyncWaitingHandlers(build());
 });
 
@@ -110,14 +134,34 @@ describe("waits at the process boundary", () => {
   it("lists every connected computer with its leases, for an administrator only", async () => {
     await expect(invoke(IPC.getConnectedComputers)).resolves.toMatchObject({ accepted: false });
     signedIn = ADMIN;
-    factoryHealth = [{ deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z" }];
+    factoryHealth = [{ deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z", signedIn: [{ username: "Boss", active: true }] }];
     const reply = await invoke(IPC.getConnectedComputers);
-    expect(reply.value).toEqual([
-      { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"] },
-      { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"] },
-    ]);
+    expect(reply.value).toEqual({
+      computers: [
+        { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"], signedIn: null, hiddenScreens: null },
+        { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"], signedIn: [{ username: "Boss", active: true }], hiddenScreens: null },
+      ],
+      canHideScreens: false,
+    });
+    policies = { controllerDeviceId: "device-under-test", policies: [{ deviceId: "pc3", hiddenScreens: ["pictures"], changedAt: "2026-12-16T08:00:00.000Z" }] };
+    const withLists = (await invoke(IPC.getConnectedComputers)).value as { computers: Array<{ hiddenScreens: string[] }>; canHideScreens: boolean };
+    expect(withLists.canHideScreens).toBe(true);
+    expect(withLists.computers.map((computer) => computer.hiddenScreens)).toEqual([[], ["pictures"]]);
     factoryHealth = null;
     await expect(invoke(IPC.getConnectedComputers)).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Sync once") });
+  });
+
+  it("hides screens on a computer for an administrator, through the cloud, and follows its own list at once", async () => {
+    await expect(invoke(IPC.setComputerHiddenScreens, "pc3", ["pictures"])).resolves.toMatchObject({ accepted: false });
+    signedIn = ADMIN;
+    await expect(invoke(IPC.setComputerHiddenScreens, "pc3", ["<bad>"])).resolves.toMatchObject({ accepted: false });
+    await expect(invoke(IPC.setComputerHiddenScreens, "pc3", ["pictures"])).resolves.toEqual({ accepted: true });
+    await expect(invoke(IPC.setComputerHiddenScreens, "device-under-test", ["settings"])).resolves.toEqual({ accepted: true });
+    expect(written).toEqual([["pc3", ["pictures"]], ["device-under-test", ["settings"]]]);
+    expect(announced.at(-1)).toEqual(["SCREENS"]);
+    expect(await invoke(IPC.getHiddenScreens)).toEqual(["settings"]);
+    writeAnswer = { accepted: false, reason: "NOT_CONTROLLER" };
+    await expect(invoke(IPC.setComputerHiddenScreens, "pc3", [])).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Only PC1") });
   });
 
   it("sends one named record again, for an administrator, under the master-data lease, and logs who", async () => {

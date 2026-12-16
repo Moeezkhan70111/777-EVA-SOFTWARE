@@ -30,6 +30,7 @@ import { syncPictureFiles } from "./pictureFiles";
 import { app } from "electron";
 import type { SqliteDatabase, StructuredLogger, SyncRunOutcome, SyncRunTrigger } from "@erp/data";
 import type { DeviceSyncHealth, LastReport, SupabaseSyncTransport, SyncPassResult } from "@erp/sync";
+import { readSignedInAccounts } from "./signedInAccounts";
 import { describeCloudSyncConfig, readCloudSyncConfig, type CloudSyncConfigResult } from "./cloudConfig";
 import { DeviceCredentialStore } from "./deviceCredentialStore";
 import { announceDataChanged } from "./dataChanged";
@@ -147,6 +148,43 @@ export async function readFactorySyncHealth(): Promise<DeviceSyncHealth[] | null
   const held = cachedTransport;
   if (held === null) return null;
   return held.transport.fetchFactorySyncHealth();
+}
+
+/** Every computer's hidden screens and who may change them (cloud 062), or null before the first pass. */
+export async function readScreenPolicies(): Promise<import("@erp/sync").ScreenPolicies | "NOT_SUPPORTED" | null> {
+  const held = cachedTransport;
+  if (held === null) return null;
+  return held.transport.fetchScreenPolicies();
+}
+
+/** Replaces one computer's hidden screens, from the controller (PC1). Null before the first pass. */
+export async function writeHiddenScreens(
+  deviceId: string,
+  screens: readonly string[]
+): Promise<{ accepted: true } | { accepted: false; reason: string } | null> {
+  const held = cachedTransport;
+  if (held === null) return null;
+  return held.transport.setDeviceHiddenScreens(deviceId, screens);
+}
+
+/**
+ * Keeps this computer's own hidden screens (cloud 062) and tells the windows when they change, so a
+ * page hidden from PC1 leaves this sidebar within a pass. Kept locally, so it holds offline too. A
+ * project without 062 hides nothing. Never throws: a pass reports, it does not crash.
+ */
+async function refreshHiddenScreens(
+  sync: typeof import("@erp/sync"),
+  transport: SupabaseSyncTransport,
+  db: SqliteDatabase,
+  deviceId: string
+): Promise<void> {
+  try {
+    const answer = await transport.fetchScreenPolicies();
+    const own = answer === "NOT_SUPPORTED" ? [] : answer.policies.find((policy) => policy.deviceId === deviceId)?.hiddenScreens ?? [];
+    if (sync.keepHiddenScreens(db.db, own)) announceDataChanged([DATA_KIND.SCREENS]);
+  } catch {
+    // Unreachable: the kept list stands until the next pass reads a new one.
+  }
 }
 
 /** Builds marked master records into queued revisions. Never throws: a pass reports, it does not crash. */
@@ -328,7 +366,8 @@ async function reportSyncHealth(
     const report = sync.buildHealthReport(
       sync.waitingSummary(db.db, nowMs),
       sync.outboxCounts(db.db).DEAD_LETTER,
-      sync.unsentMarkCount(db.db)
+      sync.unsentMarkCount(db.db),
+      readSignedInAccounts()
     );
     if (!sync.shouldReport(state.last, report, nowMs)) return;
     const sent = await transport.reportSyncHealth(report);
@@ -637,6 +676,9 @@ export async function runCloudSyncPass(
     // WHETHER THIS COMPUTER IS WAITING ON ANYTHING, told to the cloud (migration 014), so a wait that
     // lasts is seen somewhere other than this computer's own Health page. Never fails the pass.
     await reportSyncHealth(sync, transport, db, `${identity.url}|${deviceId}`);
+
+    // WHICH PAGES THIS COMPUTER HIDES, as PC1 set them (cloud 062). Never fails the pass.
+    await refreshHiddenScreens(sync, transport, db, deviceId);
 
     // Read through a default. The drain always supplies this, but a pass must not be able to
     // throw on the SHAPE of its own result -- that would turn a reported refusal into an

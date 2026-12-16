@@ -323,6 +323,19 @@ export const visibleNavSections = (user: AuthUser | null | undefined, hidden: Re
     items: section.items.filter((entry) => canOpenRoute(user, entry.route) && !hidden.has(entry.route) && isRouteActive(entry.route)),
   })).filter((section) => section.items.length > 0);
 
+/** Every page this user sees on this computer, in sidebar order: what the Computers tab reports. */
+export const visibleRoutes = (user: AuthUser | null | undefined, hidden: ReadonlySet<AppRoute> = new Set()): AppRoute[] =>
+  visibleNavSections(user, hidden).flatMap((section) => section.items.map((entry) => entry.route));
+
+/** A page's card and the section it sits in, by route id; null for a page this version does not know. */
+export const navEntryFor = (route: string): { section: NavSection; item: NavItem } | null => {
+  for (const section of NAV_SECTIONS) {
+    const found = section.items.find((entry) => entry.route === route);
+    if (found) return { section, item: found };
+  }
+  return null;
+};
+
 /** Whether a card is the one for the screen currently open. */
 export const isNavItemActive = (entry: NavItem, current: AppRoute): boolean =>
   entry.route === current || (entry.activeFor?.includes(current) ?? false);

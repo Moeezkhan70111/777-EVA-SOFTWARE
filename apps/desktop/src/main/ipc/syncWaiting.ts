@@ -16,9 +16,12 @@ import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
 import { rejection } from "../authorize";
-import { readFactorySyncHealth } from "../cloudSyncPass";
+import { readFactorySyncHealth, readScreenPolicies, writeHiddenScreens } from "../cloudSyncPass";
 import { LEASE_DOMAIN } from "@erp/domain";
 import { connectedComputers } from "../connectedComputers";
+import { PREVIEW_COMPUTERS_ENV, previewComputers, previewOwnHiddenScreens, setPreviewHiddenScreens } from "../connectedComputersPreview";
+import { announceDataChanged } from "../dataChanged";
+import { DATA_KIND } from "../../shared/dataChange";
 
 /** "TYPE:id", as a wait names the record that would end it. */
 const RECORD_KEY = /^([A-Z_]+):(.+)$/;
@@ -30,6 +33,21 @@ const SEND_AGAIN_REFUSED: Readonly<Record<string, string>> = {
   LOCAL_STOCK_DATA: "This is local test stock data from before Carton Cloud was activated on this computer. It is never sent to the cloud.",
   CARTON_CLOUD_NOT_ACTIVE: "Carton Cloud is not active on this computer, so no gatepass, bill, cash voucher or Manual Production entry is sent.",
 };
+
+/** Why the cloud refused a change of hidden screens, for the person who asked. */
+const HIDE_REFUSED: Readonly<Record<string, string>> = {
+  NOT_CONTROLLER: "Only PC1 can hide screens on the computers. This computer is not the one the cloud names.",
+  UNKNOWN_DEVICE: "The cloud does not know that computer any more.",
+  SCREENS_UNREADABLE: "The list of screens was not readable. Nothing was changed.",
+  NOT_SUPPORTED: "The cloud is not ready to hide screens yet (cloud update 062).",
+};
+
+/** Development copies started with ERP_PREVIEW_COMPUTERS=1 show samples; an installed copy never does. */
+async function previewMode(): Promise<boolean> {
+  if (process.env[PREVIEW_COMPUTERS_ENV] !== "1") return false;
+  const { app } = await import("electron");
+  return !app.isPackaged;
+}
 
 /** Exactly what these handlers need, like DeadLetterContext. */
 export interface SyncWaitingContext {
@@ -89,6 +107,9 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
     } catch (error) {
       return rejection(error, "The connected computers could not be read.");
     }
+    if (await previewMode()) {
+      return { accepted: true as const, value: { computers: previewComputers(deviceId), canHideScreens: true } };
+    }
     try {
       const reports = await readFactorySyncHealth();
       if (reports === null) return { accepted: false as const, reason: "This computer has not reached the cloud yet. Sync once, then look again." };
@@ -97,9 +118,63 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
         const lease = sync.cachedLease(db.db, domain);
         return lease === null ? [] : [lease];
       });
-      return { accepted: true as const, value: connectedComputers(reports, leases, deviceId) };
+      const policies = await readScreenPolicies();
+      const supported = policies !== null && policies !== "NOT_SUPPORTED";
+      const hidden = supported ? new Map(policies.policies.map((policy) => [policy.deviceId, policy.hiddenScreens])) : null;
+      return {
+        accepted: true as const,
+        value: {
+          computers: connectedComputers(reports, leases, deviceId, hidden),
+          canHideScreens: supported && policies.controllerDeviceId === deviceId,
+        },
+      };
     } catch (error) {
       return rejection(error, "The connected computers could not be read.");
+    }
+  });
+
+  // The pages hidden on this computer, as PC1 set them: every signed-in user, because the sidebar,
+  // Home and the page guard all follow it. Read from this computer's own copy, offline too.
+  ipcMain.handle(IPC.getHiddenScreens, async (event) => {
+    try {
+      authorizer.requireUser(event);
+    } catch {
+      return [];
+    }
+    if (await previewMode()) return previewOwnHiddenScreens(deviceId);
+    const sync = await import("@erp/sync");
+    return sync.keptHiddenScreens(db.db);
+  });
+
+  ipcMain.handle(IPC.setComputerHiddenScreens, async (event, target?: unknown, screens?: unknown) => {
+    let admin;
+    try {
+      admin = authorizer.requireAdmin(event);
+    } catch (error) {
+      return rejection(error, "The screens could not be changed.");
+    }
+    const sync = await import("@erp/sync");
+    const list = sync.readScreenList(screens);
+    if (typeof target !== "string" || target.trim() === "" || list === null) {
+      return { accepted: false as const, reason: "Choose the computer and the screens to hide." };
+    }
+    if (await previewMode()) {
+      setPreviewHiddenScreens(target, list);
+      if (target === deviceId) announceDataChanged([DATA_KIND.SCREENS]);
+      return { accepted: true as const };
+    }
+    try {
+      const answer = await writeHiddenScreens(target, list);
+      if (answer === null) return { accepted: false as const, reason: "This computer has not reached the cloud yet. Sync once, then try again." };
+      if (!answer.accepted) return { accepted: false as const, reason: HIDE_REFUSED[answer.reason] ?? `The cloud refused the change (${answer.reason}).` };
+      if (target === deviceId && sync.keepHiddenScreens(db.db, list)) announceDataChanged([DATA_KIND.SCREENS]);
+      logger.log({
+        module: "sync", severity: "INFO", operation: "hide-screens", deviceId, userId: admin.id,
+        message: `${admin.username} set the hidden screens of ${target}: ${list.join(", ") || "none"}`,
+      });
+      return { accepted: true as const };
+    } catch (error) {
+      return rejection(error, "The screens could not be changed. Check the internet and try again.");
     }
   });
 

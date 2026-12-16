@@ -110,13 +110,14 @@ describe("Pictures", () => {
   });
 
   // Owner, 14 Dec 2026: the price from the Product List, colours by name, each gallery tile's kind, no second full-screen button.
-  it("shows the article's price, its colours by name, and each gallery picture's kind", async () => {
+  it("shows the article's price for each size, its colours by name, and each gallery picture's kind", async () => {
     show();
-    api.getPictureArticleInfo.mockResolvedValue({ accepted: true, value: { groupName: "EVR GENTS", colours: ["BLACK"], prices: [{ size: "6-10", sellingPricePaisa: 62_000 }] } });
+    api.getPictureArticleInfo.mockResolvedValue({ accepted: true, value: { groupName: "EVR GENTS", colours: ["BLACK"], prices: [{ size: "6-10", sellingPricePaisa: 62_000 }, { size: "11-13", sellingPricePaisa: 65_000 }] } });
     fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
     const viewer = await screen.findByRole("dialog");
-    expect(await within(viewer).findByText("Rs 620")).toBeInTheDocument();
-    expect(within(viewer).getByText(words.price)).toBeInTheDocument();
+    const prices = await within(viewer).findByRole("region", { name: words.priceBySize });
+    expect(within(prices).getAllByRole("definition").map((price) => price.textContent)).toEqual(["Rs 620", "Rs 650"]);
+    expect(within(prices).getAllByRole("term").map((size) => size.textContent)).toEqual(["6-10", "11-13"]);
     expect(within(within(viewer).getByRole("radiogroup", { name: words.colours })).getByText("BLACK")).toBeInTheDocument();
     const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
     expect(within(gallery).getByText(words.kind1.POSTER)).toBeInTheDocument();
