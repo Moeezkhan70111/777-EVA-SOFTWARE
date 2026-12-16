@@ -100,28 +100,7 @@ begin
         if jsonb_typeof(item->'screens') = 'array' then
           v_screens := '[]'::jsonb;
           for screen in select * from jsonb_array_elements(item->'screens') limit 80 loop
-            if jsonb_typeof(screen) = 'string' and (screen #>> '{}') ~ '^[a-z0-9-]{1,60}
-      end if;
-    end loop;
-  end if;
-
-  insert into public.device_sync_health (
-    device_id, factory_id, label, waiting, stuck, stale, oldest_waiting_since, sample, dead_letters, unsent_marks, signed_in, reported_at
-  ) values (
-    account.device_id, account.factory_id, account.label, v_waiting, v_stuck, v_stale, v_oldest, v_sample, v_dead, v_unsent, v_signed_in, now()
-  )
-  on conflict (device_id) do update set
-    factory_id = excluded.factory_id, label = excluded.label, waiting = excluded.waiting, stuck = excluded.stuck,
-    stale = excluded.stale, oldest_waiting_since = excluded.oldest_waiting_since, sample = excluded.sample,
-    dead_letters = excluded.dead_letters, unsent_marks = excluded.unsent_marks,
-    signed_in = excluded.signed_in, reported_at = excluded.reported_at;
-
-  return jsonb_build_object('accepted', true);
-end;
-$$;
-
-commit;
- then
+            if jsonb_typeof(screen) = 'string' and (screen #>> '{}') ~ '^[a-z0-9-]{1,60}$' then
               v_screens := v_screens || jsonb_build_array(screen);
             end if;
           end loop;
