@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { PICTURE_ARTICLE_MAX, PICTURE_KIND, PICTURE_NAME_MAX } from "@erp/domain";
-import { ActionMenu, type ActionMenuItem } from "../../components/shared/ActionMenu";
+import { ActionMenu, type ActionMenuGroup, type ActionMenuItem } from "../../components/shared/ActionMenu";
 import { copy } from "../../config/copy";
 import type { Picture } from "../../types/desktopApi";
 import { sizeText } from "./imageFile";
 import { pricesOf, sizePriceLines, type SizePriceLine } from "./ratePicture";
 import { EditField } from "./InlineEdit";
+import { PICTURE_ICONS } from "./PictureIcons";
 import type { ArticleInfo } from "./useArticleInfo";
 import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
 import { ColourSwatches, KindTabs } from "./ViewerFilterControls";
@@ -42,21 +43,35 @@ interface ViewerPanelProps {
   onRename: (picture: Picture, name: string) => Promise<boolean>;
   onSetArticle: (picture: Picture, article: string) => Promise<boolean>;
   onRemove: (picture: Picture) => void;
+  /** Removes every picture of the article, after the page confirms it. */
+  onDeleteArticle: (article: string) => void;
   closeRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 type Editing = "name" | "article" | null;
 
 /**
- * The thumbnail's menu items (owner, 2 Dec 2026): make this picture the article's thumbnail (it then leads the gallery),
- * or stop using the article's thumbnail (it comes back as an ordinary picture). A picture of no article has neither.
+ * The ⋯ menu (owner, 16 Dec 2026: "why does a dropdown have subtexts"): one plain label an item, no headings, the
+ * everyday actions first and the two removals apart at the foot, in red.
  */
-const thumbnailActions = (picture: Picture, thumbnail: Picture | null, onSet: (picture: Picture, isThumbnail: boolean) => void): ActionMenuItem[] => {
-  if (picture.isThumbnail) return [{ id: "thumbnail-clear", label: words.clearThumbnail, onSelect: () => onSet(picture, false) }];
-  if (!picture.article) return [];
-  const items: ActionMenuItem[] = [{ id: "thumbnail-set", label: words.setThumbnail, hint: words.setThumbnailHint, onSelect: () => onSet(picture, true) }];
-  if (thumbnail) items.push({ id: "thumbnail-clear", label: words.clearThumbnail, hint: words.clearThumbnailHint, onSelect: () => onSet(thumbnail, false) });
-  return items;
+const menuGroups = (props: ViewerPanelProps, onEdit: (editing: Editing) => void): ActionMenuGroup[] => {
+  const { picture } = props;
+  const items: ActionMenuItem[] = [
+    { id: "rename", label: words.rename, icon: PICTURE_ICONS.rename, onSelect: () => onEdit("name") },
+    { id: "article", label: picture.article ? words.changeArticle : words.setArticle, icon: PICTURE_ICONS.article, onSelect: () => onEdit("article") },
+  ];
+  if (picture.isThumbnail) items.push({ id: "thumbnail-clear", label: words.clearThumbnail, icon: PICTURE_ICONS.noThumbnail, onSelect: () => props.onSetThumbnail(picture, false) });
+  else if (picture.article) items.push({ id: "thumbnail-set", label: words.setThumbnail, icon: PICTURE_ICONS.thumbnail, onSelect: () => props.onSetThumbnail(picture, true) });
+  // The article's thumbnail leaves the gallery once chosen, so it is stopped from any of the article's other pictures.
+  const thumbnail = props.thumbnail;
+  if (thumbnail && !picture.isThumbnail) items.push({ id: "thumbnail-clear", label: words.clearThumbnail, icon: PICTURE_ICONS.noThumbnail, onSelect: () => props.onSetThumbnail(thumbnail, false) });
+  if (picture.kind === PICTURE_KIND.WITHOUT_RATE && picture.article && !picture.isThumbnail) {
+    items.push({ id: "remake-rate", label: words.remakeRate, icon: PICTURE_ICONS.remakeRate, onSelect: () => props.onRemakeRate(picture) });
+  }
+  const removals: ActionMenuItem[] = [{ id: "remove", label: words.remove, icon: PICTURE_ICONS.removeImage, danger: true, onSelect: () => props.onRemove(picture) }];
+  const article = picture.article;
+  if (article) removals.push({ id: "delete-article", label: words.deleteArticle, icon: PICTURE_ICONS.deleteArticle, danger: true, onSelect: () => props.onDeleteArticle(article) });
+  return [{ label: "", items }, { label: "", items: removals }];
 };
 
 /** The article's selling price from the Product List, one row a size: the size, then its price. */
@@ -77,23 +92,13 @@ const PriceBySize: React.FC<{ lines: readonly SizePriceLine[] }> = ({ lines }) =
 
 const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) => void }> = ({ props, onEdit }) => {
   const { picture, info, canWrite, onClose, closeRef } = props;
-  const actions = [
-    { label: words.title, items: [
-      { id: "rename", label: words.rename, onSelect: () => onEdit("name") },
-      { id: "article", label: picture.article ? words.changeArticle : words.setArticle, onSelect: () => onEdit("article") },
-      { id: "remove", label: words.remove, onSelect: () => props.onRemove(picture) },
-      ...(picture.kind === PICTURE_KIND.WITHOUT_RATE && picture.article
-        ? [{ id: "remake-rate", label: words.remakeRate, hint: words.remakeRateHint, onSelect: () => props.onRemakeRate(picture) }]
-        : []),
-    ] },
-    { label: words.thumbnailGroup, items: thumbnailActions(picture, props.thumbnail, props.onSetThumbnail) },
-  ];
+  const actions = menuGroups(props, onEdit);
   return (
     <header className="pv-head">
       <div className="pv-panel-top">
         <span className="pv-chip">{info.groupName ?? words.kind1[picture.kind]}</span>
         <div className="pv-panel-tools">
-          {canWrite ? <ActionMenu label={words.moreActions} groups={actions} compact /> : null}
+          {canWrite ? <ActionMenu label={words.moreActions} groups={actions} compact tone="dark" /> : null}
           <button ref={closeRef} type="button" className="pv-round pv-close" aria-label={words.close} title={words.close} onClick={onClose}>×</button>
         </div>
       </div>

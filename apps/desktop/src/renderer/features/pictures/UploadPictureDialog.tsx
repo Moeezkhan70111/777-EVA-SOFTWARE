@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { PICTURE_ARTICLE_MAX, PICTURE_KIND, PICTURE_KINDS, pictureArticleProblem, pictureProblem, type PictureKind } from "@erp/domain";
+import { PICTURE_ARTICLE_MAX, PICTURE_KIND, PICTURE_NAME_MAX, cleanPictureArticle, pictureArticleProblem, pictureProblem, type PictureKind } from "@erp/domain";
 import { Modal } from "../../components/shared/Modal";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
@@ -9,8 +9,11 @@ import { PictureDropZone } from "./PictureDropZone";
 import { addRateCopy, type RateCopyOutcome } from "./ratePicture";
 import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
 
-// UPLOAD A PICTURE: choose the file (its preview shows at once), give it a name (the file's own name is offered), say
-// what it is, Upload. The domain's one rule (pictureProblem) says what is wrong in words; the main process checks
+// UPLOAD A PICTURE: choose the file (its preview shows at once), say which article and what it is, Upload. There is no
+// name field (owner, 16 Dec 2026): the name is the article and what the picture is — SK6_THUMBNAIL, SK6_COLORS,
+// SK6_POSTER — with _2, _3 … when the article already has one, so each priced copy ("… RATE") stays tied to its own
+// picture. A picture of no article keeps its file's own name. Any picture can be renamed later from the viewer.
+// "With rate" is not offered: the price comes from the Product List, drawn on a Colors picture's copy for you. The domain's one rule (pictureProblem) says what is wrong in words; the main process checks
 // again, keeps the files and writes the record. With an article, it can be the article's thumbnail (owner, 2 Dec 2026):
 // the cover of the article's card, shown nowhere else.
 //
@@ -26,13 +29,41 @@ interface UploadPictureDialogProps {
   onUploaded: (picture: Picture, rateCopy: RateCopyOutcome | null) => void;
 }
 
+/** What a picture is, as its name says it (owner, 16 Dec 2026). */
+const NAME_PART: Record<"THUMBNAIL" | PictureKind, string> = {
+  THUMBNAIL: "THUMBNAIL",
+  [PICTURE_KIND.WITHOUT_RATE]: "COLORS",
+  [PICTURE_KIND.POSTER]: "POSTER",
+  [PICTURE_KIND.WITH_RATE]: "RATE",
+};
+
+/** The kinds a person uploads: Colors and Poster. A priced copy is made, never uploaded. */
+const UPLOAD_KINDS: readonly PictureKind[] = [PICTURE_KIND.WITHOUT_RATE, PICTURE_KIND.POSTER];
+
+/** ARTICLE_KIND, or the file's own name for a picture of no article. */
+const baseName = (chosen: ChosenPicture, article: string, isThumbnail: boolean, kind: PictureKind): string => {
+  const shown = cleanPictureArticle(article);
+  const name = shown ? `${shown}_${NAME_PART[isThumbnail ? "THUMBNAIL" : kind]}` : chosen.suggestedName.trim() || words.defaultName;
+  return name.slice(0, PICTURE_NAME_MAX).trim();
+};
+
+/** The base name, or with _2, _3 … when a picture already has it. If the list cannot be read, the base name. */
+const freeName = async (api: ReturnType<typeof useDesktopApi>, base: string): Promise<string> => {
+  const listed = await api.listPictures({ search: base }).catch(() => null);
+  if (!listed || !listed.accepted) return base;
+  const taken = new Set(listed.value.map((picture) => picture.name.toUpperCase()));
+  let name = base;
+  for (let n = 2; taken.has(name.toUpperCase()); n += 1) name = `${base}_${n}`;
+  return name;
+};
+
 /** What the picture is, and what a Colors picture's priced copy needs. Not asked of a thumbnail. */
 const KindChoice: React.FC<{ kind: PictureKind; makesRateCopy: boolean; onChange: (kind: PictureKind) => void }> = ({ kind, makesRateCopy, onChange }) => (
   <>
     <fieldset className="pic-field pic-fieldset">
       <legend className="pic-label">{words.kind}</legend>
       <div className="pic-filters">
-        {PICTURE_KINDS.map((option) => (
+        {UPLOAD_KINDS.map((option) => (
           <label key={option} className={option === kind ? "pic-filter is-on" : "pic-filter"}>
             <input className="sr-only" type="radio" name="picture-kind" value={option} checked={option === kind} onChange={() => onChange(option)} />
             {words.kind1[option]}
@@ -47,8 +78,7 @@ const KindChoice: React.FC<{ kind: PictureKind; makesRateCopy: boolean; onChange
 export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initialKind, onClose, onUploaded }) => {
   const api = useDesktopApi();
   const [chosen, setChosen] = useState<ChosenPicture | null>(null);
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<PictureKind>(initialKind);
+  const [kind, setKind] = useState<PictureKind>(UPLOAD_KINDS.includes(initialKind) ? initialKind : PICTURE_KIND.WITHOUT_RATE);
   const [article, setArticle] = useState("");
   const [thumbnail, setThumbnail] = useState(false);
   const canBeThumbnail = article.trim() !== "";
@@ -59,6 +89,7 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
   const makesRateCopy = !isThumbnail && kind === PICTURE_KIND.WITHOUT_RATE && canBeThumbnail;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const name = chosen ? baseName(chosen, article, isThumbnail, savedKind) : "";
   const check = chosen ? pictureProblem({ name, kind: savedKind, mimeType: chosen.mimeType, sizeBytes: chosen.sizeBytes }) ?? pictureArticleProblem(article) : null;
 
   const choose = async (file: File | undefined) => {
@@ -67,7 +98,6 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
     try {
       const picture = await readChosenPicture(file);
       setChosen(picture);
-      if (!name.trim()) setName(picture.suggestedName);
     } catch {
       setProblem(words.unreadable);
     }
@@ -77,14 +107,15 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
     if (!chosen || check || busy) return;
     setBusy(true);
     setProblem(null);
-    const reply = await api.addPicture({ name, kind: savedKind, article, isThumbnail, mimeType: chosen.mimeType, dataUrl: chosen.dataUrl, thumbDataUrl: chosen.thumbDataUrl, width: chosen.width, height: chosen.height })
+    const kept = await freeName(api, name);
+    const reply = await api.addPicture({ name: kept, kind: savedKind, article, isThumbnail, mimeType: chosen.mimeType, dataUrl: chosen.dataUrl, thumbDataUrl: chosen.thumbDataUrl, width: chosen.width, height: chosen.height })
       .catch(() => ({ accepted: false as const, reason: words.actionFailed }));
     if (!reply.accepted) {
       setBusy(false);
       setProblem(reply.reason);
       return;
     }
-    const rateCopy = makesRateCopy ? await addRateCopy(api, { name, article, dataUrl: chosen.dataUrl }) : null;
+    const rateCopy = makesRateCopy ? await addRateCopy(api, { name: kept, article, dataUrl: chosen.dataUrl }) : null;
     setBusy(false);
     onUploaded(reply.value, rateCopy);
   };
@@ -99,15 +130,11 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
         <PictureDropZone chosen={chosen} onChoose={(file) => void choose(file)} />
         <div className="pic-upload-fields">
           <div className="pic-field">
-            <label className="pic-label" htmlFor="picture-name">{words.name}</label>
-            <input id="picture-name" className="form-input" value={name} maxLength={80} placeholder={words.namePlaceholder} autoComplete="off"
-              onChange={(event) => setName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void upload(); }} />
-          </div>
-          <div className="pic-field">
             <label className="pic-label" htmlFor="picture-article">{words.articleOptional}</label>
             <input id="picture-article" className="form-input" value={article} maxLength={PICTURE_ARTICLE_MAX} placeholder={words.articlePlaceholder} autoComplete="off"
-              list={PICTURE_ARTICLES_LIST_ID} aria-describedby="picture-article-hint" onChange={(event) => setArticle(event.target.value)} />
-            <span id="picture-article-hint" className="pic-hint">{words.articleHint}</span>
+              list={PICTURE_ARTICLES_LIST_ID} aria-describedby="picture-article-hint" onChange={(event) => setArticle(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter") void upload(); }} />
+            <span id="picture-article-hint" className="pic-hint">{chosen ? words.savedAs(name) : words.articleHint}</span>
           </div>
           <div className={canBeThumbnail ? "pic-switch-row" : "pic-switch-row is-off"}>
             <label className="pic-switch">

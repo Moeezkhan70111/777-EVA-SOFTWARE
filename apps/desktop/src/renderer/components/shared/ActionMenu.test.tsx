@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -25,5 +26,30 @@ describe("ActionMenu", () => {
     render(<ActionMenu label="Download" groups={[{ label: "Ledger", items: [{ id: "x", label: "Download Excel", onSelect: vi.fn() }] }]} />);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onWindow).toHaveBeenCalledTimes(1);
+  });
+
+  // 16 Dec 2026: a menu that behaves like one.
+  it("puts focus on the first action, moves with the arrows past a disabled one, chooses with Enter, and hands focus back on Escape", () => {
+    const chosen = vi.fn();
+    render(<ActionMenu label="More" compact groups={[
+      { label: "", items: [{ id: "a", label: "Rename", onSelect: vi.fn() }, { id: "b", label: "Off", disabled: true, onSelect: vi.fn() }] },
+      { label: "", items: [{ id: "c", label: "Remove image", danger: true, onSelect: chosen }] },
+    ]} />);
+    const trigger = screen.getByRole("button", { name: "More" });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+    const remove = screen.getByRole("menuitem", { name: "Remove image" });
+    expect(remove).toHaveFocus();
+    expect(remove).toHaveClass("is-danger");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "End" });
+    fireEvent.click(document.activeElement as HTMLElement);
+    expect(chosen).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });

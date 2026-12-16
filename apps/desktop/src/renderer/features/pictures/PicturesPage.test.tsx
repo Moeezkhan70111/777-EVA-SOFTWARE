@@ -80,7 +80,7 @@ describe("Pictures", () => {
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
     // All and each kind the article has (14 Dec 2026); Posters leaves HUGO SIDE out, so its first poster opens.
     const tabs = within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters });
-    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "With rate 1", "Posters 1"]);
+    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.open("HUGO SIDE") }));
     fireEvent.click(within(tabs).getByRole("radio", { name: /Posters/ }));
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe("Pictures", () => {
     expect(await screen.findByRole("dialog", { name: words.viewer("HUGO BLACK SIDE") })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: words.next })).toBeNull();
     // The tab counts follow the colour.
-    expect(within(within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters })).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "With rate 1", "Posters 1"]);
+    expect(within(within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters })).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
     fireEvent.click(within(colours).getByRole("radio", { name: words.allColours }));
     expect(screen.getByRole("region", { name: words.gallery(4) })).toBeInTheDocument();
   });
@@ -125,18 +125,17 @@ describe("Pictures", () => {
     expect(within(viewer).getAllByRole("button", { name: words.fullScreen })).toHaveLength(1);
   });
 
-  // Owner, 14 Dec 2026: "clicking colors and with rate shows me thumbnail".
-  it("keeps the thumbnail under All only, and a page filtered to one kind opens that kind", async () => {
+  // Owner, 14 Dec 2026: "clicking colors and with rate shows me thumbnail"; 16 Dec 2026: only All and Posters are offered.
+  it("offers only All and Posters, and a page filtered to Posters opens the article's posters", async () => {
     show(true, [{ ...picture("9", "HUGO COVER", "WITHOUT_RATE", "HUGO"), isThumbnail: true }, ...ROWS]);
-    fireEvent.click(within(await screen.findByRole("radiogroup", { name: words.filters })).getByRole("radio", { name: /With rate/ }));
+    const filters = within(await screen.findByRole("radiogroup", { name: words.filters }));
+    expect(filters.getAllByRole("radio").map((radio) => radio.textContent?.replace(/\d+/g, "").trim())).toEqual([words.kinds.ALL, words.kinds.POSTER]);
+    fireEvent.click(filters.getByRole("radio", { name: /Posters/ }));
     fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
-    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
     const tabs = within(viewer).getByRole("radiogroup", { name: words.filters });
-    expect(within(tabs).getByRole("radio", { name: /With rate/ })).toBeChecked();
-    // The thumbnail (a Colors picture) is not in the viewer at all, so there is no Colors tab.
-    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "With rate 1", "Posters 1"]);
-    fireEvent.click(within(tabs).getByRole("radio", { name: /Posters/ }));
-    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") })).toBeInTheDocument();
+    expect(within(tabs).getByRole("radio", { name: /Posters/ })).toBeChecked();
+    expect(within(tabs).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
   });
 
   it("gives a picture its article from the viewer", async () => {
@@ -170,16 +169,20 @@ describe("Pictures", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("uploads a picture with its name and kind", async () => {
-    show();
+  // Owner, 16 Dec 2026: no name field; the name is ARTICLE_KIND (SK6_COLORS, SK6_POSTER, SK6_THUMBNAIL), and With rate
+  // is not offered — the price is drawn from the Product List.
+  it("uploads a picture named after its article and kind, numbered when the name is taken, and never asks With rate", async () => {
+    show(true, [...ROWS, picture("8", "HUGO_POSTER", "POSTER", "HUGO")]);
     fireEvent.click(await screen.findByRole("button", { name: words.uploadLabel }));
     const file = new File([new Uint8Array([1])], "evr_gents.png", { type: "image/png" });
     await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
-    expect(screen.getByLabelText(words.name)).toHaveValue("EVR GENTS");
-    fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "HUGO" } });
+    expect(screen.queryByLabelText(words.name)).toBeNull();
+    expect(screen.queryByRole("radio", { name: words.kind1.WITH_RATE })).toBeNull();
+    fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "hugo" } });
     fireEvent.click(screen.getByRole("radio", { name: words.kind1.POSTER }));
+    expect(screen.getByText(words.savedAs("HUGO_POSTER"))).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
-    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "EVR GENTS", kind: "POSTER", article: "HUGO", mimeType: "image/png", width: 800, height: 600 }));
+    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "HUGO_POSTER_2", kind: "POSTER", article: "hugo", mimeType: "image/png", width: 800, height: 600 }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -223,6 +226,31 @@ describe("Pictures", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.moreActions }));
     await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("menuitem", { name: new RegExp(words.clearThumbnail) })); });
     expect(api.setPictureThumbnail).toHaveBeenLastCalledWith("9", false);
+  });
+
+  // Owner, 16 Dec 2026: a plain menu (no lines under the labels), Remove image, and Delete article for all its pictures.
+  it("keeps the ⋯ menu plain, with Remove image and Delete article apart, each confirmed in the app's own dialog", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
+    const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") });
+    fireEvent.click(within(viewer).getByRole("button", { name: words.moreActions }));
+    expect(within(viewer).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      words.rename, words.changeArticle, words.setThumbnail, words.remove, words.deleteArticle,
+    ]);
+    expect(viewer.querySelector(".rm-action-menu-hint, .rm-action-menu-heading")).toBeNull();
+
+    fireEvent.click(within(viewer).getByRole("menuitem", { name: words.remove }));
+    expect(await screen.findByRole("dialog", { name: words.confirmRemoveTitle })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: copy.common.cancel }));
+    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO SIDE") })).toBeInTheDocument();
+    expect(api.removePicture).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: words.moreActions }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("menuitem", { name: words.deleteArticle }));
+    const confirm = await screen.findByRole("dialog", { name: words.confirmDeleteTitle("HUGO") });
+    await act(async () => { fireEvent.click(within(confirm).getByRole("button", { name: words.deleteConfirm })); });
+    expect(api.removePicture.mock.calls.map(([id]) => id)).toEqual(["4", "5"]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("offers the thumbnail on upload only with an article, and sends it", async () => {

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { LEASE_DOMAIN, PICTURE_KIND, PICTURE_KINDS } from "@erp/domain";
+import { LEASE_DOMAIN, PICTURE_KIND } from "@erp/domain";
 import { ReadOnlyNotice } from "../../components/shared/ReadOnlyNotice";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
@@ -12,6 +12,7 @@ import { PictureViewer } from "./PictureViewer";
 import { followArticle, remakeRateCopy } from "./ratePicture";
 import { UploadPictureDialog } from "./UploadPictureDialog";
 import { galleryOf, usePictureCards, type PictureFilter } from "./usePictureCards";
+import { RemovePicturesDialog, type PictureRemoval } from "./RemovePicturesDialog";
 import { usePictures } from "./usePictures";
 import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticles";
 
@@ -20,7 +21,7 @@ import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticl
 // image to magnify it"):
 //
 //   Pictures                                                   [ + Upload picture ]
-//   [ ⌕ Search by name… ]   ( All 12 ) ( With rate 5 ) ( Colors 4 ) ( Posters 3 )
+//   [ ⌕ Search by name… ]   ( All 12 ) ( Posters 3 )
 //   ▣ ▣ ▣ ▣                one square card per article (ArticleCard); a click opens its gallery
 //
 // Every computer shows them. They are added, renamed and removed where Product Master is written (MASTER_DATA, PC1):
@@ -29,7 +30,8 @@ import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticl
 const words = copy.pictures;
 
 type Filter = PictureFilter;
-const FILTERS: readonly Filter[] = ["ALL", ...PICTURE_KINDS];
+// Owner, 16 Dec 2026: only All and Posters; the Colors and With rate buttons are gone (All shows them).
+const FILTERS: readonly Filter[] = ["ALL", PICTURE_KIND.POSTER];
 
 const Filters: React.FC<{ value: Filter; counts: Record<Filter, number>; onChange: (value: Filter) => void }> = ({ value, counts, onChange }) => (
   <div className="pic-filters" role="radiogroup" aria-label={words.filters}>
@@ -47,13 +49,6 @@ const usePictureActions = () => {
   const rename = async (picture: Picture, name: string): Promise<boolean> => {
     const reply = await api.renamePicture(picture.id, name).catch(() => ({ accepted: false as const, reason: words.actionFailed }));
     if (reply.accepted) push("success", words.renamedTitle(reply.value.name), "");
-    else push("error", words.actionFailed, reply.reason);
-    return reply.accepted;
-  };
-  const remove = async (picture: Picture): Promise<boolean> => {
-    if (!window.confirm(words.confirmRemove(picture.name))) return false;
-    const reply = await api.removePicture(picture.id).catch(() => ({ accepted: false as const, reason: words.actionFailed }));
-    if (reply.accepted) push("success", words.removedTitle(picture.name), "");
     else push("error", words.actionFailed, reply.reason);
     return reply.accepted;
   };
@@ -84,13 +79,15 @@ const usePictureActions = () => {
     else if (outcome) push("error", words.rateCopyNotMade, outcome.reason);
     return true;
   };
-  return { rename, remove, setArticle, moveArticle, setThumbnail, remakeRate, push };
+  return { rename, setArticle, moveArticle, setThumbnail, remakeRate, push };
 };
 
 export const PicturesPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
   const [uploading, setUploading] = useState(false);
+  /** A removal waiting to be confirmed; the viewer steps aside for it and comes back if it is cancelled. */
+  const [removal, setRemoval] = useState<{ ask: PictureRemoval; from: string } | null>(null);
   /** The picture open in the viewer, by id: it may have been opened from its article's strip, outside the list. */
   const [openId, setOpenId] = useState<string | null>(null);
   // Every picture, once: the article strip shows all of an article's pictures, whatever is searched.
@@ -142,7 +139,18 @@ export const PicturesPage: React.FC = () => {
           onSetThumbnail={setThumbnail} onRemakeRate={(picture) => void actions.remakeRate(picture)}
           onOpen={setOpenId} onClose={() => setOpenId(null)} onRename={actions.rename}
           onSetArticle={(picture, article) => actions.moveArticle(picture, article, all, (copyId) => { if (picture.kind === PICTURE_KIND.WITH_RATE) setOpenId(copyId); })}
-          onRemove={(picture) => void actions.remove(picture).then((removed) => { if (removed) setOpenId(null); })} />
+          onRemove={(picture) => { setRemoval({ ask: { kind: "image", picture }, from: picture.id }); setOpenId(null); }}
+          onDeleteArticle={(article) => {
+            setRemoval({ ask: { kind: "article", article, pictures: all.filter((picture) => picture.article === article) }, from: opened.id });
+            setOpenId(null);
+          }} />
+      ) : null}
+      {removal ? (
+        <RemovePicturesDialog removal={removal.ask} onClose={(done) => {
+          if (done) pictures.reload();
+          else setOpenId(removal.from);
+          setRemoval(null);
+        }} />
       ) : null}
       {uploading ? (
         <UploadPictureDialog initialKind={filter === "ALL" ? PICTURE_KIND.WITHOUT_RATE : filter} onClose={() => setUploading(false)}

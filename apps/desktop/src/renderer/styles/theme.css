@@ -155,6 +155,10 @@
   --pv-backdrop:        rgba(12, 14, 32, 0.62);
   --pv-radius:          24px;
   --pv-shadow:          0 30px 80px rgba(12, 14, 32, 0.35);
+  --pv-menu:            #1F2445;      /* the ⋯ menu, a step up from the panel */
+  --pv-menu-hover:      #2A3058;
+  --pv-danger:          #FF8A80;      /* a removal on the dark menu: 6.9:1 on --pv-menu */
+  --pv-danger-soft:     rgba(255, 138, 128, 0.14);
   /* The Pictures page's article card (owner's card reference, 13 Dec 2026): the slipper on a podium in a pale glass
      stage, a navy panel under a wave, a cyan accent. */
   --pc-stage-top:       oklch(0.93 0.03 240);
@@ -6659,8 +6663,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   letter-spacing: 0.1em;
 }
 .rm-action-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
+  min-height: 40px;
   padding: 8px 10px;
   border: 0;
   border-radius: var(--radius-md);
@@ -6673,6 +6680,33 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .rm-action-menu-item:disabled { opacity: 0.45; cursor: default; }
 .rm-action-menu-label { display: block; color: var(--text); font-size: 0.83rem; font-weight: 700; }
 .rm-action-menu-hint { display: block; margin-top: 1px; color: var(--text-3); font-size: 0.72rem; line-height: 1.35; }
+.rm-action-menu-text { display: block; min-width: 0; }
+.rm-action-menu-icon { display: grid; place-items: center; flex: 0 0 auto; width: 20px; height: 20px; color: var(--text-3); }
+.rm-action-menu-icon svg { width: 18px; height: 18px; }
+.rm-action-menu-item.is-danger .rm-action-menu-label, .rm-action-menu-item.is-danger .rm-action-menu-icon { color: var(--danger-strong); }
+.rm-action-menu-item.is-danger:hover:not(:disabled) { background: var(--danger-tint); }
+/* Opens from its button (top right), and can be interrupted: a transition-like entrance on transform and opacity only. */
+.rm-action-menu-panel { transform-origin: top right; animation: rm-menu-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes rm-menu-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rm-action-menu-panel { animation: none; } }
+
+/* The dark menu (the picture viewer, 16 Dec 2026): a raised navy card, roomy 44px rows, an icon before every label,
+   the removals set apart by a hairline and in soft red. */
+.rm-action-menu-panel.is-dark { width: 248px; padding: 6px; border: 1px solid var(--pv-panel-line); border-radius: 16px;
+  background: var(--pv-menu); box-shadow: var(--pv-shadow); }
+.rm-action-menu-panel.is-dark .rm-action-menu-group + .rm-action-menu-group { margin-top: 6px; padding-top: 6px; border-top-color: var(--pv-panel-line); }
+.rm-action-menu-panel.is-dark .rm-action-menu-item { min-height: 44px; padding: 0 12px; gap: 12px; border-radius: 10px; transition: background-color 120ms ease; }
+.rm-action-menu-panel.is-dark .rm-action-menu-label { color: var(--pv-panel-ink); font-size: 0.9rem; font-weight: 600; }
+.rm-action-menu-panel.is-dark .rm-action-menu-icon { color: var(--pv-panel-muted); }
+.rm-action-menu-panel.is-dark .rm-action-menu-item:hover:not(:disabled),
+.rm-action-menu-panel.is-dark .rm-action-menu-item:focus-visible { background: var(--pv-menu-hover); outline: none; }
+.rm-action-menu-panel.is-dark .rm-action-menu-item:hover .rm-action-menu-icon,
+.rm-action-menu-panel.is-dark .rm-action-menu-item:focus-visible .rm-action-menu-icon { color: var(--pv-panel-ink); }
+.rm-action-menu-panel.is-dark .rm-action-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--pv-accent-ring); }
+.rm-action-menu-panel.is-dark .rm-action-menu-item.is-danger .rm-action-menu-label,
+.rm-action-menu-panel.is-dark .rm-action-menu-item.is-danger .rm-action-menu-icon { color: var(--pv-danger); }
+.rm-action-menu-panel.is-dark .rm-action-menu-item.is-danger:hover:not(:disabled),
+.rm-action-menu-panel.is-dark .rm-action-menu-item.is-danger:focus-visible { background: var(--pv-danger-soft); }
 
 /* A section heading that also carries one action, e.g. "Export bills". */
 .rm-section-action { margin-left: auto; }
@@ -12202,16 +12236,18 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* A picture, opened (owner's design and gallery brief, 2 Dec 2026): one rounded box over a dim backdrop, the picture on
    a lavender stage (about 65%) and a deep navy panel (about 35%) whose gallery scrolls inside it. Violet marks only what
    is chosen. Under 900px the panel goes below the stage. Tokens: --pv-* at the root. */
-.pv-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--space-6);
+.pv-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--space-6); overflow: clip;
   background: var(--pv-backdrop); backdrop-filter: blur(6px); animation: pv-in 160ms ease-out; }
 .pv-backdrop--full { padding: 0; }
 @keyframes pv-in { from { opacity: 0; } to { opacity: 1; } }
+/* overflow: clip, not hidden (16 Dec 2026): a hidden box can still be scrolled by scrollIntoView, and the gallery's
+   "bring the open picture into view" slid the whole viewer up and cut its top off. A clipped box cannot be scrolled. */
 .pv { display: grid; grid-template-columns: minmax(0, 65fr) minmax(320px, 35fr); width: min(100%, 1480px); height: min(100%, 900px);
-  overflow: hidden; border-radius: var(--pv-radius); background: var(--pv-panel); box-shadow: var(--pv-shadow); }
+  overflow: clip; border-radius: var(--pv-radius); background: var(--pv-panel); box-shadow: var(--pv-shadow); }
 .pv--full { grid-template-columns: minmax(0, 1fr); width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 
 /* The stage. The picture is pinned and centred, so a tall one stays inside the box. */
-.pv-stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; touch-action: none;
+.pv-stage { position: relative; min-width: 0; min-height: 0; overflow: clip; touch-action: none;
   --pv-gap-y: var(--space-8); --pv-gap-x: calc(var(--space-5) + 60px);
   background: radial-gradient(120% 90% at 30% 20%, var(--white) 0%, var(--pv-stage-start) 35%, var(--pv-stage-end) 100%); }
 .pv--full .pv-stage { --pv-gap-y: calc(var(--space-5) + 56px); background: var(--pv-panel); }
@@ -12244,8 +12280,10 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-zoom button:focus-visible { outline: 3px solid var(--pv-accent); outline-offset: 1px; }
 .pv-zoom span { min-width: 3.5em; text-align: center; font-weight: 700; color: var(--pv-panel); }
 
-/* The panel: head, tabs and colours stay; the gallery takes the rest and scrolls; the button stays at the foot. */
+/* The panel scrolls as one (16 Dec 2026: prices by size and the named colours made it taller than the box): head,
+   prices, tabs, colours and gallery, top to bottom, with one thin scrollbar. */
 .pv-panel { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; min-height: 0; padding: var(--space-6) var(--space-6) var(--space-5);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pv-panel-line) transparent;
   background: var(--pv-panel); color: var(--pv-panel-ink); }
 .pv-panel h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em;
   text-transform: uppercase; color: var(--pv-panel-muted); }
@@ -12259,8 +12297,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   color: var(--pv-panel-ink); font-size: 1.3rem; line-height: 1; box-shadow: none; backdrop-filter: none; cursor: pointer; }
 .pv-close:hover, .pv-panel .rm-action-menu-compact:hover { background: rgba(255, 255, 255, 0.12); transform: none; }
 .pv-panel .rm-action-menu-compact:focus-visible { outline: 3px solid var(--pv-accent-ring); outline-offset: 2px; }
-.pv-panel .rm-action-menu-panel { width: 220px; border-radius: 14px; z-index: 2; }
-.pv-panel .rm-action-menu-item { min-height: 44px; }
+.pv-panel .rm-action-menu-panel { z-index: 2; }
 .pv-title { margin: var(--space-1) 0 0; font-size: 1.75rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .pv-title::after { content: ""; display: block; width: 40px; height: 3px; margin-top: var(--space-3); border-radius: 999px; background: var(--pv-accent); }
 .pv-caption { margin: 0; color: var(--pv-panel-muted); font-size: 0.85rem; overflow-wrap: anywhere; }
@@ -12307,7 +12344,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-prices-row dd { margin: 0; color: var(--pv-panel-ink); font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* The gallery: a box that scrolls; the open picture ringed, the rest quieter. */
-.pv-gallery { display: flex; flex-direction: column; gap: var(--space-3); flex: 1 1 auto; min-height: 120px; }
+.pv-gallery { display: flex; flex-direction: column; gap: var(--space-3); flex: 0 0 auto; }
 .pv-gallery-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .pv-layout { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--pv-panel-raise); }
 .pv-layout button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent;
@@ -12321,8 +12358,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pv-icon-list { background:
   linear-gradient(currentColor, currentColor) 0 1px / 100% 3px no-repeat, linear-gradient(currentColor, currentColor) 0 50% / 100% 3px no-repeat,
   linear-gradient(currentColor, currentColor) 0 calc(100% - 1px) / 100% 3px no-repeat; }
-.pv-gallery-items { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2);
-  scrollbar-width: thin; scrollbar-color: var(--pv-panel-line) transparent; overscroll-behavior: contain; }
+.pv-gallery-items { margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2); }
 .pv-gallery-items--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); align-content: start; gap: var(--space-2); }
 .pv-gallery-items--list { display: flex; flex-direction: column; gap: 2px; }
 .pv-item { display: flex; align-items: center; gap: var(--space-3); padding: 0; border: 0; border-radius: 12px; background: transparent;
@@ -12370,10 +12406,10 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   .pv { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 52fr) minmax(0, 48fr); width: 100%; height: 100%; border-radius: 0; }
   .pv--full { grid-template-rows: minmax(0, 1fr); }
   .pv-stage { --pv-gap-x: calc(var(--space-3) + 52px); --pv-gap-y: var(--space-5); }
-  /* The panel is short here: it scrolls as a whole, and the gallery keeps a usable height of its own. */
+  /* The panel is short here: it scrolls as a whole, the gallery with it. */
   .pv-panel { gap: var(--space-3); overflow-y: auto; overscroll-behavior: contain; }
   .pv-gallery { flex: 0 0 auto; }
-  .pv-gallery-items { flex: 0 0 auto; max-height: 260px; }
+  .pv-gallery-items { flex: 0 0 auto; }
   .pv-title::after { margin-top: var(--space-2); }
 }
 @media (prefers-reduced-motion: reduce) { .pv-backdrop { animation: none; } .pv-round, .pv-item, .pv-swatch-btn { transition: none; } .pv-round:hover { transform: none; } }

@@ -1,4 +1,4 @@
-import { PICTURE_KINDS, pictureShowsColour } from "@erp/domain";
+import { PICTURE_KIND, pictureShowsColour } from "@erp/domain";
 import type { Picture, PictureKind } from "../../types/desktopApi";
 
 // What the picture viewer shows (owner's gallery brief, 2 Dec 2026): an article's pictures narrowed by a tab (All, or
@@ -6,7 +6,8 @@ import type { Picture, PictureKind } from "../../types/desktopApi";
 // ‹ › and the gallery go through the narrowed list only.
 
 export type KindTab = "ALL" | PictureKind;
-export const KIND_TABS: readonly KindTab[] = ["ALL", ...PICTURE_KINDS];
+/** Owner, 16 Dec 2026: only All and Posters; Colors and With rate pictures are under All. */
+export const KIND_TABS: readonly KindTab[] = ["ALL", PICTURE_KIND.POSTER];
 
 export interface ViewerFilter {
   tab: KindTab;

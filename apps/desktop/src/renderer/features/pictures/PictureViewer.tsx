@@ -43,6 +43,7 @@ interface PictureViewerProps {
   onRename: (picture: Picture, name: string) => Promise<boolean>;
   onSetArticle: (picture: Picture, article: string) => Promise<boolean>;
   onRemove: (picture: Picture) => void;
+  onDeleteArticle: (article: string) => void;
 }
 
 const menuIsOpen = () => document.querySelector('.pv [aria-haspopup="menu"][aria-expanded="true"]') !== null;
@@ -94,7 +95,7 @@ export const PictureViewer: React.FC<PictureViewerProps> = (props) => {
         {fullScreen ? null : (
           <ViewerPanel picture={picture} gallery={gallery} shown={shown} filter={filter} info={info} canWrite={props.canWrite} thumbnail={props.thumbnail} onSetThumbnail={props.onSetThumbnail} onRemakeRate={props.onRemakeRate} onFilter={setFilter}
             onOpen={onOpen} onClose={onClose} onRename={props.onRename} onSetArticle={props.onSetArticle}
-            onRemove={props.onRemove} closeRef={closeRef} />
+            onRemove={props.onRemove} onDeleteArticle={props.onDeleteArticle} closeRef={closeRef} />
         )}
       </div>
     </div>,
