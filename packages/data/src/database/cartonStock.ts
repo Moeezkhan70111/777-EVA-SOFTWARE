@@ -24,6 +24,7 @@ import {
   cartonStockDelta,
   isCartonAdjustment,
   isCartonStockEventType,
+  isCartonTransferMovement,
   type CartonStockEventType,
 } from "@erp/domain";
 import { IN_STORE_LOCATION_TYPE } from "@erp/application";
@@ -57,6 +58,8 @@ const quantityIn = (sql: CartonSql, query: string, ...params: Bindable[]): numbe
 
 export interface CartonMove {
   variantId: string;
+  /** The place's type: the store (WAREHOUSE) unless a Stock Transfer names SHOWROOM or TRANSIT (local 140). */
+  locationType?: string;
   locationId: string;
   delta: number;
   nowIso: string;
@@ -95,19 +98,20 @@ export function moveCartonStock(sql: CartonSql, move: CartonMove): void {
          quantity_on_hand = quantity_on_hand + excluded.quantity_on_hand,
          updated_at = excluded.updated_at`
     )
-    .run(move.variantId, IN_STORE_LOCATION_TYPE, move.locationId, move.delta, move.nowIso);
+    .run(move.variantId, move.locationType ?? IN_STORE_LOCATION_TYPE, move.locationId, move.delta, move.nowIso);
 }
 
 /**
  * Taking out: both rows must already hold the cartons. An UPDATE, not the upsert above -- SQLite
  * checks quantity_on_hand >= 0 on the row an upsert WOULD insert, before it finds the conflict.
  */
-function takeCartons(sql: CartonSql, move: { variantId: string; locationId: string; delta: number; nowIso: string }): void {
+function takeCartons(sql: CartonSql, move: { variantId: string; locationType?: string; locationId: string; delta: number; nowIso: string }): void {
+  const locationType = move.locationType ?? IN_STORE_LOCATION_TYPE;
   const onHand = quantityIn(sql, "SELECT quantity_on_hand FROM stock_projection_by_variant WHERE product_variant_id = ?", move.variantId);
   const inStore = quantityIn(
     sql,
     "SELECT quantity_on_hand FROM stock_projection_by_location WHERE product_variant_id = ? AND location_type = ? AND location_id = ?",
-    move.variantId, IN_STORE_LOCATION_TYPE, move.locationId
+    move.variantId, locationType, move.locationId
   );
   if (onHand + move.delta < 0 || inStore + move.delta < 0) throw new CartonStockWouldGoNegative(move.variantId);
   sql
@@ -118,7 +122,7 @@ function takeCartons(sql: CartonSql, move: { variantId: string; locationId: stri
       `UPDATE stock_projection_by_location SET quantity_on_hand = quantity_on_hand + ?, updated_at = ?
         WHERE product_variant_id = ? AND location_type = ? AND location_id = ?`
     )
-    .run(move.delta, move.nowIso, move.variantId, IN_STORE_LOCATION_TYPE, move.locationId);
+    .run(move.delta, move.nowIso, move.variantId, locationType, move.locationId);
 }
 
 export interface CartonStockMovement {
@@ -127,6 +131,8 @@ export interface CartonStockMovement {
   readonly variantId: string;
   readonly eventType: CartonStockEventType;
   readonly cartons: number;
+  /** The store (WAREHOUSE) unless a Stock Transfer names SHOWROOM or TRANSIT. */
+  readonly locationType?: string;
   readonly locationId: string;
   readonly createdBy: string | null;
   readonly createdAt: string;
@@ -137,6 +143,8 @@ export interface CartonStockMovement {
   readonly reason?: string | null;
   /** Refuse below zero even where the type may go there: carton QR scanning is on (see CartonMove). */
   readonly refuseBelowZero?: boolean;
+  /** A Stock Transfer's movement names its transfer, line and step (local 141). */
+  readonly transfer?: { readonly transferId: string; readonly lineId: string; readonly step: string } | null;
 }
 
 /**
@@ -164,20 +172,25 @@ function queueProductOf(sql: CartonSql, variantId: string): void {
 export function recordCartonStockMovement(sql: CartonSql, movement: CartonStockMovement): string {
   const id = movement.eventId ?? crypto.randomUUID();
   const delta = cartonStockDelta(movement.eventType, movement.cartons);
+  const locationType = movement.locationType ?? IN_STORE_LOCATION_TYPE;
+  const transfer = movement.transfer ?? null;
   queueProductOf(sql, movement.variantId);
   sql
     .prepare(
       `INSERT INTO carton_stock_events (
          id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id,
-         created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
+         transfer_id, transfer_line_id, transfer_step
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
-      id, movement.variantId, movement.eventType, movement.cartons, delta, IN_STORE_LOCATION_TYPE, movement.locationId,
-      movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null
+      id, movement.variantId, movement.eventType, movement.cartons, delta, locationType, movement.locationId,
+      movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null,
+      transfer?.transferId ?? null, transfer?.lineId ?? null, transfer?.step ?? null
     );
   moveCartonStock(sql, {
     variantId: movement.variantId,
+    locationType,
     locationId: movement.locationId,
     delta,
     nowIso: movement.createdAt,
@@ -264,6 +277,9 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
   const references = [payload.createdBy, payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.reason].map(optionalText);
   if (eventId === null || productVariantId === null || locationId === null || createdAt === null) return null;
   if (!isCartonStockEventType(eventType) || payload.locationType !== IN_STORE_LOCATION_TYPE) return null;
+  // A Stock Transfer's movements do not travel yet (docs/65 phase 3, step 2 teaches the cloud): until then
+  // they are neither sent nor accepted, and their marks wait.
+  if (isCartonTransferMovement(eventType)) return null;
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) return null;
   if (balanceDelta !== cartonStockDelta(eventType, quantity)) return null;
   if (references.some((reference) => !reference.ok)) return null;

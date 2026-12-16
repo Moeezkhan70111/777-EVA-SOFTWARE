@@ -1,0 +1,128 @@
+-- 141: Stock Transfer between the factory and its showroom (owner, 17 Dec 2026, docs/65 phase 3).
+--
+-- A TRANSFER IS A DOCUMENT OVER ORDINARY CARTON MOVEMENTS. Sending, editing, cancelling, receiving and settling
+-- each record movements on carton_stock_events, the one table the carton figure moves by, worked out by
+-- @erp/domain stockTransfer.ts. Cartons pass through TRANSIT (local 140), so every carton is somewhere at every
+-- moment. The total of all places changes only by an extra received (up) or a short written off (down).
+--
+-- carton_stock_events LEARNS TWO TYPES, TRANSFER_OUT and TRANSFER_IN, and three places. A transfer movement
+-- names its place (WAREHOUSE, SHOWROOM or TRANSIT), its transfer, its line and its step. Every other movement
+-- is still the store's, WAREHOUSE, and names no transfer. A step happens once per line and place: the unique
+-- index below makes a second send, reversal, receipt, extra or settlement of one line impossible in the database.
+--
+-- AN EDIT NEVER OVERWRITES. The transfer's revision goes up, the lines of the old revision stay as they were
+-- with their send and its reversal, and the new revision's lines are sent afresh. A cancel reverses the current
+-- revision. Neither is possible once the transfer is received.
+--
+-- SQLite cannot alter a CHECK, so carton_stock_events is rebuilt as 103 did. Every row is copied as it is.
+-- Nothing refers to it. Its capture trigger goes with the old table and is put back when the database opens
+-- (installCaptureTriggers, on every boot).
+--
+-- (No semicolons in comments: the migration runner splits statements on them.)
+
+CREATE TABLE IF NOT EXISTS stock_transfers (
+  id TEXT PRIMARY KEY,
+  transfer_number INTEGER NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('TO_SHOWROOM', 'TO_FACTORY')),
+  status TEXT NOT NULL CHECK (status IN ('SENT', 'RECEIVED', 'CANCELLED')),
+  revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+  business_date TEXT NOT NULL CHECK (length(business_date) = 10),
+  remarks TEXT,
+  sent_by TEXT NOT NULL CHECK (length(trim(sent_by)) > 0),
+  sent_at TEXT NOT NULL,
+  workstation_code TEXT,
+  -- The factory store whose cartons this transfer moves: set when the store is first touched (the send of a
+  -- transfer to the showroom, the receipt of a return), so a reversal or a settlement back puts cartons there.
+  store_location_id TEXT,
+  edited_by TEXT,
+  edited_at TEXT,
+  cancelled_by TEXT,
+  cancelled_at TEXT,
+  cancel_reason TEXT,
+  received_by TEXT,
+  received_at TEXT,
+  origin_device_id TEXT,
+  CHECK (status <> 'CANCELLED' OR (cancelled_by IS NOT NULL AND cancelled_at IS NOT NULL AND length(trim(coalesce(cancel_reason, ''))) > 0)),
+  CHECK (status <> 'RECEIVED' OR (received_by IS NOT NULL AND received_at IS NOT NULL))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_transfers_number ON stock_transfers(transfer_number);
+
+CREATE TABLE IF NOT EXISTS stock_transfer_lines (
+  id TEXT PRIMARY KEY,
+  transfer_id TEXT NOT NULL REFERENCES stock_transfers(id),
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  line_no INTEGER NOT NULL CHECK (line_no > 0),
+  product_variant_id TEXT NOT NULL REFERENCES product_variants(id),
+  article TEXT NOT NULL,
+  size TEXT NOT NULL,
+  color TEXT NOT NULL,
+  cartons_sent INTEGER NOT NULL CHECK (cartons_sent > 0),
+  cartons_received INTEGER CHECK (cartons_received IS NULL OR cartons_received >= 0),
+  settlement TEXT CHECK (settlement IS NULL OR settlement IN ('RECEIVED_LATE', 'BACK_TO_SENDER', 'WRITTEN_OFF')),
+  settled_by TEXT,
+  settled_at TEXT,
+  CHECK (settlement IS NULL OR (cartons_received IS NOT NULL AND cartons_received < cartons_sent AND settled_by IS NOT NULL AND settled_at IS NOT NULL)),
+  UNIQUE (transfer_id, revision, line_no),
+  UNIQUE (transfer_id, revision, product_variant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_transfer_lines_variant ON stock_transfer_lines(product_variant_id);
+
+CREATE TABLE carton_stock_events_with_transfers (
+  id TEXT PRIMARY KEY,
+  product_variant_id TEXT NOT NULL REFERENCES product_variants(id),
+  event_type TEXT NOT NULL CHECK (event_type IN ('MANUAL_PRODUCE', 'GATEPASS_ISSUE', 'GATEPASS_CANCEL', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_IN', 'CARTON_ADJUST_OUT', 'TRANSFER_OUT', 'TRANSFER_IN')),
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  balance_delta INTEGER NOT NULL,
+  location_type TEXT NOT NULL CHECK (location_type IN ('WAREHOUSE', 'SHOWROOM', 'TRANSIT')),
+  location_id TEXT NOT NULL CHECK (length(trim(location_id)) > 0),
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  origin_device_id TEXT,
+  replicated_at TEXT,
+  manual_production_entry_id TEXT,
+  gatepass_id TEXT,
+  gatepass_line_id TEXT,
+  reason TEXT,
+  transfer_id TEXT,
+  transfer_line_id TEXT,
+  transfer_step TEXT CHECK (transfer_step IS NULL OR transfer_step IN ('SEND', 'REVERSE', 'RECEIVE', 'EXTRA', 'SETTLE')),
+  CHECK (balance_delta = CASE WHEN event_type IN ('GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT', 'TRANSFER_OUT') THEN -quantity ELSE quantity END),
+  CHECK (event_type NOT IN ('MANUAL_PRODUCE', 'MANUAL_PRODUCTION_VOID') OR manual_production_entry_id IS NOT NULL),
+  CHECK (event_type NOT IN ('GATEPASS_ISSUE', 'GATEPASS_CANCEL') OR (gatepass_id IS NOT NULL AND gatepass_line_id IS NOT NULL)),
+  CHECK (event_type NOT IN ('CARTON_ADJUST_IN', 'CARTON_ADJUST_OUT') OR (reason IS NOT NULL AND length(trim(reason)) > 0 AND created_by IS NOT NULL)),
+  CHECK (
+    (event_type IN ('TRANSFER_OUT', 'TRANSFER_IN') AND transfer_id IS NOT NULL AND transfer_line_id IS NOT NULL AND transfer_step IS NOT NULL)
+    OR (event_type NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') AND location_type = 'WAREHOUSE' AND transfer_id IS NULL AND transfer_line_id IS NULL AND transfer_step IS NULL)
+  )
+);
+
+INSERT INTO carton_stock_events_with_transfers (
+  id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_by, created_at,
+  origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason
+)
+SELECT
+  id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_by, created_at,
+  origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason
+FROM carton_stock_events
+ORDER BY rowid;
+
+DROP TABLE carton_stock_events;
+
+ALTER TABLE carton_stock_events_with_transfers RENAME TO carton_stock_events;
+
+CREATE INDEX IF NOT EXISTS idx_carton_stock_events_variant ON carton_stock_events(product_variant_id);
+
+CREATE INDEX IF NOT EXISTS idx_carton_stock_events_gatepass ON carton_stock_events(gatepass_id) WHERE gatepass_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_carton_stock_events_entry_once
+  ON carton_stock_events(manual_production_entry_id, event_type) WHERE manual_production_entry_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_carton_stock_events_line_once
+  ON carton_stock_events(gatepass_line_id, location_id, event_type) WHERE gatepass_line_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_carton_stock_events_transfer ON carton_stock_events(transfer_id) WHERE transfer_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_carton_stock_events_transfer_step_once
+  ON carton_stock_events(transfer_line_id, transfer_step, location_type) WHERE transfer_line_id IS NOT NULL;

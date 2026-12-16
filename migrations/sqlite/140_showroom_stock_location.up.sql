@@ -1,13 +1,15 @@
--- 140: the showroom's cartons get their own place in the location projection (docs/65 phase 2).
+-- 140: the showroom's cartons, and cartons on their way there, get their own places in the location projection
+-- (docs/65 phases 2 and 3).
 --
 -- stock_projection_by_location keeps the cartons of each place. The factory's finished cartons are its
 -- WAREHOUSE rows, and every factory figure (Current Stock, what a gatepass may take, the reconciliation)
--- reads those rows alone. The showroom's cartons will be rows of type SHOWROOM, so they can never be
--- counted as free for a factory gatepass. Carton Stock shows Factory, Showroom and All from these rows.
+-- reads those rows alone. The showroom's cartons will be rows of type SHOWROOM, and cartons sent and not yet
+-- received rows of type TRANSIT, so neither can ever be counted as free for a factory gatepass. Carton Stock
+-- shows Factory, Showroom and All from these rows.
 --
--- The table's CHECK did not allow SHOWROOM, so it is rebuilt with it added. Every row is copied as it is,
+-- The table's CHECK did not allow SHOWROOM or TRANSIT, so it is rebuilt with them added. Every row is copied as it is,
 -- nothing else about the table changes, and nothing depends on it (no index, trigger or view names it),
--- as when 025 rebuilt it. No row of type SHOWROOM exists until a Stock Transfer makes one (phase 3).
+-- as when 025 rebuilt it. No row of either type exists until a Stock Transfer makes one (local 141).
 --
 -- (No semicolons in comments: the migration runner splits statements on them.)
 
@@ -19,7 +21,7 @@ CREATE TABLE stock_projection_by_location_with_showroom (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (product_variant_id, location_type, location_id),
   FOREIGN KEY (product_variant_id) REFERENCES product_variants(id),
-  CHECK (location_type IN ('FACTORY','WAREHOUSE','GATE','VEHICLE','CUSTOMER','UNKNOWN','SHOWROOM'))
+  CHECK (location_type IN ('FACTORY','WAREHOUSE','GATE','VEHICLE','CUSTOMER','UNKNOWN','SHOWROOM','TRANSIT'))
 );
 
 INSERT INTO stock_projection_by_location_with_showroom (product_variant_id, location_type, location_id, quantity_on_hand, updated_at)

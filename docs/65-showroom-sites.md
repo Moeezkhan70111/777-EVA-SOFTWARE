@@ -103,5 +103,47 @@ gatepass. `stock_projection_by_variant` stays the total of all places, which is 
   can take. The total card and the PDF name the view. The Showroom tab says it is empty until Stock Transfer.
 - Nothing else moves: no writer, no sync contract and no cloud change in this phase.
 
+## Phase 3 in detail — Stock Transfer
+
+Owner's rules (17 Dec 2026):
+
+| Case | Rule |
+|---|---|
+| Showroom counts fewer than sent | Showroom stock goes up by what arrived. The rest stays **In transit** and the transfer shows **Short by N** on factory computers until the owner settles it: *received late* (to the showroom), *back to factory*, or *written off*. |
+| Showroom counts more than sent | Accepted. Showroom stock goes up by what arrived and the transfer is flagged **Extra N** for the owner to check. Factory stock does not go down for the extra. |
+| Change before it is received | The factory may **edit** the lines or **cancel** it. After it is received, neither. |
+| Return (showroom → factory) | The same document the other way: showroom sends, factory receives. |
+
+**Every carton is somewhere at every moment.** A transfer moves cartons through a third place, `TRANSIT`,
+added to `stock_projection_by_location` beside `SHOWROOM` (local 140). Each step is ordinary carton movements on
+`carton_stock_events`, the one place the figure moves (`moveCartonStock`), which travel like every other movement.
+
+| Step | Movements (factory → showroom; a return swaps WAREHOUSE and SHOWROOM) |
+|---|---|
+| Send 50 | WAREHOUSE −50 · TRANSIT +50 |
+| Edit to 40 | the 50 reversed (TRANSIT −50 · WAREHOUSE +50), then the 40 sent |
+| Cancel | TRANSIT −50 · WAREHOUSE +50 |
+| Receive 47 of 50 | TRANSIT −47 · SHOWROOM +47 (3 stay in transit, **Short by 3**) |
+| Receive 52 of 50 | TRANSIT −50 · SHOWROOM +50, and SHOWROOM +2 marked extra (**Extra 2**) |
+| Settle short: received late | TRANSIT −3 · SHOWROOM +3 |
+| Settle short: back to factory | TRANSIT −3 · WAREHOUSE +3 |
+| Settle short: written off | TRANSIT −3 |
+
+The total of all places (`stock_projection_by_variant`) does not change on a send, an edit, a cancel or a receipt;
+it changes only by an extra (up) or a write-off (down), each named on its transfer.
+
+**Who may write which step.** Send, edit, cancel and settle are the sending site's; receive is the receiving
+site's. The factory's steps go under the carton lease (`CARTON_STOCK`), as today. The showroom's steps need a
+showroom lease, which phase 4 adds; until then the receiving screen is built and tested but no showroom computer
+exists to use it. The cloud keeps the order: it refuses an edit or cancel once a receipt exists, and a receipt for
+a revision that is no longer current, so a factory edit and a showroom receipt made offline at the same time can
+never both count.
+
+**Built in steps:**
+
+1. Rules and local records: `@erp/domain` transfer rules, local tables, the movements above, tests. No sync.
+2. Travel: the transfer as a leased record, the new movement types in the cloud (064, TEST first), order checks.
+3. Screens: Stock Transfer (send, edit, cancel, list), Receive Transfer, settle Short / check Extra; In transit on Carton Stock.
+
 **Release order:** 063 on TEST (after 061 and 062, which TEST lacks), the app checked against TEST,
 then 063 on production with the owner's approval, then the release.

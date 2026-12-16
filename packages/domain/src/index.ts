@@ -41,3 +41,4 @@ export * from "./claimVoucher.js";
 export * from "./pictures.js";
 export * from "./supplierBills.js";
 export * from "./sites.js";
+export * from "./stockTransfer.js";

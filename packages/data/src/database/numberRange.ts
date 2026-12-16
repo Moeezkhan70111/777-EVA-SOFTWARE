@@ -199,6 +199,7 @@ export const NUMBER_SITES = {
   machineProgram: { table: "machine_programs", column: "program_number", parse: { kind: "INT" }, noun: "machine program numbers", origin: "origin_device_id" },
   manualProduction: { table: "manual_production_entries", column: "entry_number", parse: { kind: "INT" }, noun: "manual production numbers", origin: "origin_device_id", travelsAs: "MANUAL_PRODUCTION_ENTRY" },
   cartonAdjustment: { table: "carton_stock_adjustments", column: "document_number", parse: { kind: "INT" }, noun: "stock adjustment numbers", origin: "origin_device_id", travelsAs: "CARTON_STOCK_ADJUSTMENT" },
+  stockTransfer: { table: "stock_transfers", column: "transfer_number", parse: { kind: "INT" }, noun: "stock transfer numbers", origin: "origin_device_id" },
   storeInVoucher: { table: "store_hand_vouchers", column: "voucher_number", parse: { kind: "INT" }, where: "direction = 'IN'", noun: "Move In voucher numbers", origin: "origin_device_id", travelsAs: "STORE_HAND_VOUCHER" },
   storeOutVoucher: { table: "store_hand_vouchers", column: "voucher_number", parse: { kind: "INT" }, where: "direction = 'OUT'", noun: "Move Out voucher numbers", origin: "origin_device_id", travelsAs: "STORE_HAND_VOUCHER" },
   customerOrder: { table: "customer_orders", column: "order_number", parse: { kind: "INT" }, noun: "order numbers", origin: "origin_device_id", travelsAs: "CUSTOMER_ORDER" },

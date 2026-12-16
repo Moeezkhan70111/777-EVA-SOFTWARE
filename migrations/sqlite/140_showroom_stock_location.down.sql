@@ -1,5 +1,5 @@
--- Undo 140: the location projection no longer allows SHOWROOM. It fails, changing nothing, while any
--- showroom row exists, so no showroom stock is ever dropped. (No semicolons in comments.)
+-- Undo 140: the location projection no longer allows SHOWROOM or TRANSIT. It fails, changing nothing, while
+-- any such row exists, so no showroom stock is ever dropped. (No semicolons in comments.)
 
 CREATE TABLE stock_projection_by_location_without_showroom (
   product_variant_id TEXT NOT NULL,

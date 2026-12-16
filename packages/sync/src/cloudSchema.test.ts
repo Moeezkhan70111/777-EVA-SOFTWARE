@@ -1,4 +1,4 @@
-import { CARTON_STOCK_EVENT_TYPE } from "@erp/domain";
+import { CARTON_STOCK_EVENT_TYPE, isCartonTransferMovement } from "@erp/domain";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -2064,7 +2064,9 @@ test("027: an adjustment in the cloud's log is one the receiving computer accept
 });
 
 test("027: the cloud knows every movement type the computers do, by the same sign, and stores the reason it is sent", () => {
-  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE)) {
+  // A Stock Transfer's movements are not sent yet (docs/65 phase 3 step 1: readCartonStockEventPayload refuses
+  // them). Step 2's cloud migration teaches the cloud them, and must take this exception away.
+  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE).filter((known) => !isCartonTransferMovement(known))) {
     const listed = CARTON_ADJUSTMENTS.match(new RegExp(`'${type}'`, "g")) ?? [];
     assert.ok(listed.length >= 2, `${type} is in the table's check and the push's`);
   }
