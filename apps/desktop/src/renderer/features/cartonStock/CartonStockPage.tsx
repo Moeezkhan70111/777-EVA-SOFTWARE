@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
-import { CARTON_STOCK_PAGE_SIZE, type CartonStockMatrix } from "@erp/domain";
+import { CARTON_STOCK_PAGE_SIZE, STOCK_VIEW, STOCK_VIEWS, type CartonStockMatrix, type StockView } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
+import { TabStrip } from "../../components/shared/TabStrip";
 import { StateView } from "../../components/shared/StateView";
 import { KpiCard } from "../../components/dashboard/KpiCard";
 import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
@@ -34,8 +35,12 @@ const CARTON_CHANGES = [DATA_KIND.CARTONS, DATA_KIND.PRODUCTS] as const;
 /** The picker's "All" before the first read answers. */
 const NOTHING_HELD = { articles: 0, cartons: 0 };
 
+/** All | Factory | Showroom (docs/65 phase 2). It opens on Factory: the cartons a gatepass here can take. */
+const VIEW_TABS = STOCK_VIEWS.map((view) => ({ id: view, label: text.views[view] }));
+
 interface MatricesProps {
   data: CartonStockMatrix;
+  view: StockView;
   refreshing: boolean;
   filtered: boolean;
   loadingMore: boolean;
@@ -43,10 +48,8 @@ interface MatricesProps {
   endMarker: React.RefObject<HTMLDivElement | null>;
 }
 
-const Matrices: React.FC<MatricesProps> = ({ data, refreshing, filtered, loadingMore, endMarker }) => {
-  if (data.articleCount === 0) {
-    return filtered ? <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} /> : <StateView kind="empty" title={text.emptyTitle} hint={text.emptyHint} />;
-  }
+const Matrices: React.FC<MatricesProps> = ({ data, view, refreshing, filtered, loadingMore, endMarker }) => {
+  if (data.articleCount === 0) return <NoCartons filtered={filtered} view={view} />;
   return (
     <>
       <div className={refreshing ? "stock-results is-refreshing" : "stock-results"} aria-busy={refreshing || undefined}>
@@ -58,15 +61,22 @@ const Matrices: React.FC<MatricesProps> = ({ data, refreshing, filtered, loading
   );
 };
 
+const NoCartons: React.FC<{ filtered: boolean; view: StockView }> = ({ filtered, view }) => {
+  if (filtered) return <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />;
+  if (view === STOCK_VIEW.SHOWROOM) return <StateView kind="empty" title={text.showroomEmptyTitle} hint={text.showroomEmptyHint} />;
+  return <StateView kind="empty" title={text.emptyTitle} hint={text.emptyHint} />;
+};
+
 /** toolbarEnd: the side-by-side button (StockSplitView), placed at the end of the toolbar. */
 export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ toolbarEnd = null }) => {
   const api = useDesktopApi();
   const [series, setSeries] = useState("");
+  const [view, setView] = useState<StockView>(STOCK_VIEW.FACTORY);
   const searchRef = useRef<HTMLInputElement>(null);
   const read = useCallback<StockRead<CartonStockMatrix>>(
     // The hook's page counts the parts loaded so far: page 3 shows the first 60 articles.
-    async ({ search, page }) => parseCartonMatrixReply(await api.getCartonStockMatrix({ search, series, shown: page * CARTON_STOCK_PAGE_SIZE })),
-    [api, series]
+    async ({ search, page }) => parseCartonMatrixReply(await api.getCartonStockMatrix({ search, series, shown: page * CARTON_STOCK_PAGE_SIZE, view })),
+    [api, series, view]
   );
   const stock = useStockList(read, CARTON_CHANGES);
   const pdf = useCartonStockPdf();
@@ -74,6 +84,10 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
   const today = useTodayMark();
   const chooseSeries = (value: string) => {
     setSeries(value);
+    stock.setPage(1);
+  };
+  const chooseView = (value: StockView) => {
+    setView(value);
     stock.setPage(1);
   };
 
@@ -89,16 +103,17 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
     if (stock.error) return <StateView kind="error" title={text.failed} message={stock.error} onRetry={stock.retry} />;
     if (!stock.data) return null;
     // Loading more articles is not a re-read of the ones on screen: only a re-read dims them.
-    return <Matrices data={stock.data} refreshing={stock.loading && !loadingMore} filtered={stock.searching || series !== ""} loadingMore={loadingMore} endMarker={endMarker} />;
+    return <Matrices data={stock.data} view={view} refreshing={stock.loading && !loadingMore} filtered={stock.searching || series !== ""} loadingMore={loadingMore} endMarker={endMarker} />;
   };
 
   return (
     <div className="page-stack carton-stock-page">
       <div className="cs-panel">
+        <TabStrip items={VIEW_TABS} active={view} onSelect={chooseView} label={text.viewsLabel} className="cs-views" />
         {/* The total and today's production first (owner, 16 Nov 2026), then the search and series under them. */}
         <div className="cs-overview">
           {stock.data && !stock.error ? (
-            <KpiCard className="cs-summary cs-summary--hero" label={text.totalCardLabel} value={dozenFigure(stock.data.totalCartons)}
+            <KpiCard className="cs-summary cs-summary--hero" label={text.totalCardLabelOf[view]} value={dozenFigure(stock.data.totalCartons)}
               sub={text.totalCardSub(stock.data.articleCount, stock.data.totalCartons.toLocaleString(), stock.searching || series !== "")} />
           ) : null}
           <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} />
@@ -108,7 +123,7 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
             clearLabel={copy.kindStock.searchClear} shortcutHint={copy.kindStock.searchShortcut} inputRef={searchRef} />
           <SeriesPicker value={series} options={stock.data?.seriesOptions ?? []} allSeries={stock.data?.allSeries ?? NOTHING_HELD} onChange={chooseSeries} />
           <PdfDownloadButton label={copy.stockPdf.button} ariaLabel={copy.stockPdf.carton.buttonLabel} busy={pdf.making}
-            disabled={pdf.making || !stock.data || stock.data.articleCount === 0} onClick={() => void pdf.download(stock.search, series)} />
+            disabled={pdf.making || !stock.data || stock.data.articleCount === 0} onClick={() => void pdf.download(stock.search, series, view)} />
           {toolbarEnd}
         </div>
         {body()}

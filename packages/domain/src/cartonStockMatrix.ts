@@ -10,6 +10,7 @@
 
 import { attributeKey, roundQuantity } from "./machineProgram.js";
 import { compareSizes } from "./upperStockMatrix.js";
+import type { StockView } from "./sites.js";
 
 /** One product's figure: what the matrix reads. */
 export interface CartonStockFigure {
@@ -70,6 +71,8 @@ export interface CartonStockQuery {
   series?: string;
   page?: number;
   pageSize?: number;
+  /** Which site's cartons (docs/65): the factory's, the showroom's, or both. The data layer reads it; the matrix ignores it. */
+  view?: StockView;
 }
 
 /** Articles the page adds each time its end scrolls into view. */

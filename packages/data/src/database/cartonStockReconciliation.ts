@@ -17,7 +17,7 @@
 import { createHash } from "node:crypto";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { IN_STORE_LOCATION_TYPE, IN_STORE_STATUS } from "@erp/application";
-import { CARTON_STOCK_EVENT_TYPE as TYPE, buildCartonStockMatrix } from "@erp/domain";
+import { CARTON_STOCK_EVENT_TYPE as TYPE, buildCartonStockMatrix, readStockView, stockLocationTypesOf } from "@erp/domain";
 import type { CartonStockMatrix, CartonStockQuery } from "@erp/domain";
 import { SYNC_AGGREGATE } from "./syncEvents.js";
 
@@ -120,19 +120,27 @@ export const cartonStockReconciliationMethods = {
    * per article, size and colour, each with its article series. Reads only. No figure of its own.
    */
   cartonStockMatrix(this: SqliteDatabase, query: CartonStockQuery = {}): CartonStockMatrix {
+    // The view's sites' rows of the location projection (docs/65 phase 2). The factory's alone is the
+    // store figure the reconciliation reads; the showroom's are their own location type.
+    const types = stockLocationTypesOf(readStockView(query.view));
     // The series is Product Master's, on the article-size; the variant's own copy only when it has none.
     const figures = (
       this.db
         .prepare(
-          `${ROWS_SQL}
-           SELECT j.article, j.size, j.color, j.store_figure, COALESCE(series.name, '') AS series
-             FROM joined j
-             JOIN product_variants pv ON pv.id = j.variant_id
+          `WITH figure AS (
+             SELECT product_variant_id AS variant_id, SUM(quantity_on_hand) AS quantity
+               FROM stock_projection_by_location
+              WHERE location_type IN (${types.map(() => "?").join(", ")})
+              GROUP BY product_variant_id
+           )
+           SELECT pv.article, pv.size, pv.color, f.quantity AS store_figure, COALESCE(series.name, '') AS series
+             FROM figure f
+             JOIN product_variants pv ON pv.id = f.variant_id
              LEFT JOIN article_sizes asz ON asz.id = pv.article_size_id
              LEFT JOIN article_series series ON series.id = COALESCE(asz.article_series_id, pv.article_series_id)
-            WHERE j.store_figure <> 0`
+            WHERE f.quantity <> 0`
         )
-        .all() as Row[]
+        .all(...types) as Row[]
     ).map((row) => ({
       article: String(row.article),
       size: String(row.size),

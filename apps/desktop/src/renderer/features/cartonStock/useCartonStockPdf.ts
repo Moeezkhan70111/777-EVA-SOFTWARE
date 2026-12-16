@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { CARTON_STOCK_MOST_SHOWN, type CartonMatrixArticle } from "@erp/domain";
+import { CARTON_STOCK_MOST_SHOWN, type CartonMatrixArticle, type StockView } from "@erp/domain";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { useSavePdf } from "../../hooks/useSavePdf";
@@ -27,13 +27,13 @@ export const useCartonStockPdf = () => {
   const { save, making } = useSavePdf(text);
 
   const download = useCallback(
-    (search: string, series: string) =>
+    (search: string, series: string, view: StockView) =>
       save("carton", async () => {
-        const reply = parseCartonMatrixReply(await api.getCartonStockMatrix({ search: search.trim(), series, shown: CARTON_STOCK_MOST_SHOWN }));
+        const reply = parseCartonMatrixReply(await api.getCartonStockMatrix({ search: search.trim(), series, shown: CARTON_STOCK_MOST_SHOWN, view }));
         if (!reply.ok) throw new Error(reply.reason);
         const { articles, articleCount, totalCartons } = reply.data;
         const printedAt = new Date();
-        const shown = [series ? text.carton.series(series) : "", search.trim() ? text.search(search.trim()) : ""].filter(Boolean);
+        const shown = [text.carton.site(copy.cartonStock.views[view]), series ? text.carton.series(series) : "", search.trim() ? text.search(search.trim()) : ""].filter(Boolean);
         const html = stockReportHtml({
           title: text.carton.title,
           shown,

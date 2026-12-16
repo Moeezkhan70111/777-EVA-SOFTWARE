@@ -39,7 +39,9 @@ beforeEach(() => {
     { article: "SK6", size: "4/6", color: "RED", series: "SKECHERS", quantity: 5 }, { article: "SK12", size: "7/10", color: "MUSTARD", series: "SKECHERS", quantity: 6 },
     { article: "SK30", size: "4/6", color: "RED", series: "DOUBLE COLOR", quantity: 3 },
   ];
-  api.getCartonStockMatrix.mockReset().mockImplementation(async (query: { search: string; series: string; shown: number }) => ({ accepted: true, ...buildCartonStockMatrix(figures, { search: query.search, series: query.series, pageSize: query.shown }) }));
+  // The showroom holds nothing yet (docs/65 phase 2): only a Stock Transfer will put cartons there.
+  api.getCartonStockMatrix.mockReset().mockImplementation(async (query: { search: string; series: string; shown: number; view?: string }) =>
+    ({ accepted: true, ...buildCartonStockMatrix(query.view === "SHOWROOM" ? [] : figures, { search: query.search, series: query.series, pageSize: query.shown }) }));
   api.getProductionDayMark.mockReset().mockResolvedValue({ accepted: true, mark: null });
   Object.defineProperty(window, "desktop", { value: { versions: { node: "22", chrome: "128", electron: "43" }, api }, configurable: true });
 });
@@ -76,6 +78,26 @@ describe("today's production box", () => {
   });
 });
 
+describe("stock by site", () => {
+  it("opens on the factory's cartons, and shows All or the showroom's on request", async () => {
+    show();
+    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.ALL, text.views.FACTORY, text.views.SHOWROOM]);
+    expect(within(tabs).getByRole("tab", { name: text.views.FACTORY })).toHaveAttribute("aria-selected", "true");
+    await screen.findByRole("region", { name: "SK6 cartons in store" });
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "FACTORY" }));
+
+    await userEvent.click(within(tabs).getByRole("tab", { name: text.views.SHOWROOM }));
+    expect(await screen.findByText(text.showroomEmptyTitle)).toBeInTheDocument();
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "SHOWROOM" }));
+
+    await userEvent.click(within(tabs).getByRole("tab", { name: text.views.ALL }));
+    await screen.findByRole("region", { name: "SK6 cartons in store" });
+    expect(document.querySelector(".cs-summary")).toHaveTextContent(text.totalCardLabelOf.ALL);
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "ALL" }));
+  });
+});
+
 describe("the stock matrix", () => {
   it("shows one card per article, Size down the side, its colours across, a Total per size, and a Total row with each colour and the grand total", async () => {
     show();
@@ -92,9 +114,9 @@ describe("the stock matrix", () => {
   it("a card at the top gives the total carton stock in dozens, and follows the search", async () => {
     show();
     const card = () => document.querySelector(".cs-summary");
-    await waitFor(() => expect(card()).toHaveTextContent(`${text.totalCardLabel}11${text.totalCardSub(3, "22", false)}`));
+    await waitFor(() => expect(card()).toHaveTextContent(`${text.totalCardLabelOf.FACTORY}11${text.totalCardSub(3, "22", false)}`));
     await userEvent.type(screen.getByRole("searchbox", { name: text.searchLabel }), "sk6");
-    await waitFor(() => expect(card()).toHaveTextContent(`${text.totalCardLabel}6.5${text.totalCardSub(1, "13", true)}`));
+    await waitFor(() => expect(card()).toHaveTextContent(`${text.totalCardLabelOf.FACTORY}6.5${text.totalCardSub(1, "13", true)}`));
   });
 
   it("narrows by search and by article series, and offers no article or colour picker", async () => {
@@ -257,12 +279,12 @@ describe("loading as the list scrolls", () => {
     show();
     await screen.findByText("SK20", { selector: "h2" }, { timeout: 4000 });
     expect(names()).toHaveLength(20);
-    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "", shown: 20 });
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "", shown: 20, view: "FACTORY" });
 
     endComesIntoView();
     await screen.findByText("SK40", { selector: "h2" }, { timeout: 4000 });
     expect(names()).toHaveLength(40);
-    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "", shown: 40 });
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "", shown: 40, view: "FACTORY" });
 
     endComesIntoView();
     await screen.findByText("SK45", { selector: "h2" }, { timeout: 4000 });
@@ -292,7 +314,7 @@ describe("loading as the list scrolls", () => {
     endComesIntoView();
     await screen.findByText("SK40", { selector: "h2" }, { timeout: 4000 });
     await pickSeries("SKECHERS");
-    await waitFor(() => expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "SKECHERS", shown: 20 }));
+    await waitFor(() => expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "SKECHERS", shown: 20, view: "FACTORY" }));
     await waitFor(() => expect(names()).toHaveLength(20));
   });
 });
@@ -354,7 +376,7 @@ describe("Carton Stock, Export PDF", () => {
     await waitFor(() => expect(names()).toEqual(["SK6", "SK12"]));
     await userEvent.click(screen.getByRole("button", { name: copy.stockPdf.carton.buttonLabel }));
     await waitFor(() => expect(api.savePdfDocument).toHaveBeenCalledTimes(1));
-    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "SKECHERS", shown: 2000 });
+    expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "SKECHERS", shown: 2000, view: "FACTORY" });
     const saved = api.savePdfDocument.mock.calls[0]?.[0] as { html: string; fileName: string; landscape: boolean };
     expect(saved.fileName).toMatch(/^Carton Stock \d{4}-\d{2}-\d{2} /);
     expect(saved.landscape).toBe(true);

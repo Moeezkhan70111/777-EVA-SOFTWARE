@@ -1,6 +1,6 @@
 import type { PrinterRole } from "../../shared/printerRole";
 import type { DataChangeTrace } from "../../shared/dataChange";
-import type { ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait } from "@erp/domain";
+import type { ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait, StockView } from "@erp/domain";
 
 export type SortOrder = "ASC" | "DESC";
 
@@ -2657,7 +2657,8 @@ export interface DesktopApi {
   adjustCartonStock(input: CartonAdjustDraft & { requestId: string }): Promise<{ accepted: boolean; reason?: string; duplicate?: boolean }>;
   /** The Carton Stock page's matrix (@erp/domain CartonStockMatrix), checked by the page. Administrators only. */
   /** The first `shown` articles matching the search and series: the page asks for more as it scrolls. */
-  getCartonStockMatrix(query: { search: string; series: string; shown: number }): Promise<unknown>;
+  /** view: whose cartons (docs/65): ALL, FACTORY (the default) or SHOWROOM. */
+  getCartonStockMatrix(query: { search: string; series: string; shown: number; view?: StockView }): Promise<unknown>;
   /** Stock Adjustment (docs/46): one document, all lines or none, under the carton lease. Administrators only. Checked by the page. */
   postCartonStockAdjustment(input: CartonAdjustmentPostDraft): Promise<unknown>;
   /** One article's colours and sizes with their figure in store and whether each has opening stock. Checked by the page. */

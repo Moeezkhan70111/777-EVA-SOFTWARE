@@ -2922,6 +2922,7 @@ export const copy = {
       buttonLabel: "Export Carton Stock as PDF",
       series: (series: string) => `Series ${series}`,
       totalLabel: "Total (dozen)",
+      site: (name: string) => `${name} stock`,
       articleTotal: (dozens: string) => `${dozens} dozen`,
       unitNote: "All figures are in dozen.",
     },
@@ -4649,7 +4650,6 @@ export const copy = {
     size: "Size",
     sizeInDozens: "Size (dozen)",
     total: "Total",
-    totalCardLabel: "Total carton stock (dozen)",
     totalCardSub: (articles: number, cartons: string, narrowed: boolean) =>
       `${articles.toLocaleString()} ${articles === 1 ? "article" : "articles"} · ${cartons} cartons${narrowed ? " · matching the search and series" : ""}`,
     tableLabel: (article: string) => `${article} cartons in store`,
@@ -4660,6 +4660,12 @@ export const copy = {
     failed: "Carton stock could not be loaded.",
     emptyTitle: "No carton stock yet",
     emptyHint: "Stock appears here once Manual Production is recorded.",
+    // Stock by site (docs/65 phase 2): the factory's cartons, the showroom's, or both.
+    viewsLabel: "Whose stock",
+    views: { ALL: "All", FACTORY: "Factory", SHOWROOM: "Showroom" },
+    totalCardLabelOf: { ALL: "Total carton stock (dozen)", FACTORY: "Factory carton stock (dozen)", SHOWROOM: "Showroom carton stock (dozen)" },
+    showroomEmptyTitle: "No stock at the showroom yet",
+    showroomEmptyHint: "Cartons reach the showroom by Stock Transfer, which comes in the next update.",
   },
 
   // The Stock Adjustment page (features/stockAdjustment, docs/46): Opening Stock and Stock Adjustment documents.

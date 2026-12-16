@@ -15,7 +15,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
-import { CARTON_STOCK_MOST_SHOWN, CARTON_STOCK_PAGE_SIZE, PERMISSION, USER_ROLE, asRecord, asString } from "@erp/domain";
+import { CARTON_STOCK_MOST_SHOWN, CARTON_STOCK_PAGE_SIZE, PERMISSION, USER_ROLE, asRecord, asString, readStockView } from "@erp/domain";
 import { rejection } from "../authorize";
 import { refusalReason } from "../writeRefusal";
 
@@ -139,7 +139,7 @@ export function registerManualProductionHandlers(ctx: IpcContext): void {
     try {
       return {
         accepted: true,
-        ...db.cartonStockMatrix({ search: asString(input.search), series: asString(input.series), page: 1, pageSize: shown }),
+        ...db.cartonStockMatrix({ search: asString(input.search), series: asString(input.series), page: 1, pageSize: shown, view: readStockView(input.view) }),
       };
     } catch (error) {
       log("WARNING", "carton-matrix", error instanceof Error ? error.message : String(error));

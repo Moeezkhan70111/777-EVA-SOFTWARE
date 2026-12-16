@@ -9736,6 +9736,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   display: flex; flex-direction: column; gap: 18px; padding: 22px;
   border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: rgba(255, 255, 255, 0.7); box-shadow: var(--sp-card-shadow);
 }
+/* All | Factory | Showroom (docs/65): as wide as its tabs, above the totals. */
+.cs-views { align-self: flex-start; }
 /* Total Carton Stock: the shared KpiCard in this page's look, above the search. */
 .kpi-card.cs-summary { align-self: flex-start; min-width: 260px; padding: 14px 22px; border: 1px solid var(--sp-line); border-radius: 14px; background: var(--us-head); box-shadow: var(--sp-card-shadow); }
 .kpi-card.cs-summary:hover { transform: none; box-shadow: var(--sp-card-shadow); }

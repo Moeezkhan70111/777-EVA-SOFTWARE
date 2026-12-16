@@ -436,3 +436,22 @@ test("the matrix shows the reconciliation's store figure, by article, size and c
     assert.deepEqual(matrix.seriesOptions, []);
   });
 });
+
+test("the matrix shows the factory's cartons, the showroom's, or both, and a factory figure never counts the showroom's", async () => {
+  await withFixture((fixture) => {
+    const { db } = fixture;
+    produce(fixture);
+    const variant = db.db.prepare("SELECT product_variant_id AS id FROM stock_projection_by_location WHERE location_type = 'WAREHOUSE' LIMIT 1").get() as { id: string };
+    const factory = db.cartonStockMatrix({ view: "FACTORY" }).totalCartons;
+    // Local 140: the location projection takes a SHOWROOM row (phase 3's Stock Transfer will write it).
+    db.db
+      .prepare("INSERT INTO stock_projection_by_location (product_variant_id, location_type, location_id, quantity_on_hand, updated_at) VALUES (?, 'SHOWROOM', 'SHOWROOM', 4, ?)")
+      .run(variant.id, "2026-12-17T00:00:00.000Z");
+
+    assert.equal(db.cartonStockMatrix().totalCartons, factory, "no view is the factory's, as the page always showed");
+    assert.equal(db.cartonStockMatrix({ view: "FACTORY" }).totalCartons, factory);
+    assert.equal(db.cartonStockMatrix({ view: "SHOWROOM" }).totalCartons, 4);
+    assert.equal(db.cartonStockMatrix({ view: "ALL" }).totalCartons, factory + 4);
+    assert.equal(db.cartonStockReconciliation().rows[0]?.storeFigure, factory, "the store figure stays the factory's");
+  });
+});

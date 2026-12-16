@@ -89,5 +89,19 @@ phases 2–4 keeps that open, it is built when needed.
 - A project without 063 shows every computer as Factory and offers no change.
 - Nothing else reads the site yet. No local migration, no record changes.
 
+## Phase 2 in detail
+
+**Where the showroom's cartons live.** `stock_projection_by_location` already keeps cartons per place, and
+every factory figure reads only its `WAREHOUSE` rows: Current Stock, what a gatepass may take (it takes
+from WAREHOUSE rows only), the reconciliation's store figure. The showroom's cartons are rows of a new type,
+`SHOWROOM` (`@erp/domain` `SITE_STOCK_LOCATION_TYPE`), so they can never be counted as free for a factory
+gatepass. `stock_projection_by_variant` stays the total of all places, which is the All figure.
+
+- **Local 140** rebuilds `stock_projection_by_location` with `SHOWROOM` added to its CHECK. Rows are copied
+  as they are. No row of that type exists until phase 3's Stock Transfer writes one.
+- **Carton Stock** has **All / Factory / Showroom** tabs. It opens on **Factory**, the cartons a gatepass here
+  can take. The total card and the PDF name the view. The Showroom tab says it is empty until Stock Transfer.
+- Nothing else moves: no writer, no sync contract and no cloud change in this phase.
+
 **Release order:** 063 on TEST (after 061 and 062, which TEST lacks), the app checked against TEST,
 then 063 on production with the owner's approval, then the release.
