@@ -8,17 +8,18 @@ import { copy } from "../../config/copy";
 import { NotificationsProvider } from "../../state/NotificationsContext";
 
 const text = copy.connectedComputers;
-const api = { getConnectedComputers: vi.fn(), setComputerHiddenScreens: vi.fn() };
+const api = { getConnectedComputers: vi.fn(), setComputerHiddenScreens: vi.fn(), setComputerSite: vi.fn() };
 
 const COMPUTERS = [
   {
     deviceId: "pc1", label: "PC1", lastSeenAt: new Date().toISOString(), thisComputer: true, domains: ["ACCOUNTS", "PARTIES"],
     signedIn: [{ username: "Owner", active: true, screens: ["dashboard", "salaries", "some-new-page"] }, { username: "Clerk", active: false }],
     hiddenScreens: [],
+    site: "FACTORY",
   },
-  { deviceId: "pc5", label: "PC5", lastSeenAt: null, thisComputer: false, domains: [], signedIn: [], hiddenScreens: ["pictures"] },
+  { deviceId: "pc5", label: "PC5", lastSeenAt: null, thisComputer: false, domains: [], signedIn: [], hiddenScreens: ["pictures"], site: "FACTORY" },
 ];
-const ANSWER = { computers: COMPUTERS, canHideScreens: true };
+const ANSWER = { computers: COMPUTERS, canHideScreens: true, canChangeSites: true };
 
 beforeEach(() => {
   api.getConnectedComputers.mockReset();
@@ -80,6 +81,43 @@ describe("connected computers on the Profile page", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: text.dialogSave }));
     expect(api.setComputerHiddenScreens).toHaveBeenCalledWith("pc5", ["pictures", "salaries"]);
     expect(api.getConnectedComputers).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes a computer a showroom computer from PC1, after saying what changes, and reads the computers again", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: ANSWER });
+    api.setComputerSite.mockReset();
+    api.setComputerSite.mockResolvedValueOnce({ accepted: false, reason: "This computer still holds factory work." }).mockResolvedValueOnce({ accepted: true });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    const tile = await screen.findByRole("button", { name: text.openComputer("PC5") });
+    expect(within(tile).getByText(text.site.FACTORY)).toBeInTheDocument();
+    await userEvent.click(tile);
+    await userEvent.click(screen.getByRole("button", { name: text.makeShowroom }));
+    const dialog = screen.getByRole("dialog", { name: text.siteConfirmTitle("PC5", text.site.SHOWROOM) });
+    expect(within(dialog).getByText(text.siteConfirmShowroom)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: text.makeShowroom }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("This computer still holds factory work.");
+    await userEvent.click(within(dialog).getByRole("button", { name: text.makeShowroom }));
+    expect(api.setComputerSite).toHaveBeenLastCalledWith("pc5", "SHOWROOM");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.getConnectedComputers).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a showroom computer's site, and no site button on a computer that is not PC1", async () => {
+    const showroom = COMPUTERS.map((computer) => (computer.deviceId === "pc5" ? { ...computer, site: "SHOWROOM" } : computer));
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: { computers: showroom, canHideScreens: false, canChangeSites: false } });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    const tile = await screen.findByRole("button", { name: text.openComputer("PC5") });
+    expect(within(tile).getByText(text.site.SHOWROOM)).toBeInTheDocument();
+    await userEvent.click(tile);
+    expect(screen.getByText(text.siteOnlyPc1)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.makeFactory })).not.toBeInTheDocument();
+  });
+
+  it("says sites need the cloud update while the cloud has none", async () => {
+    const noSites = COMPUTERS.map((computer) => ({ ...computer, site: null }));
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: { computers: noSites, canHideScreens: true, canChangeSites: false } });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    expect(await screen.findByText(text.siteUnknown)).toBeInTheDocument();
   });
 
   it("shows the list without the button on a computer that is not PC1", async () => {

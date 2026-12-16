@@ -27,7 +27,15 @@ let factoryHealth: unknown;
 let policies: unknown = "NOT_SUPPORTED";
 let written: Array<[string, string[]]> = [];
 let writeAnswer: unknown = { accepted: true };
+let sites: unknown = "NOT_SUPPORTED";
+let sitesWritten: Array<[string, string]> = [];
+let siteAnswer: unknown = { accepted: true };
 vi.mock("../cloudSyncPass", () => ({
+  readDeviceSites: () => Promise.resolve(sites),
+  writeDeviceSite: (deviceId: string, site: string) => {
+    sitesWritten.push([deviceId, site]);
+    return Promise.resolve(siteAnswer);
+  },
   readFactorySyncHealth: () => Promise.resolve(factoryHealth),
   readScreenPolicies: () => Promise.resolve(policies),
   writeHiddenScreens: (deviceId: string, screens: string[]) => {
@@ -106,6 +114,9 @@ beforeEach(() => {
   written = [];
   writeAnswer = { accepted: true };
   keptList = [];
+  sites = "NOT_SUPPORTED";
+  sitesWritten = [];
+  siteAnswer = { accepted: true };
   registerSyncWaitingHandlers(build());
 });
 
@@ -138,10 +149,11 @@ describe("waits at the process boundary", () => {
     const reply = await invoke(IPC.getConnectedComputers);
     expect(reply.value).toEqual({
       computers: [
-        { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"], signedIn: null, hiddenScreens: null },
-        { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"], signedIn: [{ username: "Boss", active: true }], hiddenScreens: null },
+        { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"], signedIn: null, hiddenScreens: null, site: null },
+        { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"], signedIn: [{ username: "Boss", active: true }], hiddenScreens: null, site: null },
       ],
       canHideScreens: false,
+      canChangeSites: false,
     });
     policies = { controllerDeviceId: "device-under-test", policies: [{ deviceId: "pc3", hiddenScreens: ["pictures"], changedAt: "2026-12-16T08:00:00.000Z" }] };
     const withLists = (await invoke(IPC.getConnectedComputers)).value as { computers: Array<{ hiddenScreens: string[] }>; canHideScreens: boolean };
@@ -162,6 +174,32 @@ describe("waits at the process boundary", () => {
     expect(await invoke(IPC.getHiddenScreens)).toEqual(["settings"]);
     writeAnswer = { accepted: false, reason: "NOT_CONTROLLER" };
     await expect(invoke(IPC.setComputerHiddenScreens, "pc3", [])).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Only PC1") });
+  });
+
+  it("gives each computer its site once the cloud keeps sites, and lets only the controller change them", async () => {
+    signedIn = ADMIN;
+    factoryHealth = [{ deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z", signedIn: [] }];
+    const before = (await invoke(IPC.getConnectedComputers)).value as { computers: Array<{ site: string | null }>; canChangeSites: boolean };
+    expect(before.computers.map((computer) => computer.site)).toEqual([null, null]);
+    expect(before.canChangeSites).toBe(false);
+    policies = { controllerDeviceId: "device-under-test", policies: [] };
+    sites = [{ deviceId: "pc3", siteId: "SHOWROOM", changedAt: "2026-12-17T08:00:00.000Z" }];
+    const after = (await invoke(IPC.getConnectedComputers)).value as { computers: Array<{ site: string | null }>; canChangeSites: boolean };
+    expect(after.computers.map((computer) => computer.site)).toEqual(["FACTORY", "SHOWROOM"]);
+    expect(after.canChangeSites).toBe(true);
+  });
+
+  it("sets a computer's site for an administrator, through the cloud, and says why the cloud refused", async () => {
+    await expect(invoke(IPC.setComputerSite, "pc3", "SHOWROOM")).resolves.toMatchObject({ accepted: false });
+    signedIn = ADMIN;
+    await expect(invoke(IPC.setComputerSite, "pc3", "WAREHOUSE")).resolves.toMatchObject({ accepted: false });
+    await expect(invoke(IPC.setComputerSite, "", "SHOWROOM")).resolves.toMatchObject({ accepted: false });
+    await expect(invoke(IPC.setComputerSite, "pc3", "SHOWROOM")).resolves.toEqual({ accepted: true });
+    expect(sitesWritten).toEqual([["pc3", "SHOWROOM"]]);
+    expect(logged.at(-1)).toContain("owner set the site of pc3: SHOWROOM");
+    siteAnswer = { accepted: false, reason: "HOLDS_FACTORY_WORK" };
+    await expect(invoke(IPC.setComputerSite, "pc3", "SHOWROOM")).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("factory work") });
+    expect(LEASED_CHANNELS[IPC.setComputerSite]).toBeUndefined();
   });
 
   it("sends one named record again, for an administrator, under the master-data lease, and logs who", async () => {

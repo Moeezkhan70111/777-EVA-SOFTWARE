@@ -5,6 +5,7 @@ import type { ConnectedComputer } from "../../types/desktopApi";
 import { DOMAIN_ICONS, PROFILE_ICONS } from "../auth/ProfileIcons";
 import { AccountScreens } from "./AccountScreens";
 import { HiddenScreensSection } from "./HiddenScreensSection";
+import { SiteSection } from "./SiteSection";
 import { PRESENCE_WORD } from "./ComputerTile";
 import type { ComputerPresence } from "./computerPresence";
 
@@ -17,8 +18,9 @@ export const ComputerDetail: React.FC<{
   computer: ConnectedComputer;
   presence: ComputerPresence;
   canHide: boolean;
+  canChangeSite: boolean;
   onChanged: () => void;
-}> = ({ computer, presence, canHide, onChanged }) => (
+}> = ({ computer, presence, canHide, canChangeSite, onChanged }) => (
   <section className="prf-detail" aria-label={text.detailLabel(computer.label)}>
     <header className="prf-detail-head">
       <span className="prf-tile-icon">{PROFILE_ICONS.computer}</span>
@@ -54,6 +56,7 @@ export const ComputerDetail: React.FC<{
         </ul>
       )}
     </div>
+    <SiteSection computer={computer} canChange={canChangeSite} onChanged={onChanged} />
     <SignedInSection computer={computer} />
     <HiddenScreensSection computer={computer} canHide={canHide} onChanged={onChanged} />
   </section>

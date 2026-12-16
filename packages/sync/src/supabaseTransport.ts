@@ -40,6 +40,7 @@ import {
 } from "@erp/data";
 import { readDomainLeases, type DomainLease } from "./leases.js";
 import { readScreenPolicy, type ScreenPolicies, type ScreenPolicy } from "./screenPolicies.js";
+import { readDeviceSite, type DeviceSite } from "./deviceSites.js";
 import type { AccountCall, AccountFunctionName } from "./accountsClient.js";
 import { CLOUD_ORIGIN, type SyncEnvelope } from "./contract.js";
 import { measureClockSkew } from "./clockSkew.js";
@@ -950,15 +951,45 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
    * any other refusal is said by its reason. "NOT_SUPPORTED" on a project without 062.
    */
   async setDeviceHiddenScreens(deviceId: string, screens: readonly string[]): Promise<{ accepted: true } | { accepted: false; reason: string }> {
+    return this.controllerChange("set_device_hidden_screens", { p_device_id: deviceId, p_screens: screens }, "the hidden screens answer was not readable");
+  }
+
+  /**
+   * Every computer's site that was set (cloud 063), validated row by row (R25); a computer without a
+   * row is a factory computer. "NOT_SUPPORTED" on a project without 063.
+   */
+  async fetchDeviceSites(): Promise<DeviceSite[] | "NOT_SUPPORTED"> {
+    const rows = await this.readTable("device_sites", "device_id,site_id,changed_at");
+    if (rows === null) return "NOT_SUPPORTED";
+    return rows.map(readDeviceSite).filter((site): site is DeviceSite => site !== null);
+  }
+
+  /**
+   * Sets one computer's site (cloud 063). Only the factory's controller is accepted; any other
+   * refusal is said by its reason. "NOT_SUPPORTED" on a project without 063.
+   */
+  async setDeviceSite(deviceId: string, siteId: string): Promise<{ accepted: true } | { accepted: false; reason: string }> {
+    return this.controllerChange("set_device_site", { p_device_id: deviceId, p_site_id: siteId }, "the site answer was not readable");
+  }
+
+  /**
+   * Calls one of the controller's change functions (062, 063) as this computer's claim. The answer is
+   * { accepted } or a refusal reason; "NOT_SUPPORTED" when the project lacks the function.
+   */
+  private async controllerChange(
+    fn: string,
+    args: Record<string, unknown>,
+    unreadable: string
+  ): Promise<{ accepted: true } | { accepted: false; reason: string }> {
     const held = this.held;
     if (held === null) throw new SyncTransportError("this computer has not claimed its device identity");
     let response;
     try {
       response = await this.authedRequest((headers) => ({
-        url: `${this.base()}/rest/v1/rpc/set_device_hidden_screens`,
+        url: `${this.base()}/rest/v1/rpc/${fn}`,
         method: "POST",
         headers,
-        body: JSON.stringify({ p_epoch: held.epoch, p_holder: held.holder, p_device_id: deviceId, p_screens: screens }),
+        body: JSON.stringify({ p_epoch: held.epoch, p_holder: held.holder, ...args }),
         timeoutMs: this.options.timeoutMs,
       }));
     } catch (error) {
@@ -968,7 +999,7 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
     if (response.status < 200 || response.status >= 300) {
       throw asTransportError(readServiceError(response.status, response.text));
     }
-    const answer = parseJsonObject(response.text, "the hidden screens answer was not readable");
+    const answer = parseJsonObject(response.text, unreadable);
     return answer.accepted === true ? { accepted: true } : { accepted: false, reason: typeof answer.reason === "string" ? answer.reason : "REFUSED" };
   }
 

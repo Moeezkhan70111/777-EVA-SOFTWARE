@@ -9,7 +9,7 @@
 // A lease holder that has never reported is still listed: it holds a right, so it is connected.
 // Nothing here decides anything. The cloud refuses a write from a computer without the lease.
 
-import { LEASE_DOMAIN, type LeaseDomain } from "@erp/domain";
+import { LEASE_DOMAIN, SITE, type LeaseDomain } from "@erp/domain";
 import type { SignedInAccount } from "@erp/sync";
 
 export interface ComputerReport {
@@ -38,6 +38,8 @@ export interface ConnectedComputer {
   readonly signedIn: SignedInAccount[] | null;
   /** The pages hidden on it from PC1; null when the cloud keeps no lists (before 062). */
   readonly hiddenScreens: string[] | null;
+  /** Its site (FACTORY, SHOWROOM); null when the cloud keeps no sites (before 063). */
+  readonly site: string | null;
 }
 
 const DOMAIN_ORDER: readonly LeaseDomain[] = Object.values(LEASE_DOMAIN);
@@ -49,6 +51,8 @@ export function connectedComputers(
   ownDeviceId: string,
   /** Each computer's hidden pages by device id; null when the cloud keeps no lists (before 062). */
   hidden: ReadonlyMap<string, string[]> | null = null,
+  /** Each computer's site by device id, factory when absent; null when the cloud keeps no sites (before 063). */
+  sites: ReadonlyMap<string, string> | null = null,
 ): ConnectedComputer[] {
   const byId = new Map<string, { label: string; lastSeenAt: string | null; domains: Set<LeaseDomain>; signedIn: SignedInAccount[] | null }>();
   for (const report of reports) {
@@ -72,6 +76,7 @@ export function connectedComputers(
     domains: DOMAIN_ORDER.filter((domain) => row.domains.has(domain)),
     signedIn: row.signedIn,
     hiddenScreens: hidden === null ? null : hidden.get(deviceId) ?? [],
+    site: sites === null ? null : sites.get(deviceId) ?? SITE.FACTORY,
   }));
   return rows.sort((a, b) => Number(b.thisComputer) - Number(a.thisComputer) || a.label.localeCompare(b.label));
 }

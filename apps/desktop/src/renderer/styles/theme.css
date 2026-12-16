@@ -281,6 +281,11 @@
   --warning-tint:       #fef3c7;
   --warning-strong:     #92400e;
   --warning-deep:       #b45309;
+  /* Sites (docs/65): the factory and its showroom, each with its own icon and word too. */
+  --site-factory-tint:  var(--accent-tint);
+  --site-factory-ink:   var(--accent-strong);
+  --site-showroom-tint: var(--warning-tint);
+  --site-showroom-ink:  var(--warning-strong);
   /* THE STORE PAGE's palette (0.3.9): white, navy, red. Navy is the app's chrome and Receiving; red
      is Issuing, the main action on a card, and a refusal. */
   --sp-navy:               #0C1B38;
@@ -12672,6 +12677,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .prf-hidden-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 999px; background: var(--warning-tint); color: var(--warning-deep); font-size: 13px; font-weight: 700; text-decoration: line-through; text-decoration-thickness: 1px; }
 .prf-hidden-chip .prf-right-icon { width: 16px; height: 16px; }
 .prf-small-note { font-size: 13px; }
+.prf-site { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--site-factory-tint); color: var(--site-factory-ink); }
+.prf-site[data-site="showroom"] { background: var(--site-showroom-tint); color: var(--site-showroom-ink); }
+.prf-site-icon { display: inline-flex; width: 14px; height: 14px; flex: 0 0 auto; }
+.prf-tile-top .prf-site { margin-left: auto; margin-right: 8px; }
+.prf-detail-section .prf-muted-line .prf-site { margin-right: 8px; }
 .prf-hide-sections { display: flex; flex-direction: column; gap: 16px; }
 .prf-hide-section { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
 .prf-hide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }

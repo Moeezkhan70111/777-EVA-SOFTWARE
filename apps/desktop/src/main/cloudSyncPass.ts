@@ -167,6 +167,43 @@ export async function writeHiddenScreens(
   return held.transport.setDeviceHiddenScreens(deviceId, screens);
 }
 
+/** Every computer's site that was set (cloud 063), or null before the first pass. */
+export async function readDeviceSites(): Promise<import("@erp/sync").DeviceSite[] | "NOT_SUPPORTED" | null> {
+  const held = cachedTransport;
+  if (held === null) return null;
+  return held.transport.fetchDeviceSites();
+}
+
+/** Sets one computer's site, from the controller (PC1). Null before the first pass. */
+export async function writeDeviceSite(
+  deviceId: string,
+  siteId: string
+): Promise<{ accepted: true } | { accepted: false; reason: string } | null> {
+  const held = cachedTransport;
+  if (held === null) return null;
+  return held.transport.setDeviceSite(deviceId, siteId);
+}
+
+/**
+ * Keeps this computer's own site (cloud 063), so it knows it offline. A project without 063, or a
+ * computer the cloud names no site for, is the factory. Nothing reads it yet but the Computers tab
+ * (docs/65 phase 1). Never throws: a pass reports, it does not crash.
+ */
+async function refreshDeviceSite(
+  sync: typeof import("@erp/sync"),
+  transport: SupabaseSyncTransport,
+  db: SqliteDatabase,
+  deviceId: string
+): Promise<void> {
+  try {
+    const answer = await transport.fetchDeviceSites();
+    const own = answer === "NOT_SUPPORTED" ? undefined : answer.find((site) => site.deviceId === deviceId);
+    sync.keepDeviceSite(db.db, own?.siteId ?? sync.DEFAULT_SITE_ID);
+  } catch {
+    // Unreachable: the kept site stands until the next pass reads it.
+  }
+}
+
 /**
  * Keeps this computer's own hidden screens (cloud 062) and tells the windows when they change, so a
  * page hidden from PC1 leaves this sidebar within a pass. Kept locally, so it holds offline too. A
@@ -679,6 +716,7 @@ export async function runCloudSyncPass(
 
     // WHICH PAGES THIS COMPUTER HIDES, as PC1 set them (cloud 062). Never fails the pass.
     await refreshHiddenScreens(sync, transport, db, deviceId);
+    await refreshDeviceSite(sync, transport, db, deviceId);
 
     // Read through a default. The drain always supplies this, but a pass must not be able to
     // throw on the SHAPE of its own result -- that would turn a reported refusal into an

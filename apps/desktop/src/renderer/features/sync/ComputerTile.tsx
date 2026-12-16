@@ -3,6 +3,7 @@ import { copy } from "../../config/copy";
 import type { ConnectedComputer } from "../../types/desktopApi";
 import { PROFILE_ICONS } from "../auth/ProfileIcons";
 import type { ComputerPresence } from "./computerPresence";
+import { SiteBadge } from "./SiteBadge";
 
 // One computer in the Computers tab's row of tiles: its name, whether it is on, and two counts.
 // Everything else waits in the detail card below, for the tile that is chosen (Progressive Disclosure).
@@ -28,6 +29,7 @@ export const ComputerTile: React.FC<{
     >
       <span className="prf-tile-top">
         <span className="prf-tile-icon">{PROFILE_ICONS.computer}</span>
+        {computer.site === null ? null : <SiteBadge site={computer.site} />}
         <span className="prf-presence-dot" data-presence={presence.toLowerCase()} title={PRESENCE_WORD[presence]} />
       </span>
       <strong className="prf-tile-name">{computer.label}</strong>

@@ -119,6 +119,8 @@ export interface ConnectedComputer {
   signedIn: Array<{ username: string; active: boolean; screens?: string[] }> | null;
   /** The pages hidden on it from PC1 (cloud 062); null when the cloud has no lists yet. */
   hiddenScreens: string[] | null;
+  /** Its site, FACTORY or SHOWROOM (cloud 063); null when the cloud has no sites yet. */
+  site: string | null;
 }
 
 /** The Computers tab's answer: every computer, and whether this one may hide their pages. */
@@ -126,6 +128,8 @@ export interface ConnectedComputers {
   computers: ConnectedComputer[];
   /** This computer is the factory's controller (PC1), so it may hide pages on any computer. */
   canHideScreens: boolean;
+  /** This computer is the controller and the cloud keeps sites (063), so it may change any computer's site. */
+  canChangeSites: boolean;
 }
 
 /** Another computer's last report (cloud migration 014). Mirrors DeviceSyncHealth in @erp/sync. */
@@ -2797,6 +2801,8 @@ export interface DesktopApi {
   getHiddenScreens(): Promise<string[]>;
   /** Hides pages on one computer. PC1 only: the cloud refuses any other computer. Administrators. */
   setComputerHiddenScreens(deviceId: string, screens: string[]): Promise<{ accepted: boolean; reason?: string }>;
+  /** Sets one computer's site (FACTORY or SHOWROOM). PC1 only: the cloud refuses any other computer. Administrators. */
+  setComputerSite(deviceId: string, site: string): Promise<{ accepted: boolean; reason?: string }>;
   /** Tells this computer which screens the account on screen can open (route ids), for its sync report. */
   reportVisibleScreens(screens: string[]): Promise<{ accepted: boolean }>;
   /** Marks one master record ("TYPE:id") to be sent again on the next pass. Leased: holder only. */

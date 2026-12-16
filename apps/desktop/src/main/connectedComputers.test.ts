@@ -27,7 +27,7 @@ describe("connected computers", () => {
 
   it("still lists a lease holder that has never reported", () => {
     const rows = connectedComputers([], [{ domain: "PARTIES", holderDeviceId: "pc4", holderLabel: "PC4" }], "pc1");
-    expect(rows).toEqual([{ deviceId: "pc4", label: "PC4", lastSeenAt: null, thisComputer: false, domains: ["PARTIES"], signedIn: null, hiddenScreens: null }]);
+    expect(rows).toEqual([{ deviceId: "pc4", label: "PC4", lastSeenAt: null, thisComputer: false, domains: ["PARTIES"], signedIn: null, hiddenScreens: null, site: null }]);
   });
 
   it("gives each computer its hidden pages when the cloud keeps lists, none listed meaning none hidden", () => {
@@ -38,5 +38,16 @@ describe("connected computers", () => {
       new Map([["pc2", ["pictures"]]]),
     );
     expect(rows.map((row) => [row.label, row.hiddenScreens])).toEqual([["PC2", ["pictures"]], ["PC3", []]]);
+  });
+
+  it("gives each computer its site when the cloud keeps sites, none named meaning the factory", () => {
+    const rows = connectedComputers(
+      [{ deviceId: "pc2", label: "PC2", reportedAt: "2026-12-17T09:01:00.000Z", signedIn: [] }, { deviceId: "pc5", label: "PC5", reportedAt: "2026-12-17T09:01:00.000Z", signedIn: [] }],
+      [],
+      "pc1",
+      null,
+      new Map([["pc5", "SHOWROOM"]]),
+    );
+    expect(rows.map((row) => [row.label, row.site])).toEqual([["PC2", "FACTORY"], ["PC5", "SHOWROOM"]]);
   });
 });

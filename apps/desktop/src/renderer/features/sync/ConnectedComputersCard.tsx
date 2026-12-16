@@ -97,6 +97,7 @@ const ComputersBody: React.FC<{
         computer={chosen}
         presence={computerPresence(chosen.lastSeenAt, now)}
         canHide={answer.canHideScreens}
+        canChangeSite={answer.canChangeSites}
         onChanged={onReload}
       />
     </>

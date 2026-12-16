@@ -17,6 +17,13 @@ export const PREVIEW_COMPUTERS_ENV = "ERP_PREVIEW_COMPUTERS";
 /** What the preview has hidden, by device id: kept in memory, gone when the app closes. */
 const previewHidden = new Map<string, string[]>([["preview-pc2", ["pictures", "settings"]]]);
 
+/** Each preview computer's site, by device id; factory when absent. In memory as the hidden pages. */
+const previewSites = new Map<string, string>([["preview-pc5", "SHOWROOM"]]);
+
+export function setPreviewSite(deviceId: string, siteId: string): void {
+  previewSites.set(deviceId, siteId);
+}
+
 export function setPreviewHiddenScreens(deviceId: string, screens: string[]): void {
   previewHidden.set(deviceId, screens);
 }
@@ -27,10 +34,14 @@ export function previewOwnHiddenScreens(ownDeviceId: string): string[] {
 }
 
 export function previewComputers(ownDeviceId: string): ConnectedComputer[] {
-  return previewList(ownDeviceId).map((computer) => ({ ...computer, hiddenScreens: previewHidden.get(computer.deviceId) ?? [] }));
+  return previewList(ownDeviceId).map((computer) => ({
+    ...computer,
+    hiddenScreens: previewHidden.get(computer.deviceId) ?? [],
+    site: previewSites.get(computer.deviceId) ?? "FACTORY",
+  }));
 }
 
-function previewList(ownDeviceId: string): Array<Omit<ConnectedComputer, "hiddenScreens">> {
+function previewList(ownDeviceId: string): Array<Omit<ConnectedComputer, "hiddenScreens" | "site">> {
   return [
     { deviceId: ownDeviceId, label: "PC1 (preview)", lastSeenAt: minutesAgo(1), thisComputer: true, domains: ["ACCOUNTS", "PARTIES", "APPROVALS"],
       signedIn: [{ username: "Moeezkhan123", active: true, screens: ADMIN_SCREENS }, { username: "Accountant", active: false, screens: ACCOUNTS_SCREENS }] },
@@ -49,6 +60,6 @@ function previewList(ownDeviceId: string): Array<Omit<ConnectedComputer, "hidden
       domains: ["MASTER_DATA", "SALES_DISPATCH", "MACHINE_PROGRAMS", "CARTON_STOCK"],
       signedIn: [{ username: "Production Manager", active: true, screens: ["dashboard", "manual-production", "daily-production", "machine-program", "gatepass", "upper-stock", "dana-stock", "contractor-ledger"] }],
     },
-    { deviceId: "preview-pc5", label: "Laptop (preview)", lastSeenAt: null, thisComputer: false, domains: [], signedIn: null },
+    { deviceId: "preview-pc5", label: "Showroom (preview)", lastSeenAt: null, thisComputer: false, domains: [], signedIn: null },
   ];
 }

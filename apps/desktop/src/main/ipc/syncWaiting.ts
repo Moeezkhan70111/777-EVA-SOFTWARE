@@ -16,10 +16,10 @@ import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
 import { rejection } from "../authorize";
-import { readFactorySyncHealth, readScreenPolicies, writeHiddenScreens } from "../cloudSyncPass";
-import { LEASE_DOMAIN } from "@erp/domain";
+import { readDeviceSites, readFactorySyncHealth, readScreenPolicies, writeDeviceSite, writeHiddenScreens } from "../cloudSyncPass";
+import { LEASE_DOMAIN, SITES } from "@erp/domain";
 import { connectedComputers } from "../connectedComputers";
-import { PREVIEW_COMPUTERS_ENV, previewComputers, previewOwnHiddenScreens, setPreviewHiddenScreens } from "../connectedComputersPreview";
+import { PREVIEW_COMPUTERS_ENV, previewComputers, previewOwnHiddenScreens, setPreviewHiddenScreens, setPreviewSite } from "../connectedComputersPreview";
 import { announceDataChanged } from "../dataChanged";
 import { DATA_KIND } from "../../shared/dataChange";
 
@@ -40,6 +40,16 @@ const HIDE_REFUSED: Readonly<Record<string, string>> = {
   UNKNOWN_DEVICE: "The cloud does not know that computer any more.",
   SCREENS_UNREADABLE: "The list of screens was not readable. Nothing was changed.",
   NOT_SUPPORTED: "The cloud is not ready to hide screens yet (cloud update 062).",
+};
+
+/** Why the cloud refused a change of site (063), for the person who asked. */
+const SITE_REFUSED: Readonly<Record<string, string>> = {
+  NOT_CONTROLLER: "Only PC1 can change a computer's site. This computer is not the one the cloud names.",
+  UNKNOWN_DEVICE: "The cloud does not know that computer any more.",
+  UNKNOWN_SITE: "The cloud does not know that site.",
+  CONTROLLER_STAYS_FACTORY: "PC1 controls the other computers, so it stays a factory computer.",
+  HOLDS_FACTORY_WORK: "This computer still holds factory work. Move its work to another computer first, then make it a showroom computer.",
+  NOT_SUPPORTED: "The cloud is not ready for sites yet (cloud update 063).",
 };
 
 /** Development copies started with ERP_PREVIEW_COMPUTERS=1 show samples; an installed copy never does. */
@@ -108,7 +118,7 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       return rejection(error, "The connected computers could not be read.");
     }
     if (await previewMode()) {
-      return { accepted: true as const, value: { computers: previewComputers(deviceId), canHideScreens: true } };
+      return { accepted: true as const, value: { computers: previewComputers(deviceId), canHideScreens: true, canChangeSites: true } };
     }
     try {
       const reports = await readFactorySyncHealth();
@@ -121,11 +131,15 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       const policies = await readScreenPolicies();
       const supported = policies !== null && policies !== "NOT_SUPPORTED";
       const hidden = supported ? new Map(policies.policies.map((policy) => [policy.deviceId, policy.hiddenScreens])) : null;
+      const siteRows = await readDeviceSites();
+      const sites = Array.isArray(siteRows) ? new Map(siteRows.map((row) => [row.deviceId, row.siteId])) : null;
+      const isController = supported && policies.controllerDeviceId === deviceId;
       return {
         accepted: true as const,
         value: {
-          computers: connectedComputers(reports, leases, deviceId, hidden),
-          canHideScreens: supported && policies.controllerDeviceId === deviceId,
+          computers: connectedComputers(reports, leases, deviceId, hidden, sites),
+          canHideScreens: isController,
+          canChangeSites: isController && sites !== null,
         },
       };
     } catch (error) {
@@ -175,6 +189,37 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       return { accepted: true as const };
     } catch (error) {
       return rejection(error, "The screens could not be changed. Check the internet and try again.");
+    }
+  });
+
+  // A computer's site (docs/65 phase 1), from PC1: the cloud accepts it from the controller only and
+  // refuses a showroom site for a computer holding factory work. No ERP record changes.
+  ipcMain.handle(IPC.setComputerSite, async (event, target?: unknown, site?: unknown) => {
+    let admin;
+    try {
+      admin = authorizer.requireAdmin(event);
+    } catch (error) {
+      return rejection(error, "The site could not be changed.");
+    }
+    const chosen = SITES.find((known) => known === site);
+    if (typeof target !== "string" || target.trim() === "" || chosen === undefined) {
+      return { accepted: false as const, reason: "Choose the computer and its site." };
+    }
+    if (await previewMode()) {
+      setPreviewSite(target, chosen);
+      return { accepted: true as const };
+    }
+    try {
+      const answer = await writeDeviceSite(target, chosen);
+      if (answer === null) return { accepted: false as const, reason: "This computer has not reached the cloud yet. Sync once, then try again." };
+      if (!answer.accepted) return { accepted: false as const, reason: SITE_REFUSED[answer.reason] ?? `The cloud refused the change (${answer.reason}).` };
+      logger.log({
+        module: "sync", severity: "INFO", operation: "set-site", deviceId, userId: admin.id,
+        message: `${admin.username} set the site of ${target}: ${chosen}`,
+      });
+      return { accepted: true as const };
+    } catch (error) {
+      return rejection(error, "The site could not be changed. Check the internet and try again.");
     }
   });
 
