@@ -248,6 +248,13 @@ export const UNLEASED_WRITE_CHANNELS: Readonly<Record<string, string>> = {
   [IPC.setSalariesPassword]: "PC1's own Salaries password, a hash in this computer's data folder. It does not travel.",
   // Screens hidden from PC1 (cloud 062): a view setting the cloud itself guards, by computer, not by lease.
   [IPC.setComputerHiddenScreens]: "Hides pages on a computer, from PC1: the cloud accepts it from the factory's named controller only (062), and no ERP record changes.",
+  // Stock Transfers (docs/65 phase 3): which lease depends on the transfer's direction, so each handler checks its own
+  // step's lease itself before it writes (ipc/stockTransfers.ts, transferStepLease), and the cloud again (064).
+  [IPC.sendStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), the carton lease or the showroom's.",
+  [IPC.editStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), by the stored transfer's direction.",
+  [IPC.cancelStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), by the stored transfer's direction.",
+  [IPC.receiveStockTransfer]: "Checks its step's own lease inside: the receiver's (transferStepLease), by the stored transfer's direction.",
+  [IPC.settleStockTransferLine]: "Checks its step's own lease inside: always the factory's carton lease (transferStepLease).",
   [IPC.setComputerSite]: "Sets a computer's site (factory or showroom), from PC1: the cloud accepts it from the factory's named controller only (063), and no ERP record changes.",
   [IPC.storeEntryScan]: "Carton QR flow: multi-writer by the owner's decision (docs/37 W.1).",
   [IPC.processScan]: "Carton QR production scan: on the carton QR hold in this release (CARTON_QR_HOLD_CHANNELS); its lease is decided when QR resumes.",
@@ -269,7 +276,10 @@ export const UNLEASED_WRITE_CHANNELS: Readonly<Record<string, string>> = {
 };
 
 /** The domains this version enforces: every domain some channel above needs. */
-export const ENFORCED_LEASE_DOMAINS: readonly LeaseDomain[] = [...new Set(Object.values(LEASED_CHANNELS).flat())];
+/** The leases a Stock Transfer's steps are checked against inside their handlers (ipc/stockTransfers.ts, docs/65). */
+const TRANSFER_LEASES: readonly LeaseDomain[] = [LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.SHOWROOM_STOCK];
+
+export const ENFORCED_LEASE_DOMAINS: readonly LeaseDomain[] = [...new Set([...Object.values(LEASED_CHANNELS).flat(), ...TRANSFER_LEASES])];
 
 /** The leases a channel needs, or none. */
 export const leasesFor = (channel: string): readonly LeaseDomain[] => LEASED_CHANNELS[channel] ?? [];

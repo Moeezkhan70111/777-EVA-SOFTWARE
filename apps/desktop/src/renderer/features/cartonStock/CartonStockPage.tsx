@@ -64,6 +64,7 @@ const Matrices: React.FC<MatricesProps> = ({ data, view, refreshing, filtered, l
 const NoCartons: React.FC<{ filtered: boolean; view: StockView }> = ({ filtered, view }) => {
   if (filtered) return <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />;
   if (view === STOCK_VIEW.SHOWROOM) return <StateView kind="empty" title={text.showroomEmptyTitle} hint={text.showroomEmptyHint} />;
+  if (view === STOCK_VIEW.TRANSIT) return <StateView kind="empty" title={text.transitEmptyTitle} hint={text.transitEmptyHint} />;
   return <StateView kind="empty" title={text.emptyTitle} hint={text.emptyHint} />;
 };
 

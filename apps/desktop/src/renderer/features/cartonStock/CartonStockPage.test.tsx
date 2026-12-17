@@ -82,7 +82,7 @@ describe("stock by site", () => {
   it("opens on the factory's cartons, and shows All or the showroom's on request", async () => {
     show();
     const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
-    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.ALL, text.views.FACTORY, text.views.SHOWROOM]);
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.ALL, text.views.FACTORY, text.views.SHOWROOM, text.views.TRANSIT]);
     expect(within(tabs).getByRole("tab", { name: text.views.FACTORY })).toHaveAttribute("aria-selected", "true");
     await screen.findByRole("region", { name: "SK6 cartons in store" });
     expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "FACTORY" }));

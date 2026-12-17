@@ -22,10 +22,11 @@
 // the same rule as cloud 064): a receipt of a revision that was since edited or cancelled is refused, and so is
 // an edit or cancel once a receipt reached the cloud. Whichever step reaches the cloud first stands.
 
-import { SITE, SITE_STOCK_LOCATION_TYPE, type Site } from "./sites.js";
+import { SITE, SITE_STOCK_LOCATION_TYPE, TRANSIT_LOCATION_TYPE, type Site } from "./sites.js";
+import { LEASE_DOMAIN, type LeaseDomain } from "./leases.js";
 
 /** The third place a transfer's cartons sit in between sending and receiving. */
-export const TRANSIT_LOCATION_TYPE = "TRANSIT";
+export { TRANSIT_LOCATION_TYPE } from "./sites.js";
 
 export const STOCK_TRANSFER_DIRECTION = {
   TO_SHOWROOM: "TO_SHOWROOM",
@@ -213,4 +214,9 @@ function sameRevisionStep(state: TransferOrderState, step: TransferStep): { prob
     SEND: "SENT", REVERSE: "REVERSED", CANCEL: "CANCELLED", RECEIVE: "RECEIVED", EXTRA: "RECEIVED", SETTLE: "RECEIVED",
   };
   return { problem: null, next: { revision: state.revision, status: after[step] } };
+}
+
+/** The lease a step is written under: its one writer's (writerSite) -- the factory's carton lease or the showroom's own. */
+export function transferStepLease(direction: StockTransferDirection, step: TransferStep): LeaseDomain {
+  return writerSite(direction, step) === SITE.SHOWROOM ? LEASE_DOMAIN.SHOWROOM_STOCK : LEASE_DOMAIN.CARTON_STOCK;
 }

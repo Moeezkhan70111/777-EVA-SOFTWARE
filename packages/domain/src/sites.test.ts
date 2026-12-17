@@ -15,7 +15,8 @@ test("anything but the showroom is the factory", () => {
 test("each view adds up its own sites' rows, and an unknown view is the factory's", () => {
   assert.deepEqual(stockLocationTypesOf(STOCK_VIEW.FACTORY), ["WAREHOUSE"]);
   assert.deepEqual(stockLocationTypesOf(STOCK_VIEW.SHOWROOM), ["SHOWROOM"]);
-  assert.deepEqual(stockLocationTypesOf(STOCK_VIEW.ALL), ["WAREHOUSE", "SHOWROOM"]);
+  assert.deepEqual(stockLocationTypesOf(STOCK_VIEW.ALL), ["WAREHOUSE", "SHOWROOM", "TRANSIT"], "every carton the company has");
+  assert.deepEqual(stockLocationTypesOf(STOCK_VIEW.TRANSIT), ["TRANSIT"]);
   assert.equal(readStockView("ALL"), STOCK_VIEW.ALL);
   assert.equal(readStockView("GATE"), STOCK_VIEW.FACTORY);
   assert.equal(readStockView(undefined), STOCK_VIEW.FACTORY);

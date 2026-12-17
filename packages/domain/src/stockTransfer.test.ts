@@ -13,6 +13,7 @@ import {
   settlementFrom,
   transferOrderProblem,
   writerSite,
+  transferStepLease,
   type TransferMove,
   type TransferOrderState,
   type TransferStep,
@@ -105,4 +106,11 @@ test("whichever reaches the cloud first stands: an edit beats an older receipt, 
   assert.deepEqual(run([["SEND", 1], ["SETTLE", 1]]), ["ok", "TRANSFER_CLOSED"]);
   assert.deepEqual(run([["RECEIVE", 1]]), ["UNKNOWN_TRANSFER"]);
   assert.deepEqual(run([["SEND", 1], ["SEND", 2]]), ["ok", "STALE_REVISION"], "a new revision only after the old one is put back");
+});
+
+test("a step is written under its writer's lease", () => {
+  assert.equal(transferStepLease(DIRECTION.TO_SHOWROOM, "SEND"), "CARTON_STOCK");
+  assert.equal(transferStepLease(DIRECTION.TO_SHOWROOM, "RECEIVE"), "SHOWROOM_STOCK");
+  assert.equal(transferStepLease(DIRECTION.TO_FACTORY, "CANCEL"), "SHOWROOM_STOCK");
+  assert.equal(transferStepLease(DIRECTION.TO_FACTORY, "SETTLE"), "CARTON_STOCK");
 });

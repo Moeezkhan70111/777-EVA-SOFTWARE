@@ -30,23 +30,29 @@ export const SITE_STOCK_LOCATION_TYPE: Readonly<Record<Site, string>> = {
 };
 
 /** The three ways the stock pages show cartons: both sites together, or one site. */
+/** Cartons on the road between the sites: a Stock Transfer sent and not yet received (docs/65 phase 3). */
+export const TRANSIT_LOCATION_TYPE = "TRANSIT";
+
 export const STOCK_VIEW = {
   ALL: "ALL",
   FACTORY: SITE.FACTORY,
   SHOWROOM: SITE.SHOWROOM,
+  /** Sent and not yet received (docs/65 phase 3). */
+  TRANSIT: "TRANSIT",
 } as const;
 
 export type StockView = (typeof STOCK_VIEW)[keyof typeof STOCK_VIEW];
 
-export const STOCK_VIEWS: readonly StockView[] = [STOCK_VIEW.ALL, STOCK_VIEW.FACTORY, STOCK_VIEW.SHOWROOM];
+export const STOCK_VIEWS: readonly StockView[] = [STOCK_VIEW.ALL, STOCK_VIEW.FACTORY, STOCK_VIEW.SHOWROOM, STOCK_VIEW.TRANSIT];
 
 /** A view as asked for; anything else is the factory's, the figure the pages always showed. */
 export function readStockView(value: unknown): StockView {
   return STOCK_VIEWS.find((view) => view === value) ?? STOCK_VIEW.FACTORY;
 }
 
-/** The location types a view adds up. */
+/** The location types a view adds up. All is every carton the company has: both sites and what is on the road. */
 export function stockLocationTypesOf(view: StockView): string[] {
-  if (view === STOCK_VIEW.ALL) return SITES.map((site) => SITE_STOCK_LOCATION_TYPE[site]);
+  if (view === STOCK_VIEW.ALL) return [...SITES.map((site) => SITE_STOCK_LOCATION_TYPE[site]), TRANSIT_LOCATION_TYPE];
+  if (view === STOCK_VIEW.TRANSIT) return [TRANSIT_LOCATION_TYPE];
   return [SITE_STOCK_LOCATION_TYPE[view]];
 }

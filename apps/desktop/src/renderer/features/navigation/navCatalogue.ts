@@ -110,7 +110,7 @@ const item = (
 const { items: t, sections: s } = copy.nav;
 
 /** Pages for administrators alone, by the owner's decision: no role is ever offered them. */
-export const ADMIN_ONLY_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>(["carton-stock", "stock-adjustment"]);
+export const ADMIN_ONLY_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>(["carton-stock", "stock-adjustment", "stock-transfer"]);
 
 export const NAV_SECTIONS: readonly NavSection[] = [
   {
@@ -188,6 +188,8 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       item("manual-production", t.manualProduction, "machine"),
       // Opening Stock and Stock Adjustment for carton stock (docs/46). Administrators only, like Carton Stock.
       item("stock-adjustment", t.stockAdjustment, "stock"),
+      // Cartons between the factory and the showroom (docs/65 phase 3).
+      item("stock-transfer", t.stockTransfer, "stock"),
       {
         ...item("upper-stock", t.upperStock, "upper"),
         feature: { artwork: UPPER_STOCK_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "upper", onDashboard: true, pageTone: "upper" },

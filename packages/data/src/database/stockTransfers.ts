@@ -91,6 +91,8 @@ export interface StockTransferLine {
   readonly id: string;
   readonly lineNo: number;
   readonly variantId: string;
+  /** The product (article and size) the colour is of: what an edit sends the line back as. */
+  readonly articleSizeId: string;
   readonly article: string;
   readonly size: string;
   readonly color: string;
@@ -192,6 +194,7 @@ const toLine = (row: Row, after: AfterSending): StockTransferLine => {
     id: text(row.id),
     lineNo: Number(row.line_no),
     variantId: text(row.product_variant_id),
+    articleSizeId: text(row.article_size_id),
     article: text(row.article),
     size: text(row.size),
     color: text(row.color),
@@ -339,7 +342,12 @@ export const stockTransferMethods = {
       .all(text(row.id), revision) as Row[];
     const after = afterSending(movements, text(row.direction) as StockTransferDirection);
     const lines = (
-      this.db.prepare("SELECT * FROM stock_transfer_lines WHERE transfer_id = ? AND revision = ? ORDER BY line_no").all(text(row.id), revision) as Row[]
+      this.db
+        .prepare(
+          `SELECT l.*, v.article_size_id FROM stock_transfer_lines l LEFT JOIN product_variants v ON v.id = l.product_variant_id
+            WHERE l.transfer_id = ? AND l.revision = ? ORDER BY l.line_no`
+        )
+        .all(text(row.id), revision) as Row[]
     ).map((line) => toLine(line, after));
     return toTransfer(row, lines, after);
   },

@@ -202,6 +202,7 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   logs: PERMISSION.LOGS,
   "carton-stock": PERMISSION.CARTON_STOCK_ADMIN,
   "stock-adjustment": PERMISSION.CARTON_STOCK_ADMIN,
+  "stock-transfer": PERMISSION.CARTON_STOCK_ADMIN,
 };
 
 /**

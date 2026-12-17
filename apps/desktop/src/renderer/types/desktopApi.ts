@@ -1978,6 +1978,13 @@ export interface AccountsStatus {
 
 /** What the member details' Save sends (data users.ts): a null role or job role leaves it as it is. */
 /** One adjustment as the form sends it. */
+/** One line of a Stock Transfer as the page sends it: a colour of one size, in whole cartons (docs/65). */
+export interface StockTransferLineDraft {
+  articleSizeId: string;
+  color: string;
+  cartons: number;
+}
+
 /** A Stock Adjustment document as the page posts it (docs/46). The main process checks every field again. */
 export interface CartonAdjustmentPostDraft {
   requestId: string;
@@ -2665,6 +2672,14 @@ export interface DesktopApi {
   getCartonAdjustmentArticle(article: string): Promise<unknown>;
   /** The posted documents, newest first. Checked by the page. */
   listCartonStockAdjustments(query: { page: number; pageSize: number }): Promise<unknown>;
+  /** Stock Transfers (docs/65 phase 3). Every reply is checked by the page (features/stockTransfer/stockTransferReply.ts). */
+  listStockTransfers(query: { page: number; pageSize: number; status: string | null }): Promise<unknown>;
+  getStockTransfer(transferId: string): Promise<unknown>;
+  sendStockTransfer(input: { requestId: string; direction: string; businessDate: string; remarks: string; lines: StockTransferLineDraft[] }): Promise<unknown>;
+  editStockTransfer(input: { transferId: string; revision: number; lines: StockTransferLineDraft[] }): Promise<unknown>;
+  cancelStockTransfer(input: { transferId: string; revision: number; reason: string }): Promise<unknown>;
+  receiveStockTransfer(input: { transferId: string; revision: number; counts: Array<{ lineId: string; cartons: number }> }): Promise<unknown>;
+  settleStockTransferLine(input: { transferId: string; lineId: string; settlement: string }): Promise<unknown>;
   /** Adds a colour to every active size of an article (master data, MASTER_DATA lease). Administrators only. Checked by the page. */
   addArticleColor(input: { article: string; color: string }): Promise<unknown>;
   /** Takes a colour off every size of an article (main process removeColorFromArticle): refused while stock or an open order needs it. */

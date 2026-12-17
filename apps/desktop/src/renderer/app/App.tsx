@@ -10,6 +10,7 @@ import { StockPage } from "../pages/StockPage";
 import { KindStockPage } from "../features/kindStock/KindStockPage";
 import { CartonStockPage } from "../features/cartonStock/CartonStockPage";
 import { StockAdjustmentPage } from "../features/stockAdjustment/StockAdjustmentPage";
+import { StockTransferPage } from "../features/stockTransfer/StockTransferPage";
 import { UpperStockPage } from "../features/upperStock/UpperStockPage";
 import { StockSplitView } from "../features/stockSplit/StockSplitView";
 import { NAV_ICONS } from "../features/navigation/NavIcons";
@@ -452,6 +453,8 @@ export const App = () => {
         );
       case "stock-adjustment":
         return <StockAdjustmentPage />;
+      case "stock-transfer":
+        return <StockTransferPage />;
       // One workspace, three doors. The two deep-link routes keep the permission their old
       // page had, and open on the tab that replaced it.
       case "raw-material":
