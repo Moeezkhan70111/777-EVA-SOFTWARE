@@ -227,3 +227,15 @@ test("a showroom gatepass movement elsewhere than the showroom, or naming a tran
     assert.equal(readCartonStockEventPayload({ ...wire, transferId: "t-1" }), null);
   });
 });
+
+test("the showroom's worth is what it holds at the Product List's rate, an article and size without one counted apart", async () => {
+  await withFixture((fixture) => {
+    const { db } = fixture;
+    db.db.prepare("UPDATE article_sizes SET selling_price_paisa = 55000 WHERE id = ?").run(fixture.skuId);
+    assert.deepEqual(db.showroomWorth(), { worthPaisa: 16 * 6 * 55_000, cartons: 16, unpricedCartons: 0 });
+    issue(fixture, [["RED", 4]]);
+    assert.deepEqual(db.showroomWorth(), { worthPaisa: 12 * 6 * 55_000, cartons: 12, unpricedCartons: 0 });
+    db.db.prepare("UPDATE article_sizes SET selling_price_paisa = NULL WHERE id = ?").run(fixture.skuId);
+    assert.deepEqual(db.showroomWorth(), { worthPaisa: 0, cartons: 12, unpricedCartons: 12 });
+  });
+});

@@ -4675,6 +4675,10 @@ export const copy = {
     transitEmptyHint: "Cartons sent by Stock Transfer show here until they are received.",
     showroomEmptyTitle: "No stock at the showroom yet",
     showroomEmptyHint: "Cartons reach the showroom by Stock Transfer: send them from the Stock Transfer page.",
+    worthLabel: "Worth at showroom",
+    worthSub: "At Product List rates. Nothing is owed.",
+    worthSubUnpriced: (cartons: number) => `At Product List rates. ${cartons} ${cartons === 1 ? "carton has" : "cartons have"} no rate and are left out.`,
+    worthFailed: "The showroom's worth could not be worked out.",
   },
 
   // The Stock Transfer page (features/stockTransfer, docs/65 phase 3): cartons between the factory and the showroom.

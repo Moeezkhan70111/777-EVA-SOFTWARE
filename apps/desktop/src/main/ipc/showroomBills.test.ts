@@ -31,6 +31,7 @@ const db = {
   cancelShowroomBill: vi.fn(() => ({ code: "SHRMBILL-00001" })),
   listShowroomBills: vi.fn(() => ({ rows: [], total: 0 })),
   getShowroomBill: vi.fn(() => ({ code: "SHRMBILL-00001" })),
+  showroomWorth: vi.fn(() => ({ worthPaisa: 1_980_000, cartons: 6, unpricedCartons: 0 })),
 };
 
 beforeEach(() => {
@@ -99,5 +100,13 @@ describe("Showroom bill at the process boundary", () => {
   it("turns a refusal from the data layer into a reason, and changes nothing", async () => {
     db.saveShowroomBill.mockImplementationOnce(() => { throw new Error("The showroom does not hold enough"); });
     expect((await save()).accepted).toBe(false);
+  });
+
+  it("shows the showroom's worth to an administrator on any computer, and to nobody else", async () => {
+    expect((await invoke(IPC.getShowroomWorth)).accepted).toBe(false);
+    signedIn = ADMIN;
+    site = "FACTORY";
+    expect(await invoke(IPC.getShowroomWorth)).toEqual({ accepted: true, worth: { worthPaisa: 1_980_000, cartons: 6, unpricedCartons: 0 } });
+    expect(db.showroomWorth).toHaveBeenCalledTimes(1);
   });
 });

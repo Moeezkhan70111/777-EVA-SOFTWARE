@@ -9,6 +9,7 @@
 //                           while the gatepass has a live bill: cancel the bill first.
 //   listShowroomGatepasses / getShowroomGatepass / getShowroomGatepassByNumber   reads, each with its live bill.
 //   listShowroomStock       what the showroom holds, in the factory gatepass screen's shape (GatepassStockRow).
+//   showroomWorth           what it is worth at the Product List's rates (docs/65), for the owner.
 //
 // THE SAME SHAPE AS THE FACTORY'S (owner, 17 Dec 2026): lines by product variant in cartons, each keeping what the
 // showroom held of it just before, so the factory's gatepass screens show a showroom gatepass as they show their own.
@@ -22,6 +23,8 @@ import {
   formatShowroomGatepassCode,
   isBusinessDate,
   showroomCartonsProblem,
+  showroomStockWorth,
+  type ShowroomWorth,
   type ShowroomGatepassStatus,
 } from "@erp/domain";
 import crypto from "node:crypto";
@@ -264,6 +267,19 @@ export const showroomGatepassMethods = {
   },
 
   /** What the showroom holds, colour by colour, in the factory gatepass screen's shape. Nothing reserved: it gives out at once. */
+  /** What the showroom holds is worth now, at the Product List's rates (docs/65): for the owner on factory computers. */
+  showroomWorth(this: SqliteDatabase): ShowroomWorth {
+    const rows = this.db
+      .prepare(
+        `SELECT held, ass.selling_price_paisa AS rate_paisa
+         FROM (SELECT pv.article_size_id, ${SHOWROOM_STOCK_SQL} AS held FROM product_variants pv) stock
+         JOIN article_sizes ass ON ass.id = stock.article_size_id
+         WHERE held > 0`
+      )
+      .all() as ShowroomRow[];
+    return showroomStockWorth(rows.map((row) => ({ cartons: Number(row.held), ratePaisa: row.rate_paisa == null ? null : Number(row.rate_paisa) })));
+  },
+
   listShowroomStock(this: SqliteDatabase): GatepassStockRow[] {
     const rows = this.db
       .prepare(

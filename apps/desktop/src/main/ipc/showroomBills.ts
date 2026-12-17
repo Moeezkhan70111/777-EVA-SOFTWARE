@@ -10,6 +10,7 @@
 //   listShowroomBills / getShowroomBill   reads.
 //   saveShowroomBill         a bill made from one gatepass: rates from the Product List, one less per pair.
 //   cancelShowroomBill       cancelled with a reason; the gatepass may be billed again.
+//   getShowroomWorth         what the showroom holds is worth at the Product List's rates: administrators only (docs/65).
 //
 // WHO AND WHERE. A person given Showroom (an administrator holds it too), on the showroom's own computer, under the
 // showroom's lease (SHOWROOM_STOCK, leaseChannels.ts). Who did it and where are read here, never from the screen.
@@ -30,6 +31,7 @@ export const SHOWROOM_BILL_MESSAGES = {
   NOT_READ: "Showroom gatepasses and bills could not be read.",
   NOT_ALLOWED: "Only a person given Showroom can do this.",
   NOT_SHOWROOM: "Only the showroom's computer makes showroom gatepasses and bills.",
+  NOT_ADMIN: "Only an administrator sees what the showroom's stock is worth.",
 } as const;
 
 const asRecords = (value: unknown): Array<Record<string, unknown>> => (Array.isArray(value) ? value : []).map(asRecord);
@@ -127,6 +129,19 @@ export function registerShowroomBillHandlers(ctx: Ctx): void {
   ipcMain.handle(IPC.getShowroomGatepass, read("gatepass", (input) => db.getShowroomGatepass(idOf(input))));
   ipcMain.handle(IPC.listShowroomBills, read("page", (input) => db.listShowroomBills(pageOf(input))));
   ipcMain.handle(IPC.getShowroomBill, read("bill", (input) => db.getShowroomBill(idOf(input))));
+  // The worth is the owner's figure (docs/65 decisions): an administrator's, whatever this computer's site.
+  ipcMain.handle(IPC.getShowroomWorth, (event: IpcMainInvokeEvent) => {
+    try {
+      authorizer.requireAdmin(event);
+    } catch (error) {
+      return rejection(error, SHOWROOM_BILL_MESSAGES.NOT_ADMIN);
+    }
+    try {
+      return { accepted: true, worth: db.showroomWorth() };
+    } catch {
+      return { accepted: false, reason: SHOWROOM_BILL_MESSAGES.NOT_READ };
+    }
+  });
   ipcMain.handle(IPC.listShowroomStock, read("rows", () => db.listShowroomStock()));
   ipcMain.handle(IPC.getShowroomGatepassByNumber, read("gatepass", (input) => db.getShowroomGatepassByNumber(Number(input))));
   ipcMain.handle(IPC.getShowroomBillByNumber, read("bill", (input) => db.getShowroomBillByNumber(Number(input))));

@@ -92,3 +92,22 @@ export function showroomBillTotals(lines: readonly ShowroomBillLineFigure[]) {
   }
   return { pairs, grossPaisa, lessTotalPaisa: grossPaisa - netPaisa, netPaisa };
 }
+
+/** What the showroom holds is worth, for the owner (docs/65 decisions): cartons × pairs × the Product List's rate. */
+export interface ShowroomWorth {
+  /** Every carton that has a rate, at that rate. */
+  readonly worthPaisa: number;
+  readonly cartons: number;
+  /** Cartons of an article and size with no rate: left out of the worth, and said so. */
+  readonly unpricedCartons: number;
+}
+
+export const showroomStockWorth = (rows: ReadonlyArray<{ cartons: number; ratePaisa: number | null }>): ShowroomWorth =>
+  rows.reduce<ShowroomWorth>((sum, row) => {
+    const priced = row.ratePaisa !== null && row.ratePaisa > 0;
+    return {
+      worthPaisa: sum.worthPaisa + (priced ? cartonsToPairs(row.cartons) * (row.ratePaisa ?? 0) : 0),
+      cartons: sum.cartons + row.cartons,
+      unpricedCartons: sum.unpricedCartons + (priced ? 0 : row.cartons),
+    };
+  }, { worthPaisa: 0, cartons: 0, unpricedCartons: 0 });

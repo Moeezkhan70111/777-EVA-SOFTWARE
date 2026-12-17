@@ -306,6 +306,7 @@ contextBridge.exposeInMainWorld("desktop", {
     getStockTransferArticle: (article: string, direction: string) => ipcRenderer.invoke(IPC.getStockTransferArticle, article, direction),
     listShowroomGatepasses: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.listShowroomGatepasses, query),
     listShowroomStock: () => ipcRenderer.invoke(IPC.listShowroomStock),
+    getShowroomWorth: () => ipcRenderer.invoke(IPC.getShowroomWorth),
     getShowroomGatepassByNumber: (gatepassNumber: number) => ipcRenderer.invoke(IPC.getShowroomGatepassByNumber, gatepassNumber),
     getShowroomBillByNumber: (billNumber: number) => ipcRenderer.invoke(IPC.getShowroomBillByNumber, billNumber),
     getShowroomGatepass: (gatepassId: string) => ipcRenderer.invoke(IPC.getShowroomGatepass, gatepassId),

@@ -16,7 +16,7 @@ import type { AuthUser } from "../../types/desktopApi";
 
 const text = copy.cartonStock;
 
-const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn(), getOwnSite: vi.fn() };
+const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn(), getOwnSite: vi.fn(), getShowroomWorth: vi.fn() };
 
 const ADMIN: AuthUser = { id: "u-owner", username: "Owner", role: "ADMIN", accessStatus: "APPROVED", permissions: [], lastLoginAt: null };
 const SHOWROOM_CLERK: AuthUser = { id: "u-sr", username: "Showroom", role: "USER", accessStatus: "APPROVED", permissions: ["showroom"], lastLoginAt: null };
@@ -50,6 +50,7 @@ beforeEach(() => {
     ({ accepted: true, ...buildCartonStockMatrix(query.view === "SHOWROOM" ? [] : figures, { search: query.search, series: query.series, pageSize: query.shown }) }));
   api.getProductionDayMark.mockReset().mockResolvedValue({ accepted: true, mark: null });
   api.getOwnSite.mockReset().mockResolvedValue("FACTORY");
+  api.getShowroomWorth.mockReset().mockResolvedValue({ accepted: true, worth: { worthPaisa: 1_980_000, cartons: 8, unpricedCartons: 2 } });
   person = ADMIN;
   Object.defineProperty(window, "desktop", { value: { versions: { node: "22", chrome: "128", electron: "43" }, api }, configurable: true });
 });
@@ -120,6 +121,34 @@ describe("stock by site", () => {
     await screen.findByRole("region", { name: "SK6 cartons in store" });
     expect(document.querySelector(".cs-summary")).toHaveTextContent(text.totalCardLabelOf.ALL);
     expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "ALL" }));
+  });
+});
+
+describe("worth at showroom", () => {
+  // docs/65 decisions: the showroom's stock at the Product List's rates, for the owner on a factory computer.
+  it("shows an administrator on a factory computer what the showroom holds is worth, and what has no rate", async () => {
+    show();
+    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
+    expect(screen.queryByText(text.worthLabel)).not.toBeInTheDocument();
+    await userEvent.click(within(tabs).getByRole("tab", { name: text.views.SHOWROOM }));
+    expect(await screen.findByText("Rs 19,800")).toBeInTheDocument();
+    expect(screen.getByText(text.worthLabel)).toBeInTheDocument();
+    expect(screen.getByText(text.worthSubUnpriced(2))).toBeInTheDocument();
+  });
+
+  it("says so when the worth cannot be read", async () => {
+    api.getShowroomWorth.mockResolvedValue({ accepted: false, reason: "Only an administrator sees what the showroom's stock is worth." });
+    show();
+    await userEvent.click(within(await screen.findByRole("tablist", { name: text.viewsLabel })).getByRole("tab", { name: text.views.SHOWROOM }));
+    expect(await screen.findByText("Only an administrator sees what the showroom's stock is worth.")).toBeInTheDocument();
+  });
+
+  it("is not shown on the showroom's own computer, nor to a person given only Showroom", async () => {
+    api.getOwnSite.mockResolvedValue("SHOWROOM");
+    show();
+    await waitFor(() => expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "SHOWROOM" })));
+    expect(screen.queryByText(text.worthLabel)).not.toBeInTheDocument();
+    expect(api.getShowroomWorth).not.toHaveBeenCalled();
   });
 });
 

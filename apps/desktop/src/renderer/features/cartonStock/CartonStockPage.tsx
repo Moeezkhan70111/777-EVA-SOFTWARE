@@ -21,6 +21,7 @@ import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
 import { useSession } from "../auth/SessionContext";
 import { stockViewsFor } from "../showroom/showroomMode";
 import { useOwnSite } from "../showroom/useOwnSite";
+import { ShowroomWorthCard } from "./ShowroomWorthCard";
 
 // CARTON STOCK, FOR AN ADMINISTRATOR: the cartons in store, one matrix per article (the owner's
 // design), with a search and an article series picker. It only shows stock. Another computer's movement reaches
@@ -127,6 +128,8 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
             <KpiCard className="cs-summary cs-summary--hero" label={text.totalCardLabelOf[view]} value={dozenFigure(stock.data.totalCartons)}
               sub={text.totalCardSub(stock.data.articleCount, stock.data.totalCartons.toLocaleString(), stock.searching || series !== "")} />
           ) : null}
+          {/* The owner's figure (docs/65): the showroom's worth, for an administrator on a factory computer. */}
+          {view === STOCK_VIEW.SHOWROOM && isAdmin && site !== SITE.SHOWROOM ? <ShowroomWorthCard /> : null}
           {site === SITE.SHOWROOM ? null : <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} />}
         </div>
         <div className="cs-toolbar stock-toolbar">

@@ -61,7 +61,7 @@ const READS = new Set([
   "findSaleVoucherByRequest",
   // showroomBills
   "listShowroomGatepasses", "getShowroomGatepass", "listShowroomBills", "getShowroomBill",
-  "listShowroomStock", "getShowroomGatepassByNumber", "getShowroomBillByNumber",
+  "listShowroomStock", "getShowroomGatepassByNumber", "getShowroomBillByNumber", "getShowroomWorth",
   // cash
   "getNextCashVoucherNumber", "getCashVoucher", "getCashVoucherByNumber", "listCashVouchers", "getCustomerLedgerWithCash",
   "findCashVoucherByRequest",

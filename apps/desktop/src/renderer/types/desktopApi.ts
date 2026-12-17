@@ -2691,6 +2691,8 @@ export interface DesktopApi {
   getShowroomGatepass(gatepassId: string): Promise<unknown>;
   /** What the showroom holds, in the factory gatepass screen's shape (GatepassStockRow). */
   listShowroomStock(): Promise<unknown>;
+  /** What the showroom holds is worth at the Product List's rates, in paisa: administrators only. */
+  getShowroomWorth(): Promise<unknown>;
   getShowroomGatepassByNumber(gatepassNumber: number): Promise<unknown>;
   getShowroomBillByNumber(billNumber: number): Promise<unknown>;
   /** A new gatepass: its cartons leave the showroom as it is saved. Lines as the factory gatepass sends them, in cartons. */

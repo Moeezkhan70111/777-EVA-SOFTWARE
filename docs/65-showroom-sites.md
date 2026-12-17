@@ -182,7 +182,7 @@ then 063 on production with the owner's approval, then the release.
 **Still to do in phase 4:**
 - Grant the SHOWROOM_STOCK lease to the showroom PC. This needs cloud 064.
 - Step 4.2: done, below.
-- The "worth at showroom" figure.
+- The "worth at showroom" figure: done. Carton Stock → Showroom shows an administrator on a factory computer "Worth at showroom": what the showroom holds × the Product List rate per pair. Cartons with no rate are left out and counted aloud.
 
 ## Phase 4 in detail — showroom gatepass and bill (step 4.2)
 

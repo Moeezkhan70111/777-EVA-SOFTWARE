@@ -307,6 +307,7 @@ export const IPC = {
   // The showroom's gatepass, then its cash bill (docs/65 phase 4 step 4.2), under the showroom's lease.
   listShowroomGatepasses: "erp:list-showroom-gatepasses",
   listShowroomStock: "erp:list-showroom-stock",
+  getShowroomWorth: "erp:get-showroom-worth",
   getShowroomGatepassByNumber: "erp:get-showroom-gatepass-by-number",
   getShowroomBillByNumber: "erp:get-showroom-bill-by-number",
   getShowroomGatepass: "erp:get-showroom-gatepass",

@@ -8,6 +8,7 @@ import {
   showroomLessProblem,
   showroomPriceTypeProblem,
   showroomLineAmountPaisa,
+  showroomStockWorth,
 } from "./showroomBill.js";
 import { CARTON_STOCK_EVENT_TYPE, cartonStockDelta, isShowroomGatepassMovement } from "./cartonStock.js";
 
@@ -48,4 +49,10 @@ test("a sale takes cartons out of the showroom and its cancel puts them back", (
   assert.equal(cartonStockDelta(CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_CANCEL, 4), 4);
   assert.equal(isShowroomGatepassMovement("SHOWROOM_GATEPASS_ISSUE"), true);
   assert.equal(isShowroomGatepassMovement("GATEPASS_ISSUE"), false);
+});
+
+test("the showroom's worth is cartons × pairs × the Product List's rate, an unpriced carton counted apart", () => {
+  assert.deepEqual(showroomStockWorth([{ cartons: 4, ratePaisa: 55_000 }, { cartons: 2, ratePaisa: null }, { cartons: 1, ratePaisa: 0 }]),
+    { worthPaisa: 24 * 55_000, cartons: 7, unpricedCartons: 3 });
+  assert.deepEqual(showroomStockWorth([]), { worthPaisa: 0, cartons: 0, unpricedCartons: 0 });
 });
