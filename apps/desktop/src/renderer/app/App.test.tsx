@@ -223,20 +223,20 @@ describe("App", () => {
       const api = makeApi();
       sessionStoreState.activeToken = "tok-viewer";
       api.getSession.mockResolvedValue({ id: "u-9", username: "viewer", role: "USER", accessStatus: "APPROVED", permissions });
-      const listKindStock = vi.fn().mockResolvedValue({ accepted: true, items: [], itemCount: 0, totalsByUnit: [], page: 1, pages: 1 });
+      const listKindStockSheet = vi.fn().mockResolvedValue({ accepted: true, kind: "DANA", rows: [] });
       const listUpperStockMatrix = vi.fn().mockResolvedValue({ accepted: true, articles: [], articleCount: 0, page: 1, pages: 1 });
-      renderApp(Object.assign(api, { listKindStock, listUpperStockMatrix }));
-      return { listKindStock, listUpperStockMatrix };
+      renderApp(Object.assign(api, { listKindStockSheet, listUpperStockMatrix }));
+      return { listKindStockSheet, listUpperStockMatrix };
     };
     afterEach(() => {
       resumedRoute.value = null;
     });
 
     it("goes from a card to its own page, which reads its own kind", async () => {
-      const { listKindStock, listUpperStockMatrix } = signedInAs(["stock.dana.view"]);
+      const { listKindStockSheet, listUpperStockMatrix } = signedInAs(["stock.dana.view"]);
       await userEvent.click(await screen.findByTestId("nav-tile-dana-stock"));
       await waitFor(() => expect(document.querySelector(".page-head-title")).toHaveTextContent("Dana Stock"));
-      expect(listKindStock).toHaveBeenCalledWith("DANA", expect.anything());
+      expect(listKindStockSheet).toHaveBeenCalledWith("DANA");
       expect(listUpperStockMatrix).not.toHaveBeenCalled();
     });
 

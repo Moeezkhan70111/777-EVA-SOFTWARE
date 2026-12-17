@@ -4566,21 +4566,15 @@ export const copy = {
 
   // The Upper Stock and Dana Stock pages (features/kindStock).
   kindStock: {
-    search: "Search by name, colour, size or code",
+    search: "Search article, colour or size",
     // The 26 Nov 2026 redesign (docs/56): the total in the blue, "/" to search, one table card.
     searchLabel: "Search materials",
     searchClear: "Clear search",
     searchShortcut: "Press / to search",
     totalLabel: "In store",
     materialCount: (count: number) => `${count.toLocaleString()} ${count === 1 ? "material" : "materials"}`,
-    tableLabel: (kind: string) => `${kind}, what is in store`,
     emptyBadge: "Empty",
     loading: "Reading the store…",
-    materials: "Materials",
-    material: "Material",
-    type: "Type",
-    code: "Code",
-    inStore: "In store",
     failedTitle: "Stock could not be read",
     unreadable: "The stock figures could not be read. Try again.",
     noMatchTitle: "Nothing matches that search",
@@ -4589,10 +4583,27 @@ export const copy = {
     upperEmptyHint: "Uppers appear here once they are set up under UPPER in Raw Material and received into the store.",
     danaEmptyTitle: "No dana in the store yet",
     danaEmptyHint: "Dana appears here once it is set up under DANA in Raw Material and received into the store.",
-    // The printed Dana Stock Sheet (features/kindStock/stockSheetPrint.ts): headed in English like the paper
-    // sheet, with its columns in Urdu.
-    printSheet: "Print stock sheet",
-    printBlocked: "The print window could not open. Allow pop-ups for the ERP and try again.",
+    // The Dana Stock Sheet, on screen (StockSheetView.tsx) and on paper (stockSheetPrint.ts): headed in English like
+    // the paper sheet, with its columns in Urdu. One Print button opens the in-app preview (17 Dec 2026).
+    print: "Print",
+    printedTitle: "Sent to the printer",
+    preview: {
+      previewTitle: "Print preview",
+      previewLabel: "The Dana Stock Sheet as it will print",
+      previewLoading: "Reading the whole store…",
+      previewFailed: "The stock sheet could not be prepared.",
+      print: "Print",
+      printing: "Printing…",
+      printFailed: (reason: string) => `Not printed: ${reason}`,
+    },
+    sheetKindTotals: "Each kind's total",
+    /** A kind's card beside the total (EVA, EVR): how many materials of it are in the store. */
+    kindMaterials: (count: number) => `${count.toLocaleString()} ${count === 1 ? "material" : "materials"}`,
+    // The article filter (ArticlePicker.tsx), the shared searchable picker as Carton Stock's series.
+    articleLabel: "Filter by article",
+    allArticles: "All articles",
+    articleSearch: "Search articles…",
+    articleNone: "No article matches",
     sheetTitle: "DANA STOCK SHEET",
     sheetDate: "DATE",
     sheetColour: "رنگ",
@@ -4604,9 +4615,6 @@ export const copy = {
     /** The section of materials with no article: still counted, never left off. */
     sheetUnclassified: "UNCLASSIFIED",
     sheetEmpty: "No dana is set up in the store yet.",
-    exportSheet: "Export PDF",
-    exportSheetLabel: "Export the Dana Stock Sheet as PDF",
-    sheetFileName: (date: string) => `Dana Stock Sheet ${date}`,
   },
 
   // The Carton Stock page (features/cartonStock, docs/42).

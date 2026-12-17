@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildColorDictionary } from "@erp/domain";
 import { BRAND_PRINT_COLOURS } from "../../config/branding";
 import { copy } from "../../config/copy";
-import { buildStockSheet, parseStockSheetReply, sheetColourName, type StockSheetRow } from "./stockSheet";
-import { buildStockSheetFailureHtml, buildStockSheetHtml, kindColumns } from "./stockSheetPrint";
+import { buildStockSheet, filterSheetByArticle, filterSheetRows, parseStockSheetReply, sheetColourName, type StockSheetRow } from "./stockSheet";
+import { buildStockSheetHtml, kindColumns } from "./stockSheetPrint";
 
 // The Dana Stock Sheet (owner's paper sheet, 2 Dec 2026): a banner per ARTICLE found in the data, a table per kind
 // (EVA, EVR) under it, every material exactly once, checked before it is believed (R25), never adding units together.
@@ -44,7 +44,7 @@ describe("buildStockSheet", () => {
     expect(special?.tables[0]?.rows.map((r) => r.colour)).toEqual(["ALPHA RED", "BLACK"]);
     expect(special?.tables.map((table) => table.totals)).toEqual([[{ unitCode: "BAG", quantity: 43 }], [{ unitCode: "BAG", quantity: 48 }]]);
     expect(special?.totals).toEqual([{ unitCode: "BAG", quantity: 91 }]);
-    expect(sheet.kindTotals).toEqual([{ title: "EVA", totals: [{ unitCode: "BAG", quantity: 76 }] }, { title: "EVR", totals: [{ unitCode: "BAG", quantity: 55 }] }]);
+    expect(sheet.kindTotals).toEqual([{ title: "EVA", totals: [{ unitCode: "BAG", quantity: 76 }], materials: 5 }, { title: "EVR", totals: [{ unitCode: "BAG", quantity: 55 }], materials: 2 }]);
     expect(sheet.totals).toEqual([{ unitCode: "BAG", quantity: 131 }]);
   });
 
@@ -131,10 +131,32 @@ describe("the sheet on paper", () => {
     expect(page).not.toContain("#2f2f2f");
   });
 
-  it("escapes names, offers the print button only in the print window, and says why when the stock could not be read", () => {
-    const escaped = buildStockSheetHtml({ sheet: buildStockSheet([row({ article: "<b>X</b>" })], "DANA"), colours, takenAt: new Date(), printButton: true });
+  it("escapes names, and carries no button of its own (it prints from the in-app preview)", () => {
+    const escaped = buildStockSheetHtml({ sheet: buildStockSheet([row({ article: "<b>X</b>" })], "DANA"), colours, takenAt: new Date() });
     expect(escaped).toContain("&lt;b&gt;X&lt;/b&gt;");
-    expect(escaped).toContain("print-actions");
-    expect(buildStockSheetFailureHtml("No permission")).toContain("No permission");
+    expect(escaped).not.toContain("<button");
+  });
+});
+
+describe("filterSheetByArticle", () => {
+  it("keeps one article's rows, a part (VOTS REDUCER) with its article, and everything for none", () => {
+    const ids = (article: string) => filterSheetByArticle(rows, article, "DANA").map((kept) => kept.id);
+    expect(ids("")).toEqual(rows.map((kept) => kept.id));
+    expect(ids("SPECIAL")).toEqual(["1", "2", "3"]);
+    expect(ids("VOTS")).toEqual(["7"]);
+    expect(ids(copy.kindStock.sheetUnclassified)).toEqual(["6"]);
+  });
+});
+
+describe("filterSheetRows", () => {
+  it("keeps the rows whose article, kind, colour (English or Urdu) or size hold every word; nothing typed keeps all", () => {
+    const urdu = buildColorDictionary([{ englishName: "BLACK", urduName: "کالا" }]);
+    const ids = (search: string) => filterSheetRows(rows, search, urdu).map((kept) => kept.id);
+    expect(ids("")).toEqual(rows.map((kept) => kept.id));
+    expect(ids("special")).toEqual(["1", "2", "3"]);
+    expect(ids("special black")).toEqual(["1"]);
+    expect(ids("evr")).toEqual(["2", "4"]);
+    expect(ids("کالا")).toEqual(["1", "4"]);
+    expect(ids("nothing like it")).toEqual([]);
   });
 });

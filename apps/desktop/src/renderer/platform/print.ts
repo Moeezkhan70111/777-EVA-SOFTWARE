@@ -62,6 +62,9 @@ export interface PrintPageSize {
   heightIn: number;
 }
 
+/** A4 portrait, as printDocumentDirect takes it: the Party Parcha and the Dana Stock Sheet. */
+export const A4_PAGE_SIZE: PrintPageSize = { widthIn: 8.27, heightIn: 11.69 };
+
 export type PrintDirectResult = { printed: true } | { printed: false; reason: string };
 
 /**

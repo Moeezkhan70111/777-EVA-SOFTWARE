@@ -9,6 +9,7 @@ import { partySummary } from "./partySummary";
 
 const printDocumentDirect = vi.fn();
 vi.mock("../../platform/print", () => ({
+  A4_PAGE_SIZE: { widthIn: 8.27, heightIn: 11.69 },
   loadLogoDataUrl: () => Promise.resolve(""),
   printDocumentDirect: (...args: unknown[]) => printDocumentDirect(...args) as unknown,
 }));

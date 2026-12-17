@@ -333,6 +333,13 @@
   --sp-blue-soft:          #EAF3FF;      /* icon tiles */
   --sp-blue-wash:          #F3F8FF;      /* the scan panel's ground */
   --sp-blue-line:          #C9DDFB;      /* the scan panel's and icon tiles' outline */
+  /* The logo's blues, as the printed sheets have them (config/branding.ts BRAND_PRINT_COLOURS): the Dana Stock Sheet on
+     screen matches its paper. White on --sheet-blue is 3:1, so only large bold text goes on it; on --sheet-deep, 5.2:1. */
+  --sheet-blue:            #0098FB;
+  --sheet-deep:            #0070BA;
+  --sheet-tint:            #E2F2FE;
+  --sheet-line:            #7DB9E3;
+  --sheet-ink:             #0B2A40;
   --sp-ready:              #16A34A;      /* the Ready dot; the word beside it says it too */
   /* The Stock tab's category colours (1 Nov 2026): a category's pill and its names' second part.
      Each carries white bold 11px text at 4.5:1 or more. */
@@ -11813,13 +11820,45 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 @media (prefers-reduced-motion: reduce) { .doc-table tbody tr { animation: none; } .doc-row, .doc-table-wrap.card { transition: none; } }
 
 /* DANA STOCK (26 Nov 2026, docs/56): the total in the blue beside the search, then the themed table (doc-table). */
-.ks-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
-.ks-top .cl-hero { flex: 0 1 auto; min-width: 260px; }
-.ks-top .ord-search { flex: 1 1 320px; max-width: 520px; }
-.ks-name { display: block; color: var(--sp-navy); font-weight: 700; }
-.ks-code { display: block; color: var(--sp-muted); font-size: 0.85rem; font-family: var(--font-mono); }
-.ks-type { display: inline-block; padding: 2px 8px; border: 1px solid var(--sp-blue-line); border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.85rem; font-weight: 700; }
-.ks-quantity strong { color: var(--sp-navy); font-size: 1.2rem; font-weight: 800; white-space: nowrap; letter-spacing: -0.01em; }
+/* Dana Stock's Print sits in the stock toolbar, as tall as the search beside it. */
+.kind-stock-page .stock-toolbar .pd-pdf-button { min-height: 48px; }
+
+/* THE DANA STOCK SHEET ON SCREEN (features/kindStock/StockSheetView, 17 Dec 2026): the printed sheet's layout. A blue
+   heading per article, its kinds side by side, each a small right-to-left table of colour and quantity with a TOTAL row;
+   two articles to a row from 1100 px, one below; the plain stocks at the end; each kind's total and the grand total last.
+   The headings are .dss-sheet-scoped so .page h3 / h4 (colour, size, tracking) do not win. */
+.dss-sheet { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); color: var(--sheet-ink); }
+.dss-sheet.is-refreshing { opacity: 0.85; }
+.dss-articles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+@media (min-width: 1100px) { .dss-articles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dss-article { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.dss-sheet .dss-article-head { margin: 0; padding: 8px 12px; border-radius: var(--sp-radius-tab); background: var(--sheet-blue); color: var(--white); text-align: center; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; overflow-wrap: anywhere; }
+.dss-kinds { display: grid; grid-template-columns: repeat(var(--dss-kinds, 2), minmax(0, 1fr)); gap: var(--space-2); align-items: start; }
+.dss-kind { min-width: 0; }
+.dss-sheet .dss-kind-head { margin: 0; padding: 4px 8px; border-radius: 6px 6px 0 0; background: var(--sheet-deep); color: var(--white); text-align: center; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.12em; overflow-wrap: anywhere; }
+.dss-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.95rem; }
+.dss-table th, .dss-table td { padding: 3px 8px; border: 1px solid var(--sheet-line); text-align: center; }
+.dss-table th:first-child, .dss-table td:first-child { width: 62%; }
+.dss-table thead th { background: var(--sheet-tint); color: var(--sheet-deep); font-family: var(--font-urdu); font-size: 0.9rem; font-weight: 700; line-height: 1.9; }
+.dss-colour { font-family: var(--font-urdu); line-height: 1.9; overflow-wrap: anywhere; }
+.dss-table .dss-colour { text-align: right; }
+.dss-table .dss-part { text-align: left; font-family: var(--sp-font); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; }
+.dss-size { margin-inline-start: 6px; font-family: var(--sp-font); font-size: 0.8rem; direction: ltr; unicode-bidi: isolate; }
+.dss-qty { font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
+.dss-muted { color: var(--sp-faint); }
+.dss-total th, .dss-total td { background: var(--sheet-tint); font-weight: 800; }
+.dss-total th { background: var(--sheet-deep); color: var(--white); font-size: 0.75rem; letter-spacing: 0.1em; }
+.dss-end { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-4); align-items: start; }
+.dss-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
+.dss-kind-totals { border-collapse: collapse; }
+.dss-kind-totals th, .dss-kind-totals td { padding: 6px 14px; border: 1px solid var(--sheet-line); }
+.dss-kind-totals th { background: var(--sheet-tint); color: var(--sheet-deep); font-weight: 800; letter-spacing: 0.06em; text-align: left; }
+.dss-kind-totals td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dss-grand { display: flex; overflow: hidden; border: 2px solid var(--sheet-deep); border-radius: var(--sp-radius-control); }
+.dss-grand-figure { min-width: 120px; padding: 10px 20px; color: var(--sheet-deep); font-size: 1.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.dss-grand-label { display: flex; align-items: center; padding: 10px 22px; background: var(--sheet-deep); color: var(--white); font-size: 1.3rem; font-weight: 800; letter-spacing: 0.14em; }
+.dss-bone-head { display: block; height: 40px; border-radius: var(--sp-radius-tab); }
+.dss-bone-table { display: block; height: 260px; border-radius: var(--sp-radius-tab); }
 
 /* UPPER AND CARTON STOCK (26 Nov 2026, docs/56): one row of controls each, the shared search drawn as these pages'
    own field, how many articles match, the side-by-side button at the row's end, and a re-read that dims the cards
@@ -12539,9 +12578,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pp-warning { margin: 12px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--danger-strong); }
 .pp-page .cl-head-actions .btn { min-height: 44px; }
 
-/* Party Parcha's print preview (15 Dec 2026): the page as an A4 sheet on a grey stage, scrolled inside the dialog. */
-.pp-preview-stage { display: flex; justify-content: center; max-height: min(72vh, 900px); overflow: auto; padding: 20px; border-radius: var(--radius-lg); background: var(--surface-2); }
-.pp-preview-sheet { flex: none; width: 210mm; height: 297mm; border: 0; background: var(--white); box-shadow: var(--shadow-md); }
+/* The in-app print preview (components/shared/PrintPreviewModal: Party Parcha 15 Dec, Dana Stock Sheet 17 Dec 2026):
+   the page as an A4 sheet on a grey stage; a longer document scrolls inside the sheet. */
+.print-preview-warning { margin: 0 0 12px; font-size: 0.85rem; font-weight: 700; color: var(--danger-strong); }
+.print-preview-stage { display: flex; justify-content: center; max-height: min(72vh, 900px); overflow: auto; padding: 20px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.print-preview-sheet { flex: none; width: 210mm; height: 297mm; border: 0; background: var(--white); box-shadow: var(--shadow-md); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    PROFILE PAGE  ·  features/auth/ProfilePage (16 Dec 2026, docs/56)

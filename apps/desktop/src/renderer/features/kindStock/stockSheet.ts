@@ -55,7 +55,7 @@ export interface SheetSection {
 export interface StockSheet {
   sections: SheetSection[];
   /** Each kind across every article (EVA, EVR), A to Z: they add up to the grand total. */
-  kindTotals: Array<{ title: string; totals: SheetTotal[] }>;
+  kindTotals: Array<{ title: string; totals: SheetTotal[]; materials: number }>;
   totals: SheetTotal[];
 }
 
@@ -146,7 +146,7 @@ const tablesOf = (groups: Map<string, StockSheetRow[]>): SheetTable[] =>
 const kindTotalsOf = (sections: readonly SheetSection[]): StockSheet["kindTotals"] => {
   const byKind = new Map<string, StockSheetRow[]>();
   for (const table of sections.flatMap((section) => section.tables)) byKind.set(table.title, [...(byKind.get(table.title) ?? []), ...table.rows]);
-  return Array.from(byKind).sort(([a], [b]) => byName(a, b)).map(([title, rows]) => ({ title, totals: totalsByUnit(rows) }));
+  return Array.from(byKind).sort(([a], [b]) => byName(a, b)).map(([title, rows]) => ({ title, totals: totalsByUnit(rows), materials: rows.length }));
 };
 
 /** Groups the store into article banners and kind tables, A to Z, UNCLASSIFIED last. Every row lands in exactly one table. */
@@ -167,6 +167,27 @@ export const buildStockSheet = (rows: readonly StockSheetRow[], kindName: string
   });
   return { sections: built, kindTotals: kindTotalsOf(built), totals: totalsByUnit(rows) };
 };
+
+/**
+ * The rows a search keeps (Dana Stock page, 17 Dec 2026): every word found in the article, the kind, the colour (English
+ * or Urdu) or the size. The page builds the sheet from these rows, so every table and total on screen is the search's
+ * own; the printed sheet is always the whole store.
+ */
+export const filterSheetRows = (rows: readonly StockSheetRow[], search: string, colours: ColorDictionary): StockSheetRow[] => {
+  const words = search.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const haystack = [row.article, ...row.path, row.colour, row.colourUrdu, colorToUrdu(row.colour, colours) ?? "", row.size].join(" ").toUpperCase();
+    return words.every((word) => haystack.includes(word));
+  });
+};
+
+/** The article heading a row is drawn under ("FAST EXPENDER" under FAST, no article under UNCLASSIFIED). */
+export const sheetBannerOf = (row: StockSheetRow, kindName: string): string => placeOf(asArticleRow(row), kindName).banner;
+
+/** One article's rows, for the Dana Stock page's article filter; "" keeps every row. */
+export const filterSheetByArticle = (rows: readonly StockSheetRow[], article: string, kindName: string): StockSheetRow[] =>
+  article === "" ? [...rows] : rows.filter((row) => sheetBannerOf(row, kindName) === article);
 
 /** The colour as the store writes it on the sheet: the Urdu typed on the material, else the shared colour list's, else English. */
 export const sheetColourName = (row: StockSheetRow, colours: ColorDictionary): string =>
