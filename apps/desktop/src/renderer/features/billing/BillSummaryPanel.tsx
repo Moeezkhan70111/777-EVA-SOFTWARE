@@ -34,6 +34,10 @@ interface BillSummaryPanelProps {
   onSave: () => void;
   onDelete: () => void;
   onCancel: () => void;
+  /** The sub party's Urdu name field; off at the showroom, whose customer walks in. */
+  subParty?: boolean;
+  /** What the saved bill's delete button says: the showroom cancels with a reason instead. */
+  deleteLabel?: string;
 }
 
 const rupees = (value: number): string => `Rs ${formatWholeMoney(value)}`;
@@ -68,7 +72,7 @@ const ProjectionRow: React.FC<{ credit: PartyCredit | null; show: boolean }> = (
   );
 };
 
-export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = ({ party, balance, balanceLimit, totals, fields, onFieldsChange, saved, busy, canSave, onSave, onDelete, onCancel }) => {
+export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = ({ party, balance, balanceLimit, totals, fields, onFieldsChange, saved, busy, canSave, onSave, onDelete, onCancel, subParty = true, deleteLabel }) => {
   const credit = creditFor(balance, balanceLimit, totals.net, saved);
   return (
   <aside className="card gp-card gp-summary bill-summary" aria-label={copy.billing.voucherDetails} data-testid="bill-summary">
@@ -83,10 +87,12 @@ export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = ({ party, balan
         <label htmlFor="sv-book">{copy.billing.bookNo}</label>
         <input id="sv-book" type="text" className="form-input" value={fields.bookNo} disabled={busy} placeholder={copy.billing.optional} onChange={(event) => onFieldsChange({ bookNo: event.target.value })} />
       </div>
-      <div className="gp-field">
-        <label htmlFor="sv-subparty-urdu">{copy.billing.subPartyUrdu}</label>
-        <UrduInput id="sv-subparty-urdu" value={fields.subPartyNameUrdu} disabled={busy} placeholder={copy.billing.optionalUrdu} onChange={(subPartyNameUrdu) => onFieldsChange({ subPartyNameUrdu })} />
-      </div>
+      {subParty && (
+        <div className="gp-field">
+          <label htmlFor="sv-subparty-urdu">{copy.billing.subPartyUrdu}</label>
+          <UrduInput id="sv-subparty-urdu" value={fields.subPartyNameUrdu} disabled={busy} placeholder={copy.billing.optionalUrdu} onChange={(subPartyNameUrdu) => onFieldsChange({ subPartyNameUrdu })} />
+        </div>
+      )}
       <div className="gp-field">
         <label htmlFor="sv-rem">{copy.billing.remarksUrdu}</label>
         <UrduInput id="sv-rem" value={fields.remarks} disabled={busy} placeholder={copy.billing.optionalUrdu} onChange={(remarks) => onFieldsChange({ remarks })} />
@@ -104,7 +110,7 @@ export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = ({ party, balan
     <div className="bill-actions">
       <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>{copy.common.cancel}</button>
       {saved && (
-        <button type="button" className="btn btn-secondary bill-delete" onClick={onDelete} disabled={busy} aria-label={copy.billing.deleteVoucher} title={copy.billing.deleteVoucher}>🗑 Delete</button>
+        <button type="button" className="btn btn-secondary bill-delete" onClick={onDelete} disabled={busy} aria-label={deleteLabel ?? copy.billing.deleteVoucher} title={deleteLabel ?? copy.billing.deleteVoucher}>{deleteLabel ?? "🗑 Delete"}</button>
       )}
       <button type="button" className="btn btn-primary bill-save" onClick={onSave} disabled={busy || !canSave} data-testid="bill-save">
         {busy ? copy.billing.saving : saved ? copy.billing.updateVoucher : copy.billing.createVoucher}

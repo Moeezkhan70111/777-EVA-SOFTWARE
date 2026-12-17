@@ -15,6 +15,9 @@ export const APP_ROUTES = [
   "stock-adjustment",
   // Cartons between the factory and the showroom (docs/65 phase 3): carton stock rights, like Stock Adjustment.
   "stock-transfer",
+  // The showroom's cash bill for walk-in customers (docs/65 phase 4 step 4.2): people given Showroom.
+  "showroom-gatepass",
+  "showroom-bill",
   // The Raw Material workspace. One destination with four tabs; the two routes after it are
   // deep links onto a tab, kept so the permissions that used to gate a page still gate it.
   "raw-material",

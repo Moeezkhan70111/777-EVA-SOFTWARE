@@ -161,6 +161,11 @@ export const SYNC_AGGREGATE = {
   STOCK_TRANSFER: "STOCK_TRANSFER",
   /** The same document, sent by the showroom back to the factory: written under the showroom's lease. */
   STOCK_RETURN: "STOCK_RETURN",
+  /** A showroom gatepass with its lines (local 142, docs/65 phase 4). Its cartons leave the showroom by
+   * SHOWROOM_GATEPASS_ISSUE movements, which travel as SHOWROOM_STOCK_EVENT. Written only by the showroom, under its lease. */
+  SHOWROOM_GATEPASS: "SHOWROOM_GATEPASS",
+  /** A showroom cash bill with its lines, made from one showroom gatepass (local 142). It moves no stock. */
+  SHOWROOM_BILL: "SHOWROOM_BILL",
   // ── Accounts: written only by the cloud (migrations 020, 021), received by every PC ──
   // Never captured or pushed from a PC. Each is a whole snapshot at a revision (accounts.ts).
   PERSON: "PERSON",
@@ -201,6 +206,8 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   [SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT]: LEASE_DOMAIN.SHOWROOM_STOCK,
   [SYNC_AGGREGATE.STOCK_TRANSFER]: LEASE_DOMAIN.CARTON_STOCK,
   [SYNC_AGGREGATE.STOCK_RETURN]: LEASE_DOMAIN.SHOWROOM_STOCK,
+  [SYNC_AGGREGATE.SHOWROOM_GATEPASS]: LEASE_DOMAIN.SHOWROOM_STOCK,
+  [SYNC_AGGREGATE.SHOWROOM_BILL]: LEASE_DOMAIN.SHOWROOM_STOCK,
   [SYNC_AGGREGATE.MAIN_GROUP]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.PRODUCT_GROUP]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.ARTICLE_SERIES]: LEASE_DOMAIN.MASTER_DATA,

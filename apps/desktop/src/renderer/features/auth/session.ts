@@ -201,6 +201,9 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   health: PERMISSION.HEALTH,
   logs: PERMISSION.LOGS,
   "stock-adjustment": PERMISSION.CARTON_STOCK_ADMIN,
+  // The showroom's cash bill (docs/65 phase 4): the main process also checks it is the showroom's computer.
+  "showroom-gatepass": PERMISSION.SHOWROOM,
+  "showroom-bill": PERMISSION.SHOWROOM,
 };
 
 /**

@@ -27,6 +27,8 @@ const MASTER: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA];
 const PARTIES: readonly LeaseDomain[] = [LEASE_DOMAIN.PARTIES];
 const BOTH: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.RAW_MATERIAL_STORE];
 const CARTONS: readonly LeaseDomain[] = [LEASE_DOMAIN.CARTON_STOCK];
+/** The showroom's own writes (docs/65 phase 4): its cash bills, under the showroom's lease. */
+const SHOWROOM: readonly LeaseDomain[] = [LEASE_DOMAIN.SHOWROOM_STOCK];
 const SALES: readonly LeaseDomain[] = [LEASE_DOMAIN.SALES_DISPATCH];
 const ACCOUNTS: readonly LeaseDomain[] = [LEASE_DOMAIN.ACCOUNTS];
 /** Customer orders: their own lease, held by the boss's computer, PC3 (cloud 042, 24 Nov 2026). */
@@ -134,6 +136,10 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.editManualProduction]: CARTONS,
   [IPC.adjustCartonStock]: CARTONS,
   [IPC.postCartonStockAdjustment]: CARTONS,
+  [IPC.saveShowroomGatepass]: SHOWROOM,
+  [IPC.cancelShowroomGatepass]: SHOWROOM,
+  [IPC.saveShowroomBill]: SHOWROOM,
+  [IPC.cancelShowroomBill]: SHOWROOM,
   // The "+" beside Colour on Stock Adjustment: a colour of a product is product master data (docs/43, docs/47).
   [IPC.addArticleColor]: MASTER,
   [IPC.removeArticleColor]: MASTER,

@@ -11,6 +11,8 @@ export const PAGE_TITLES: Record<AppRoute, string> = {
   "carton-stock": copy.nav.items.cartonStock.label,
   "stock-adjustment": copy.nav.items.stockAdjustment.label,
   "stock-transfer": copy.nav.items.stockTransfer.label,
+  "showroom-gatepass": copy.nav.items.showroomGatepass.label,
+  "showroom-bill": copy.nav.items.showroomBill.label,
   "dana-stock": copy.nav.items.danaStock.label,
   "raw-material": "Raw Material",
   "raw-material-setup": "Raw Material Setup",

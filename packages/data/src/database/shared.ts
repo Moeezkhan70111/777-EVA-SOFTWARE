@@ -48,9 +48,11 @@ export const STORE_SESSION_TABLES: Record<StoreSessionKind, { table: string; pre
 //
 // `pv` must be the product_variants alias in the enclosing query. Nothing is cached;
 // every read derives the figure from the location projection.
-export const IN_STORE_STOCK_SQL = `COALESCE((SELECT SUM(spl.quantity_on_hand) FROM stock_projection_by_location spl
+export const stockAtPlaceSql = (locationType: string): string => `COALESCE((SELECT SUM(spl.quantity_on_hand) FROM stock_projection_by_location spl
                                              WHERE spl.product_variant_id = pv.id
-                                               AND spl.location_type = '${IN_STORE_LOCATION_TYPE}'), 0)`;
+                                               AND spl.location_type = '${locationType}'), 0)`;
+
+export const IN_STORE_STOCK_SQL = stockAtPlaceSql(IN_STORE_LOCATION_TYPE);
 
 /** The same figure summed over every variant, for dashboard/report totals (no `pv` in scope). */
 export const IN_STORE_STOCK_TOTAL_SQL = `SELECT spl.product_variant_id, SUM(spl.quantity_on_hand) AS quantity_on_hand

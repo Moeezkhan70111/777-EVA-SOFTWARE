@@ -3,7 +3,7 @@ import { APP_ROUTES, type AppRoute } from "../../app/routes";
 
 // SHOWROOM MODE (docs/65 phase 4): a showroom computer opens with the showroom's screens only, for every account on it,
 // administrators too, the way PC1's hidden screens do (App adds these to hiddenRoutes, which the sidebar, Home and the
-// page guard already follow). Its gatepass and bill come with the next step.
+// page guard already follow). Walk-ins are billed on its cash bill; allowed parties come in phase 5.
 //
 // Kept on a showroom computer besides the showroom's work: Home, Dashboard and Profile, to find the way and sign out;
 // Settings, Health and Logs, so an administrator can still set the computer up (its number range is in Settings).
@@ -15,6 +15,8 @@ export const SHOWROOM_SCREENS: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "change-password",
   "carton-stock",
   "stock-transfer",
+  "showroom-gatepass",
+  "showroom-bill",
   "settings",
   "health",
   "logs",

@@ -13,8 +13,11 @@ import { canEditGatepass } from "./gatepassEdit";
 
 interface ViewingActionsProps {
   document: Gatepass;
-  onOpenInList: () => void;
+  /** Absent where there is no gatepass list (the showroom). */
+  onOpenInList?: () => void;
   onPrint: () => void;
+  /** Cancel straight from the document (the showroom, which has no list); absent at the factory. */
+  onCancel?: () => void;
   /** Absent for someone who may not edit a gatepass. */
   onEdit?: () => void;
   /** Absent for someone who may not open Sale Voucher here. */
@@ -23,14 +26,16 @@ interface ViewingActionsProps {
 
 // Hick's law (owner, 24 Nov 2026: eight equal buttons were too many to choose from). One main action, Print, in the
 // blue; the bill, the next step of the flow, beside it in white; Open in list and Edit, used now and then, under More.
-export const ViewingActions: React.FC<ViewingActionsProps> = ({ document, onOpenInList, onPrint, onEdit, onMakeBill }) => {
-  const moreItems: ActionMenuItem[] = [{ id: "open-in-list", label: copy.gatepass.openInList, onSelect: onOpenInList, testId: "gatepass-open-in-list" }];
+export const ViewingActions: React.FC<ViewingActionsProps> = ({ document, onOpenInList, onPrint, onCancel, onEdit, onMakeBill }) => {
+  const moreItems: ActionMenuItem[] = [];
+  if (onOpenInList) moreItems.push({ id: "open-in-list", label: copy.gatepass.openInList, onSelect: onOpenInList, testId: "gatepass-open-in-list" });
   if (onEdit && canEditGatepass(document)) moreItems.push({ id: "edit", label: copy.gatepass.edit, onSelect: onEdit, testId: "gatepass-edit" });
+  if (onCancel) moreItems.push({ id: "cancel", label: copy.showroomBill.cancelGatepass, onSelect: onCancel, danger: true, testId: "gatepass-cancel" });
   // A cancelled gatepass is never billed. One already billed opens its bill instead (Sale Voucher decides).
   const billable = Boolean(onMakeBill) && document.status !== GATEPASS_STATUS.CANCELLED && !document.deletedAt;
   return (
     <>
-      <ActionMenu label={copy.gatepass.moreActions} groups={[{ label: copy.gatepass.moreActionsGroup, items: moreItems }]} />
+      {moreItems.length > 0 ? <ActionMenu label={copy.gatepass.moreActions} groups={[{ label: copy.gatepass.moreActionsGroup, items: moreItems }]} /> : null}
       {billable ? (
         <button type="button" className="btn btn-secondary" onClick={onMakeBill} data-testid="gatepass-make-bill">
           {document.status === GATEPASS_STATUS.CREATED ? copy.gatepass.makeBill : copy.gatepass.openBill}

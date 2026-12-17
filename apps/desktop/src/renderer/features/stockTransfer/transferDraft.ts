@@ -19,6 +19,8 @@ export interface DraftLine {
   readonly size: string;
   readonly color: string;
   readonly cartons: number;
+  /** The Product List's rate per pair, in paisa, when the grid read one: the showroom's cash bill shows amounts by it. */
+  readonly ratePaisa?: number | null;
 }
 
 export const lineKey = (articleSizeId: string, color: string): string => `${articleSizeId}|${color}`;
@@ -51,7 +53,7 @@ export function readGrid(article: string, choices: readonly AdjustmentChoice[], 
     if (raw.trim() === "" || choice.colorMissing) continue;
     const read = typedCartons(raw, false);
     if (!read.ok) problems.set(key, read.reason);
-    else lines.push({ key, articleSizeId: choice.articleSizeId, article, size: choice.size, color: choice.color, cartons: read.cartons });
+    else lines.push({ key, articleSizeId: choice.articleSizeId, article, size: choice.size, color: choice.color, cartons: read.cartons, ratePaisa: choice.ratePaisa ?? null });
   }
   return { lines, problems };
 }

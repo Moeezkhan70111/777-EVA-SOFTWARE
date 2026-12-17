@@ -45,6 +45,8 @@ const GUARDED_MODULES = [
   "claimVouchers",
   // Pictures (29 Nov 2026): added, renamed and removed under the master-data lease.
   "pictures",
+  // The showroom's cash bill (docs/65 phase 4 step 4.2): saved and cancelled under the showroom's own lease.
+  "showroomBills",
 ];
 
 /** Channels these modules register that only read. Checked by hand, one by one. */
@@ -57,6 +59,9 @@ const READS = new Set([
   // sales
   "listSaleReturns", "getPartyDiscountReport", "resolveProductDiscount", "resolveProductDiscountWithPrice", "findSaleVoucherByGatepass", "getSaleVoucher", "listSaleVouchers",
   "findSaleVoucherByRequest",
+  // showroomBills
+  "listShowroomGatepasses", "getShowroomGatepass", "listShowroomBills", "getShowroomBill",
+  "listShowroomStock", "getShowroomGatepassByNumber", "getShowroomBillByNumber",
   // cash
   "getNextCashVoucherNumber", "getCashVoucher", "getCashVoucherByNumber", "listCashVouchers", "getCustomerLedgerWithCash",
   "findCashVoucherByRequest",
@@ -202,7 +207,13 @@ describe("lease classification", () => {
 
   it("the domains that replicate are enforced, and the two that do not yet are not", () => {
     const domains = new Set(Object.values(LEASED_CHANNELS).flat());
-    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH]);
+    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH, LEASE_DOMAIN.SHOWROOM_STOCK]);
+  });
+
+  it("a showroom gatepass and its bill are saved and cancelled only by the showroom's lease holder (docs/65 phase 4)", () => {
+    for (const channel of [IPC.saveShowroomGatepass, IPC.cancelShowroomGatepass, IPC.saveShowroomBill, IPC.cancelShowroomBill]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SHOWROOM_STOCK]);
+    }
   });
 
   it("a claim is posted, rejected and reversed only by the accounts holder, and the store can only ask, in closing a program (docs/55)", () => {

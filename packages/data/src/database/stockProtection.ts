@@ -69,6 +69,9 @@ const DERIVED_STOCK_TYPES = [
   SYNC_AGGREGATE.STOCK_TRANSFER,
   SYNC_AGGREGATE.STOCK_RETURN,
   SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT,
+  // A showroom gatepass (docs/65 phase 4): judged by its movements, like a transfer. Its bill: by its gatepass.
+  SYNC_AGGREGATE.SHOWROOM_GATEPASS,
+  SYNC_AGGREGATE.SHOWROOM_BILL,
 ] as const;
 
 export const STOCK_RECORD_TYPES: ReadonlySet<string> = new Set([...Object.keys(STOCK_TABLES), ...DERIVED_STOCK_TYPES]);
@@ -160,6 +163,8 @@ export function isLocalStockRecord(db: BuildHandle, type: string, recordId: stri
   if (type === SYNC_AGGREGATE.CARTON_STOCK_ADJUSTMENT) return isLocalAdjustmentDocument(db, recordId);
   if (type === SYNC_AGGREGATE.STOCK_TRANSFER || type === SYNC_AGGREGATE.STOCK_RETURN) return isLocalTransferDocument(db, type, recordId);
   if (type === SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT) return isLocalCartonMovement(db, recordId);
+  if (type === SYNC_AGGREGATE.SHOWROOM_GATEPASS) return isLocalShowroomGatepass(db, recordId);
+  if (type === SYNC_AGGREGATE.SHOWROOM_BILL) return isLocalShowroomBill(db, recordId);
   const table = (STOCK_TABLES as Record<string, string>)[type];
   if (table === undefined) return false;
   const cutoff = activeCutoff(db);
@@ -202,6 +207,24 @@ function isLocalTransferDocument(db: BuildHandle, type: string, transferId: stri
   const moves = db.prepare("SELECT id FROM carton_stock_events WHERE transfer_id = ? AND transfer_step = 'SEND'").all(transferId) as Row[];
   if (moves.length === 0) return !hasCloudPresence(db, type, transferId);
   return moves.some((move) => isLocalStockRecord(db, SYNC_AGGREGATE.CARTON_STOCK_EVENT, String(move.id)));
+}
+
+/** True when a showroom gatepass may never be sent: as a transfer, by the movements it made. */
+function isLocalShowroomGatepass(db: BuildHandle, gatepassId: string): boolean {
+  if (activeCutoff(db) === null) return true;
+  if (!tableExists(db, "showroom_gatepasses")) return true;
+  const moves = db.prepare("SELECT id FROM carton_stock_events WHERE showroom_gatepass_id = ? AND event_type = 'SHOWROOM_GATEPASS_ISSUE'").all(gatepassId) as Row[];
+  if (moves.length === 0) return !hasCloudPresence(db, SYNC_AGGREGATE.SHOWROOM_GATEPASS, gatepassId);
+  return moves.some((move) => isLocalStockRecord(db, SYNC_AGGREGATE.CARTON_STOCK_EVENT, String(move.id)));
+}
+
+/** True when a showroom bill may never be sent: its gatepass may not. */
+function isLocalShowroomBill(db: BuildHandle, billId: string): boolean {
+  if (activeCutoff(db) === null) return true;
+  if (!tableExists(db, "showroom_bills")) return true;
+  const bill = first(db, "SELECT gatepass_id AS gatepass FROM showroom_bills WHERE id = ?", billId);
+  if (bill === undefined) return !hasCloudPresence(db, SYNC_AGGREGATE.SHOWROOM_BILL, billId);
+  return isLocalShowroomGatepass(db, String(bill.gatepass));
 }
 
 /**

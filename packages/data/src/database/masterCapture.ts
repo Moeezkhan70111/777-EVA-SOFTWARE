@@ -19,7 +19,7 @@
 //   * Suppressed, inside a transaction, for writes that are not this computer's own changes:
 //     applying another computer's revision, and the backfill (withCaptureSuppressed).
 
-import { SITE, STOCK_TRANSFER_DIRECTION, TRANSFER_STEP, writerSite } from "@erp/domain";
+import { CARTON_STOCK_EVENT_TYPE, SITE, STOCK_TRANSFER_DIRECTION, TRANSFER_STEP, writerSite } from "@erp/domain";
 import { LEASED_AGGREGATE_DOMAIN, SYNC_AGGREGATE, type SyncAggregateType } from "./syncEvents.js";
 
 /** The narrow surface needed: run SQL, read a row, and say whether a transaction is open. */
@@ -55,6 +55,8 @@ const SHOWROOM_WRITES_MOVEMENT = (() => {
     const steps = Object.values(TRANSFER_STEP).filter((step) => writerSite(direction, step) === SITE.SHOWROOM);
     pairs.push(`(${ROW}.transfer_direction = '${direction}' AND ${ROW}.transfer_step IN (${steps.map((step) => `'${step}'`).join(", ")}))`);
   }
+  // A showroom cash bill's movements are the showroom's own too (local 142).
+  pairs.push(`(${ROW}.event_type IN ('${CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_ISSUE}', '${CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_CANCEL}'))`);
   return `(${pairs.join(" OR ")})`;
 })();
 
@@ -169,6 +171,12 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
     recordId: `${ROW}.transfer_id`,
     split: { record: SYNC_AGGREGATE.STOCK_RETURN, when: RETURN_DOCUMENT(`${ROW}.transfer_id`) },
   },
+  // A showroom gatepass, and the cash bill made from it, with their lines (local 142, docs/65 phase 4): the showroom's
+  // alone, under its lease.
+  { table: "showroom_gatepasses", record: SYNC_AGGREGATE.SHOWROOM_GATEPASS, recordId: `${ROW}.id` },
+  { table: "showroom_gatepass_lines", record: SYNC_AGGREGATE.SHOWROOM_GATEPASS, recordId: `${ROW}.gatepass_id` },
+  { table: "showroom_bills", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.id` },
+  { table: "showroom_bill_lines", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.bill_id` },
 ];
 
 /**

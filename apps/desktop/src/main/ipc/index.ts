@@ -35,6 +35,7 @@ import { registerCartonCloudHandlers } from "./cartonCloud";
 import { registerColorTranslationHandlers } from "./colorTranslations";
 import { registerCartonStockAdjustmentHandlers } from "./cartonStockAdjustments";
 import { registerStockTransferHandlers } from "./stockTransfers";
+import { registerShowroomBillHandlers } from "./showroomBills";
 import { registerHandVoucherHandlers } from "./handVouchers";
 import { registerStoreScanReversalHandlers } from "./storeScanReversals";
 import { registerLedgerArchiveHandlers } from "./ledgerArchive";
@@ -87,6 +88,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   registerColorTranslationHandlers(ctx);
   registerCartonStockAdjustmentHandlers(ctx);
   registerStockTransferHandlers(ctx);
+  registerShowroomBillHandlers(ctx);
   registerHandVoucherHandlers(ctx);
   registerStoreScanReversalHandlers(ctx);
   // A bulk opening balance or a withdrawn import changes what open ledger screens show: they are told, as after a sync.

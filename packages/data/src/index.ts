@@ -7,3 +7,5 @@ export { CLAIM_STEP, ClaimVoucherRefused, type ClaimStep, type ClaimArticleSize,
 export type { PendingSupplierBill, SupplierBillInput, SupplierBillReply, SupplierBillSource, SupplierBillSourceLine } from "./database/supplierBills.js";
 export { EmployeeRefused, type EmployeeRecord, type EmployeeWithHistory, type SalaryChangeRecord } from "./database/employees.js";
 export { StockTransferRefused, type StockTransfer, type StockTransferLine, type StockTransferLineInput, type StockTransferPage, type StockTransferSendInput } from "./database/stockTransfers.js";
+export { type ShowroomBill, type ShowroomBillLine, type ShowroomBillLineInput, type ShowroomBillPage, type ShowroomBillSaveInput } from "./database/showroomBills.js";
+export { ShowroomBillRefused, type ShowroomGatepass, type ShowroomGatepassLine, type ShowroomGatepassLineInput, type ShowroomGatepassPage, type ShowroomGatepassSaveInput } from "./database/showroomGatepasses.js";

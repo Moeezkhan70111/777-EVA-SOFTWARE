@@ -40,6 +40,8 @@ export type MasterRecordType =
   | typeof SYNC_AGGREGATE.PRODUCTION_DAY
   | typeof SYNC_AGGREGATE.STOCK_TRANSFER
   | typeof SYNC_AGGREGATE.STOCK_RETURN
+  | typeof SYNC_AGGREGATE.SHOWROOM_GATEPASS
+  | typeof SYNC_AGGREGATE.SHOWROOM_BILL
   | typeof SYNC_AGGREGATE.STORE_HAND_VOUCHER
   | typeof SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT
   | typeof SYNC_AGGREGATE.LEDGER_ARCHIVE_ENTRY_PAGE
@@ -125,6 +127,8 @@ export const MASTER_RECORD_TYPES: readonly MasterRecordType[] = [
   SYNC_AGGREGATE.PRODUCTION_DAY,
   SYNC_AGGREGATE.STOCK_TRANSFER,
   SYNC_AGGREGATE.STOCK_RETURN,
+  SYNC_AGGREGATE.SHOWROOM_GATEPASS,
+  SYNC_AGGREGATE.SHOWROOM_BILL,
   SYNC_AGGREGATE.STORE_HAND_VOUCHER,
   SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT,
   // After its statement: a page names the statement it belongs to.
@@ -282,6 +286,17 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
   // own; what was received and settled is read from them, never from here. Its store is the factory's own row id.
   [SYNC_AGGREGATE.STOCK_TRANSFER]: STOCK_TRANSFER_RECORD,
   [SYNC_AGGREGATE.STOCK_RETURN]: STOCK_TRANSFER_RECORD,
+  // A showroom gatepass (docs/65 phase 4): its movements travel on their own, as SHOWROOM_STOCK_EVENT.
+  [SYNC_AGGREGATE.SHOWROOM_GATEPASS]: {
+    table: "showroom_gatepasses",
+    children: [{ table: "showroom_gatepass_lines", parentColumn: "gatepass_id", references: [variantRef] }],
+  },
+  // A showroom cash bill: made from its gatepass, which arrives first.
+  [SYNC_AGGREGATE.SHOWROOM_BILL]: {
+    table: "showroom_bills",
+    references: [{ column: "gatepass_id", table: "showroom_gatepasses", record: SYNC_AGGREGATE.SHOWROOM_GATEPASS }],
+    children: [{ table: "showroom_bill_lines", parentColumn: "bill_id", references: [variantRef] }],
+  },
   // A store hand voucher (docs/49): its party, and each line's material. Its movements travel as STOCK_EVENT.
   [SYNC_AGGREGATE.STORE_HAND_VOUCHER]: {
     table: "store_hand_vouchers",

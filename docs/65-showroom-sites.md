@@ -181,5 +181,14 @@ then 063 on production with the owner's approval, then the release.
 
 **Still to do in phase 4:**
 - Grant the SHOWROOM_STOCK lease to the showroom PC. This needs cloud 064.
-- Step 4.2: the showroom's gatepass and bill (S- prefix, taking cartons from SHOWROOM).
+- Step 4.2: done, below.
 - The "worth at showroom" figure.
+
+## Phase 4 in detail — showroom gatepass and bill (step 4.2)
+
+Owner, 17 Dec 2026: "same as it is in factory software, but for showroom". Two screens built from the factory's own Gatepass and Sale Voucher parts:
+
+- **Showroom Gatepass** (`showroom-gatepass`, SHRMGP-0000001): article cards over the showroom's stock, a walk-in customer (name and phone, both optional) in the party's place, no balance, no transport. Saving takes the cartons out of SHOWROOM at once (SHOWROOM_GATEPASS_ISSUE; no QR at the showroom), never below zero. Cancel (only while unbilled) puts them back (SHOWROOM_GATEPASS_CANCEL). Print and ‹ › as at the factory.
+- **Showroom Bill** (`showroom-bill`, SHRMBILL-00001): made from one open gatepass. One line per article and size in dozens, the quantities the gatepass's and locked; the rate from the Product List, NORMAL or B-TYPE; the less per pair typed by the desk (B-TYPE carries none). The main process checks every line against the gatepass and stores rate, less, gross and net in paisa. One live bill per gatepass. A bill moves no stock and is never edited or deleted: it is cancelled with a reason, and its gatepass may be billed again.
+- **Print**: the factory bill's print: lines and total before the less; the less is never on paper.
+- Data: local migration 142, cloud 065 (not applied anywhere yet). Both documents travel under the SHOWROOM_STOCK lease.

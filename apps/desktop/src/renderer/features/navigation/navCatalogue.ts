@@ -193,6 +193,9 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       item("stock-adjustment", t.stockAdjustment, "stock"),
       // Cartons between the factory and the showroom (docs/65 phase 3).
       item("stock-transfer", t.stockTransfer, "stock"),
+      // A walk-in customer's cash bill at the showroom (docs/65 phase 4 step 4.2).
+      item("showroom-gatepass", t.showroomGatepass, "voucher"),
+      item("showroom-bill", t.showroomBill, "cash"),
       {
         ...item("upper-stock", t.upperStock, "upper"),
         feature: { artwork: UPPER_STOCK_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "upper", onDashboard: true, pageTone: "upper" },

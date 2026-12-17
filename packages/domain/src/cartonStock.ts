@@ -25,6 +25,9 @@ export const CARTON_STOCK_EVENT_TYPE = {
   CARTON_ADJUST_OUT: "CARTON_ADJUST_OUT",
   TRANSFER_OUT: "TRANSFER_OUT",
   TRANSFER_IN: "TRANSFER_IN",
+  /** A showroom gatepass's cartons, out of the showroom (docs/65 phase 4), and back in when it is cancelled. */
+  SHOWROOM_GATEPASS_ISSUE: "SHOWROOM_GATEPASS_ISSUE",
+  SHOWROOM_GATEPASS_CANCEL: "SHOWROOM_GATEPASS_CANCEL",
 } as const;
 
 export type CartonStockEventType = (typeof CARTON_STOCK_EVENT_TYPE)[keyof typeof CARTON_STOCK_EVENT_TYPE];
@@ -35,12 +38,21 @@ const TAKES_OUT: ReadonlySet<string> = new Set([
   CARTON_STOCK_EVENT_TYPE.MANUAL_PRODUCTION_VOID,
   CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_OUT,
   CARTON_STOCK_EVENT_TYPE.TRANSFER_OUT,
+  CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_ISSUE,
 ]);
 const TRANSFERS: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYPE.TRANSFER_OUT, CARTON_STOCK_EVENT_TYPE.TRANSFER_IN]);
 
 /** A Stock Transfer's movement: it names its transfer, line and step, and may be at any place. */
 export const isCartonTransferMovement = (eventType: string): boolean => TRANSFERS.has(eventType);
 const ADJUSTMENTS: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_IN, CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_OUT]);
+
+const SHOWROOM_GATEPASS_MOVES: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_ISSUE, CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_CANCEL]);
+
+/**
+ * A showroom gatepass's movement: it names its gatepass and line, and is always at the showroom. Never below zero:
+ * the showroom gives out only what it has received (unlike a factory gatepass, which may go ahead of production).
+ */
+export const isShowroomGatepassMovement = (eventType: string): boolean => SHOWROOM_GATEPASS_MOVES.has(eventType);
 
 /** An adjustment must say why and who: nothing else explains it. */
 export const isCartonAdjustment = (eventType: string): boolean => ADJUSTMENTS.has(eventType);

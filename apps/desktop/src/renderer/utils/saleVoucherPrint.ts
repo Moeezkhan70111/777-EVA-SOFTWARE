@@ -36,6 +36,17 @@ import { LETTERHEAD_CSS, letterheadHtml } from "./printLetterhead";
 
 const text = copy.saleVoucherPrint;
 
+type SaleLine = SaleVoucher["lineItems"][number];
+
+/**
+ * What the paper reads from a bill. A factory Sale Voucher is one; the showroom's cash bill is mapped to one
+ * (features/showroomBill/showroomBillPrint.ts), so both bills print from this one layout (R1).
+ */
+export type PrintableBill = Pick<SaleVoucher, "voucherNumber" | "voucherDate" | "partyName" | "partyNameUrdu" | "subPartyName"
+  | "subPartyNameUrdu" | "remarks" | "gatepassId" | "gatepassCode"> & {
+  readonly lineItems: ReadonlyArray<Pick<SaleLine, "quantity" | "unitPrice" | "discount" | "article" | "size" | "groupName">>;
+};
+
 /**
  * EVERY PAGE THE SAME (owner, 26 Nov 2026): every printed page carries the whole header (letterhead, details, Bill to,
  * remarks), the column headings and the footer (signatures, QR, printed time, page number) in the same places; only
@@ -145,7 +156,7 @@ const formatBookDay = (ymd: string): string =>
   /^\d{4}-\d{2}-\d{2}$/.test(ymd ?? "") ? formatBookDate(`${ymd}T00:00:00`, ymd) : ymd || "";
 
 /** Each line's figures through the one sale-line formula, and the bill's totals added exactly. */
-const billOf = (voucher: SaleVoucher) => {
+const billOf = (voucher: PrintableBill) => {
   const lines = voucher.lineItems.map((item) => ({
     item,
     figures: calculateSaleLine({
@@ -189,7 +200,7 @@ const nameHtml = (className: string, urdu: string | null | undefined, english: s
   urdu ? `<span class="urdu ${className}">${e(urdu)}</span>` : `<span class="${className}">${e(english ?? "")}</span>`;
 
 /** Bill to: the party, and under it the sub party (a dotted line to write on when there is none). */
-const billToHtml = (voucher: SaleVoucher): string => {
+const billToHtml = (voucher: PrintableBill): string => {
   const subParty = voucher.subPartyNameUrdu || voucher.subPartyName
     ? nameHtml("sub-party-name", voucher.subPartyNameUrdu, voucher.subPartyName)
     : `<span class="sub-party-name blank"></span>`;
@@ -204,14 +215,14 @@ const billToHtml = (voucher: SaleVoucher): string => {
  * The gatepass the bill was made from, as a QR the ERP opens (owner, 26 Nov 2026): in the page foot, bottom right,
  * after the signatures, so the details above keep their width. Only on a bill made from a gatepass. The ERP's own code, not a web link (gatepassQr.ts).
  */
-const gatepassQrHtml = (voucher: SaleVoucher): string => {
+const gatepassQrHtml = (voucher: PrintableBill): string => {
   if (!voucher.gatepassId) return "";
   let code: string;
   try { code = buildGatepassQr(voucher.gatepassId); } catch { return ""; } // never let the QR stop the bill printing
   return `<figure class="gp-qr">${renderQrSvgMarkup(code)}<figcaption>${e(text.gatepassQrHint)}</figcaption></figure>`;
 };
 
-const headHtml = (voucher: SaleVoucher): string => {
+const headHtml = (voucher: PrintableBill): string => {
   return `<div class="head">
       <dl class="meta">
         <div class="bill-no"><dt class="caps">${e(text.billNo)}</dt><dd>${e(voucher.voucherNumber)}</dd></div>
@@ -260,7 +271,7 @@ const tableHtml = (lines: readonly BillLine[], bill: ReturnType<typeof billOf> |
 };
 
 /** Builds the printable HTML for a sale voucher. Exported so it can be tested without a window. */
-export const renderSaleVoucherPrintHtml = (voucher: SaleVoucher, options: SaleVoucherPrintOptions = {}): string => {
+export const renderSaleVoucherPrintHtml = (voucher: PrintableBill, options: SaleVoucherPrintOptions = {}): string => {
   const bill = billOf(voucher);
   const header = `<header class="page-head">
     ${letterheadHtml(options.logoDataUrl)}
@@ -304,5 +315,5 @@ export const renderSaleVoucherPrintHtml = (voucher: SaleVoucher, options: SaleVo
 };
 
 /** Opens the print-ready window; false when the popup was blocked so the caller can tell the operator. */
-export const openSaleVoucherPrintWindow = (voucher: SaleVoucher): boolean =>
+export const openSaleVoucherPrintWindow = (voucher: PrintableBill): boolean =>
   openPrintDocumentAsync(loadLogoDataUrl().then((logoDataUrl) => renderSaleVoucherPrintHtml(voucher, { logoDataUrl, urduFontCss: urduFontFaceCss() })));

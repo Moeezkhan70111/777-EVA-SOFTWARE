@@ -13,6 +13,8 @@ export interface AdjustmentChoice {
   readonly hasOpening: boolean;
   /** The article has this colour on another size but not on this one yet. */
   readonly colorMissing: boolean;
+  /** The Product List's rate per pair for this size, in paisa; null when it has none. Read by the showroom's cash bill. */
+  readonly ratePaisa?: number | null;
 }
 
 export interface AdjustmentLine {
@@ -55,9 +57,10 @@ const failed = (reply: unknown): { ok: false; reason: string } => ({
   reason: isRecord(reply) && isText(reply.reason) ? reply.reason : copy.stockAdjustment.failed,
 });
 
-const isChoice = (value: unknown): value is Omit<AdjustmentChoice, "colorMissing"> & { colorMissing?: unknown } =>
+const isChoice = (value: unknown): value is Omit<AdjustmentChoice, "colorMissing" | "ratePaisa"> & { colorMissing?: unknown; ratePaisa?: unknown } =>
   isRecord(value) && isText(value.articleSizeId) && isText(value.size) && isText(value.color) && isNumber(value.inStore) && typeof value.hasOpening === "boolean" &&
-  (value.colorMissing === undefined || typeof value.colorMissing === "boolean");
+  (value.colorMissing === undefined || typeof value.colorMissing === "boolean") &&
+  (value.ratePaisa === undefined || value.ratePaisa === null || isNumber(value.ratePaisa));
 
 const isLine = (value: unknown): value is AdjustmentLine =>
   isRecord(value) && isNumber(value.lineNo) && isText(value.article) && isText(value.size) && isText(value.color) &&
@@ -71,7 +74,10 @@ const isDocument = (value: unknown): value is AdjustmentDocument =>
 export const parseChoicesReply = (reply: unknown): Checked<AdjustmentChoice[]> => {
   if (!isRecord(reply) || reply.accepted !== true) return failed(reply);
   if (!Array.isArray(reply.choices) || !reply.choices.every(isChoice)) return failed(null);
-  return { ok: true, value: reply.choices.map((choice) => ({ ...choice, colorMissing: choice.colorMissing === true })) };
+  return {
+    ok: true,
+    value: reply.choices.map((choice) => ({ ...choice, colorMissing: choice.colorMissing === true, ratePaisa: isNumber(choice.ratePaisa) ? choice.ratePaisa : null })),
+  };
 };
 
 export const parseHistoryReply = (reply: unknown): Checked<AdjustmentHistory> => {

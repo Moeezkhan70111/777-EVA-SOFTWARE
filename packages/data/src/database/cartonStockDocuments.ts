@@ -103,6 +103,8 @@ export interface CartonAdjustmentChoice {
   readonly hasOpening: boolean;
   /** The article has this colour on another size but not on this one yet. */
   readonly colorMissing: boolean;
+  /** The Product List's rate per pair for this size, in paisa; null when it has none (a showroom bill needs it). */
+  readonly ratePaisa: number | null;
 }
 
 /** What adding a colour to an article did. */
@@ -385,6 +387,7 @@ export const cartonStockDocumentMethods = {
            SELECT DISTINCT UPPER(TRIM(pv.color)) AS color FROM product_variants pv WHERE UPPER(TRIM(pv.article)) = UPPER(TRIM(?)) AND ${live}
          )
          SELECT s.id AS article_size_id, s.size, c.color, pv.id AS variant_id,
+                (SELECT a.selling_price_paisa FROM article_sizes a WHERE a.id = s.id) AS rate_paisa,
                 COALESCE((SELECT SUM(spl.quantity_on_hand) FROM stock_projection_by_location spl
                            WHERE spl.product_variant_id = pv.id AND spl.location_type = ?), 0) AS in_store,
                 EXISTS (SELECT 1 FROM carton_stock_adjustment_lines l JOIN carton_stock_adjustments d ON d.id = l.adjustment_id
@@ -404,6 +407,7 @@ export const cartonStockDocumentMethods = {
       inStore: Number(row.in_store ?? 0),
       hasOpening: Number(row.has_opening) === 1,
       colorMissing: row.variant_id == null,
+      ratePaisa: row.rate_paisa == null ? null : Number(row.rate_paisa),
     }));
   },
 

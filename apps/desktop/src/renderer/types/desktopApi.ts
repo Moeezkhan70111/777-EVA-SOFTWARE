@@ -1176,6 +1176,15 @@ export interface GatepassJourneyStep {
 }
 
 /** One colour + size of an article with its live store figures (cartons). */
+/** One line of a showroom bill as the screen sends it (docs/65 phase 4). Money in paisa. */
+export interface ShowroomBillLineDraft {
+  productVariantId: string;
+  priceType: "NORMAL" | "B_TYPE";
+  cartons: number;
+  pairRatePaisa: number;
+  lessPerPairPaisa: number;
+}
+
 export interface GatepassStockRow {
   productVariantId: string;
   article: string;
@@ -2677,6 +2686,22 @@ export interface DesktopApi {
   getStockTransfer(transferId: string): Promise<unknown>;
   /** One article's sizes and colours with what the transfer's sending place holds (as getCartonAdjustmentArticle). */
   getStockTransferArticle(article: string, direction: string): Promise<unknown>;
+  /** The showroom's gatepasses (docs/65 phase 4 step 4.2): a page, newest first; only those waiting for a bill when openOnly. */
+  listShowroomGatepasses(query: { page: number; pageSize: number; openOnly: boolean }): Promise<unknown>;
+  getShowroomGatepass(gatepassId: string): Promise<unknown>;
+  /** What the showroom holds, in the factory gatepass screen's shape (GatepassStockRow). */
+  listShowroomStock(): Promise<unknown>;
+  getShowroomGatepassByNumber(gatepassNumber: number): Promise<unknown>;
+  getShowroomBillByNumber(billNumber: number): Promise<unknown>;
+  /** A new gatepass: its cartons leave the showroom as it is saved. Lines as the factory gatepass sends them, in cartons. */
+  saveShowroomGatepass(input: { requestId: string; businessDate: string; customerName: string; customerPhone: string; remarks: string; lines: Array<{ productVariantId: string; quantity: number }> }): Promise<unknown>;
+  cancelShowroomGatepass(input: { gatepassId: string; reason: string }): Promise<unknown>;
+  /** The showroom's cash bills: a page, newest first. */
+  listShowroomBills(query: { page: number; pageSize: number }): Promise<unknown>;
+  getShowroomBill(billId: string): Promise<unknown>;
+  /** A bill made from a gatepass, in the factory bill's shape: one line per article and size, rate and less per pair in paisa. */
+  saveShowroomBill(input: { requestId: string; gatepassId: string; businessDate: string; bookNo: string; remarks: string; lines: ShowroomBillLineDraft[] }): Promise<unknown>;
+  cancelShowroomBill(input: { billId: string; reason: string }): Promise<unknown>;
   sendStockTransfer(input: { requestId: string; direction: string; businessDate: string; remarks: string; lines: StockTransferLineDraft[] }): Promise<unknown>;
   editStockTransfer(input: { transferId: string; revision: number; lines: StockTransferLineDraft[] }): Promise<unknown>;
   cancelStockTransfer(input: { transferId: string; revision: number; reason: string }): Promise<unknown>;

@@ -304,6 +304,18 @@ export const IPC = {
   // Stock Transfers between the factory and the showroom (docs/65 phase 3). Each write checks its own step's lease.
   listStockTransfers: "erp:list-stock-transfers",
   getStockTransferArticle: "erp:get-stock-transfer-article",
+  // The showroom's gatepass, then its cash bill (docs/65 phase 4 step 4.2), under the showroom's lease.
+  listShowroomGatepasses: "erp:list-showroom-gatepasses",
+  listShowroomStock: "erp:list-showroom-stock",
+  getShowroomGatepassByNumber: "erp:get-showroom-gatepass-by-number",
+  getShowroomBillByNumber: "erp:get-showroom-bill-by-number",
+  getShowroomGatepass: "erp:get-showroom-gatepass",
+  saveShowroomGatepass: "erp:save-showroom-gatepass",
+  cancelShowroomGatepass: "erp:cancel-showroom-gatepass",
+  listShowroomBills: "erp:list-showroom-bills",
+  getShowroomBill: "erp:get-showroom-bill",
+  saveShowroomBill: "erp:save-showroom-bill",
+  cancelShowroomBill: "erp:cancel-showroom-bill",
   getStockTransfer: "erp:get-stock-transfer",
   sendStockTransfer: "erp:send-stock-transfer",
   editStockTransfer: "erp:edit-stock-transfer",
