@@ -303,6 +303,7 @@ export const IPC = {
   listCartonStockAdjustments: "erp:list-carton-stock-adjustments",
   // Stock Transfers between the factory and the showroom (docs/65 phase 3). Each write checks its own step's lease.
   listStockTransfers: "erp:list-stock-transfers",
+  getStockTransferArticle: "erp:get-stock-transfer-article",
   getStockTransfer: "erp:get-stock-transfer",
   sendStockTransfer: "erp:send-stock-transfer",
   editStockTransfer: "erp:edit-stock-transfer",
@@ -376,6 +377,7 @@ export const IPC = {
   getConnectedComputers: "erp:get-connected-computers",
   reportVisibleScreens: "erp:report-visible-screens",
   getHiddenScreens: "erp:get-hidden-screens",
+  getOwnSite: "erp:get-own-site",
   setComputerHiddenScreens: "erp:set-computer-hidden-screens",
   setComputerSite: "erp:set-computer-site",
   sendMasterRecordAgain: "erp:send-master-record-again",

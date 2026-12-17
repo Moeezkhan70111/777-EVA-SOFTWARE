@@ -203,7 +203,7 @@ describe("HomePage — the Dashboard's own cards", () => {
     expect(onNavigate).toHaveBeenLastCalledWith("pending-orders");
   });
 
-  // No role can be given carton-stock: the role editor never offers it (navCatalogue.test, ADMIN_ONLY_ROUTES).
+  // Carton Stock opens to an administrator, or a role given Showroom (docs/65 phase 4); these permissions are neither.
   it("never shows the Carton Stock card to anyone but an administrator", () => {
     render(<HomePage user={user(["stock.upper.view", "stock.dana.view", "stock", "store-scanning"])} onNavigate={vi.fn()} />);
     expect(cardNames()).toEqual(["nav-tile-upper-stock", "nav-tile-dana-stock"]);

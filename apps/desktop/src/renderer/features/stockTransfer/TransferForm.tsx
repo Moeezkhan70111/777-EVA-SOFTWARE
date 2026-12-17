@@ -87,7 +87,7 @@ export const TransferForm: React.FC<TransferFormProps> = ({ editing, direction, 
     else onDone(editing ? text.edited(result.transfer.code) : text.sent(result.transfer.code));
   };
 
-  const action = editing ? text.saveEdit : text.send;
+  const action = editing ? text.saveEdit : text.send[direction];
   return (
     <Modal title={editing ? text.formTitleEdit(editing.code) : text.formTitleNew} subtitle={text.directions[direction]} onClose={onClose} wide="xl" themed
       footer={<button type="button" className="btn btn-primary" disabled={problem !== null || busy} onClick={() => void save()}>{busy ? text.sending : action}</button>}>
@@ -103,7 +103,7 @@ export const TransferForm: React.FC<TransferFormProps> = ({ editing, direction, 
           </label>
         </div>
       )}
-      <TransferEntryGrid onAdd={(added) => setLines((current) => mergeLines(current, added))} />
+      <TransferEntryGrid direction={direction} onAdd={(added) => setLines((current) => mergeLines(current, added))} />
       <h3 className="st-subtitle">{text.linesTitle}</h3>
       <DraftLines lines={lines} onRemove={(key) => setLines((current) => current.filter((line) => line.key !== key))} />
       {refusal ? <p className="mpr-outcome is-refused" role="alert">{refusal}</p> : null}

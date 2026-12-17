@@ -6,21 +6,23 @@ import { copy } from "../../config/copy";
 import { articlesOf } from "../manualProduction/productChoices";
 import { useProductChoices } from "../manualProduction/useManualProduction";
 import { entryGrid } from "../stockAdjustment/stockAdjustmentDraft";
-import { useArticleChoices } from "../stockAdjustment/useStockAdjustment";
+import { useTransferArticle } from "./useStockTransfers";
+import { STOCK_TRANSFER_DIRECTION, type StockTransferDirection } from "@erp/domain";
 import { dozensText } from "./stockTransferRules";
 import { lineKey, readGrid, type DraftLine } from "./transferDraft";
 
 // ONE ARTICLE, EVERY COLOUR AND SIZE AT ONCE, IN DOZENS: the shared quantity grid (SizeColourGrid) as on Stock
 // Adjustment, each box with what the store holds under it. "Add to transfer" (or Enter) puts every typed cell on the
-// transfer. The article's colours and figures come from the same read Stock Adjustment uses.
+// transfer. The figures are what the SENDING place holds (useTransferArticle): the store, or the showroom for a return.
 
 const text = copy.stockTransfer;
 
-export const TransferEntryGrid: React.FC<{ onAdd: (lines: readonly DraftLine[]) => void }> = ({ onAdd }) => {
+export const TransferEntryGrid: React.FC<{ direction: StockTransferDirection; onAdd: (lines: readonly DraftLine[]) => void }> = ({ direction, onAdd }) => {
   const products = useProductChoices();
   const [article, setArticle] = useState("");
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const choices = useArticleChoices(article);
+  const choices = useTransferArticle(article, direction);
+  const heldText = direction === STOCK_TRANSFER_DIRECTION.TO_FACTORY ? text.atShowroom : text.inStore;
   const grid = useMemo(() => entryGrid(choices.value), [choices.value]);
   const read = readGrid(article, choices.value, typed);
   const canAdd = read.lines.length > 0 && read.problems.size === 0;
@@ -53,7 +55,7 @@ export const TransferEntryGrid: React.FC<{ onAdd: (lines: readonly DraftLine[]) 
                 <input className="form-input st-qty" inputMode="decimal" autoComplete="off" value={typed[key] ?? ""} {...box}
                   aria-label={text.quantityFor(colour, size.size)} aria-invalid={problem !== undefined}
                   onChange={(event) => setTyped((current) => ({ ...current, [key]: event.target.value }))} />
-                <span className="st-note">{text.inStore(dozensText(choice.inStore))}</span>
+                <span className="st-note">{heldText(dozensText(choice.inStore))}</span>
                 {problem ? <span className="st-problem" role="alert">⚠ {problem}</span> : null}
               </td>
             );

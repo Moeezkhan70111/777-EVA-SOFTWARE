@@ -109,8 +109,11 @@ const item = (
 
 const { items: t, sections: s } = copy.nav;
 
-/** Pages for administrators alone, by the owner's decision: no role is ever offered them. */
-export const ADMIN_ONLY_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>(["carton-stock", "stock-adjustment", "stock-transfer"]);
+/**
+ * Pages for administrators alone, by the owner's decision: no role is ever offered them. Carton Stock and Stock Transfer
+ * were too until the showroom (docs/65 phase 4): a role given Showroom opens them for the showroom's cartons only.
+ */
+export const ADMIN_ONLY_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>(["stock-adjustment"]);
 
 export const NAV_SECTIONS: readonly NavSection[] = [
   {

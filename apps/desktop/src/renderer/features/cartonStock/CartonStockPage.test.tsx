@@ -8,18 +8,24 @@ import { toIsoDate } from "../../utils/dates";
 import { publishColorTranslations } from "../colorTranslation/colorDictionaryStore";
 import { NotificationsProvider } from "../../state/NotificationsContext";
 import { CartonStockPage } from "./CartonStockPage";
+import { SessionProvider } from "../auth/SessionContext";
+import type { AuthUser } from "../../types/desktopApi";
 
 // CARTON STOCK (shown in dozens: 1 carton = half a dozen): the cartons in store, one matrix per article. The main process reads every figure;
 // the screen arranges nothing of its own and changes nothing.
 
 const text = copy.cartonStock;
 
-const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn() };
+const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn(), getOwnSite: vi.fn() };
+
+const ADMIN: AuthUser = { id: "u-owner", username: "Owner", role: "ADMIN", accessStatus: "APPROVED", permissions: [], lastLoginAt: null };
+const SHOWROOM_CLERK: AuthUser = { id: "u-sr", username: "Showroom", role: "USER", accessStatus: "APPROVED", permissions: ["showroom"], lastLoginAt: null };
+let person: AuthUser = ADMIN;
 
 /** The store figures the matrix is built from, as the main process would read them. */
 let figures: CartonStockFigure[] = [];
 
-const show = () => render(<NotificationsProvider><CartonStockPage /></NotificationsProvider>);
+const show = () => render(<SessionProvider user={person} token="t"><NotificationsProvider><CartonStockPage /></NotificationsProvider></SessionProvider>);
 const matrix = (article: string) => within(screen.getByRole("region", { name: `${article} cartons in store` }));
 // Read straight from the page: role queries over dozens of tables are too slow for jsdom.
 const names = () => Array.from(document.querySelectorAll("h2"), (heading) => heading.textContent);
@@ -43,6 +49,8 @@ beforeEach(() => {
   api.getCartonStockMatrix.mockReset().mockImplementation(async (query: { search: string; series: string; shown: number; view?: string }) =>
     ({ accepted: true, ...buildCartonStockMatrix(query.view === "SHOWROOM" ? [] : figures, { search: query.search, series: query.series, pageSize: query.shown }) }));
   api.getProductionDayMark.mockReset().mockResolvedValue({ accepted: true, mark: null });
+  api.getOwnSite.mockReset().mockResolvedValue("FACTORY");
+  person = ADMIN;
   Object.defineProperty(window, "desktop", { value: { versions: { node: "22", chrome: "128", electron: "43" }, api }, configurable: true });
 });
 
@@ -79,6 +87,23 @@ describe("today's production box", () => {
 });
 
 describe("stock by site", () => {
+  // docs/65 phase 4: a showroom computer, or a person given only Showroom, sees the showroom's cartons and the road.
+  it("shows only Showroom and In transit on a showroom computer, opening on Showroom, with no production box", async () => {
+    api.getOwnSite.mockResolvedValue("SHOWROOM");
+    show();
+    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
+    await waitFor(() => expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.SHOWROOM, text.views.TRANSIT]));
+    await waitFor(() => expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "SHOWROOM" })));
+    expect(screen.queryByText(copy.productionDay.notAdded)).not.toBeInTheDocument();
+  });
+
+  it("shows a person given only Showroom the showroom's views on a factory computer too", async () => {
+    person = SHOWROOM_CLERK;
+    show();
+    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.SHOWROOM, text.views.TRANSIT]);
+  });
+
   it("opens on the factory's cartons, and shows All or the showroom's on request", async () => {
     show();
     const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
@@ -359,8 +384,8 @@ describe("live updates from other computers, with the page open", () => {
     const { listeners } = installLiveBridge();
     const page = show();
     await screen.findByRole("row", { name: "7/10 3 1 4" });
-    // The matrix, and today's production status box (useTodayMark): both follow carton changes.
-    expect(listeners.size).toBe(2);
+    // The matrix, today's production status box (useTodayMark), and this computer's site (useOwnSite).
+    expect(listeners.size).toBe(3);
     page.unmount();
     expect(listeners.size).toBe(0);
   });

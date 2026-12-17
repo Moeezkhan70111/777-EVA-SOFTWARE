@@ -87,6 +87,8 @@ export const NAV_PERMISSION_MODULES = [
       ["raw-material-setup", "Raw Material Setup"],
       ["raw-material-input", "Raw Material Input"],
       ["raw-material-output", "Raw Material Output"],
+      // The showroom's own stock work (docs/65 phase 4): its Carton Stock figures and Stock Transfer's showroom steps.
+      ["showroom", "Showroom (stock and transfers)"],
     ],
   },
   {

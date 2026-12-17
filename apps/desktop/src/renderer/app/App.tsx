@@ -94,6 +94,8 @@ import { RookieScreen } from "../features/auth/RookieScreen";
 import { ProfilePage } from "../features/auth/ProfilePage";
 import { useReportVisibleScreens } from "../features/sync/useReportVisibleScreens";
 import { useHiddenScreens } from "../features/sync/useHiddenScreens";
+import { hiddenOnSite } from "../features/showroom/showroomMode";
+import { useOwnSite } from "../features/showroom/useOwnSite";
 import { ChangePasswordPage } from "../features/auth/ChangePasswordPage";
 import { FloatingProfileMenu } from "../features/auth/FloatingProfileMenu";
 import { SessionProvider } from "../features/auth/SessionContext";
@@ -182,9 +184,11 @@ export const App = () => {
   const hiddenSalaries = hiddenSalariesRoutes(salariesAccess.status);
   // Pages PC1 has hidden on this computer (cloud 062), for every account here.
   const hiddenFromPc1 = useHiddenScreens(session?.id);
+  // A showroom computer shows the showroom's screens only (docs/65 phase 4, features/showroom/showroomMode.ts).
+  const hiddenBySite = hiddenOnSite(useOwnSite(session?.id));
   const hiddenRoutes = useMemo<ReadonlySet<AppRoute>>(
-    () => new Set([...hiddenLedgers, ...hiddenSalaries, ...hiddenFromPc1]),
-    [hiddenLedgers, hiddenSalaries, hiddenFromPc1]
+    () => new Set([...hiddenLedgers, ...hiddenSalaries, ...hiddenFromPc1, ...hiddenBySite]),
+    [hiddenLedgers, hiddenSalaries, hiddenFromPc1, hiddenBySite]
   );
   // What this account sees here, for the Computers tab on PC1 (via this computer's sync report).
   useReportVisibleScreens(session, hiddenRoutes);

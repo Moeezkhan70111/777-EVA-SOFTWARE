@@ -2675,6 +2675,8 @@ export interface DesktopApi {
   /** Stock Transfers (docs/65 phase 3). Every reply is checked by the page (features/stockTransfer/stockTransferReply.ts). */
   listStockTransfers(query: { page: number; pageSize: number; status: string | null }): Promise<unknown>;
   getStockTransfer(transferId: string): Promise<unknown>;
+  /** One article's sizes and colours with what the transfer's sending place holds (as getCartonAdjustmentArticle). */
+  getStockTransferArticle(article: string, direction: string): Promise<unknown>;
   sendStockTransfer(input: { requestId: string; direction: string; businessDate: string; remarks: string; lines: StockTransferLineDraft[] }): Promise<unknown>;
   editStockTransfer(input: { transferId: string; revision: number; lines: StockTransferLineDraft[] }): Promise<unknown>;
   cancelStockTransfer(input: { transferId: string; revision: number; reason: string }): Promise<unknown>;
@@ -2815,6 +2817,8 @@ export interface DesktopApi {
   getConnectedComputers(): Promise<SyncReply<ConnectedComputers>>;
   /** The pages hidden on this computer, as PC1 set them (cloud 062); empty when none are. */
   getHiddenScreens(): Promise<string[]>;
+  /** This computer's site, FACTORY or SHOWROOM (docs/65 phase 4), as kept from the last pass. Any signed-in user. */
+  getOwnSite(): Promise<unknown>;
   /** Hides pages on one computer. PC1 only: the cloud refuses any other computer. Administrators. */
   setComputerHiddenScreens(deviceId: string, screens: string[]): Promise<{ accepted: boolean; reason?: string }>;
   /** Sets one computer's site (FACTORY or SHOWROOM). PC1 only: the cloud refuses any other computer. Administrators. */

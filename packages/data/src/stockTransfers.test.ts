@@ -211,6 +211,18 @@ test("a return goes the other way: out of the showroom, and into the factory's s
   });
 });
 
+// docs/65 phase 4: a return's grid shows what the showroom holds under each box, the factory's what the store holds.
+test("an article's figures are read from one place: the store by default, or the showroom", async () => {
+  await withFixture((fixture) => {
+    const { db } = fixture;
+    receive(fixture, send(fixture, [["RED", 8]]), [8]);
+    const held = (place?: string) =>
+      Object.fromEntries(db.cartonAdjustmentArticle("SK6", place).map((choice) => [choice.color, choice.inStore]));
+    assert.deepEqual(held(), { RED: 12, BLUE: 10 });
+    assert.deepEqual(held("SHOWROOM"), { RED: 8, BLUE: 0 });
+  });
+});
+
 test("the database refuses a transfer movement that names no transfer, and a second receipt of a line", async () => {
   await withFixture((fixture) => {
     const { db } = fixture;

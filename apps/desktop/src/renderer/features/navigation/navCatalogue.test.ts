@@ -48,11 +48,17 @@ describe("navigation catalogue", () => {
 
   // Carton adjustments are for administrators alone (owner, 6 Nov). The main process enforces it too.
   it("shows an administrator-only page to an administrator and to no role", () => {
-    expect(ADMIN_ONLY_ROUTES).toEqual(new Set(["carton-stock", "stock-adjustment", "stock-transfer"]));
+    expect(ADMIN_ONLY_ROUTES).toEqual(new Set(["stock-adjustment"]));
     const routesFor = (shown: ReturnType<typeof visibleNavSections>) => shown.flatMap((section) => section.items.map((entry) => entry.route));
-    expect(routesFor(visibleNavSections(user([...assignable])))).not.toContain("carton-stock");
     expect(routesFor(visibleNavSections(user([...assignable])))).not.toContain("stock-adjustment");
-    expect(routesFor(visibleNavSections(user([...assignable])))).not.toContain("stock-transfer");
+  });
+
+  // The showroom's people (docs/65 phase 4): Showroom opens Carton Stock and Stock Transfer, and nothing else of stock.
+  it("opens Carton Stock and Stock Transfer to a role given Showroom", () => {
+    const routes = visibleNavSections(user(["showroom"])).flatMap((section) => section.items.map((entry) => entry.route));
+    expect(routes).toContain("carton-stock");
+    expect(routes).toContain("stock-transfer");
+    expect(routes).not.toContain("stock-adjustment");
   });
 
   it("no longer offers the retired navbar permission", () => {

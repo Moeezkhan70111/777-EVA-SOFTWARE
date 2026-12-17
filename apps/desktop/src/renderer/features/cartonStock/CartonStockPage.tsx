@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import { CARTON_STOCK_PAGE_SIZE, STOCK_VIEW, STOCK_VIEWS, type CartonStockMatrix, type StockView } from "@erp/domain";
+import { CARTON_STOCK_PAGE_SIZE, SITE, STOCK_VIEW, type CartonStockMatrix, type StockView } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
 import { TabStrip } from "../../components/shared/TabStrip";
 import { StateView } from "../../components/shared/StateView";
@@ -18,6 +18,9 @@ import { dozenFigure } from "./CartonMatrix";
 import { SeriesPicker } from "./SeriesPicker";
 import { useCartonStockPdf } from "./useCartonStockPdf";
 import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
+import { useSession } from "../auth/SessionContext";
+import { stockViewsFor } from "../showroom/showroomMode";
+import { useOwnSite } from "../showroom/useOwnSite";
 
 // CARTON STOCK, FOR AN ADMINISTRATOR: the cartons in store, one matrix per article (the owner's
 // design), with a search and an article series picker. It only shows stock. Another computer's movement reaches
@@ -35,8 +38,11 @@ const CARTON_CHANGES = [DATA_KIND.CARTONS, DATA_KIND.PRODUCTS] as const;
 /** The picker's "All" before the first read answers. */
 const NOTHING_HELD = { articles: 0, cartons: 0 };
 
-/** All | Factory | Showroom (docs/65 phase 2). It opens on Factory: the cartons a gatepass here can take. */
-const VIEW_TABS = STOCK_VIEWS.map((view) => ({ id: view, label: text.views[view] }));
+/**
+ * All | Factory | Showroom | In transit (docs/65 phases 2-3). It opens on Factory: the cartons a gatepass here can take.
+ * A showroom computer, or a person given only Showroom, sees Showroom | In transit (showroomMode.stockViewsFor).
+ */
+const viewTabs = (views: readonly StockView[]) => views.map((view) => ({ id: view, label: text.views[view] }));
 
 interface MatricesProps {
   data: CartonStockMatrix;
@@ -72,7 +78,11 @@ const NoCartons: React.FC<{ filtered: boolean; view: StockView }> = ({ filtered,
 export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ toolbarEnd = null }) => {
   const api = useDesktopApi();
   const [series, setSeries] = useState("");
-  const [view, setView] = useState<StockView>(STOCK_VIEW.FACTORY);
+  const { user, isAdmin } = useSession();
+  const site = useOwnSite(user?.id);
+  const views = stockViewsFor(site, isAdmin);
+  const [chosenView, setView] = useState<StockView>(STOCK_VIEW.FACTORY);
+  const view = views.includes(chosenView) ? chosenView : views[0];
   const searchRef = useRef<HTMLInputElement>(null);
   const read = useCallback<StockRead<CartonStockMatrix>>(
     // The hook's page counts the parts loaded so far: page 3 shows the first 60 articles.
@@ -110,14 +120,14 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
   return (
     <div className="page-stack carton-stock-page">
       <div className="cs-panel">
-        <TabStrip items={VIEW_TABS} active={view} onSelect={chooseView} label={text.viewsLabel} className="cs-views" />
+        <TabStrip items={viewTabs(views)} active={view} onSelect={chooseView} label={text.viewsLabel} className="cs-views" />
         {/* The total and today's production first (owner, 16 Nov 2026), then the search and series under them. */}
         <div className="cs-overview">
           {stock.data && !stock.error ? (
             <KpiCard className="cs-summary cs-summary--hero" label={text.totalCardLabelOf[view]} value={dozenFigure(stock.data.totalCartons)}
               sub={text.totalCardSub(stock.data.articleCount, stock.data.totalCartons.toLocaleString(), stock.searching || series !== "")} />
           ) : null}
-          <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} />
+          {site === SITE.SHOWROOM ? null : <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} />}
         </div>
         <div className="cs-toolbar stock-toolbar">
           <SearchField value={stock.search} onChange={stock.setSearch} label={text.searchLabel} placeholder={text.searchPlaceholder}

@@ -24,6 +24,7 @@
 
 import { SITE, SITE_STOCK_LOCATION_TYPE, TRANSIT_LOCATION_TYPE, type Site } from "./sites.js";
 import { LEASE_DOMAIN, type LeaseDomain } from "./leases.js";
+import { PERMISSION, type PermissionCode } from "./constants.js";
 
 /** The third place a transfer's cartons sit in between sending and receiving. */
 export { TRANSIT_LOCATION_TYPE } from "./sites.js";
@@ -219,4 +220,12 @@ function sameRevisionStep(state: TransferOrderState, step: TransferStep): { prob
 /** The lease a step is written under: its one writer's (writerSite) -- the factory's carton lease or the showroom's own. */
 export function transferStepLease(direction: StockTransferDirection, step: TransferStep): LeaseDomain {
   return writerSite(direction, step) === SITE.SHOWROOM ? LEASE_DOMAIN.SHOWROOM_STOCK : LEASE_DOMAIN.CARTON_STOCK;
+}
+
+/** Who may open Stock Transfer: an administrator, or a person given the Showroom permission (docs/65 phase 4). */
+export const STOCK_TRANSFER_ACCESS: readonly PermissionCode[] = [PERMISSION.CARTON_STOCK_ADMIN, PERMISSION.SHOWROOM];
+
+/** The permission a step needs, by its writer: the showroom's steps the Showroom permission, the factory's an administrator. */
+export function transferStepPermission(direction: StockTransferDirection, step: TransferStep): PermissionCode {
+  return writerSite(direction, step) === SITE.SHOWROOM ? PERMISSION.SHOWROOM : PERMISSION.CARTON_STOCK_ADMIN;
 }

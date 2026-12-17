@@ -186,8 +186,8 @@ export async function writeDeviceSite(
 
 /**
  * Keeps this computer's own site (cloud 063), so it knows it offline. A project without 063, or a
- * computer the cloud names no site for, is the factory. Nothing reads it yet but the Computers tab
- * (docs/65 phase 1). Never throws: a pass reports, it does not crash.
+ * computer the cloud names no site for, is the factory. A change tells the windows (as the hidden screens do), so a
+ * computer made a showroom one shows the showroom's screens within a pass (docs/65 phase 4). Never throws.
  */
 async function refreshDeviceSite(
   sync: typeof import("@erp/sync"),
@@ -198,7 +198,7 @@ async function refreshDeviceSite(
   try {
     const answer = await transport.fetchDeviceSites();
     const own = answer === "NOT_SUPPORTED" ? undefined : answer.find((site) => site.deviceId === deviceId);
-    sync.keepDeviceSite(db.db, own?.siteId ?? sync.DEFAULT_SITE_ID);
+    if (sync.keepDeviceSite(db.db, own?.siteId ?? sync.DEFAULT_SITE_ID)) announceDataChanged([DATA_KIND.SCREENS]);
   } catch {
     // Unreachable: the kept site stands until the next pass reads it.
   }

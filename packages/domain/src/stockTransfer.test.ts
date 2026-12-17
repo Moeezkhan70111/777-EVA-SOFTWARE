@@ -14,6 +14,7 @@ import {
   transferOrderProblem,
   writerSite,
   transferStepLease,
+  transferStepPermission,
   type TransferMove,
   type TransferOrderState,
   type TransferStep,
@@ -113,4 +114,11 @@ test("a step is written under its writer's lease", () => {
   assert.equal(transferStepLease(DIRECTION.TO_SHOWROOM, "RECEIVE"), "SHOWROOM_STOCK");
   assert.equal(transferStepLease(DIRECTION.TO_FACTORY, "CANCEL"), "SHOWROOM_STOCK");
   assert.equal(transferStepLease(DIRECTION.TO_FACTORY, "SETTLE"), "CARTON_STOCK");
+});
+
+test("the showroom's steps need the Showroom permission, the factory's an administrator", () => {
+  assert.equal(transferStepPermission(DIRECTION.TO_FACTORY, "SEND"), "showroom");
+  assert.equal(transferStepPermission(DIRECTION.TO_SHOWROOM, "RECEIVE"), "showroom");
+  assert.equal(transferStepPermission(DIRECTION.TO_SHOWROOM, "SEND"), "carton-stock");
+  assert.equal(transferStepPermission(DIRECTION.TO_FACTORY, "SETTLE"), "carton-stock", "only the factory settles");
 });

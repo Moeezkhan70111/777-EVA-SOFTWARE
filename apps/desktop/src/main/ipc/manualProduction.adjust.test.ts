@@ -21,12 +21,17 @@ const db = {
   cartonStockMatrix: vi.fn(() => ({ articles: [], articleCount: 0, page: 1, pages: 1, seriesOptions: [] })),
 };
 let admin: { id: string; username: string } | null;
+/** Whether the person holds Showroom (docs/65 phase 4); every other permission is granted, as before. */
+let showroomPerson = false;
 const authorizer = {
   requireAdmin: vi.fn(() => {
     if (admin === null) throw new AuthorizationError("ADMIN_REQUIRED");
     return admin;
   }),
-  requirePermission: vi.fn(),
+  requirePermission: vi.fn((_event: unknown, code: string) => {
+    if (code === "showroom" && !showroomPerson) throw new AuthorizationError("PERMISSION_DENIED");
+    return { id: "u-2", username: "showroom" };
+  }),
 };
 const context = {
   db,
@@ -47,6 +52,7 @@ const asked = { requestId: "r-1", articleSizeId: "as-1", color: "RED", direction
 beforeEach(() => {
   handlers.clear();
   admin = { id: "u-1", username: "owner" };
+  showroomPerson = false;
   db.adjustCartonStock.mockReset().mockReturnValue({ eventId: "r-1", eventType: "CARTON_ADJUST_OUT", cartons: 3, balanceDelta: -3, duplicate: false });
   db.cartonStockReconciliation.mockReset().mockReturnValue({ rows: [] });
   db.cartonStockMatrix.mockClear();
@@ -72,10 +78,20 @@ describe("adjusting carton stock", () => {
 });
 
 describe("reading the carton matrix", () => {
-  it("is for an administrator only", () => {
+  it("is for an administrator, or a person given Showroom", () => {
     admin = null;
     expect(call(IPC.getCartonStockMatrix, { page: 1 })).toMatchObject({ accepted: false });
     expect(db.cartonStockMatrix).not.toHaveBeenCalled();
+  });
+
+  // docs/65 phase 4: the showroom's people read the showroom's cartons and those on the road, never the factory's.
+  it("gives a person with only Showroom the showroom's views, whatever they ask for", () => {
+    admin = null;
+    showroomPerson = true;
+    for (const [asked, read] of [["FACTORY", "SHOWROOM"], ["ALL", "SHOWROOM"], ["TRANSIT", "TRANSIT"], ["SHOWROOM", "SHOWROOM"]]) {
+      expect(call(IPC.getCartonStockMatrix, { view: asked })).toMatchObject({ accepted: true });
+      expect(db.cartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: read }));
+    }
   });
 
   it("passes on only the search, the series, how many articles are shown and whose stock", () => {

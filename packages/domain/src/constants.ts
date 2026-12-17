@@ -108,6 +108,9 @@ export const PERMISSION = {
   LOGS: "logs",
   /** Never granted to a role: an administrator holds every permission. */
   CARTON_STOCK_ADMIN: "carton-stock",
+  /** The showroom's own stock work (docs/65 phase 4): its Carton Stock figures, receiving from the factory and
+   *  returning to it. Only the showroom's steps: the factory's need an administrator (sites.ts SITE_STOCK_PERMISSION). */
+  SHOWROOM: "showroom",
 } as const;
 export type PermissionCode = (typeof PERMISSION)[keyof typeof PERMISSION];
 

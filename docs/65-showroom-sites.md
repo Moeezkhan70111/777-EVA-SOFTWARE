@@ -160,3 +160,26 @@ refused one waits on its computer, visible, for the owner.
 
 **Release order:** 063 on TEST (after 061 and 062, which TEST lacks), the app checked against TEST,
 then 063 on production with the owner's approval, then the release.
+
+## Phase 4 in detail — showroom mode (step 4.1)
+
+**This computer's site.** Each pass keeps the site PC1 gave this computer (`sync.site`, cloud 063). The main process reads it through `main/ownSite.ts`, and the screens read it through `getOwnSite`. A change is announced like hidden screens, so a computer made a showroom one switches within a pass. A computer never given a site is a factory one. A development copy can be started as a showroom computer with `ERP_PREVIEW_SITE=SHOWROOM`; an installed copy ignores it.
+
+**Showroom mode.** A showroom computer shows only the showroom's screens, for every account on it (`features/showroom/showroomMode.ts`): Carton Stock, Stock Transfer, Home, Dashboard, Profile, and Settings, Health and Logs for setting it up. Gatepass and Bill come in step 4.2.
+
+**The Showroom permission** (`showroom`, under Inventory in the role editor) opens Carton Stock and Stock Transfer:
+
+- **Carton Stock:** a person with Showroom but not administrator rights reads only the Showroom and In transit views. The main process enforces this (`getCartonStockMatrix`). A showroom computer shows only those two views, even to an administrator.
+- **Stock Transfer steps:** each step needs three things, all checked again in the main process:
+  1. **Permission:** the showroom's steps need Showroom; the factory's need an administrator (`transferStepPermission`).
+  2. **Site:** the step must be written on its writer's computer (`writerSite` against `ownSite`).
+  3. **Lease:** its own lease.
+
+  So a factory computer never receives for the showroom, and a showroom computer never settles.
+
+**Returns.** On a showroom computer, New transfer is a return to the factory (TO_FACTORY). Each box shows what the showroom holds (`getStockTransferArticle` reads the sending place's figures).
+
+**Still to do in phase 4:**
+- Grant the SHOWROOM_STOCK lease to the showroom PC. This needs cloud 064.
+- Step 4.2: the showroom's gatepass and bill (S- prefix, taking cartons from SHOWROOM).
+- The "worth at showroom" figure.

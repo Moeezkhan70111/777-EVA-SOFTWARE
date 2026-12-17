@@ -1,4 +1,4 @@
-import { ACCESS_STATUS, PERMISSION, QR_GENERATOR_ACCESS, USER_ROLE } from "@erp/domain";
+import { ACCESS_STATUS, PERMISSION, QR_GENERATOR_ACCESS, STOCK_TRANSFER_ACCESS, USER_ROLE } from "@erp/domain";
 import type { PermissionCode, UserRole } from "@erp/domain";
 import type { AppRoute } from "../../app/routes";
 import type { AuthUser, DesktopApi } from "../../types/desktopApi";
@@ -200,9 +200,7 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   settings: PERMISSION.SETTINGS,
   health: PERMISSION.HEALTH,
   logs: PERMISSION.LOGS,
-  "carton-stock": PERMISSION.CARTON_STOCK_ADMIN,
   "stock-adjustment": PERMISSION.CARTON_STOCK_ADMIN,
-  "stock-transfer": PERMISSION.CARTON_STOCK_ADMIN,
 };
 
 /**
@@ -227,6 +225,10 @@ export const routeAnyPermission: Partial<Record<AppRoute, PermissionCode[]>> = {
   // list on every generate and print call. B carton labels are carton labels, so they share it.
   "qr-generator": [...QR_GENERATOR_ACCESS],
   "b-carton-generator": [...QR_GENERATOR_ACCESS],
+  // An administrator, or a person given Showroom (docs/65 phase 4): they see the showroom's cartons only and write only
+  // the showroom's steps. The main process enforces both (getCartonStockMatrix, stockTransfers.ts).
+  "carton-stock": [...STOCK_TRANSFER_ACCESS],
+  "stock-transfer": [...STOCK_TRANSFER_ACCESS],
 };
 
 /**

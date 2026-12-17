@@ -4754,13 +4754,16 @@ export const copy = {
     gridLabel: (article: string) => `Dozens to send of ${article}`,
     quantityFor: (color: string, size: string) => `Dozens of ${color} ${size}`,
     inStore: (dozens: string) => `In store ${dozens}`,
+    /** What the showroom holds, under each box of a return to the factory (docs/65 phase 4). */
+    atShowroom: (dozens: string) => `At showroom ${dozens}`,
     addLines: "Add to transfer",
     linesTitle: "On this transfer",
     noLinesTitle: "No lines yet",
     noLinesHint: "Choose an article, type the dozens, and add them.",
     remove: "Remove",
     removeLine: (article: string, size: string, color: string) => `Remove ${article} ${size} ${color}`,
-    send: "Send to showroom",
+    /** The send button, by where the cartons go: a factory computer sends to the showroom, a showroom computer returns them. */
+    send: { TO_SHOWROOM: "Send to showroom", TO_FACTORY: "Send to factory" } as const,
     saveEdit: "Save changes",
     sending: "Sending…",
     sent: (code: string) => `✓ ${code} sent. It shows In transit until the showroom receives it.`,

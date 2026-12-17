@@ -34,7 +34,7 @@ import {
 } from "@erp/domain";
 import { allocateNumberInRange } from "./numberRange.js";
 import { CartonStockWouldGoNegative, recordCartonStockMovement } from "./cartonStock.js";
-import { IN_STORE_STOCK_SQL } from "./shared.js";
+import { IN_STORE_LOCATION_TYPE } from "@erp/application";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_PAGE_SIZE = 50;
@@ -364,8 +364,11 @@ export const cartonStockDocumentMethods = {
    * whether it has opening stock. Colours are kept per size in Product Master, so a colour made for some sizes is
    * missing on others: such a pair comes back with colorMissing (no stock, no opening), so the screen still lists every
    * size and can add the colour to it (addColorToArticle) before posting.
+   *
+   * Each figure is what one place holds: the factory's store (the default), or the showroom for a return to the
+   * factory (Stock Transfer, docs/65 phase 4).
    */
-  cartonAdjustmentArticle(this: SqliteDatabase, article: string): CartonAdjustmentChoice[] {
+  cartonAdjustmentArticle(this: SqliteDatabase, article: string, place: string = IN_STORE_LOCATION_TYPE): CartonAdjustmentChoice[] {
     // A product is ARTICLE + SIZE + COLOUR (product_variants is UNIQUE on exactly that, and upsertProductVariant
     // matches on it). A colour is NOT found through product_variants.article_size_id: on computers filled from the
     // cloud, a variant can point at another row of the same article and size, or at none, and finding it through that
@@ -381,7 +384,9 @@ export const cartonStockDocumentMethods = {
          ), colours AS (
            SELECT DISTINCT UPPER(TRIM(pv.color)) AS color FROM product_variants pv WHERE UPPER(TRIM(pv.article)) = UPPER(TRIM(?)) AND ${live}
          )
-         SELECT s.id AS article_size_id, s.size, c.color, pv.id AS variant_id, ${IN_STORE_STOCK_SQL} AS in_store,
+         SELECT s.id AS article_size_id, s.size, c.color, pv.id AS variant_id,
+                COALESCE((SELECT SUM(spl.quantity_on_hand) FROM stock_projection_by_location spl
+                           WHERE spl.product_variant_id = pv.id AND spl.location_type = ?), 0) AS in_store,
                 EXISTS (SELECT 1 FROM carton_stock_adjustment_lines l JOIN carton_stock_adjustments d ON d.id = l.adjustment_id
                          WHERE d.kind = 'OPENING' AND l.product_variant_id = pv.id) AS has_opening
            FROM sizes s CROSS JOIN colours c
@@ -391,7 +396,7 @@ export const cartonStockDocumentMethods = {
                 AND v.deleted_at IS NULL AND COALESCE(v.status, 'ACTIVE') <> 'DISABLED'
               ORDER BY (v.color = c.color) DESC LIMIT 1)`
       )
-      .all(name, name, name) as Row[];
+      .all(name, name, place, name) as Row[];
     return rows.map((row) => ({
       articleSizeId: text(row.article_size_id),
       size: text(row.size),

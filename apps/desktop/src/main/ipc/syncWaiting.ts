@@ -17,7 +17,8 @@ import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
 import { rejection } from "../authorize";
 import { readDeviceSites, readFactorySyncHealth, readScreenPolicies, writeDeviceSite, writeHiddenScreens } from "../cloudSyncPass";
-import { LEASE_DOMAIN, SITES } from "@erp/domain";
+import { LEASE_DOMAIN, SITE, SITES } from "@erp/domain";
+import { ownSite } from "../ownSite";
 import { connectedComputers } from "../connectedComputers";
 import { PREVIEW_COMPUTERS_ENV, previewComputers, previewOwnHiddenScreens, setPreviewHiddenScreens, setPreviewSite } from "../connectedComputersPreview";
 import { announceDataChanged } from "../dataChanged";
@@ -158,6 +159,16 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
     if (await previewMode()) return previewOwnHiddenScreens(deviceId);
     const sync = await import("@erp/sync");
     return sync.keptHiddenScreens(db.db);
+  });
+
+  // This computer's site: a showroom computer opens with the showroom's screens only. Kept locally, offline too.
+  ipcMain.handle(IPC.getOwnSite, async (event) => {
+    try {
+      authorizer.requireUser(event);
+    } catch {
+      return SITE.FACTORY;
+    }
+    return ownSite(db);
   });
 
   ipcMain.handle(IPC.setComputerHiddenScreens, async (event, target?: unknown, screens?: unknown) => {

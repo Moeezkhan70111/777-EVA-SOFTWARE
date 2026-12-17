@@ -1,9 +1,12 @@
 import React, { useState } from "react";
-import { LEASE_DOMAIN, STOCK_TRANSFER_DIRECTION, TRANSFER_STEP, transferStepLease, type LeaseDomain } from "@erp/domain";
+import { LEASE_DOMAIN, PERMISSION, SITE, STOCK_TRANSFER_DIRECTION, TRANSFER_STEP, transferStepLease, type LeaseDomain, type Site, type StockTransferDirection } from "@erp/domain";
 import { Pager } from "../../components/shared/Pager";
 import { TabStrip } from "../../components/shared/TabStrip";
 import { copy } from "../../config/copy";
 import { useWriteLease } from "../sync/useWriteLease";
+import { hasPermission } from "../auth/session";
+import { useSession } from "../auth/SessionContext";
+import { useOwnSite } from "../showroom/useOwnSite";
 import { TransferDialog } from "./TransferDialog";
 import { TransferForm } from "./TransferForm";
 import { TransferList } from "./TransferList";
@@ -16,15 +19,26 @@ import type { Transfer } from "./stockTransferReply";
 //
 // docs/56: one primary action (New transfer, where this computer may send), the open work first (In transit, with its
 // shorts flagged in words), every step offered only where it can be written (stockTransferRules.transferActions).
+//
+// SHOWROOM MODE (phase 4): a factory computer sends to the showroom, a showroom computer returns to the factory. A step
+// is offered only on its writer's computer, to a person with its permission, under its lease; the main process checks
+// all three again.
 
 const text = copy.stockTransfer;
-/** The factory sends to the showroom; the showroom's return comes with showroom mode (phase 4). */
-const FACTORY_SENDS = STOCK_TRANSFER_DIRECTION.TO_SHOWROOM;
+/** What a computer of each site sends. */
+const SENDS: Readonly<Record<Site, StockTransferDirection>> = {
+  FACTORY: STOCK_TRANSFER_DIRECTION.TO_SHOWROOM,
+  SHOWROOM: STOCK_TRANSFER_DIRECTION.TO_FACTORY,
+};
 
-const useMayWrite = (): MayWrite => {
+/** A step's lease is its writer's (transferStepLease), so the lease also says which site and permission it needs. */
+const useMayWrite = (site: Site): MayWrite => {
+  const { user } = useSession();
   const cartons = useWriteLease(LEASE_DOMAIN.CARTON_STOCK);
   const showroom = useWriteLease(LEASE_DOMAIN.SHOWROOM_STOCK);
-  return (domain: LeaseDomain) => (domain === LEASE_DOMAIN.SHOWROOM_STOCK ? showroom.canWrite : cartons.canWrite);
+  const showroomStep = site === SITE.SHOWROOM && showroom.canWrite && hasPermission(user, PERMISSION.SHOWROOM);
+  const factoryStep = site === SITE.FACTORY && cartons.canWrite && hasPermission(user, PERMISSION.CARTON_STOCK_ADMIN);
+  return (domain: LeaseDomain) => (domain === LEASE_DOMAIN.SHOWROOM_STOCK ? showroomStep : factoryStep);
 };
 
 export const StockTransferPage: React.FC = () => {
@@ -34,8 +48,11 @@ export const StockTransferPage: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const list = useTransferList(tab);
   const writes = useTransferWrites(() => void list.reload());
-  const mayWrite = useMayWrite();
-  const canSend = mayWrite(transferStepLease(FACTORY_SENDS, TRANSFER_STEP.SEND));
+  const { user } = useSession();
+  const site = useOwnSite(user?.id);
+  const sends = SENDS[site];
+  const mayWrite = useMayWrite(site);
+  const canSend = mayWrite(transferStepLease(sends, TRANSFER_STEP.SEND));
 
   const chooseTab = (next: TransferTab) => {
     setTab(next);
@@ -65,7 +82,7 @@ export const StockTransferPage: React.FC = () => {
           onEdit={(transfer) => { setOpenId(null); setForm({ editing: transfer }); }} />
       ) : null}
       {form ? (
-        <TransferForm editing={form.editing} direction={FACTORY_SENDS} writes={writes} onClose={() => setForm(null)} onDone={finished} />
+        <TransferForm editing={form.editing} direction={form.editing?.direction ?? sends} writes={writes} onClose={() => setForm(null)} onDone={finished} />
       ) : null}
     </div>
   );

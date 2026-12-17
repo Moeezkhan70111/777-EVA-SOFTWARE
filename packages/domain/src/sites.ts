@@ -50,6 +50,20 @@ export function readStockView(value: unknown): StockView {
   return STOCK_VIEWS.find((view) => view === value) ?? STOCK_VIEW.FACTORY;
 }
 
+/**
+ * The views each site's computers show (docs/65 phase 4): the factory sees everything; a showroom computer its own
+ * cartons and those on the road to or from it. Also all a person holding only the Showroom permission may read.
+ */
+export const SITE_STOCK_VIEWS: Readonly<Record<Site, readonly StockView[]>> = {
+  FACTORY: STOCK_VIEWS,
+  SHOWROOM: [STOCK_VIEW.SHOWROOM, STOCK_VIEW.TRANSIT],
+};
+
+/** A view a showroom computer or person may be shown: the asked one when it is theirs, else the showroom's own. */
+export function showroomStockView(value: unknown): StockView {
+  return SITE_STOCK_VIEWS.SHOWROOM.find((view) => view === value) ?? STOCK_VIEW.SHOWROOM;
+}
+
 /** The location types a view adds up. All is every carton the company has: both sites and what is on the road. */
 export function stockLocationTypesOf(view: StockView): string[] {
   if (view === STOCK_VIEW.ALL) return [...SITES.map((site) => SITE_STOCK_LOCATION_TYPE[site]), TRANSIT_LOCATION_TYPE];

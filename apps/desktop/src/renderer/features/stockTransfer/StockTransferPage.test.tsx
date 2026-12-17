@@ -30,7 +30,8 @@ const page = (transfers: unknown[]) => ({ accepted: true, page: { transfers, tot
 
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
-const show = (leases: { cartons?: boolean; showroom?: boolean } = {}) => {
+const show = (leases: { cartons?: boolean; showroom?: boolean; site?: "FACTORY" | "SHOWROOM" } = {}) => {
+  api.getOwnSite.mockResolvedValue(leases.site ?? "FACTORY");
   api.getWriteLeases.mockResolvedValue([
     { domain: "CARTON_STOCK", canWrite: leases.cartons ?? true, reason: null, holderLabel: null },
     { domain: "SHOWROOM_STOCK", canWrite: leases.showroom ?? true, reason: null, holderLabel: null },
@@ -41,6 +42,7 @@ const show = (leases: { cartons?: boolean; showroom?: boolean } = {}) => {
 beforeEach(() => {
   api = {
     getWriteLeases: vi.fn(),
+    getOwnSite: vi.fn(),
     listStockTransfers: vi.fn().mockResolvedValue(page([transfer()])),
     getStockTransfer: vi.fn().mockResolvedValue({ accepted: true, transfer: transfer() }),
     receiveStockTransfer: vi.fn(),
@@ -70,7 +72,7 @@ describe("Stock Transfer", () => {
 
   it("receiving starts from what was sent: one line typed short, the summary says so, and the counts are sent in cartons", async () => {
     api.receiveStockTransfer.mockResolvedValue({ accepted: true, transfer: transfer({ status: "RECEIVED" }) });
-    show();
+    show({ site: "SHOWROOM" });
     await userEvent.click(await screen.findByRole("button", { name: text.open("ST-000001") }));
     await userEvent.click(await screen.findByRole("button", { name: text.receive }));
     const red = screen.getByRole("textbox", { name: text.countFor("SK6", "7/10", "RED") });
@@ -86,7 +88,7 @@ describe("Stock Transfer", () => {
   });
 
   it("receiving is not offered where the showroom's lease is not held", async () => {
-    show({ showroom: false });
+    show({ showroom: false, site: "SHOWROOM" });
     await userEvent.click(await screen.findByRole("button", { name: text.open("ST-000001") }));
     await screen.findByRole("table");
     expect(screen.queryByRole("button", { name: text.receive })).not.toBeInTheDocument();
@@ -104,6 +106,22 @@ describe("Stock Transfer", () => {
     await userEvent.click(within(dialog).getByRole("radio", { name: text.settleChoices.WRITTEN_OFF }));
     await userEvent.click(within(dialog).getByRole("button", { name: text.settle }));
     await waitFor(() => expect(api.settleStockTransferLine).toHaveBeenCalledWith({ transferId: "st-1", lineId: "l-1", settlement: "WRITTEN_OFF" }));
+  });
+
+  // docs/65 phase 4: each step only on its writer's computer.
+  it("never offers the showroom's receipt on a factory computer, nor the factory's edit on the showroom's", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: text.open("ST-000001") }));
+    await screen.findByRole("table");
+    expect(screen.queryByRole("button", { name: text.receive })).not.toBeInTheDocument();
+  });
+
+  it("a showroom computer's new transfer is a return to the factory", async () => {
+    show({ site: "SHOWROOM" });
+    await userEvent.click(await screen.findByRole("button", { name: `+ ${text.newTransfer}` }));
+    expect(await screen.findByText(text.directions.TO_FACTORY)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.send.TO_FACTORY })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.send.TO_SHOWROOM })).not.toBeInTheDocument();
   });
 
   it("New transfer is offered only where this computer may send", async () => {

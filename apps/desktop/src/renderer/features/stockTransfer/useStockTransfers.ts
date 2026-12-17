@@ -9,6 +9,8 @@ import { leaseRefusalText } from "../../../shared/leaseRefusal";
 import type { StockTransferLineDraft } from "../../types/desktopApi";
 import { parsePageReply, parseTransferReply, type Checked, type Transfer, type TransferPage } from "./stockTransferReply";
 import { TRANSFER_TAB, type TransferTab } from "./stockTransferRules";
+import { parseChoicesReply, type AdjustmentChoice } from "../stockAdjustment/stockAdjustmentReply";
+import type { StockTransferDirection } from "@erp/domain";
 
 // The Stock Transfer page's reads and writes. The page renders; this decides nothing about stock: every step is checked
 // again by the main process under its own lease, and by the cloud after it (docs/65).
@@ -21,6 +23,21 @@ const EMPTY_PAGE: TransferPage = { transfers: [], total: 0, page: 1, pages: 1 };
 
 const asAnswer = <T,>(checked: Checked<T>) =>
   checked.ok ? { accepted: true, value: checked.value } : { accepted: false, reason: checked.reason, value: null };
+
+/**
+ * One article's sizes and colours with what the SENDING place holds of each: the factory's store for a transfer to the
+ * showroom, the showroom for a return (docs/65 phase 4). The same shape as Stock Adjustment's read, so the grid is shared.
+ */
+export const useTransferArticle = (article: string, direction: StockTransferDirection): Loaded<AdjustmentChoice[]> => {
+  const api = useDesktopApi();
+  const read = useCallback(
+    async () => asAnswer(parseChoicesReply(await api.getStockTransferArticle(article, direction))),
+    [api, article, direction]
+  );
+  const loaded = useLoaded(`st-article:${direction}:${article}`, article ? read : null, (answer) => answer.value ?? [], [] as AdjustmentChoice[]);
+  useDataChanged([DATA_KIND.CARTONS, DATA_KIND.PRODUCTS], () => void loaded.reload());
+  return loaded;
+};
 
 /** One tab's page of transfers, read again when cartons change anywhere (a transfer arriving moves cartons too). */
 export const useTransferList = (tab: TransferTab): Loaded<TransferPage> & { page: number; setPage: (page: number) => void } => {
