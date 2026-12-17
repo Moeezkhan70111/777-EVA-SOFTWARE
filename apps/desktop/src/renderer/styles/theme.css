@@ -7825,9 +7825,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .feature-card--ocean [data-badge="balanceCard"] { color: var(--feature-green); }
 
 /* With no sidebar (a store operator) the page area is a full-screen one that does not scroll: these
-   two pages scroll themselves, and clear the floating profile pill. */
+   pages scroll themselves (a scrollbar only when they are taller than the window), and clear the floating
+   profile pill. Pictures joined 17 Dec 2026: its article cards ran off the bottom with no way down. */
 .page-content--fullscreen > .nav-page,
-.page-content--fullscreen > .kind-stock-page {
+.page-content--fullscreen > .kind-stock-page,
+.page-content--fullscreen > .pic-page {
   box-sizing: border-box; flex: 1; width: 100%; max-width: none; min-height: 0; overflow-y: auto; padding: 64px 28px 28px;
 }
 
