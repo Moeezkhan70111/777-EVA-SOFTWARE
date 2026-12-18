@@ -1,11 +1,12 @@
 import React from "react";
-import { CLAIM_LINE_KIND, MAX_CLAIM_DESCRIPTION_LENGTH, fromPaisa } from "@erp/domain";
+import { CLAIM_LINE_KIND, MAX_CLAIM_DESCRIPTION_LENGTH, fromPaisa, type ClaimLineKind } from "@erp/domain";
 import { formatMoney } from "../../app/format";
 import { SearchableCombobox, type SearchableComboboxOption } from "../../components/shared/SearchableCombobox";
 import { copy } from "../../config/copy";
 import type { ClaimDraftLine, LineCheck } from "./claimDraft";
 
-// The claim's lines being written, in the cash voucher's table (owner, 28 Nov 2026: "in the style of cash voucher"):
+// The claim's lines being written, in the Cash Voucher's card and table (owner, 28 Nov 2026: "in the style of cash voucher";
+// 18 Dec 2026 the same cv-card / cv-table, the add buttons under the last line where the eye finishes, docs/56):
 //
 //   # │ Customer │ Article · size │ Pairs │ Rate / pair │ Less / pair │ Claim   an article line: (rate − less) × pairs
 //   # │ Customer │ What is claimed, in words                         │ [ amount ]   a described line (owner, 3 Dec 2026)
@@ -24,6 +25,7 @@ interface ClaimLinesTableProps {
   sizeOptions: SearchableComboboxOption[];
   customerOptions: SearchableComboboxOption[];
   totalPaisa: number;
+  onAdd: (kind: ClaimLineKind) => void;
   onSize: (key: string, articleSizeId: string) => void;
   onCustomer: (key: string, partyId: string) => void;
   onChange: (key: string, change: Partial<ClaimDraftLine>) => void;
@@ -41,13 +43,13 @@ const ArticleCells: React.FC<CellsProps> = ({ line, check, index, described, siz
       <SearchableCombobox value={line.articleSizeId} options={sizeOptions} placeholder={words.articlePlaceholder} searchPlaceholder={words.articleSearch}
         ariaLabel={`${cols.article} ${index}`} onChange={(value) => onSize(line.key, value)} dropdown />
     </td>
-    <td><input aria-label={`${cols.pairs} ${index}`} inputMode="numeric" value={line.pairs} placeholder="0" aria-invalid={Boolean(check.problem)} aria-describedby={described}
+    <td><input className="form-input cv-amount" aria-label={`${cols.pairs} ${index}`} inputMode="numeric" value={line.pairs} placeholder="0" aria-invalid={Boolean(check.problem)} aria-describedby={described}
       onChange={(event) => onChange(line.key, { pairs: event.target.value })} /></td>
-    <td><input aria-label={`${cols.rate} ${index}`} inputMode="decimal" value={line.rate} placeholder="0" aria-describedby={described}
+    <td><input className="form-input cv-amount" aria-label={`${cols.rate} ${index}`} inputMode="decimal" value={line.rate} placeholder="0" aria-describedby={described}
       onChange={(event) => onChange(line.key, { rate: event.target.value })} /></td>
-    <td><input aria-label={`${cols.less} ${index}`} inputMode="decimal" value={line.less} placeholder="0" aria-describedby={described}
+    <td><input className="form-input cv-amount" aria-label={`${cols.less} ${index}`} inputMode="decimal" value={line.less} placeholder="0" aria-describedby={described}
       onChange={(event) => onChange(line.key, { less: event.target.value })} /></td>
-    <td className="claim-amount" data-testid={`claim-amount-${index}`}>{amountText(check.amountPaisa)}</td>
+    <td className="claim-amount cv-num" data-testid={`claim-amount-${index}`}>{amountText(check.amountPaisa)}</td>
   </>
 );
 
@@ -55,52 +57,67 @@ const ArticleCells: React.FC<CellsProps> = ({ line, check, index, described, siz
 const DescribedCells: React.FC<CellsProps> = ({ line, check, index, described, onChange }) => (
   <>
     <td colSpan={4} className="claim-description">
-      <input aria-label={`${cols.description} ${index}`} value={line.description} placeholder={words.descriptionPlaceholder} maxLength={MAX_CLAIM_DESCRIPTION_LENGTH}
+      <input className="form-input" aria-label={`${cols.description} ${index}`} value={line.description} placeholder={words.descriptionPlaceholder} maxLength={MAX_CLAIM_DESCRIPTION_LENGTH}
         aria-invalid={Boolean(check.problem)} aria-describedby={described} onChange={(event) => onChange(line.key, { description: event.target.value })} />
     </td>
     <td data-testid={`claim-amount-${index}`}>
-      <input aria-label={`${cols.amount} ${index}`} inputMode="decimal" value={line.amount} placeholder="0" aria-invalid={Boolean(check.problem)} aria-describedby={described}
+      <input className="form-input cv-amount" aria-label={`${cols.amount} ${index}`} inputMode="decimal" value={line.amount} placeholder="0" aria-invalid={Boolean(check.problem)} aria-describedby={described}
         onChange={(event) => onChange(line.key, { amount: event.target.value })} />
     </td>
   </>
 );
 
 const LineRow: React.FC<{ line: ClaimDraftLine; check: LineCheck; index: number } & Omit<ClaimLinesTableProps, "lines" | "checks" | "totalPaisa">> = ({
-  line, check, index, onRemove, customerOptions, onCustomer, ...rest
+  line, check, index, onRemove, customerOptions, onCustomer, onAdd: _onAdd, ...rest
 }) => {
   const problemId = `claim-line-problem-${line.key}`;
   const described = check.problem ? problemId : undefined;
   const Cells = line.kind === CLAIM_LINE_KIND.DESCRIPTION ? DescribedCells : ArticleCells;
   return (
     <>
-      <tr className={check.problem ? "claim-line has-error" : "claim-line"}>
-        <td>{index}</td>
+      <tr className={check.problem ? "cv-line claim-line has-error" : "cv-line claim-line"}>
+        <td className="cv-no">{index}</td>
         <td className="claim-customer">
           <SearchableCombobox value={line.partyId} options={customerOptions} placeholder={words.lineCustomerPlaceholder} searchPlaceholder={words.customerSearch}
             ariaLabel={`${cols.customer} ${index}`} onChange={(value) => onCustomer(line.key, value)} dropdown />
         </td>
         <Cells line={line} check={check} index={index} described={described} {...rest} />
-        <td><button type="button" className="cash-delete-line" aria-label={words.removeLine(index)} title={words.removeLine(index)} onClick={() => onRemove(line.key)}>×</button></td>
+        <td><button type="button" className="cv-remove" aria-label={words.removeLine(index)} title={words.removeLine(index)} onClick={() => onRemove(line.key)}>×</button></td>
       </tr>
       {check.problem ? (
-        <tr className="claim-line-problem"><td colSpan={8}><span id={problemId} role="alert">⚠ {check.problem}</span></td></tr>
+        <tr className="cv-problem-row"><td /><td colSpan={7}><span id={problemId} role="alert">⚠ {check.problem}</span></td></tr>
       ) : null}
     </>
   );
 };
 
 export const ClaimLinesTable: React.FC<ClaimLinesTableProps> = ({ lines, checks, totalPaisa, ...rest }) => (
-  <div className="cash-party-table-wrap claim-table-wrap">
-    <table className="cash-party-table claim-table">
-      <thead>
-        <tr><th>{cols.no}</th><th>{cols.customer}</th><th>{cols.article}</th><th>{cols.pairs}</th><th>{cols.rate}</th><th>{cols.less}</th><th>{cols.amount}</th><th><span className="sr-only">{cols.remove}</span></th></tr>
-      </thead>
-      <tbody>
-        {lines.map((line, position) => (
-          <LineRow key={line.key} line={line} check={checks[position] ?? { amountPaisa: null, problem: null, item: null }} index={position + 1} {...rest} />
-        ))}
-        <tr className="cash-party-total claim-total"><td colSpan={6}>{words.total}</td><td data-testid="claim-total">Rs. {formatMoney(fromPaisa(totalPaisa))}</td><td /></tr>
-      </tbody>
-    </table>
-  </div>
+  <section className="card cv-card" aria-labelledby="claim-lines-title">
+    <h2 id="claim-lines-title" className="cv-card-title">{words.linesTitle}</h2>
+    <div className="cv-table-wrap">
+      <table className="cv-table claim-table">
+        <thead>
+          <tr><th className="cv-no">{cols.no}</th><th>{cols.customer}</th><th>{cols.article}</th><th className="cv-num">{cols.pairs}</th><th className="cv-num">{cols.rate}</th><th className="cv-num">{cols.less}</th><th className="cv-num">{cols.amount}</th><th><span className="sr-only">{cols.remove}</span></th></tr>
+        </thead>
+        <tbody>
+          {lines.map((line, position) => (
+            <LineRow key={line.key} line={line} check={checks[position] ?? { amountPaisa: null, problem: null, item: null }} index={position + 1} {...rest} />
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="cv-total">
+            <td colSpan={6}>
+              <span className="claim-add-buttons">
+                <button type="button" className="btn btn-secondary cv-add" onClick={() => rest.onAdd(CLAIM_LINE_KIND.PAIRS)}>{words.addLine}</button>
+                <button type="button" className="btn btn-secondary cv-add" onClick={() => rest.onAdd(CLAIM_LINE_KIND.DESCRIPTION)}>{words.addDescription}</button>
+              </span>
+            </td>
+            <td className="cv-num" data-testid="claim-total">Rs. {formatMoney(fromPaisa(totalPaisa))}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    <p className="field-help claim-formula">{words.formula}</p>
+  </section>
 );

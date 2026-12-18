@@ -5,7 +5,7 @@ import type { CashVoucher } from "../types/desktopApi";
 import { formatBookDate, formatDateTime } from "./dates";
 import { escapeHtml as e } from "./html";
 import { LETTERHEAD_CSS, letterheadHtml } from "./printLetterhead";
-import { loadLogoDataUrl, openPrintDocumentAsync } from "../platform/print";
+import { A5_PAGE_SIZE, loadLogoDataUrl, printDocumentDirect, type PrintDirectResult } from "../platform/print";
 
 // THE PRINTED CASH VOUCHER (owner, 30 Nov 2026: "put a print voucher button. and the voucher should also follow the rules
 // and should be clean"). One A5 portrait page (owner, 9 Dec 2026: A5 by default, and Print opens the print
@@ -70,7 +70,7 @@ const STYLES = `
   @media print {
     .print-actions { display: none; }
     body { margin: 0; background: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .page { margin: 0; box-shadow: none; }
+    .page { margin: 0 auto; box-shadow: none; }
   }
 `;
 
@@ -102,34 +102,38 @@ const rowHtml = (line: Line, index: number): string => `<tr>
         <td class="num">${e(money(line.paymentAmount))}</td>
       </tr>`;
 
-export const renderCashVoucherPrintHtml = (voucher: CashVoucher, options: { logoDataUrl?: string | null } = {}): string => {
-  const lines = linesOf(voucher);
-  const received = addMoney(...lines.map((line) => line.receiptAmount));
-  const paid = addMoney(...lines.map((line) => line.paymentAmount));
-  return `<!DOCTYPE html>
+/** One A5 voucher page (the cash voucher's, and the claim voucher's): letterhead, title, number and date, its table, remarks, signatures. */
+export interface VoucherPrintPage {
+  docTitle: string;
+  title: string;
+  voucherNumber: number;
+  voucherDate: string;
+  /** The table's rows, already escaped: thead, tbody and tfoot. */
+  tableHtml: string;
+  remarks: string;
+  logoDataUrl?: string | null;
+}
+
+export const renderVoucherPrintPage = (page: VoucherPrintPage): string => `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>${e(text.docTitle(voucher.voucherNumber))}</title>
+  <title>${e(page.docTitle)}</title>
   <style>${STYLES}</style>
 </head>
 <body>
   <div class="print-actions"><button onclick="window.print()">${e(copy.reports.printOrSave)}</button></div>
   <section class="page">
-    ${letterheadHtml(options.logoDataUrl)}
+    ${letterheadHtml(page.logoDataUrl)}
     <div class="title-row">
-      <h1 class="title">${e(text.title)}</h1>
+      <h1 class="title">${e(page.title)}</h1>
       <dl class="meta">
-        <div><dt class="caps">${e(text.voucherNo)}</dt><dd>${e(voucher.voucherNumber)}</dd></div>
-        <div><dt class="caps">${e(text.date)}</dt><dd>${e(formatBookDate(voucher.voucherDate))}</dd></div>
+        <div><dt class="caps">${e(text.voucherNo)}</dt><dd>${e(page.voucherNumber)}</dd></div>
+        <div><dt class="caps">${e(text.date)}</dt><dd>${e(formatBookDate(page.voucherDate))}</dd></div>
       </dl>
     </div>
-    <table class="grid">
-      <thead><tr><th class="no">#</th><th class="party">${e(text.columns.party)}</th><th class="mode">${e(text.columns.mode)}</th><th>${e(text.columns.description)}</th><th class="num">${e(text.columns.received)}</th><th class="num">${e(text.columns.paid)}</th></tr></thead>
-      <tbody>${lines.map(rowHtml).join("")}</tbody>
-      <tfoot><tr><td colspan="4" class="label">${e(text.total)}</td><td class="num">${e(formatMoney(received))}</td><td class="num">${e(formatMoney(paid))}</td></tr></tfoot>
-    </table>
-    ${voucher.description ? `<div class="remarks"><span class="caps">${e(text.remarks)}</span><span>${e(voucher.description)}</span></div>` : ""}
+    <table class="grid">${page.tableHtml}</table>
+    ${page.remarks ? `<div class="remarks"><span class="caps">${e(text.remarks)}</span><span>${e(page.remarks)}</span></div>` : ""}
     <div class="sign">
       <div class="caps">${e(text.sign.prepared)}</div>
       <div class="caps">${e(text.sign.checked)}</div>
@@ -139,8 +143,19 @@ export const renderCashVoucherPrintHtml = (voucher: CashVoucher, options: { logo
   </section>
 </body>
 </html>`;
+
+export const renderCashVoucherPrintHtml = (voucher: CashVoucher, options: { logoDataUrl?: string | null } = {}): string => {
+  const lines = linesOf(voucher);
+  const received = addMoney(...lines.map((line) => line.receiptAmount));
+  const paid = addMoney(...lines.map((line) => line.paymentAmount));
+  const tableHtml = `
+      <thead><tr><th class="no">#</th><th class="party">${e(text.columns.party)}</th><th class="mode">${e(text.columns.mode)}</th><th>${e(text.columns.description)}</th><th class="num">${e(text.columns.received)}</th><th class="num">${e(text.columns.paid)}</th></tr></thead>
+      <tbody>${lines.map(rowHtml).join("")}</tbody>
+      <tfoot><tr><td colspan="4" class="label">${e(text.total)}</td><td class="num">${e(formatMoney(received))}</td><td class="num">${e(formatMoney(paid))}</td></tr></tfoot>`;
+  return renderVoucherPrintPage({ docTitle: text.docTitle(voucher.voucherNumber), title: text.title, voucherNumber: voucher.voucherNumber,
+    voucherDate: voucher.voucherDate, tableHtml, remarks: voucher.description, logoDataUrl: options.logoDataUrl });
 };
 
-/** Opens the print-ready window; false when the popup was blocked, so the caller can say so. */
-export const openCashVoucherPrintWindow = (voucher: CashVoucher): boolean =>
-  openPrintDocumentAsync(loadLogoDataUrl().then((logoDataUrl) => renderCashVoucherPrintHtml(voucher, { logoDataUrl })), { printAtOnce: true });
+/** Prints the voucher straight on this computer's default printer, A5 portrait: no window, no dialog (owner, 18 Dec 2026). */
+export const printCashVoucher = async (voucher: CashVoucher): Promise<PrintDirectResult> =>
+  printDocumentDirect(renderCashVoucherPrintHtml(voucher, { logoDataUrl: await loadLogoDataUrl() }), A5_PAGE_SIZE);

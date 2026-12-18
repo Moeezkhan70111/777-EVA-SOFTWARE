@@ -63,7 +63,7 @@ describe("Claim Voucher", () => {
     expect(api.createClaimVoucher).toHaveBeenCalledWith(expect.objectContaining({
       partyId: "p-1", items: [{ partyId: "p-1", articleSizeId: "s-710", pairs: 2, ratePaisa: 55_000, lessPaisa: 3_000 }],
     }));
-    expect(await screen.findByRole("heading", { name: words.viewing(41) })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: words.viewing(41) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: words.cancelClaim })).toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("Claim Voucher", () => {
     fireEvent.click(screen.getByRole("button", { name: words.addDescription }));
     fireEvent.change(screen.getByLabelText(`${words.columns.description} 2`), { target: { value: "Freight on returned cartons" } });
     expect(screen.getByRole("button", { name: words.save })).toBeDisabled();
-    expect(screen.getByText(words.finishLines)).toBeInTheDocument();
+    expect(screen.getByText(`⚠ ${words.finishLines}`)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(`${words.columns.amount} 2`), { target: { value: "2500" } });
     expect(screen.getByTestId("claim-total")).toHaveTextContent("3,540");
 
@@ -140,7 +140,7 @@ describe("Claim Voucher", () => {
     show();
     await pick(`${words.columns.article} 1`, /SK6 · 7\/10/);
     fireEvent.change(screen.getByLabelText(`${words.columns.pairs} 1`), { target: { value: "2" } });
-    expect(await screen.findByText(words.chooseCustomer)).toBeInTheDocument();
+    expect(await screen.findByText(`⚠ ${words.chooseCustomer}`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: words.save })).toBeDisabled();
   });
 
@@ -150,7 +150,7 @@ describe("Claim Voucher", () => {
     const edit = await screen.findByRole("button", { name: words.edit });
     await act(async () => { fireEvent.click(edit); });
     expect(screen.getByRole("heading", { name: words.editingTitle(41) })).toBeInTheDocument();
-    expect(screen.getByLabelText(words.voucherNo)).toHaveValue("41");
+    expect(screen.getByLabelText(words.openLabel)).toHaveValue("41");
     expect(screen.getByLabelText(`${words.columns.pairs} 1`)).toHaveValue("2");
     expect(screen.getByLabelText(`${words.columns.rate} 1`)).toHaveValue("550");
     fireEvent.change(screen.getByLabelText(`${words.columns.pairs} 1`), { target: { value: "3" } });
@@ -161,7 +161,7 @@ describe("Claim Voucher", () => {
       id: "c-1", items: [{ partyId: "p-1", articleSizeId: "s-710", pairs: 3, ratePaisa: 55_000, lessPaisa: 3_000 }],
     }));
     expect(api.createClaimVoucher).not.toHaveBeenCalled();
-    expect(await screen.findByRole("heading", { name: words.viewing(41) })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: words.viewing(41) })).toBeInTheDocument();
   });
 
   it("keeps a refused edit on screen, unsaved", async () => {
@@ -181,15 +181,15 @@ describe("Claim Voucher", () => {
     const earlier: ClaimVoucher = { ...SAVED, id: "c-0", voucherNumber: 37 };
     api.getClaimVoucherBeside = vi.fn(async (_from: number | null, direction: string) => ({ accepted: true, value: direction === "previous" ? earlier : null }));
     render(<NotificationsProvider><ClaimVoucherPage voucherId="c-1" /></NotificationsProvider>);
-    await screen.findByRole("heading", { name: words.viewing(41) });
+    await screen.findByRole("region", { name: words.viewing(41) });
 
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.previous })); });
     expect(api.getClaimVoucherBeside).toHaveBeenLastCalledWith(41, "previous");
-    expect(screen.getByRole("heading", { name: words.viewing(37) })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: words.viewing(37) })).toBeInTheDocument();
 
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.next })); });
     expect(api.getClaimVoucherBeside).toHaveBeenLastCalledWith(37, "next");
-    expect(screen.getByRole("heading", { name: words.viewing(37) })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: words.viewing(37) })).toBeInTheDocument();
 
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.edit })); });
     expect(screen.getByRole("button", { name: words.previous })).toBeDisabled();
@@ -202,5 +202,26 @@ describe("Claim Voucher", () => {
     expect(await screen.findByText("Not allowed here.")).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: /retry/i })); });
     expect(await screen.findByRole("combobox", { name: words.customer })).toBeInTheDocument();
+  });
+
+  // Owner, 18 Dec 2026: "add print func in claim voucher too", straight to the default printer, A5 portrait.
+  it("prints a saved claim straight on A5 portrait, without the less; Cancel claim asks in the app first", async () => {
+    const printDocument = vi.fn(async (_payload: { html: string; pageSize?: unknown }) => ({ accepted: true }));
+    api.printDocument = printDocument;
+    render(<NotificationsProvider><ClaimVoucherPage voucherId="c-1" /></NotificationsProvider>);
+    expect(await screen.findByRole("region", { name: words.viewing(41) })).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.print })); });
+    await waitFor(() => expect(printDocument).toHaveBeenCalledTimes(1));
+    const sent = printDocument.mock.calls[0]![0];
+    expect(sent.pageSize).toEqual({ widthIn: 5.83, heightIn: 8.27 });
+    expect(sent.html).toContain("SK6 · 7/10");
+    expect(sent.html).toContain("520.00");
+    expect(sent.html).not.toMatch(/less/i);
+
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.cancelClaim })); });
+    const dialog = screen.getByRole("dialog");
+    expect(api.deleteCashVoucher).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: words.cancelClaim })); });
+    expect(api.deleteCashVoucher).toHaveBeenCalledWith("c-1");
   });
 });

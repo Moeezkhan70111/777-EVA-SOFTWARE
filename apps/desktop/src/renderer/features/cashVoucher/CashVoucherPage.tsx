@@ -4,7 +4,7 @@ import { copy } from "../../config/copy";
 import { CartonCloudOffNotice } from "../sync/CartonCloudOffNotice";
 import { CashVoucherLines } from "./CashVoucherLines";
 import { useCashVoucher, type CashVoucherScreen } from "./useCashVoucher";
-import { VoucherNumberBar } from "./VoucherNumberBar";
+import { VoucherNumberBar } from "../../components/shared/VoucherNumberBar";
 
 // CASH VOUCHER (owner, 30 Nov 2026: "make cash voucher same as our theme and style. use the guides, rules, laws. also put
 // a print voucher button"). The app's own page (docs/56, the Salaries and Pictures pages' look):
@@ -20,18 +20,19 @@ import { VoucherNumberBar } from "./VoucherNumberBar";
 // apart (Fitts). The voucher prints as it was saved: with changes not yet saved, Print waits for Save.
 
 const words = copy.cashVoucher;
+const numberLabels = { previous: words.previous, next: words.next, number: words.numberLabel };
 
 const Header: React.FC<{ screen: CashVoucherScreen }> = ({ screen }) => (
   <header className="cl-head cv-head">
     <div className="cl-head-title cv-title">
       <h1>{words.title}</h1>
       {screen.currentId ? null : <span className="cv-new-badge">{words.newBadge}</span>}
-      <VoucherNumberBar number={screen.voucherNumber} disabled={screen.loading || screen.saving} onOpen={screen.openNumber} />
+      <VoucherNumberBar number={screen.voucherNumber} disabled={screen.loading || screen.saving} labels={numberLabels} onOpen={screen.openNumber} />
     </div>
     <div className="cl-head-actions">
       <button type="button" className="btn btn-secondary" onClick={() => void screen.startNew()}>{words.newVoucher}</button>
-      <button type="button" className="btn btn-secondary" disabled={!screen.currentId || screen.dirty} title={screen.dirty ? words.printAfterSave : undefined}
-        onClick={() => void screen.print()}>{words.print}</button>
+      <button type="button" className="btn btn-secondary" disabled={!screen.currentId || screen.dirty || screen.printing} title={screen.dirty ? words.printAfterSave : undefined}
+        onClick={() => void screen.print()}>{screen.printing ? words.printing : words.print}</button>
       <button type="button" className="btn btn-primary cv-save" disabled={screen.saving || screen.loading} onClick={() => void screen.save()}>
         {screen.saving ? words.saving : screen.currentId ? words.update : words.save}
       </button>

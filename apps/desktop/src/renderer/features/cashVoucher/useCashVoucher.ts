@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LEASE_DOMAIN } from "@erp/domain";
 import { copy } from "../../config/copy";
+import { useHeldLease } from "../sync/useHeldLease";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { REQUEST_STORAGE_KEY, useLeftoverRequest, useRequestId } from "../../hooks/useRequestId";
 import { useNotifications } from "../../state/NotificationsContext";
 import type { CashVoucher, Party } from "../../types/desktopApi";
 import { toIsoDate } from "../../utils/dates";
-import { openCashVoucherPrintWindow } from "../../utils/cashVoucherPrint";
+import { printCashVoucher } from "../../utils/cashVoucherPrint";
 import { draftProblem, emptyLine, isStarted, linesOf, linesToSave, totalsOf, type VoucherLine } from "./cashVoucherDraft";
 
 // THE CASH VOUCHER ON SCREEN (30 Nov 2026 redesign): the voucher being written or one opened by its number, and what
 // can be done with it. The business rules are the main process's (ipc/cash.ts, cash.ts); this keeps the old page's
 // behaviour whole: one press of Save is one payment (migration 105: one request id, kept across a lost answer), an
 // opened voucher is updated in place, Delete asks first, and each line's party shows its balance.
+// A computer that does not write cash vouchers (no ACCOUNTS lease) opens on the newest voucher, not on a new one under
+// its own number range (owner, 18 Dec 2026: PC1 opened on 200051 while PC4's latest was 300080).
 
 const words = copy.cashVoucher;
 
@@ -22,6 +26,10 @@ export const useCashVoucher = (voucherId?: string) => {
   useLeftoverRequest(REQUEST_STORAGE_KEY.CASH_VOUCHER, (id) => api.findCashVoucherByRequest(id), (label) =>
     push("warning", copy.requests.lastSaveTitle, copy.requests.lastSaveBody(label)));
   const savingNow = useRef(false);
+  const accounts = useHeldLease(LEASE_DOMAIN.ACCOUNTS);
+  const started = useRef(false);
+  /** Bumped by every open or new voucher: a late answer for an earlier one is dropped. */
+  const shown = useRef(0);
 
   const [parties, setParties] = useState<Party[] | null>(null);
   const [balances, setBalances] = useState<Record<string, number>>({});
@@ -32,6 +40,7 @@ export const useCashVoucher = (voucherId?: string) => {
   const [lines, setLines] = useState<VoucherLine[]>([emptyLine()]);
   const [loading, setLoading] = useState(Boolean(voucherId));
   const [saving, setSaving] = useState(false);
+  const [printing, setPrinting] = useState(false);
   /** Something typed since the voucher was opened or saved: printing waits for Save. */
   const [dirty, setDirty] = useState(false);
   const totals = useMemo(() => totalsOf(lines), [lines]);
@@ -46,6 +55,7 @@ export const useCashVoucher = (voucherId?: string) => {
   };
 
   const apply = (voucher: CashVoucher) => {
+    shown.current += 1;
     setCurrentId(voucher.id);
     setVoucherNumber(voucher.voucherNumber);
     setVoucherDate(voucher.voucherDate);
@@ -63,7 +73,9 @@ export const useCashVoucher = (voucherId?: string) => {
     setRemarks("");
     setLines([emptyLine()]);
     setDirty(false);
-    setVoucherNumber(await api.getNextCashVoucherNumber().catch(() => 0));
+    const mine = ++shown.current;
+    const next = await api.getNextCashVoucherNumber().catch(() => 0);
+    if (shown.current === mine) setVoucherNumber(next);
   };
 
   const open = async (load: () => Promise<CashVoucher | null>, missing: string) => {
@@ -88,6 +100,21 @@ export const useCashVoucher = (voucherId?: string) => {
     else void startNew();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voucherId]);
+
+  // Once the lease is known: off the accounts computer, an untouched new voucher gives way to the newest one.
+  useEffect(() => {
+    if (voucherId || accounts.loading || started.current) return;
+    started.current = true;
+    if (!accounts.held && !currentId && blank) void openNewest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voucherId, accounts.loading, accounts.held]);
+
+  /** The highest-numbered voucher (any computer's); a new one when there is none yet. */
+  const openNewest = async () => {
+    const newest = await api.listCashVouchers({ page: 1, pageSize: 1 }).then((result) => result.rows[0] ?? null, () => null);
+    if (newest) await open(() => api.getCashVoucher(newest.id), words.notFound);
+    else await startNew();
+  };
 
   const openNumber = (number: number) => {
     if (number >= 1) void open(() => api.getCashVoucherByNumber(number), words.noSuchNumber(number));
@@ -156,16 +183,23 @@ export const useCashVoucher = (voucherId?: string) => {
 
   /** Prints the voucher as saved, with the party names and balances the paper shows. */
   const print = async () => {
-    if (!currentId) return;
-    const voucher = await api.getCashVoucher(currentId).catch(() => null);
-    if (!voucher) { push("error", copy.toast.error, words.loadFailed); return; }
-    if (!openCashVoucherPrintWindow(voucher)) push("error", copy.toast.popupBlocked, copy.common.popupBlocked);
+    if (!currentId || printing) return;
+    setPrinting(true);
+    try {
+      const voucher = await api.getCashVoucher(currentId).catch(() => null);
+      if (!voucher) { push("error", copy.toast.error, words.loadFailed); return; }
+      const result = await printCashVoucher(voucher);
+      if (result.printed) push("success", words.print, words.printSent(voucher.voucherNumber));
+      else push("error", copy.toast.error, words.printFailed(result.reason));
+    } finally {
+      setPrinting(false);
+    }
   };
 
   const edit = (change: () => void) => { change(); setDirty(true); };
 
   return {
-    parties, balances, voucherNumber, currentId, voucherDate, remarks, lines, loading, saving, dirty, totals, problem, blank,
+    parties, balances, voucherNumber, currentId, voucherDate, remarks, lines, loading, saving, printing, dirty, totals, problem, blank,
     setVoucherDate: (value: string) => edit(() => setVoucherDate(value)),
     setRemarks: (value: string) => edit(() => setRemarks(value)),
     updateLine: (id: string, change: Partial<VoucherLine>) => edit(() => setLines((current) => current.map((line) => (line.id === id ? { ...line, ...change } : line)))),

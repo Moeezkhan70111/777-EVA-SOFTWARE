@@ -149,3 +149,38 @@ describe("cash voucher page", () => {
     expect(screen.getByRole("button", { name: copy.cashVoucher.print })).toBeEnabled();
   });
 });
+
+describe("cash voucher: where it opens", () => {
+  const NEWEST = { id: "cv-300080", voucherNumber: 300080, partyId: "p-1", partyName: "MAMA CHAPPAL", voucherDate: "2026-12-18", description: "", receiptAmount: 1000, paymentAmount: 0 };
+
+  it("a computer that does not write cash vouchers opens on the newest one, not on its own next number", async () => {
+    api.getHeldLeases.mockResolvedValue([]);
+    const listCashVouchers = vi.fn(async () => ({ rows: [NEWEST], total: 1, page: 1, pageSize: 1 }));
+    Object.assign(api, { listCashVouchers });
+    api.getCashVoucher.mockResolvedValue(NEWEST as never);
+    show();
+    await waitFor(() => expect(screen.getByLabelText(copy.cashVoucher.numberLabel)).toHaveValue("300080"));
+    expect(listCashVouchers).toHaveBeenCalledWith({ page: 1, pageSize: 1 });
+  });
+
+  it("Print sends the voucher straight to the default printer on A5 portrait: no window, no dialog", async () => {
+    api.getHeldLeases.mockResolvedValue([]);
+    const printDocument = vi.fn(async (_payload: { html: string; pageSize?: unknown; printer?: string }) => ({ accepted: true }));
+    Object.assign(api, { listCashVouchers: vi.fn(async () => ({ rows: [NEWEST], total: 1, page: 1, pageSize: 1 })), printDocument });
+    api.getCashVoucher.mockResolvedValue(NEWEST as never);
+    const opened = vi.spyOn(window, "open");
+    show();
+    await waitFor(() => expect(screen.getByLabelText(copy.cashVoucher.numberLabel)).toHaveValue("300080"));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: copy.cashVoucher.print })); });
+    await waitFor(() => expect(printDocument).toHaveBeenCalledTimes(1));
+    expect(printDocument.mock.calls[0]![0]).toMatchObject({ pageSize: { widthIn: 5.83, heightIn: 8.27 } });
+    expect(printDocument.mock.calls[0]![0].printer).toBeUndefined();
+    expect(opened).not.toHaveBeenCalled();
+    expect(await screen.findByText(copy.cashVoucher.printSent(300080))).toBeInTheDocument();
+  });
+
+  it("the computer that writes them opens a new voucher on its next number", async () => {
+    show();
+    await waitFor(() => expect(screen.getByLabelText(copy.cashVoucher.numberLabel)).toHaveValue("12"));
+  });
+});

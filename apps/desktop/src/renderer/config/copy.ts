@@ -157,6 +157,9 @@ export const copy = {
     newVoucher: "+ New",
     print: "Print voucher",
     printAfterSave: "Save your changes first: the voucher prints as it is saved.",
+    printing: "Printing…",
+    printSent: (number: number) => `Voucher ${number} sent to the printer.`,
+    printFailed: (reason: string) => `The voucher did not print: ${reason}. Check the printer and press Print again.`,
     save: "Save",
     update: "Update",
     saving: "Saving…",
@@ -218,6 +221,15 @@ export const copy = {
     ref: "Ref.",
     sign: { prepared: "Prepared by", checked: "Checked by", received: "Received by" },
     printed: (when: string) => `Printed ${when}`,
+  },
+
+  // The printed Claim Voucher (owner, 18 Dec 2026): the cash voucher's A5 page. The less is never printed (owner, 28 Nov
+  // 2026: the less is confidential): an article line shows its pairs, the claim per pair (rate less the less) and the claim.
+  claimVoucherPrint: {
+    docTitle: (number: number) => `Claim Voucher #${number}`,
+    title: "CLAIM VOUCHER",
+    columns: { customer: "Customer", claimed: "Article · size / description", pairs: "Pairs", perPair: "Claim / pair (Rs)", amount: "Claim (Rs)" },
+    total: "Total claim",
   },
 
   // The Pictures page (owner, 29 Nov 2026): upload, name, search, filter by kind, and see a picture large.
@@ -336,17 +348,12 @@ export const copy = {
 
   // A customer's claim voucher (owner, 28 Nov 2026): (rate − less) × pairs, credited to the customer. Money only.
   claimVoucher: {
-    crumb: "Billing",
     title: "Claim Voucher",
-    numberLabel: "Claim no.",
-    openLabel: "Open claim number",
-    open: "Open",
+    openLabel: "Claim number",
     newClaim: "+ New",
     save: "Save claim",
     saving: "Saving…",
     cancelClaim: "Cancel claim",
-    voucherNo: "Voucher No.",
-    newNumber: "Given on save",
     date: "Date",
     customer: "Customer",
     customerPlaceholder: "Choose the customer",
@@ -400,10 +407,24 @@ export const copy = {
     noAnswerEdit: "No answer came back. Open the claim to see whether the change was saved.",
     updatedTitle: (number: number) => `✓ Claim #${number} updated`,
     updatedBody: "Every customer's ledger shows the change.",
-    confirmCancel: (number: number) => `Cancel claim #${number}? It comes off the customer's ledger.`,
     cancelFailed: "The claim was not cancelled",
     cancelledTitle: (number: number) => `Claim #${number} cancelled`,
     cancelledBody: "It no longer counts on the customer's ledger.",
+    // Owner, 18 Dec 2026: "add print func in claim voucher too", straight to the default printer, A5 portrait.
+    print: "Print claim",
+    printing: "Printing…",
+    printSent: (number: number) => `Claim ${number} sent to the printer.`,
+    printFailed: (reason: string) => `The claim did not print: ${reason}. Check the printer and press Print again.`,
+    newBadge: "New",
+    detailsTitle: "Claim details",
+    cancelTitle: (number: number) => `Cancel claim #${number}?`,
+    cancelExplain: "It comes off every customer's ledger on it. The claim is kept, marked cancelled.",
+    cancelling: "Cancelling…",
+    keep: "Keep it",
+    savedState: "Saved. Print it, edit it, or start a new claim.",
+    startHint: "Choose the customer, then add what is claimed.",
+    readyState: "Ready to save.",
+    factsTotal: "Total",
   },
 
   // Claim Vouchers (owner, 9 Dec 2026: "add claim vouchers page to see all the vouchers").

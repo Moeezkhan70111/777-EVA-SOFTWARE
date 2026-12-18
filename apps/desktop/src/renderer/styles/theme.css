@@ -12055,46 +12055,22 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .dp-remove { min-width: 44px; min-height: 48px; padding: 0; font-size: 1.3rem; }
 @media (prefers-reduced-motion: reduce) { .dp-page .sa-toggle-btn, .dp-card { transition: none; } }
 
-/* Claim Voucher (features/claimVoucher, owner 28 Nov 2026: "in the style of cash voucher"): the Cash Voucher's top bar,
-   cards and table (.cash-voucher-*, .cash-party-table), with numbers right-aligned in tabular figures and one primary
-   action, Save, on the right of the bar. */
-.claim-page { display: flex; flex-direction: column; min-height: 100%; background: var(--surface-2); }
-.claim-topbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; flex-shrink: 0; }
-.claim-crumb { font-size: 0.8rem; }
-.claim-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--chrome-ink); }
-.claim-topbar-gap { flex: 1; }
-.claim-open { display: flex; align-items: center; gap: var(--space-2); }
-.claim-open input { width: 7rem; min-height: 40px; padding: 0 10px; border-radius: var(--radius-md); font-variant-numeric: tabular-nums; }
-.claim-bar-btn { min-height: 40px; padding: 0 14px; border-radius: var(--radius-md); font-weight: 700; cursor: pointer; }
-.cash-voucher-topbar .claim-bar-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.cash-voucher-topbar .claim-bar-danger { background: var(--white) !important; color: var(--err) !important; border-color: var(--err) !important; }
-.claim-body { display: flex; flex-direction: column; }
-.claim-head-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
-.claim-field { display: grid; gap: var(--space-1); min-width: 0; }
-.claim-field label, .claim-label { font-size: 0.75rem; font-weight: 700; color: var(--neutral-600); }
-.claim-field--wide { grid-column: span 2; }
-.claim-balance { font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.claim-table th:nth-child(1) { width: 3rem; }
-.claim-table th:nth-child(3) { width: 6.5rem; }
-.claim-table th:nth-child(4), .claim-table th:nth-child(5) { width: 9rem; }
-.claim-table th:nth-child(6) { width: 9rem; text-align: right; }
-.claim-table th:nth-child(7) { width: 3.5rem; }
-.claim-table td:nth-child(n+3) input { text-align: right; font-variant-numeric: tabular-nums; }
-.claim-table td.claim-amount, .claim-table td.claim-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-.claim-total td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
-.claim-line.has-error input { border-color: var(--err) !important; }
-.claim-line-problem td { padding-top: 0; color: var(--err); font-size: 0.78rem; font-weight: 600; }
-.claim-formula { margin: var(--space-3) 0 0; }
-/* A claim in words (owner, 3 Dec 2026): the two add buttons together, the words across the article columns. */
-.claim-add-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.claim-table td.claim-description input { width: 100%; }
-.claim-blocker { margin: var(--space-2) 0 0; color: var(--warning-strong); font-size: 0.85rem; font-weight: 700; }
-.claim-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); }
-.claim-facts dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
-.claim-facts dd { margin: var(--space-1) 0 0; font-weight: 700; color: var(--chrome-ink); }
-/* Several customers on one claim (9 Dec 2026): each with their part; each line names its customer. */
-.claim-customers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+/* Claim Voucher (features/claimVoucher): since 18 Dec 2026 the Cash Voucher's own page (.cv-*, docs/56). Only what a
+   claim has more of: three fields in its details card, two add buttons, the formula, and its customers. */
+.claim-details-card { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.cv-field-label { font-size: 0.8rem; font-weight: 700; color: var(--sp-navy-2); }
+.claim-details-hint { grid-column: 1 / -1; margin: 0; }
+.claim-table { min-width: 900px; }
 .claim-table td.claim-customer { min-width: 180px; }
+.claim-table td.claim-description input { width: 100%; }
+.claim-table td.cv-num { padding-top: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.claim-add-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.claim-formula { margin: var(--space-3) 0 0; }
+.claim-facts { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); margin: 0 0 var(--space-3); }
+.claim-facts dt { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); }
+.claim-facts dd { margin: var(--space-1) 0 0; font-weight: 700; color: var(--sp-navy); font-variant-numeric: tabular-nums; }
+/* Several customers on one claim (9 Dec 2026): each with their part. */
+.claim-customers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 /* Claim Vouchers (9 Dec 2026): the search beside how many claims match and what they come to. */
 .claim-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .claim-list-summary { margin: 0; color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -12125,14 +12101,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   .sb-lines { min-width: 40rem; }
 }
 @media (max-width: 768px) {
-  .claim-head-grid, .claim-facts { grid-template-columns: 1fr; }
-  .claim-field--wide { grid-column: auto; }
-  .claim-table-wrap { overflow-x: auto; }
-  .claim-table { min-width: 44rem; }
+  .claim-details-card, .claim-facts { grid-template-columns: 1fr; }
 }
-/* Only Save is the bar's primary: Open and + New are plain (Von Restorff), and the number box has a visible edge. */
-.cash-voucher-topbar .claim-bar-btn:not(.claim-bar-primary):not(.claim-bar-danger) { background: var(--white) !important; color: var(--chrome-ink) !important; border-color: var(--line-grey-60) !important; }
-.cash-voucher-topbar .claim-open input { border-color: var(--line-grey-60) !important; }
 
 /* ── Pictures (features/pictures, owner 29 Nov 2026) ─────────────────────────
    Search and the kind filters on one row, then the thumbnails in a grid that fits from 360px up. A tile is one big
