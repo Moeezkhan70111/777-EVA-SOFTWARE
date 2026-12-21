@@ -270,6 +270,8 @@ export interface PartyRecord {
   remarks: string | null;
   status: string;
   balanceLimit: number | null;
+  /** PC1 ticked it (local 143): the showroom may bill it on credit, on its one ledger. */
+  showroomAllowed: boolean;
   createdAt: string;
   updatedAt: string;
 }

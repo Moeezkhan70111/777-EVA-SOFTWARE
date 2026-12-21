@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   formatShowroomBillCode,
-  formatShowroomGatepassCode,
   showroomBillTotals,
   showroomCartonsProblem,
   showroomLessProblem,
@@ -10,14 +9,13 @@ import {
   showroomLineAmountPaisa,
   showroomStockWorth,
 } from "./showroomBill.js";
-import { CARTON_STOCK_EVENT_TYPE, cartonStockDelta, isShowroomGatepassMovement } from "./cartonStock.js";
+import { CARTON_STOCK_EVENT_TYPE, cartonStockDelta, isShowroomSaleMovement } from "./cartonStock.js";
 
 // The showroom's cash bill (owner, 17 Dec 2026): SHRMBILL codes, (rate − less) × pairs in paisa, never a less above the rate.
 
 test("showroom codes never look like the factory's", () => {
   assert.equal(formatShowroomBillCode(1), "SHRMBILL-00001");
   assert.equal(formatShowroomBillCode(300012), "SHRMBILL-300012");
-  assert.equal(formatShowroomGatepassCode(1), "SHRMGP-0000001");
 });
 
 test("a line is (rate − less) × pairs, in paisa", () => {
@@ -45,10 +43,10 @@ test("cartons are whole and positive", () => {
 });
 
 test("a sale takes cartons out of the showroom and its cancel puts them back", () => {
-  assert.equal(cartonStockDelta(CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_ISSUE, 4), -4);
-  assert.equal(cartonStockDelta(CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_CANCEL, 4), 4);
-  assert.equal(isShowroomGatepassMovement("SHOWROOM_GATEPASS_ISSUE"), true);
-  assert.equal(isShowroomGatepassMovement("GATEPASS_ISSUE"), false);
+  assert.equal(cartonStockDelta(CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE, 4), -4);
+  assert.equal(cartonStockDelta(CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE_CANCEL, 4), 4);
+  assert.equal(isShowroomSaleMovement("SHOWROOM_SALE"), true);
+  assert.equal(isShowroomSaleMovement("GATEPASS_ISSUE"), false);
 });
 
 test("the showroom's worth is cartons × pairs × the Product List's rate, an unpriced carton counted apart", () => {

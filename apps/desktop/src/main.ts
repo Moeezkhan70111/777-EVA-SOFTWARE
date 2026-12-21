@@ -30,6 +30,7 @@ import {
   type AutoUpdaterPort,
 } from "./main/updater";
 import { isCloudSyncConfigured, runCloudSyncPass } from "./main/cloudSyncPass";
+import { keepTypingFocus } from "./main/typingFocus";
 import type { SyncScheduler } from "@erp/sync";
 
 // Electron main process: filesystem locations, application-service composition, IPC
@@ -746,6 +747,7 @@ const createWindow = (): void => {
     },
   });
 
+  keepTypingFocus(mainWindow);
   const rendererPath = path.join(app.getAppPath(), "src", "renderer", "index.html");
   mainWindow.loadFile(rendererPath);
 };

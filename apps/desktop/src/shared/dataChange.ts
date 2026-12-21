@@ -103,6 +103,12 @@ const KIND_OF_TYPE: Readonly<Record<string, DataKind>> = {
   // A Stock Transfer's document, from the factory or the showroom (docs/65): its movements come as CARTON_STOCK_EVENT.
   STOCK_TRANSFER: DATA_KIND.CARTONS,
   STOCK_RETURN: DATA_KIND.CARTONS,
+  // A showroom cash bill (docs/65 step 4.2): its cartons came out of the showroom; Cash Bills lists it.
+  SHOWROOM_BILL: DATA_KIND.CARTONS,
+  // The showroom's day closed: Showroom Cash Sales shows it.
+  SHOWROOM_DAY_CLOSE: DATA_KIND.CARTONS,
+  SHOWROOM_PAYMENT_CONFIRM: DATA_KIND.CARTONS,
+  OFFICE_PAYMENT_CONFIRM: DATA_KIND.CARTONS,
   MANUAL_PRODUCTION_ENTRY: DATA_KIND.CARTONS,
   CARTON_STOCK_ADJUSTMENT: DATA_KIND.CARTONS,
   PRODUCTION_DAY: DATA_KIND.CARTONS,

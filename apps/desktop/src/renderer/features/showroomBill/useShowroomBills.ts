@@ -5,28 +5,29 @@ import { useDataChanged } from "../../hooks/useDataChanged";
 import { useRequestId } from "../../hooks/useRequestId";
 import { DATA_KIND } from "../../../shared/dataChange";
 import { leaseRefusalText } from "../../../shared/leaseRefusal";
-import type { GatepassStockRow, ShowroomBillLineDraft } from "../../types/desktopApi";
+import type { GatepassStockRow, ShowroomBillEdit, ShowroomBillToSave, ShowroomPaymentDraft } from "../../types/desktopApi";
 import { buildStockGrid } from "../../utils/gatepassGrid";
 import { useNotifications } from "../../state/NotificationsContext";
 import {
   parseBillReply,
-  parseGatepassReply,
+  parseClosingReply,
+  parseDayReply,
   parseLatestNumber,
   parseMaybeBillReply,
-  parseMaybeGatepassReply,
   type Checked,
   type ShowroomBill,
-  type ShowroomGatepass,
+  type ShowroomDay,
+  type ShowroomDayClosing,
 } from "./showroomBillReply";
 
-// The showroom's gatepasses and bills: what the two factory-style screens read and write (docs/65 phase 4 step 4.2).
-// These decide nothing about stock or money: the main process takes the cartons out on the gatepass and checks the
-// bill against it (packages/data showroomGatepasses.ts / showroomBills.ts).
+// The showroom's cash bills: what Cash Customer Billing reads and writes (docs/65 phase 4 step 4.2). These decide
+// nothing about stock or money: the main process checks the rates and the less, takes the cartons out and works out
+// every figure (packages/data showroomBills.ts).
 
 const text = copy.showroomBill;
 const STOCK_CHANGES = [DATA_KIND.CARTONS, DATA_KIND.PRODUCTS];
-const GATEPASS_REQUEST_KEY = "showroom-gatepass.pending-request";
 const BILL_REQUEST_KEY = "showroom-bill.pending-request";
+const PAYMENT_REQUEST_KEY = "showroom-payment.pending-request";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isStockRow = (row: unknown): row is GatepassStockRow =>
@@ -86,19 +87,10 @@ export const useShowroomNavigation = <T extends { id: string }>(
   return { viewing, latest, busy, goTo, show, close: () => setViewing(null) };
 };
 
-/** The showroom gatepasses' ‹ ›. */
-export const useShowroomGatepassNavigation = () => {
-  const api = useDesktopApi();
-  const latestOf = useCallback(async () => parseLatestNumber(await api.listShowroomGatepasses({ page: 1, pageSize: 1, openOnly: false }).catch(() => null), "gatepasses", "gatepassNumber"), [api]);
-  const numberOf = useCallback((document: ShowroomGatepass) => document.gatepassNumber, []);
-  const byNumber = useCallback(async (n: number) => parseMaybeGatepassReply(await api.getShowroomGatepassByNumber(n)), [api]);
-  return useShowroomNavigation(latestOf, numberOf, byNumber);
-};
-
 /** The showroom bills' ‹ ›. */
 export const useShowroomBillNavigation = () => {
   const api = useDesktopApi();
-  const latestOf = useCallback(async () => parseLatestNumber(await api.listShowroomBills({ page: 1, pageSize: 1 }).catch(() => null), "bills", "billNumber"), [api]);
+  const latestOf = useCallback(async () => parseLatestNumber(await api.listShowroomBills({ page: 1, pageSize: 1 }).catch(() => null)), [api]);
   const numberOf = useCallback((document: ShowroomBill) => document.billNumber, []);
   const byNumber = useCallback(async (n: number) => parseMaybeBillReply(await api.getShowroomBillByNumber(n)), [api]);
   return useShowroomNavigation(latestOf, numberOf, byNumber);
@@ -106,21 +98,8 @@ export const useShowroomBillNavigation = () => {
 
 export type WriteResult<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export interface GatepassToSave {
-  readonly businessDate: string;
-  readonly customerName: string;
-  readonly customerPhone: string;
-  readonly remarks: string;
-  readonly lines: Array<{ productVariantId: string; quantity: number }>;
-}
-
-export interface BillToSave {
-  readonly gatepassId: string;
-  readonly businessDate: string;
-  readonly bookNo: string;
-  readonly remarks: string;
-  readonly lines: ShowroomBillLineDraft[];
-}
+/** A bill as the screen sends it: the main process adds who and where. */
+export type BillToSave = Omit<ShowroomBillToSave, "requestId">;
 
 /** Saves once per press: a second press while one is in flight saves nothing, a retry saves the same document. */
 const useOnce = (key: string) => {
@@ -143,32 +122,39 @@ const useOnce = (key: string) => {
 
 const unanswered = (error: unknown): { ok: false; reason: string } => ({ ok: false, reason: leaseRefusalText(error) ?? text.noAnswer });
 
-/** Saving and cancelling gatepasses and bills, and opening one by id. */
+/** Saving and cancelling bills. */
 export const useShowroomWrites = () => {
   const api = useDesktopApi();
-  const onceGatepass = useOnce(GATEPASS_REQUEST_KEY);
   const onceBill = useOnce(BILL_REQUEST_KEY);
-
-  const saveGatepass = (draft: GatepassToSave) => onceGatepass(async (requestId) => parseGatepassReply(await api.saveShowroomGatepass({ requestId, ...draft })));
   const saveBill = (draft: BillToSave) => onceBill(async (requestId) => parseBillReply(await api.saveShowroomBill({ requestId, ...draft })));
-
-  const cancelGatepass = async (gatepassId: string, reason: string): Promise<WriteResult<ShowroomGatepass>> => {
-    try { return parseGatepassReply(await api.cancelShowroomGatepass({ gatepassId, reason })); } catch (error) { return unanswered(error); }
+  const editBill = async (edit: ShowroomBillEdit): Promise<WriteResult<ShowroomBill>> => {
+    try { return parseBillReply(await api.editShowroomBill(edit)); } catch (error) { return unanswered(error); }
   };
   const cancelBill = async (billId: string, reason: string): Promise<WriteResult<ShowroomBill>> => {
     try { return parseBillReply(await api.cancelShowroomBill({ billId, reason })); } catch (error) { return unanswered(error); }
   };
-  const getGatepass = async (gatepassId: string): Promise<WriteResult<ShowroomGatepass>> => {
-    try { return parseGatepassReply(await api.getShowroomGatepass(gatepassId)); } catch (error) { return unanswered(error); }
-  };
   const getBill = async (billId: string): Promise<WriteResult<ShowroomBill>> => {
     try { return parseBillReply(await api.getShowroomBill(billId)); } catch (error) { return unanswered(error); }
   };
-  const getGatepassByNumber = async (n: number): Promise<WriteResult<ShowroomGatepass | null>> => {
-    try { return parseMaybeGatepassReply(await api.getShowroomGatepassByNumber(n)); } catch (error) { return unanswered(error); }
+  const oncePayment = useOnce(PAYMENT_REQUEST_KEY);
+  const receivePayment = (billId: string, payments: ShowroomPaymentDraft[]) =>
+    oncePayment(async (requestId) => parseBillReply(await api.receiveShowroomPayment({ requestId, billId, payments })));
+  const reversePayment = async (paymentId: string, reason: string): Promise<WriteResult<ShowroomBill>> => {
+    try { return parseBillReply(await api.reverseShowroomPayment({ paymentId, reason })); } catch (error) { return unanswered(error); }
   };
-
-  return { saveGatepass, saveBill, cancelGatepass, cancelBill, getGatepass, getBill, getGatepassByNumber };
+  const reopenDay = async (businessDate: string, reason: string): Promise<WriteResult<ShowroomDay>> => {
+    try { return parseDayReply(await api.reopenShowroomDay({ businessDate, reason })); } catch (error) { return unanswered(error); }
+  };
+  const confirmPayment = async (paymentId: string): Promise<WriteResult<ShowroomBill>> => {
+    try { return parseBillReply(await api.confirmShowroomPayment({ paymentId })); } catch (error) { return unanswered(error); }
+  };
+  const getDay = async (date: string): Promise<WriteResult<ShowroomDay>> => {
+    try { return parseDayReply(await api.getShowroomDay(date)); } catch (error) { return unanswered(error); }
+  };
+  const closeDay = async (input: { businessDate: string; openingCashPaisa: number; countedCashPaisa: number; note: string }): Promise<WriteResult<ShowroomDayClosing>> => {
+    try { return parseClosingReply(await api.closeShowroomDay(input)); } catch (error) { return unanswered(error); }
+  };
+  return { saveBill, editBill, cancelBill, getBill, receivePayment, reversePayment, confirmPayment, getDay, closeDay, reopenDay };
 };
 
 export type ShowroomWrites = ReturnType<typeof useShowroomWrites>;

@@ -104,7 +104,7 @@ figure.
 | **Interruptible animation** | Every animation can be interrupted or reversed mid-way (CSS transitions, not fixed keyframes that must finish). A click during an animation acts at once; nothing blocks input while it plays. |
 | **Stagger** | When a list or a set of cards appears, stagger the items by about 20–40 ms each, capped so the whole sequence takes under about 300 ms. Never stagger on every re-render or data refresh, only on first appearance. |
 | **Shared element transitions** | When one element becomes another (a card opening its detail, a tab switch, a row opening a voucher), animate the continuity with `utils/withViewTransition.ts` so the eye can follow. Fall back silently where unsupported. |
-| **Motion budget** | UI transitions take 150–250 ms and enter/exit takes up to about 300 ms, eased (ease-out to enter, ease-in to exit). Every animation respects `prefers-reduced-motion: reduce` (fade or none). Animate only `opacity` and `transform`. A `transform` on a parent traps `position: fixed` children, so use an opacity fade for containers that hold dropdowns. |
+| **Motion budget** | UI transitions take 150–250 ms and enter/exit takes up to about 300 ms, eased (ease-out to enter, ease-in to exit). Every animation respects `prefers-reduced-motion: reduce` (fade or none). Animate only `opacity` and `transform`. A `transform` on a parent traps `position: fixed` children, so use an opacity fade for containers that hold dropdowns. **One exception (owner, 18 Dec 2026):** the showroom's receipt feeding out of its printer slot after a sale (`ReceiptPrintout.tsx`) takes about 1.5 s in steps, like a thermal printer; a click or any key finishes it at once, and reduced motion shows it finished. |
 
 ---
 

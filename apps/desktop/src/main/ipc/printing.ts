@@ -15,6 +15,7 @@ import { IPC } from "../../shared/ipcChannels";
 import { PRINTER_ROLE } from "../../shared/printerRole";
 import { findSlipPrinter, slipPageSize } from "../slipPrinter";
 import { safePdfName, saveHtmlAsPdf, type SavePdfResult } from "../pdfFile";
+import { giveTypingBack } from "../typingFocus";
 import type { IpcContext } from "./context";
 
 const MICRONS_PER_INCH = 25400;
@@ -95,6 +96,7 @@ export function registerPrintingHandlers(ctx: IpcContext): void {
     } finally {
       if (!printWindow.isDestroyed()) printWindow.destroy();
       try { fs.unlinkSync(tempHtmlPath); } catch { /* already removed */ }
+      giveTypingBack(BrowserWindow.fromWebContents(event.sender));
     }
   });
 

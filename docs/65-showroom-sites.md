@@ -165,7 +165,7 @@ then 063 on production with the owner's approval, then the release.
 
 **This computer's site.** Each pass keeps the site PC1 gave this computer (`sync.site`, cloud 063). The main process reads it through `main/ownSite.ts`, and the screens read it through `getOwnSite`. A change is announced like hidden screens, so a computer made a showroom one switches within a pass. A computer never given a site is a factory one. A development copy can be started as a showroom computer with `ERP_PREVIEW_SITE=SHOWROOM`; an installed copy ignores it.
 
-**Showroom mode.** A showroom computer shows only the showroom's screens, for every account on it (`features/showroom/showroomMode.ts`): Carton Stock, Stock Transfer, Home, Dashboard, Profile, and Settings, Health and Logs for setting it up. Gatepass and Bill come in step 4.2.
+**Showroom mode.** A showroom computer shows only the showroom's screens, for every account on it (`features/showroom/showroomMode.ts`): Carton Stock, Stock Transfer, Home, Dashboard, Profile, and Settings, Health and Logs for setting it up. Cash Customer Billing comes in step 4.2.
 
 **The Showroom permission** (`showroom`, under Inventory in the role editor) opens Carton Stock and Stock Transfer:
 
@@ -184,11 +184,15 @@ then 063 on production with the owner's approval, then the release.
 - Step 4.2: done, below.
 - The "worth at showroom" figure: done. Carton Stock → Showroom shows an administrator on a factory computer "Worth at showroom": what the showroom holds × the Product List rate per pair. Cartons with no rate are left out and counted aloud.
 
-## Phase 4 in detail — showroom gatepass and bill (step 4.2)
+## Phase 4 in detail — Cash Customer Billing (step 4.2)
 
-Owner, 17 Dec 2026: "same as it is in factory software, but for showroom". Two screens built from the factory's own Gatepass and Sale Voucher parts:
+Owner, 17 Dec 2026: "this is our current 100% final system design for a walk in cash customer". One screen, one step. It replaces the earlier Showroom Gatepass → Showroom Bill pair, which was never released.
 
-- **Showroom Gatepass** (`showroom-gatepass`, SHRMGP-0000001): article cards over the showroom's stock, a walk-in customer (name and phone, both optional) in the party's place, no balance, no transport. Saving takes the cartons out of SHOWROOM at once (SHOWROOM_GATEPASS_ISSUE; no QR at the showroom), never below zero. Cancel (only while unbilled) puts them back (SHOWROOM_GATEPASS_CANCEL). Print and ‹ › as at the factory.
-- **Showroom Bill** (`showroom-bill`, SHRMBILL-00001): made from one open gatepass. One line per article and size in dozens, the quantities the gatepass's and locked; the rate from the Product List, NORMAL or B-TYPE; the less per pair typed by the desk (B-TYPE carries none). The main process checks every line against the gatepass and stores rate, less, gross and net in paisa. One live bill per gatepass. A bill moves no stock and is never edited or deleted: it is cancelled with a reason, and its gatepass may be billed again.
-- **Print**: the factory bill's print: lines and total before the less; the less is never on paper.
-- Data: local migration 142, cloud 065 (not applied anywhere yet). Both documents travel under the SHOWROOM_STOCK lease.
+- **Cash Customer Billing** (`showroom-bill`, SHRMBILL-00001). The showroom computer only; it is a card on its Dashboard. A factory computer does not show it.
+- **Picking.** The desk picks articles and types dozens per colour in the factory gatepass's own colour grids, over the showroom's stock. The customer is a walk-in: name and phone, both optional. No party, no ledger.
+- **The bill.** One line per article and size, the quantity the sum of its colours. Colours are never on the bill or its print. The rate comes from the Product List (NORMAL, or B-TYPE derived from it).
+- **The less per pair.** It is typed once for the whole bill and every line takes it. Any line's less may then be changed on its own; typing the bill's less again gives it to every line once more. B-TYPE carries none.
+- **Saving** takes every colour's cartons out of SHOWROOM at once (SHOWROOM_SALE; no QR at the showroom), never below zero. The main process works out each line's cartons from its colours and checks every rate and less. It stores the bill's less, each line's rate, less, gross and net in paisa.
+- **Cancelling.** A saved bill is never edited or deleted. It is cancelled with a reason and its cartons go back (SHOWROOM_SALE_CANCEL).
+- **Print**: the factory bill's print, showing lines and the total before the less. The less is never on paper.
+- **Data**: local migration 142 (showroom_bills, showroom_bill_lines, showroom_bill_items) and cloud 065 (not applied anywhere yet). Bills travel as SHOWROOM_BILL under the SHOWROOM_STOCK lease.

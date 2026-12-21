@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PERMISSION } from "@erp/domain";
 import { SessionProvider } from "../features/auth/SessionContext";
+import { NotificationsProvider } from "../state/NotificationsContext";
 import type { AuthUser } from "../types/desktopApi";
 import type { CsvSheet } from "../utils/exportFile";
 import { CustomerLedgerPage } from "./CustomerLedgerPage";
@@ -61,12 +62,14 @@ function renderPage(permissions: string[] = [PERMISSION.CUSTOMER_LEDGER], role: 
     getPartyOpeningBalance: vi.fn().mockResolvedValue(NO_OPENING),
     postPartyOpeningBalance: vi.fn().mockResolvedValue(POSTED_OPENING),
     getCashVoucher: vi.fn().mockResolvedValue(null),
+    getShowroomBill: vi.fn().mockResolvedValue({ accepted: false, reason: "Not read." }),
+    getSaleVoucher: vi.fn().mockResolvedValue(null),
     savePdfDocument: vi.fn().mockResolvedValue({ accepted: false, canceled: true }),
   };
   Object.defineProperty(window, "desktop", { value: { versions: { node: "22", chrome: "128", electron: "43" }, api }, configurable: true });
   const view = render(
     <SessionProvider user={user(permissions, role)} token="t">
-      <CustomerLedgerPage onNavigate={vi.fn()} />
+      <NotificationsProvider><CustomerLedgerPage onNavigate={vi.fn()} /></NotificationsProvider>
     </SessionProvider>
   );
   return { api, view };
@@ -229,6 +232,34 @@ describe("CustomerLedgerPage with an archived ledger", () => {
     await chooseBehraam(view, api);
     fireEvent.click(screen.getByRole("button", { name: "Open RV-00001" }));
     await waitFor(() => expect(api.getCashVoucher).toHaveBeenCalledWith("cv1"));
+  });
+
+  it("opens a showroom bill from its code, like a factory sale (owner, 20 Dec 2026)", async () => {
+    const { view, api } = renderPage();
+    const bill = { voucherId: "sb7", voucherNumber: "SHRMBILL-00007", voucherDate: "2026-10-13", voucherType: "SALE", description: "5@0", site: "SHOWROOM", debitAmount: 25_200, creditAmount: 0, balance: -2_604,
+      lineItems: [{ id: "l1", article: "SK30", size: "1/3", color: "BLACK", groupName: "EVR GENTS", quantity: 5, unitPrice: 420, discount: 0, totalPrice: 25_200 }] };
+    api.getCustomerLedgerWithCash.mockResolvedValue({ ...LIVE, entries: [...LIVE.entries, bill] });
+    await chooseBehraam(view, api);
+    expect(screen.getByText("Showroom sale")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open SHRMBILL-00007" }));
+    await waitFor(() => expect(api.getShowroomBill).toHaveBeenCalledWith("sb7"));
+  });
+
+  it("opens a factory sale in the same bill window as a showroom bill: FAC- code, Factory sale, Credit", async () => {
+    const { view, api } = renderPage();
+    const entry = { voucherId: "sv5", voucherNumber: "FAC-5", voucherDate: "2026-10-13", voucherType: "SALE", description: "3@0", site: "FACTORY", debitAmount: 23_400, creditAmount: 0, balance: -4_404,
+      lineItems: [{ id: "l1", article: "SK6", size: "7/10", color: "BLACK", groupName: "EVR GENTS", quantity: 3, unitPrice: 650, discount: 0, totalPrice: 23_400 }] };
+    api.getCustomerLedgerWithCash.mockResolvedValue({ ...LIVE, entries: [...LIVE.entries, entry] });
+    api.getSaleVoucher.mockResolvedValue({ id: "sv5", voucherNumber: "5", partyId: "p1", partyName: "Behraam Shoes Karachi", voucherDate: "2026-10-13", bookNo: "12", remarks: null,
+      totalQuantity: 3, totalAmount: 23_400, status: "SAVED", createdAt: "2026-10-13T10:00:00Z", updatedAt: "2026-10-13T10:00:00Z",
+      lineItems: [{ id: "l1", productVariantId: "v1", quantity: 3, priceType: "NORMAL", unitPrice: 650, discount: 0, discountPerPair: 0, discountSource: "NONE", totalPrice: 23_400, article: "SK6", color: "BLACK", size: "7/10", groupName: "EVR GENTS" }] });
+    await chooseBehraam(view, api);
+    fireEvent.click(screen.getByRole("button", { name: "Open FAC-5" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("FAC-5");
+    expect(dialog).toHaveTextContent("Factory sale");
+    expect(within(dialog).getByTestId("payment-term")).toHaveTextContent("Credit");
+    expect(dialog).toHaveTextContent("SK6");
   });
 
   it("finds a voucher typed loosely, and Escape clears the search", async () => {

@@ -28,6 +28,8 @@ export interface LedgerEntry {
   referenceNo?: string;
   /** A cash voucher's kind: CLAIM for a customer's claim (CASH_VOUCHER_KIND), CASH otherwise. */
   voucherKind?: string;
+  /** Which site sold it (local 143): FACTORY for a sale voucher, SHOWROOM for a showroom bill on credit. */
+  site?: "FACTORY" | "SHOWROOM";
   debitAmount: number;
   creditAmount: number;
   balance: number;

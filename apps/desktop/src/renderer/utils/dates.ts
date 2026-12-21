@@ -177,6 +177,14 @@ export const formatMonthYear = (ymd: string, fallback = EM_DASH): string => {
   return day ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(day) : fallback;
 };
 
+/** A calendar day as a desk-calendar tile shows it: `04`, `Dec`, `Friday`, `2026`. Null for a day that is not one. */
+export const calendarTile = (ymd: string): { day: string; month: string; weekday: string; year: string } | null => {
+  const day = calendarDay(ymd);
+  if (!day) return null;
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(day);
+  return { day: part({ day: "2-digit" }), month: part({ month: "short" }), weekday: part({ weekday: "long" }), year: part({ year: "numeric" }) };
+};
+
 /** 0 = Monday … 6 = Sunday, for a calendar grid that starts its week on Monday. */
 export const mondayFirstWeekday = (ymd: string): number => {
   const day = calendarDay(ymd);

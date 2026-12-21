@@ -59,6 +59,10 @@ export const ENTER_ORDERS_ARTWORK_URL = "./assets/orders/enter-orders.png";
  */
 // Since 29 Nov 2026 the owner's own design (the balance sheet, a calculator, a rising chart), cut from their card.
 export const CUSTOMER_BALANCE_ARTWORK_URL = "./assets/billing/customer-balance.png";
+/** Cash Customer Billing's Dashboard card, on the showroom's computer: the billing artwork until its own is made. */
+export const CASH_BILL_ARTWORK_URL = CUSTOMER_BALANCE_ARTWORK_URL;
+/** Cash Bills' Dashboard card, on the showroom's computer: the bill list's artwork until its own is made. */
+export const CASH_BILL_LIST_ARTWORK_URL = GATEPASS_LIST_ARTWORK_URL;
 /**
  * The Salaries card (owner's design, 29 Nov 2026): a pay envelope with notes, a calendar with the day ticked, a stack of
  * rupee coins and an employee's salary sheet. Cut from the owner's card with the card surface made transparent, like

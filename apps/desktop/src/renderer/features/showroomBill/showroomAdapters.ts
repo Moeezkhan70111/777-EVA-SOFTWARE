@@ -1,70 +1,21 @@
 import { cartonsToDozens, fromPaisa, toPaisa } from "@erp/domain";
 import { copy } from "../../config/copy";
-import type { Gatepass, GatepassStatus, ShowroomBillLineDraft } from "../../types/desktopApi";
+import type { ShowroomBillEdit, ShowroomBillLineDraft, ShowroomBillToSave, ShowroomPaymentDraft } from "../../types/desktopApi";
 import { withFigures, type BillLine } from "../billing/billLines";
+import type { DraftArticle, GatepassDraft } from "../gatepass/gatepassDraft";
 import type { PartyFacts } from "../parties/PartyCard";
-import type { ShowroomBill, ShowroomGatepass } from "./showroomBillReply";
+import type { CustomerFields } from "./CustomerSection";
+import type { ShowroomBill } from "./showroomBillReply";
 
-// The showroom's documents in the factory screens' shapes (owner, 17 Dec 2026: "same as factory, for showroom"), so
-// the factory's own Gatepass and Sale Voucher components show them (R1): the walk-in customer in the party's place,
-// no transport, every carton issued directly (the showroom has no QR), one version. Nothing here is a business rule:
-// the figures are the main process's, and the bill's lines go back to it in paisa to be checked again.
-
-const FACTORY_STATUS: Record<ShowroomGatepass["status"], GatepassStatus> = { OPEN: "CREATED", BILLED: "BILLED", CANCELLED: "CANCELLED" };
+// The showroom's cash bill in the factory screens' shapes, so the factory's own bill parts show it (R1): the walk-in
+// customer in the party's place. Nothing here is a business rule: the figures are the main process's, and the bill goes
+// back to it in paisa to be checked again.
 
 /** The customer as the party card shows them: the name (or Walk-in customer), the phone where a city would be. */
 export const customerFacts = (customer: { customerName: string | null; customerPhone: string | null }): PartyFacts => ({
-  partyName: customer.customerName ?? copy.showroomBill.walkIn,
+  partyName: customer.customerName?.trim() ? customer.customerName : copy.showroomBill.walkIn,
   partyCode: "",
-  city: customer.customerPhone,
-});
-
-/** A showroom gatepass as the factory's Gatepass components read one. */
-export const toFactoryGatepass = (gatepass: ShowroomGatepass): Gatepass => ({
-  id: gatepass.id,
-  code: gatepass.code,
-  gatepassNumber: gatepass.gatepassNumber,
-  partyId: "",
-  partyName: gatepass.customerName ?? copy.showroomBill.walkIn,
-  partyCode: "",
-  partyCity: gatepass.customerPhone,
-  gatepassDate: gatepass.businessDate,
-  status: FACTORY_STATUS[gatepass.status],
-  biltyNumber: null,
-  transportVia: null,
-  remarks: gatepass.remarks,
-  totalQuantity: gatepass.totalCartons,
-  dispatchedFromStoreQuantity: 0,
-  issuedDirectlyQuantity: gatepass.status === "CANCELLED" ? 0 : gatepass.totalCartons,
-  outstandingQuantity: 0,
-  lineCount: gatepass.lines.length,
-  createdBy: gatepass.createdBy,
-  createdAt: gatepass.createdAt,
-  updatedAt: gatepass.cancelledAt ?? gatepass.createdAt,
-  cancelledAt: gatepass.cancelledAt,
-  cancelledBy: gatepass.cancelledBy,
-  cancelReason: gatepass.cancelReason,
-  revisionNo: 1,
-  editedAt: null,
-  editedBy: null,
-  deletedAt: null,
-  deletedBy: null,
-  deleteReason: null,
-  versions: [],
-  lines: gatepass.lines.map((line) => ({
-    id: line.id,
-    lineNo: line.lineNo,
-    productVariantId: line.productVariantId,
-    article: line.article,
-    color: line.color,
-    size: line.size,
-    groupName: line.groupName,
-    quantity: line.cartons,
-    storeQuantityAtCreation: line.storeQuantityAtCreation,
-    dispatchedFromStoreQuantity: 0,
-    issuedDirectlyQuantity: line.cartons,
-    outstandingQuantity: 0,
-  })),
+  city: customer.customerPhone?.trim() ? customer.customerPhone : null,
 });
 
 /** A saved bill's lines as the factory bill table shows them, in rupees and dozens. */
@@ -84,12 +35,49 @@ export const billLinesOf = (bill: ShowroomBill): BillLine[] =>
     })
   );
 
-/** The bill on screen as the main process takes it: cartons, and rate and less per pair in paisa. */
-export const billLineDrafts = (lines: readonly BillLine[]): ShowroomBillLineDraft[] =>
-  lines.map((line) => ({
-    productVariantId: line.productVariantId,
-    priceType: line.priceType,
-    cartons: line.unitQty,
-    pairRatePaisa: toPaisa(line.pairRate),
-    lessPerPairPaisa: toPaisa(line.pairDisc),
-  }));
+/** The bill on screen as the main process takes it: the colours picked in cartons, each line's rate and less in paisa. */
+export const cashBillToSave = (input: {
+  businessDate: string;
+  bookNo: string;
+  remarks: string;
+  customer: CustomerFields;
+  billLess: number;
+  draft: GatepassDraft;
+  lines: readonly BillLine[];
+  payments: ShowroomPaymentDraft[];
+}): Omit<ShowroomBillToSave, "requestId"> => ({
+  businessDate: input.businessDate,
+  // A ledger party's bill names the party: its name and phone are the main process's to fill.
+  ...(input.customer.partyId ? { partyId: input.customer.partyId } : {}),
+  customerName: input.customer.partyId ? "" : input.customer.customerName.trim(),
+  customerPhone: input.customer.customerPhone.trim(),
+  bookNo: input.bookNo.trim(),
+  remarks: input.remarks.trim(),
+  billLessPerPairPaisa: toPaisa(input.billLess),
+  items: input.draft.lines.filter((line) => line.quantity > 0).map((line) => ({ productVariantId: line.productVariantId, cartons: line.quantity })),
+  lines: lineDrafts(input.lines),
+  payments: input.payments,
+});
+
+/** Each line's price as the main process takes it: rate and less per pair in paisa. */
+const lineDrafts = (lines: readonly BillLine[]): ShowroomBillLineDraft[] =>
+  lines.map((line) => ({ article: line.article, size: line.size, priceType: line.priceType, pairRatePaisa: toPaisa(line.pairRate), lessPerPairPaisa: toPaisa(line.pairDisc) }));
+
+/** A saved bill priced again: its lines, its less and who it is for. Its cartons are the main process's own. */
+export const cashBillEdit = (input: { billId: string; bookNo: string; remarks: string; customer: CustomerFields; billLess: number; lines: readonly BillLine[] }): ShowroomBillEdit => ({
+  billId: input.billId,
+  customerName: input.customer.customerName.trim(),
+  customerPhone: input.customer.customerPhone.trim(),
+  bookNo: input.bookNo.trim(),
+  remarks: input.remarks.trim(),
+  billLessPerPairPaisa: toPaisa(input.billLess),
+  lines: lineDrafts(input.lines),
+});
+
+/** Colours asked for beyond what the showroom holds, as "SK6 7/10 BLACK": the main process refuses them too. */
+export const shortColours = (articles: readonly DraftArticle[]): string[] =>
+  articles.flatMap((entry) =>
+    entry.colours
+      .filter((colour) => (colour.check.value ?? 0) > colour.currentStock)
+      .map((colour) => `${entry.article} ${entry.size} ${colour.colour}`)
+  );

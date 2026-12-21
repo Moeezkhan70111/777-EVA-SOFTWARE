@@ -136,10 +136,13 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.editManualProduction]: CARTONS,
   [IPC.adjustCartonStock]: CARTONS,
   [IPC.postCartonStockAdjustment]: CARTONS,
-  [IPC.saveShowroomGatepass]: SHOWROOM,
-  [IPC.cancelShowroomGatepass]: SHOWROOM,
   [IPC.saveShowroomBill]: SHOWROOM,
+  [IPC.editShowroomBill]: SHOWROOM,
   [IPC.cancelShowroomBill]: SHOWROOM,
+  [IPC.receiveShowroomPayment]: SHOWROOM,
+  [IPC.reverseShowroomPayment]: SHOWROOM,
+  [IPC.reopenShowroomDay]: SHOWROOM,
+  [IPC.closeShowroomDay]: SHOWROOM,
   // The "+" beside Colour on Stock Adjustment: a colour of a product is product master data (docs/43, docs/47).
   [IPC.addArticleColor]: MASTER,
   [IPC.removeArticleColor]: MASTER,
@@ -257,6 +260,7 @@ export const UNLEASED_WRITE_CHANNELS: Readonly<Record<string, string>> = {
   // Stock Transfers (docs/65 phase 3): which lease depends on the transfer's direction, so each handler checks its own
   // step's lease itself before it writes (ipc/stockTransfers.ts, transferStepLease), and the cloud again (064).
   [IPC.sendStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), the carton lease or the showroom's.",
+  [IPC.confirmShowroomPayment]: "Checks its own lease inside: the showroom's on the showroom's computer, the accounts lease on PC1 (ipc/showroomBills.ts).",
   [IPC.editStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), by the stored transfer's direction.",
   [IPC.cancelStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), by the stored transfer's direction.",
   [IPC.receiveStockTransfer]: "Checks its step's own lease inside: the receiver's (transferStepLease), by the stored transfer's direction.",

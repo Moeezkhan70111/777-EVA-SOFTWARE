@@ -169,6 +169,7 @@ export function registerPartiesHandlers(ctx: IpcContext): void {
         remarks: typeof input?.remarks === "string" ? input.remarks : undefined,
         status: typeof input?.status === "string" ? input.status : "ACTIVE",
         balanceLimit: typeof input?.balanceLimit === "number" ? input.balanceLimit : (input?.balanceLimit == null ? null : undefined),
+        showroomAllowed: input?.showroomAllowed === true,
       });
 
       logger.log({
@@ -240,6 +241,7 @@ export function registerPartiesHandlers(ctx: IpcContext): void {
         balanceLimit: "balanceLimit" in (input ?? {})
           ? (typeof input?.balanceLimit === "number" ? input.balanceLimit : null)
           : undefined,
+        showroomAllowed: typeof input?.showroomAllowed === "boolean" ? input.showroomAllowed : undefined,
       });
 
       logger.log({

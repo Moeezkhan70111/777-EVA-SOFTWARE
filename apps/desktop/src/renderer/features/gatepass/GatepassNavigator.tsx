@@ -31,10 +31,8 @@ interface GatepassNavigatorProps {
   onNew: () => void;
   /** A sale voucher's gatepass QR scanned into the number box. */
   onScanGatepass?: (gatepassId: string) => void;
-  /** Before the number: "GP -" at the factory, "SHRMGP -" at the showroom. */
-  prefix?: string;
 }
 
-export const GatepassNavigator: React.FC<GatepassNavigatorProps> = ({ current, latest, busy, onGo, onNew, onScanGatepass, prefix = "GP -" }) => (
-  <DocumentNavigator prefix={prefix} labels={LABELS} current={current} latest={latest} busy={busy} onGo={onGo} onNew={onNew} testIdPrefix="gatepass" compact onScanGatepass={onScanGatepass} />
+export const GatepassNavigator: React.FC<GatepassNavigatorProps> = ({ current, latest, busy, onGo, onNew, onScanGatepass }) => (
+  <DocumentNavigator prefix="GP -" labels={LABELS} current={current} latest={latest} busy={busy} onGo={onGo} onNew={onNew} testIdPrefix="gatepass" compact onScanGatepass={onScanGatepass} />
 );

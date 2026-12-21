@@ -20,6 +20,19 @@ export const TypeBadge: React.FC<{ type: LedgerType }> = ({ type }) => (
   </span>
 );
 
+/** A sale says where it was made (owner, 20-21 Dec 2026) in the Type column, like every other type: a dot in the
+ *  site's colour and the words "Factory sale" / "Showroom sale" (R18), so the number column stays only the number. */
+export const SiteSaleBadge: React.FC<{ site: NonNullable<LedgerEntry["site"]> }> = ({ site }) => (
+  <span className={`customer-ledger-type cl-site-type cl-site-${site.toLowerCase()}`} title={text.siteLabel(text.sites[site])}>
+    <span className="customer-ledger-type-dot" />{text.siteSales[site]}
+  </span>
+);
+
+const SaleTypeBadge: React.FC<{ entry: LedgerEntry }> = ({ entry }) => entry.site
+  ? <SiteSaleBadge site={entry.site} />
+  : <TypeBadge type={entry.voucherType} />;
+
+/** Factory sale and showroom bill alike (owner, 20 Dec 2026): the number is a button that opens it. */
 const VoucherNumber: React.FC<{ entry: LedgerEntry; onOpen: (entry: LedgerEntry) => void }> = ({ entry, onOpen }) => opensVoucher(entry.voucherType)
   ? <button type="button" className="customer-ledger-voucher cl-voucher-open" aria-label={text.openVoucher(entry.voucherNumber)} onClick={(event) => { event.stopPropagation(); onOpen(entry); }}>{entry.voucherNumber}</button>
   : <span className="customer-ledger-voucher">{entry.voucherNumber}</span>;
@@ -30,10 +43,10 @@ const SaleLineRow: React.FC<{ entry: LedgerEntry; line: LedgerLineItem; first: b
   // "Less" is the per-pair discount implied by the saved line; total discount is the saved figure.
   const less = discountPerPairFromTotal({ dozens: line.quantity, totalDiscount: line.discount });
   return (
-    <tr className={`customer-ledger-row ledger-line-row${last ? " ledger-line-last" : ""}`} onClick={() => onOpen(entry)}>
+    <tr className={`customer-ledger-row ledger-line-row${last ? " ledger-line-last" : ""}${entry.site ? ` cl-row-site cl-row-${entry.site.toLowerCase()}` : ""}`} onClick={() => onOpen(entry)}>
       <td>{first ? formatDate(entry.voucherDate, entry.voucherDate) : ""}</td>
       <td>{first ? <VoucherNumber entry={entry} onOpen={onOpen} /> : ""}</td>
-      <td>{first ? <TypeBadge type={entry.voucherType} /> : ""}</td>
+      <td>{first ? <SaleTypeBadge entry={entry} /> : ""}</td>
       <td>{first ? dash : ""}</td>
       <td className="ledger-line-desc-cell">
         <span className="ll-article">{line.article}</span>

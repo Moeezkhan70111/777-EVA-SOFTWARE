@@ -6,6 +6,8 @@ import {
   DAILY_PRODUCTION_ARTWORK_URL,
   DANA_STOCK_ARTWORK_URL,
   CUSTOMER_BALANCE_ARTWORK_URL,
+  CASH_BILL_ARTWORK_URL,
+  CASH_BILL_LIST_ARTWORK_URL,
   SALARIES_ARTWORK_URL,
   PICTURES_ARTWORK_URL,
   ENTER_ORDERS_ARTWORK_URL,
@@ -193,9 +195,16 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       item("stock-adjustment", t.stockAdjustment, "stock"),
       // Cartons between the factory and the showroom (docs/65 phase 3).
       item("stock-transfer", t.stockTransfer, "stock"),
-      // A walk-in customer's cash bill at the showroom (docs/65 phase 4 step 4.2).
-      item("showroom-gatepass", t.showroomGatepass, "voucher"),
-      item("showroom-bill", t.showroomBill, "cash"),
+      // A walk-in customer's cash bill at the showroom (docs/65 phase 4 step 4.2): a Dashboard card on its computer.
+      {
+        ...item("showroom-bill", t.showroomBill, "cash"),
+        feature: { artwork: CASH_BILL_ARTWORK_URL, theme: "sky", tint: "mint", artworkHasScene: true, badge: "cash", onDashboard: true },
+      },
+      // Every cash bill made at the showroom, searched and summed (owner, 17 Dec 2026): a Dashboard card beside it.
+      {
+        ...item("showroom-bill-list", t.showroomBillList, "history"),
+        feature: { artwork: CASH_BILL_LIST_ARTWORK_URL, theme: "sky", tint: "mint", badge: "history", onDashboard: true },
+      },
       {
         ...item("upper-stock", t.upperStock, "upper"),
         feature: { artwork: UPPER_STOCK_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "upper", onDashboard: true, pageTone: "upper" },

@@ -25,7 +25,7 @@ import {
   isCartonAdjustment,
   isCartonStockEventType,
   isCartonTransferMovement,
-  isShowroomGatepassMovement,
+  isShowroomSaleMovement,
   isTransferStep,
   SITE_STOCK_LOCATION_TYPE,
   STOCK_TRANSFER_DIRECTION,
@@ -158,8 +158,8 @@ export interface CartonStockMovement {
     readonly direction: string;
     readonly revision: number;
   } | null;
-  /** A showroom gatepass's movement names its gatepass and line, and is at the showroom (local 142). */
-  readonly showroomGatepass?: ShowroomGatepassRef | null;
+  /** A showroom sale movement names its bill and item, and is at the showroom (local 142). */
+  readonly showroomSale?: ShowroomSaleRef | null;
 }
 
 /**
@@ -189,21 +189,21 @@ export function recordCartonStockMovement(sql: CartonSql, movement: CartonStockM
   const delta = cartonStockDelta(movement.eventType, movement.cartons);
   const locationType = movement.locationType ?? IN_STORE_LOCATION_TYPE;
   const transfer = movement.transfer ?? null;
-  const gatepassRef = movement.showroomGatepass ?? null;
+  const saleRef = movement.showroomSale ?? null;
   queueProductOf(sql, movement.variantId);
   sql
     .prepare(
       `INSERT INTO carton_stock_events (
          id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id,
          created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
-         transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision${gatepassRef ? ", showroom_gatepass_id, showroom_gatepass_line_id" : ""}
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${gatepassRef ? ", ?, ?" : ""})`
+         transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision${saleRef ? ", showroom_bill_id, showroom_bill_item_id" : ""}
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${saleRef ? ", ?, ?" : ""})`
     )
     .run(
       id, movement.variantId, movement.eventType, movement.cartons, delta, locationType, movement.locationId,
       movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null,
       transfer?.transferId ?? null, transfer?.lineId ?? null, transfer?.step ?? null, transfer?.direction ?? null, transfer?.revision ?? null,
-      ...(gatepassRef ? [gatepassRef.gatepassId, gatepassRef.lineId] : [])
+      ...(saleRef ? [saleRef.billId, saleRef.itemId] : [])
     );
   moveCartonStock(sql, {
     variantId: movement.variantId,
@@ -272,20 +272,20 @@ export interface CartonStockEventPayload {
   readonly reason: string | null;
   /** A Stock Transfer's movement names its transfer, line, step, direction and revision; every other movement null. */
   readonly transfer: CartonTransferRef | null;
-  /** A showroom gatepass's movement names its gatepass and line; every other movement null (local 142). */
-  readonly showroomGatepass: ShowroomGatepassRef | null;
+  /** A showroom sale movement names its bill and item; every other movement null (local 142). */
+  readonly showroomSale: ShowroomSaleRef | null;
 }
 
-export interface ShowroomGatepassRef {
-  readonly gatepassId: string;
-  readonly lineId: string;
+export interface ShowroomSaleRef {
+  readonly billId: string;
+  readonly itemId: string;
 }
 
-/** A showroom gatepass movement's references, or null when either is missing. */
-function readShowroomGatepassRef(payload: Record<string, unknown>): ShowroomGatepassRef | null {
-  const gatepassId = requiredText(payload.showroomGatepassId);
-  const lineId = requiredText(payload.showroomGatepassLineId);
-  return gatepassId === null || lineId === null ? null : { gatepassId, lineId };
+/** A showroom sale movement's references, or null when either is missing. */
+function readShowroomSaleRef(payload: Record<string, unknown>): ShowroomSaleRef | null {
+  const billId = requiredText(payload.showroomBillId);
+  const itemId = requiredText(payload.showroomBillItemId);
+  return billId === null || itemId === null ? null : { billId, itemId };
 }
 
 const isAbsent = (value: unknown): boolean => value === null || value === undefined;
@@ -313,19 +313,19 @@ function readTransferRef(payload: Record<string, unknown>): CartonTransferRef | 
 
 /**
  * Where a movement may be, and what it names: a transfer's in its places with its references, a showroom sale's at the
- * showroom with its gatepass, any other in the store naming neither.
+ * showroom with its bill, any other in the store naming neither.
  */
-function movementPlaceOk(eventType: CartonStockEventType, payload: Record<string, unknown>, transfer: CartonTransferRef | null, gatepassRef: ShowroomGatepassRef | null): boolean {
+function movementPlaceOk(eventType: CartonStockEventType, payload: Record<string, unknown>, transfer: CartonTransferRef | null, saleRef: ShowroomSaleRef | null): boolean {
   const transferNamed = [payload.transferId, payload.transferLineId, payload.transferStep, payload.transferDirection, payload.transferRevision];
-  const gatepassNamed = [payload.showroomGatepassId, payload.showroomGatepassLineId];
+  const saleNamed = [payload.showroomBillId, payload.showroomBillItemId];
   const othersNamed = [payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId];
   if (isCartonTransferMovement(eventType)) {
-    return transfer !== null && TRANSFER_PLACES.has(payload.locationType) && [...othersNamed, ...gatepassNamed].every(isAbsent);
+    return transfer !== null && TRANSFER_PLACES.has(payload.locationType) && [...othersNamed, ...saleNamed].every(isAbsent);
   }
-  if (isShowroomGatepassMovement(eventType)) {
-    return gatepassRef !== null && payload.locationType === SITE_STOCK_LOCATION_TYPE.SHOWROOM && [...othersNamed, ...transferNamed].every(isAbsent);
+  if (isShowroomSaleMovement(eventType)) {
+    return saleRef !== null && payload.locationType === SITE_STOCK_LOCATION_TYPE.SHOWROOM && [...othersNamed, ...transferNamed].every(isAbsent);
   }
-  return payload.locationType === IN_STORE_LOCATION_TYPE && [...transferNamed, ...gatepassNamed].every(isAbsent);
+  return payload.locationType === IN_STORE_LOCATION_TYPE && [...transferNamed, ...saleNamed].every(isAbsent);
 }
 
 export const cartonStockEventDedupeKey = (eventId: string): string => `${SYNC_AGGREGATE.CARTON_STOCK_EVENT}:${eventId}`;
@@ -352,8 +352,8 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
   if (eventId === null || productVariantId === null || locationId === null || createdAt === null) return null;
   if (!isCartonStockEventType(eventType)) return null;
   const transfer = isCartonTransferMovement(eventType) ? readTransferRef(payload) : null;
-  const showroomGatepass = isShowroomGatepassMovement(eventType) ? readShowroomGatepassRef(payload) : null;
-  if (!movementPlaceOk(eventType, payload, transfer, showroomGatepass)) return null;
+  const showroomSale = isShowroomSaleMovement(eventType) ? readShowroomSaleRef(payload) : null;
+  if (!movementPlaceOk(eventType, payload, transfer, showroomSale)) return null;
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) return null;
   if (balanceDelta !== cartonStockDelta(eventType, quantity)) return null;
   if (references.some((reference) => !reference.ok)) return null;
@@ -367,7 +367,7 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
     gatepassLineId: gatepassLineId ?? null,
     reason: reason ?? null,
     transfer,
-    showroomGatepass,
+    showroomSale,
   };
 }
 
@@ -392,14 +392,14 @@ export function cartonStockEventPayloadOf(row: Record<string, unknown>): CartonS
     transferStep: row.transfer_step ?? null,
     transferDirection: row.transfer_direction ?? null,
     transferRevision: row.transfer_revision == null ? null : Number(row.transfer_revision),
-    showroomGatepassId: row.showroom_gatepass_id ?? null,
-    showroomGatepassLineId: row.showroom_gatepass_line_id ?? null,
+    showroomBillId: row.showroom_bill_id ?? null,
+    showroomBillItemId: row.showroom_bill_item_id ?? null,
   });
 }
 
 /** The payload as it goes on the wire: the transfer's references flat, as the reader reads them. */
 export function cartonStockEventWire(event: CartonStockEventPayload): Record<string, unknown> {
-  const { transfer, showroomGatepass, ...rest } = event;
+  const { transfer, showroomSale, ...rest } = event;
   return {
     ...rest,
     transferId: transfer?.transferId ?? null,
@@ -407,8 +407,8 @@ export function cartonStockEventWire(event: CartonStockEventPayload): Record<str
     transferStep: transfer?.step ?? null,
     transferDirection: transfer?.direction ?? null,
     transferRevision: transfer?.revision ?? null,
-    showroomGatepassId: showroomGatepass?.gatepassId ?? null,
-    showroomGatepassLineId: showroomGatepass?.lineId ?? null,
+    showroomBillId: showroomSale?.billId ?? null,
+    showroomBillItemId: showroomSale?.itemId ?? null,
   };
 }
 

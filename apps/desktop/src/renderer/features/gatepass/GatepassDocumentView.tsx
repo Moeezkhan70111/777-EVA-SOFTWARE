@@ -17,11 +17,9 @@ interface GatepassDocumentViewProps {
   draft: GatepassDraft;
   balance: PartyBalanceState;
   images: ArticleImageMap;
-  /** In place of the party and transport head: the showroom's walk-in customer. */
-  head?: React.ReactNode;
 }
 
-export const GatepassDocumentView: React.FC<GatepassDocumentViewProps> = ({ document, draft, balance, images, head }) => {
+export const GatepassDocumentView: React.FC<GatepassDocumentViewProps> = ({ document, draft, balance, images }) => {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,7 +28,7 @@ export const GatepassDocumentView: React.FC<GatepassDocumentViewProps> = ({ docu
 
   return (
     <div className="gp-work" data-testid="gatepass-document">
-      {head ?? <GatepassDocumentHead document={document} balance={balance} />}
+      <GatepassDocumentHead document={document} balance={balance} />
       <section className="card gp-card gp-section gp-articles">
         <div className="gp-section-head-row">
           <h2 className="gp-section-title">{copy.gatepass.articlesSection}</h2>

@@ -15,19 +15,23 @@ export const SHOWROOM_SCREENS: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "change-password",
   "carton-stock",
   "stock-transfer",
-  "showroom-gatepass",
   "showroom-bill",
+  "showroom-bill-list",
   "settings",
   "health",
   "logs",
 ]);
 
-const NONE: ReadonlySet<AppRoute> = new Set();
+/**
+ * The showroom's own work, which only its computer saves: a factory computer does not show it (docs/65 step 4.2). Cash
+ * Bills is shown on both: a factory computer reads the showroom's bills there (owner, 17 Dec 2026).
+ */
+const SHOWROOM_ONLY: ReadonlySet<AppRoute> = new Set<AppRoute>(["showroom-bill"]);
 const NOT_THE_SHOWROOMS: ReadonlySet<AppRoute> = new Set(APP_ROUTES.filter((route) => !SHOWROOM_SCREENS.has(route)));
 
-/** The pages a computer of this site does not show: on a showroom computer every page but the showroom's. */
+/** The pages a computer of this site does not show: on a showroom computer every page but the showroom's, on a factory one the cash billing page. */
 export function hiddenOnSite(site: Site): ReadonlySet<AppRoute> {
-  return site === SITE.SHOWROOM ? NOT_THE_SHOWROOMS : NONE;
+  return site === SITE.SHOWROOM ? NOT_THE_SHOWROOMS : SHOWROOM_ONLY;
 }
 
 /**

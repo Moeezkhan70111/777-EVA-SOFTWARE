@@ -294,6 +294,10 @@
   --sp-red-hover:          #B42318;
   --sp-ground:             #F2F5FA;      /* the page, and panels set into a card */
   --sp-line:               #DEE5F0;      /* every border on the Store page. 0.4.1: 1% darker than #E2E8F2 (HSL lightness 91.8% -> 90.8%) */
+  --sp-field-edge:         #7F8FAD;      /* an input box's edge you can see: 3.3:1 on white (WCAG non-text 3:1) */
+  /* Where a sale was made, on the Customer Ledger (owner, 21 Dec 2026): warm for the factory, blue for the showroom. */
+  --site-factory:          var(--sp-cat-5);
+  --site-showroom:         var(--sp-mode-on-start);
   --sp-muted:              #5E6E8A;      /* secondary text: 5.2:1 on white, 4.7:1 on the ground */
   /* #8D9AB2 was asked for labels and hints; it is 2.8:1 on white, too faint for 10px text, so those
      use --sp-muted. It stays for what is not text: dividers, disabled outlines. */
@@ -6194,6 +6198,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .bill-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
 .bill-fields .gp-field { gap: 4px; }
 .bill-fields label { font-size: .72rem; font-weight: 700; color: var(--text-3); }
+/* The showroom's less for every line (Cash Customer Billing): across the panel, with its one-line hint. */
+.bill-fields .bill-field-wide { grid-column: 1 / -1; }
+.bill-field-hint { margin: 0; font-size: .72rem; color: var(--text-3); }
 .bill-fields .form-input { height: 32px; font-size: .84rem; }
 .bill-totals { margin: 0; padding: 8px 12px; border-radius: var(--radius-md); background: var(--primary-soft); display: flex; flex-direction: column; gap: 2px; }
 .bill-totals > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -12062,8 +12069,144 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .claim-customers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .claim-table td.claim-customer { min-width: 180px; }
 /* Claim Vouchers (9 Dec 2026): the search beside how many claims match and what they come to. */
-.claim-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.claim-list-summary { margin: 0; color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.claim-list-toolbar, .cash-bill-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+/* CASH BILLS (17 Dec 2026, docs/56): Customer Balance's look. The cash taken is the hero; each day is a band with its own
+   total; within a row the customer leads and the net closes it, strongest; a cancelled bill is greyed and struck. */
+/* The two columns stand the same height: the filters spread over theirs, the cash taken grows to fill its own. */
+.cash-bill-list-page .cl-top { align-items: stretch; }
+.cash-bill-list-page .cb-filters { display: grid; gap: var(--space-4); align-content: space-between; }
+.cash-bill-list-page .cb-filters .ord-search { width: 100%; max-width: none; }
+/* A showroom bill read on a factory computer (CashBillDialog): its figures under its lines, the net last and strongest. */
+.cbl-dialog-figures { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-6); margin: var(--space-4) 0 0; }
+.cbl-dialog-figures div { display: grid; gap: 2px; text-align: right; }
+.cbl-dialog-figures dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.cbl-dialog-figures dd { margin: 0; color: var(--sp-navy); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cbl-dialog-figures .is-net dd { font-size: 1.3rem; font-weight: 800; }
+/* The totals column: the cash taken, half the hero's usual height, then before-less and less given under it. */
+.cbl-side { display: grid; grid-template-rows: 1fr auto; gap: var(--space-2); }
+.cbl-side .cash-bill-hero { gap: 2px; padding: 10px 18px; }
+.cbl-side .cash-bill-hero .cl-hero-figure { font-size: clamp(1.5rem, 1.2rem + 1vw, 1.9rem); }
+.cbl-side .cash-bill-hero .cl-hero-note { margin: 0; font-size: 0.8rem; }
+.cbl-side-figures { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; }
+.cbl-side-figures div { display: grid; gap: 2px; padding: 10px 18px; }
+.cbl-side-figures div:nth-child(even) { border-left: 1px solid var(--sp-line); }
+.cbl-side-figures div:nth-child(n + 3) { border-top: 1px solid var(--sp-line); }
+.cbl-side-figures .is-due dd { color: var(--danger-strong); }
+.cbl-side-figures .is-pending dd { color: var(--warning-deep); }
+.cbl-side-figures dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.cbl-side-figures dd { margin: 0; color: var(--sp-navy); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Showroom Sales' filters (owner, 21 Dec 2026): search, then WHEN and SHOW ONLY, each a small titled group. */
+.cbf.cb-filters { gap: var(--space-3); align-content: start; }
+.cbf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cbf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cbf-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--sp-line); border-radius: 999px;
+  background: var(--white); color: var(--sp-navy-2); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.cbf-chip:hover { border-color: var(--sp-blue); }
+.cbf-chip:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; }
+.cbf-chip-mark { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--sp-field-edge); font-size: 0.7rem; line-height: 1; }
+.cbf-chip[aria-pressed="true"] { background: var(--sp-blue-soft); border-color: var(--sp-blue); color: var(--sp-navy); }
+.cbf-chip[aria-pressed="true"] .cbf-chip-mark { background: var(--sp-blue); border-color: var(--sp-blue); color: var(--white); }
+@media (prefers-reduced-motion: reduce) { .cbf-chip { transition: none; } }
+/* The date range menu (owner, 21 Dec 2026): one button that reads the range in words, a short menu under it. */
+.drm { position: relative; }
+.drm-trigger { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--sp-field-edge);
+  border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); font: inherit; text-align: left; cursor: pointer; }
+.drm-trigger:hover, .drm-trigger[aria-expanded="true"] { border-color: var(--sp-blue); }
+.drm-trigger:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; }
+.drm-icon { width: 18px; height: 18px; fill: none; stroke: var(--sp-navy-2); stroke-width: 1.6; flex: none; }
+.drm-text { display: grid; line-height: 1.15; }
+.drm-text b { font-size: 0.92rem; font-weight: 800; }
+.drm-text small { font-size: 0.75rem; font-weight: 600; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.drm-caret { width: 12px; height: 12px; margin-left: 4px; fill: none; stroke: var(--sp-navy-2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 140ms ease; }
+.drm-trigger[aria-expanded="true"] .drm-caret { transform: rotate(180deg); }
+.drm-pop { position: fixed; z-index: 55; width: 320px; box-sizing: border-box; padding: 8px; border: 1px solid var(--sp-line); border-radius: 14px;
+  background: var(--white); box-shadow: 0 18px 40px rgba(12, 27, 56, 0.16); animation: dp-open 140ms ease-out; }
+.drm-presets { display: grid; gap: 2px; }
+.drm-option { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--sp-navy); font: inherit; font-size: 0.92rem; font-weight: 600; text-align: left; cursor: pointer; }
+.drm-option:hover { background: var(--sp-blue-wash); }
+.drm-option:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: -3px; }
+.drm-option[aria-pressed="true"] { background: var(--sp-blue-soft); font-weight: 800; }
+.drm-tick { visibility: hidden; color: var(--sp-blue); font-weight: 800; }
+.drm-option[aria-pressed="true"] .drm-tick { visibility: visible; }
+.drm-custom { display: grid; gap: 8px; margin-top: 6px; padding: 10px 6px 4px; border-top: 1px solid var(--sp-line); }
+.drm-custom-title { padding: 0 6px; color: var(--sp-muted); font-size: 0.72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.drm-custom-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.drm-custom-dates .dp-field > label { font-size: 0.78rem; font-weight: 700; color: var(--sp-field-label); }
+@media (prefers-reduced-motion: reduce) { .drm-pop { animation: none; } .drm-caret { transition: none; } }
+/* Three kinds of row, each its own look (docs/56 Similarity: what differs looks different):
+   the header: white, small grey capitals over a heavy rule, labels only;
+   a day: a blue band with a blue edge, "Day total" under its date, every figure bold;
+   a bill: white, set in under its day. */
+.cbl-table thead th { padding-block: 10px; background: var(--white); border-bottom: 2px solid var(--sp-line); font-size: 0.82rem; }
+/* A day, read like an account book (owner, 21 Dec 2026): the date heads it, its bills follow, and its total closes it
+   under a rule. Space between days, so where one ends and the next begins is never in doubt. */
+.cbl-table .cbl-day-head th { padding: 22px 16px 10px; background: var(--white); border-bottom: 1px solid var(--sp-blue-line);
+  color: var(--sp-navy); text-align: left; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.cbl-table tbody:first-of-type .cbl-day-head th { padding-top: 14px; }
+.cbl-day-bar { display: flex; align-items: center; gap: 12px; }
+/* A desk-calendar tile: the day's number big, its month small under it. */
+.cbl-day-tile { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--sp-blue); color: var(--white);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--sp-blue) 28%, transparent); line-height: 1; }
+.cbl-day-tile b { font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.cbl-day-tile small { font-size: 0.62rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 5px; opacity: .9; }
+.cbl-day-when { display: grid; gap: 2px; line-height: 1.15; }
+.cbl-day-when b { font-size: 1.05rem; font-weight: 800; color: var(--sp-navy); }
+.cbl-day-when small { font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); }
+.cbl-day-count { margin-left: 4px; padding: 3px 10px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2);
+  font-size: 0.8rem; font-weight: 700; align-self: center; }
+/* One header row (owner, 21 Dec 2026: the Close day button left a row of empty space): the title, the sale switch
+   beside it, the day's buttons at the far end. */
+.cash-bill-list-page .cl-head { align-items: center; justify-content: flex-start; }
+.cash-bill-list-page .cl-head .cbl-kinds.tab-strip { align-self: center; padding: 4px; box-shadow: none; border: 1px solid var(--sp-line); }
+.cash-bill-list-page .cl-head .cbl-kinds .tab-strip-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
+.cash-bill-list-page .cl-head-actions { margin-left: auto; }
+/* Close day (owner, 21 Dec 2026): an icon, what it does, and where today stands under it. Open: navy, the end-of-day
+   job. Closed: green with a tick. The factory's reading copy: plain. */
+.sr-close-day { --cd: var(--sp-navy-2); display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 16px 4px 5px;
+  border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); box-shadow: var(--sp-card-shadow);
+  font: inherit; text-align: left; cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.sr-close-day:hover { border-color: var(--cd); box-shadow: 0 6px 16px color-mix(in srgb, var(--cd) 16%, transparent); }
+.sr-close-day:active { transform: translateY(1px); }
+.sr-close-day:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; }
+.sr-close-day-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: calc(var(--sp-radius-control) - 4px); background: var(--cd); color: var(--white); flex: none; }
+.sr-close-day-icon svg { width: 18px; height: 18px; }
+.sr-close-day-text { display: grid; gap: 1px; line-height: 1.15; }
+.sr-close-day-text b { font-size: 0.95rem; font-weight: 800; }
+.sr-close-day-text small { font-size: 0.75rem; font-weight: 600; color: var(--sp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sr-close-day-text small.is-short { color: var(--danger-strong); }
+.sr-close-day.is-loading .sr-close-day-text small { opacity: .6; }
+.sr-close-day.is-closed { --cd: var(--success-strong, var(--ok)); background: color-mix(in srgb, var(--cd) 7%, var(--white)); }
+.sr-close-day.is-closed .sr-close-day-text b { color: color-mix(in srgb, var(--cd) 80%, black); }
+.sr-close-day.is-read { --cd: var(--sp-muted); }
+@media (prefers-reduced-motion: reduce) { .sr-close-day { transition: none; } .sr-close-day:active { transform: none; } }
+.cbl-table .cbl-day th, .cbl-table .cbl-day td { padding: 9px 16px; background: var(--sp-blue-wash); border-top: 2px solid var(--sp-navy-2);
+  border-bottom: 0; color: var(--sp-navy); font-size: 1.02rem; font-weight: 800; letter-spacing: 0; text-transform: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: middle; line-height: 1.3; }
+.cbl-table .cbl-day .cbl-day-total-label { padding-left: 32px; color: var(--sp-navy-2); font-size: 0.8rem; letter-spacing: .08em; text-transform: uppercase; text-align: left; }
+.cbl-table .cbl-day-total { font-size: 1.12rem; }
+.cbl-table .cbl-row td { padding-block: 7px; font-size: 1.05rem; line-height: 1.3; }
+.cbl-row td:first-child { padding-left: 32px; }
+.cbl-row .cb-name { min-height: 0; font-size: 1.08rem; }
+.cbl-row td { vertical-align: middle; }
+.cbl-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin-top: 1px; color: var(--sp-muted); font-size: 0.95rem;
+  font-variant-numeric: tabular-nums; }
+.cbl-facts .badge { white-space: nowrap; }
+.cbl-net strong { color: var(--sp-navy); font-size: 1.15rem; font-weight: 800; }
+/* Paid and Balance: the amount, then how it was paid or the state, each on its own line, right-aligned like the money. */
+.cbl-table .cbl-pay { min-width: 120px; }
+.cbl-pay > * { display: block; margin-left: auto; width: max-content; }
+.cbl-pay-amount { font-weight: 700; color: var(--sp-navy); }
+.cbl-pay-due { color: var(--danger-strong); }
+.cbl-pay-sub { margin-top: 1px; color: var(--sp-muted); font-size: 0.85rem; white-space: nowrap; }
+.cbl-pay-pending { color: var(--warning-deep); font-weight: 600; }
+.cbl-pay .badge { margin-top: 3px; white-space: nowrap; }
+.cbl-day .cbl-pay-amount { font-size: 1.05rem; }
+.cbl-row.is-cancelled td { color: var(--sp-faint); }
+.cbl-row.is-cancelled .cb-name { color: var(--sp-muted); }
+.cbl-row.is-cancelled .cbl-net strong { color: var(--sp-faint); text-decoration: line-through; font-weight: 600; }
+.claim-list-summary, .cash-bill-list-summary { margin: 0; color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Pending Supplier Bills (13 Dec 2026): a ready delivery says so in words; one still waiting says why and is dimmed. */
 .sb-page .cl-head { align-items: center; }
 .sb-ready { color: var(--primary); font-weight: 700; }
@@ -12785,3 +12928,272 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   .st-form-head { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .st-row { transition: none; } }
+
+/* ── Showroom payments and the day closed (owner, 17 Dec 2026) ──────────────────────────────────────────────────────
+   A payment row: method, amount, Rest, the online ID, remove. Under the rows what is received, the change in green
+   and the balance due in red, each said in words too (R18). */
+/* The payment popup, as at a checkout counter (docs/56): the figure to collect large, one box per payment with its
+   method's details inside, and one totals strip with the outcome last. Tokens only; every control 44px. */
+.sr-pay { display: grid; gap: var(--space-4); }
+.sr-pay-hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-3) var(--space-6); margin: 0;
+  padding: var(--space-4) var(--space-5); border-radius: var(--sp-radius-card); background: var(--sp-ground); }
+.sr-pay-hero div { display: grid; gap: 2px; }
+.sr-pay-hero dt, .sr-pay-heads, .sr-pay-sums dt, .sr-close-sums dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.sr-pay-hero dd { margin: 0; color: var(--sp-navy); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sr-pay-hero-figure { font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem); font-weight: 800 !important; letter-spacing: -0.02em; line-height: 1.1; }
+.sr-pay-hero-side { text-align: right; }
+.sr-pay-entries { display: grid; gap: var(--space-2); }
+.sr-pay-heads { display: grid; grid-template-columns: 32px minmax(150px, 1.2fr) minmax(120px, 1fr) auto 44px; gap: var(--space-2); }
+.sr-pay-heads span:first-child { grid-column: 2; }
+.sr-pay-list-edit { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.sr-pay-entry { display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); }
+.sr-pay-row { display: grid; grid-template-columns: 32px minmax(150px, 1.2fr) minmax(120px, 1fr) auto 44px; gap: var(--space-2); align-items: center; }
+.sr-pay-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2);
+  font-size: 0.8rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sr-pay .form-input, .sr-pay-row .btn { min-height: 44px; border-radius: var(--sp-radius-control); }
+.sr-pay-amount { text-align: right; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sr-pay-remove { width: 44px; height: 44px; border: 0; border-radius: var(--sp-radius-control); background: transparent; color: var(--sp-muted); font-size: 1.3rem; cursor: pointer; }
+.sr-pay-remove:hover:not(:disabled) { background: var(--err-bg); color: var(--err); }
+.sr-pay-remove:focus-visible { outline: 3px solid var(--sp-mode-on-start); outline-offset: 2px; }
+/* The details its method asks, set into the box like the cash voucher's (bank / account title; cheque; sent from, to, reference). */
+.sr-pay-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); margin: 0 0 0 40px; padding: var(--space-3);
+  border: 0; border-radius: var(--sp-radius-control); background: var(--sp-ground); }
+.sr-pay-detail { display: grid; gap: 4px; min-width: 0; font-size: 0.78rem; font-weight: 700; color: var(--sp-navy-2); }
+.sr-pay-add { justify-self: start; min-height: 44px; }
+.sr-pay-rest-cell { grid-column: span 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px;
+  padding: 0 var(--space-3); border: 1px dashed var(--sp-line); border-radius: var(--sp-radius-control); }
+.sr-pay-rest-amount { color: var(--sp-navy); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.sr-pay-totals { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 2px solid var(--sp-line); }
+.sr-pay-sums { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3) var(--space-6); margin: 0; }
+.sr-pay-sums div, .sr-close-sums div { display: grid; gap: 2px; }
+.sr-pay-sums dd, .sr-close-sums dd { margin: 0; color: var(--sp-navy); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sr-pay-outcome { margin-left: auto; text-align: right; }
+.sr-pay-outcome dd { font-size: 1.35rem !important; font-weight: 800 !important; }
+.sr-pay-sums .is-change dd, .sr-pay-sums .is-paid dd, .sr-close-sums .is-paid dd { color: var(--success-strong); }
+.sr-pay-sums .is-due dd, .sr-close-sums .is-due dd { color: var(--danger-strong); }
+.sr-pay-sums .is-let-go dd { color: var(--sp-muted); }
+.sr-pay-hint { margin: 0; text-align: right; }
+.sr-pay-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.sr-pay-item { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: 1px solid var(--sp-line); }
+.sr-pay-item-main { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.sr-pay-item-main .doc-num { font-weight: 700; color: var(--sp-navy); }
+.sr-pay-item-facts { grid-column: 1; color: var(--sp-muted); font-size: 0.85rem; }
+.sr-pay-item-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: var(--space-2); }
+.sr-pay-item-actions .btn { min-height: 44px; }
+.sr-pay-item.is-refunded .sr-pay-item-main .doc-num { text-decoration: line-through; color: var(--sp-muted); }
+.sr-pay-due { margin: 0; color: var(--danger-strong); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.sr-pay-receive { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--sp-line); }
+.sr-pay-receive > .btn { min-height: 44px; }
+@media (max-width: 720px) {
+  .sr-pay-heads { display: none; }
+  .sr-pay-row { grid-template-columns: 32px 1fr 44px; }
+  .sr-pay-row .sr-pay-amount, .sr-pay-row .sr-pay-rest, .sr-pay-rest-cell { grid-column: 2 / -1; }
+  .sr-pay-details { margin-left: 0; }
+}
+.sr-close-day { max-width: 220px; margin-bottom: var(--space-3); }
+.sr-close-table { margin-bottom: var(--space-3); }
+.sr-close-sums { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: var(--space-3) 0; }
+.sr-close-form { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr); gap: var(--space-3); align-items: end; }
+.sr-close-form .bill-field-hint, .sr-close-form .gp-alert, .sr-close-note { grid-column: 1 / -1; }
+.sr-close-form .form-input { min-height: 44px; }
+
+/* The receipt after a cash sale (features/showroomBill/ReceiptPrintout.tsx, owner 18 Dec 2026). It takes the bill's right-hand panel:
+   the paper rises out of a slot above the status line while the articles stay in view. It feeds in pulses like a thermal head printing line by line (about
+   1.8 s, docs/56's one exception), swings a little as it is torn off, stays a moment and slides away. A click or a key
+   finishes it; reduced motion shows it finished and takes it away without moving. Tokens only. */
+.sr-required::after { content: " *"; color: var(--danger-strong); }
+.sr-bill-panel .bill-fields > .gp-field:last-child { grid-column: 1 / -1; }
+/* Labels inside their boxes (owner, 19 Dec 2026: save room, keep the label). A real <label> stays on every box; it sits
+   in the box while the box is empty and not in use, and moves up small when the box is tapped or holds a value. The
+   hint text only shows once the box is in use. Field errors stay written under their box until fixed. */
+.sr-bill-panel .bill-fields { align-items: start; gap: var(--space-2) var(--space-3); }
+.doc-themed .sr-bill-panel .bill-fields .gp-field { position: relative; gap: 0; }
+.doc-themed .sr-bill-panel .bill-fields .gp-field > label { position: absolute; z-index: 1; left: 13px; top: 7px; max-width: calc(100% - 26px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; line-height: 1.1;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; color: var(--sp-navy-2); transition: top .15s ease, font-size .15s ease, color .15s ease; }
+.doc-themed .sr-bill-panel .bill-fields .gp-field:has(> .form-input:placeholder-shown):not(:focus-within) > label {
+  top: 17px; font-size: 0.92rem; font-weight: 600; letter-spacing: 0; color: var(--sp-navy); }
+.doc-themed .sr-bill-panel .bill-fields .gp-field:focus-within > label { color: var(--sp-mode-on-start); }
+.doc-themed .sr-bill-panel .bill-fields .form-input { height: 52px; padding: 21px 12px 6px; border-color: var(--sp-field-edge); color: var(--sp-navy); font-size: 0.95rem; font-weight: 600; }
+.doc-themed .sr-bill-panel .bill-fields .form-input:disabled { color: var(--sp-navy); background: var(--sp-ground); opacity: 1; }
+.doc-themed .sr-bill-panel .bill-fields .form-input::placeholder { color: transparent; }
+.doc-themed .sr-bill-panel .bill-fields .gp-field:focus-within > .form-input::placeholder { color: var(--sp-muted); }
+.doc-themed .sr-bill-panel .bill-fields .form-input[aria-invalid="true"] { border-color: var(--danger-strong); }
+.sr-bill-panel .sr-field-error { margin: 4px 2px 0; font-size: 0.82rem; font-weight: 700; line-height: 1.3; color: var(--danger-strong); }
+@media (prefers-reduced-motion: reduce) { .doc-themed .sr-bill-panel .bill-fields .gp-field > label { transition: none; } }
+.sr-receipt-panel { align-items: stretch; justify-content: flex-end; gap: var(--space-3); }
+.sr-receipt-dock { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: var(--space-3) 10px 0; cursor: default; }
+.sr-receipt-dock::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-radius: 3px 3px 0 0;
+  background: var(--sp-navy); box-shadow: 0 -1px 0 rgba(255, 255, 255, .12) inset; }
+.sr-receipt-dock::before { content: ""; position: absolute; z-index: 1; left: 10px; right: 10px; bottom: 6px; height: 18px; pointer-events: none;
+  background: linear-gradient(0deg, rgba(20, 33, 61, .22), rgba(20, 33, 61, 0)); }
+.sr-receipt-feed { transform-origin: bottom center; animation: sr-receipt-feed 1.8s linear both;
+  filter: drop-shadow(0 8px 18px rgba(20, 33, 61, .22)) drop-shadow(0 0 1px rgba(20, 33, 61, .35)); }
+.sr-receipt-dock.is-done .sr-receipt-feed { animation: sr-receipt-tear .35s ease-out; }
+.sr-receipt-dock.is-leaving .sr-receipt-feed { animation: sr-receipt-leave .3s ease-in both; }
+/* Feed, pause, feed, pause: the paper rises out of the slot a few lines at a time. */
+@keyframes sr-receipt-feed {
+  0% { transform: translateY(100%); }   12% { transform: translateY(84%); }  18% { transform: translateY(84%); }
+  32% { transform: translateY(64%); }   38% { transform: translateY(64%); }  52% { transform: translateY(43%); }
+  58% { transform: translateY(43%); }   72% { transform: translateY(22%); }  78% { transform: translateY(22%); }
+  94% { transform: translateY(0); }     100% { transform: translateY(0); }
+}
+@keyframes sr-receipt-tear { 0% { transform: rotate(0); } 35% { transform: rotate(-1.2deg); } 70% { transform: rotate(.6deg); } 100% { transform: rotate(0); } }
+@keyframes sr-receipt-leave { to { transform: translateY(-24px); opacity: 0; } }
+.sr-receipt-status { flex: 0 0 auto; text-align: center; white-space: nowrap; margin: 0; color: var(--sp-navy); font-weight: 800; font-size: 0.95rem; }
+.sr-receipt-status.is-done { color: var(--success-strong); }
+.sr-receipt-actions { display: flex; gap: var(--space-2); }
+.sr-receipt-actions .btn { flex: 1 1 0; }
+.sr-receipt-actions .btn { min-height: 44px; min-width: 120px; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .sr-receipt-feed, .sr-receipt-dock.is-done .sr-receipt-feed, .sr-receipt-dock.is-leaving .sr-receipt-feed { animation: none; } }
+.sr-receipt-paper { position: relative; padding: var(--space-5) var(--space-4) var(--space-5); background: var(--white); color: var(--sp-navy);
+  font-family: var(--font-mono); font-size: 0.875rem; line-height: 1.5; box-shadow: var(--sp-card-shadow);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 10px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 10px repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 10px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 16px 10px repeat-x; }
+.sr-receipt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.sr-receipt-head div { display: grid; }
+.sr-receipt-head span, .sr-receipt-meta { color: var(--sp-muted); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.sr-receipt-code { font-size: 0.85rem; letter-spacing: 0.02em; }
+.sr-receipt-meta { margin: var(--space-2) 0 var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px dashed var(--sp-line); }
+.sr-receipt-lines { list-style: none; margin: 0; padding: 0 0 var(--space-3); display: grid; gap: 4px; border-bottom: 1px dashed var(--sp-line); }
+.sr-receipt-lines li, .sr-receipt-row { display: flex; justify-content: space-between; gap: var(--space-3); font-variant-numeric: tabular-nums; }
+.sr-receipt-sums { display: grid; gap: 4px; margin: var(--space-3) 0 0; }
+.sr-receipt-row dt, .sr-receipt-row dd { margin: 0; }
+.sr-receipt-row.is-strong { padding-top: 4px; font-weight: 800; font-size: 1rem; }
+.sr-receipt-row.is-due dd { color: var(--danger-strong); }
+.sr-receipt-row.is-ok dd { color: var(--success-strong); }
+.sr-receipt-note { margin: var(--space-2) 0 0; color: var(--warning-deep); font-size: 0.75rem; }
+.sr-receipt-thanks { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px dashed var(--sp-line); text-align: center; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sp-muted); }
+
+
+
+/* Each size's price at the end of its row in a cash bill's article grid (SizePriceColumns, owner 18 Dec 2026). */
+/* Pinned on the right, so with 10 or 11 colours only the colours scroll (widths add up to PINNED_WIDTH, 336px). */
+.sa-grid .sa-grid-trail { position: sticky; z-index: 2; box-sizing: border-box; background: var(--surface-2); vertical-align: middle; text-align: right; font-variant-numeric: tabular-nums; }
+.sa-grid .sa-trail-0 { right: 272px; width: 64px; min-width: 64px; }
+.sa-grid .sa-trail-1 { right: 184px; width: 88px; min-width: 88px; }
+.sa-grid .sa-trail-2 { right: 104px; width: 80px; min-width: 80px; }
+.sa-grid .sa-trail-3 { right: 0; width: 104px; min-width: 104px; }
+.sa-grid .sa-grid-trail .bill-num-input { min-width: 0; }
+.sa-grid .sa-grid-trail--first { box-shadow: -6px 0 8px -6px rgba(20, 33, 61, .25); }
+@media (max-width: 720px) { .sa-grid .sa-grid-trail { position: static; } }
+.sa-grid thead .sa-grid-trail { text-align: right; }
+.sa-grid .sa-grid-trail--first { border-left: 2px solid var(--border); }
+.sa-grid .sa-grid-trail--empty { color: var(--text-3); }
+.sa-grid .sa-grid-trail--total { color: var(--primary-blue); }
+
+/* The cash bill across the page (CashBillBars, owner 18 Dec 2026): the boxes in a bar above the articles, the totals and
+   Save in a bar under them, so the articles have the whole width. Only the articles scroll. */
+
+/* THE DATE PICKER (components/shared/DatePicker.tsx, owner 19 Dec 2026: the browser's calendar looked cheap). A button
+   that reads the date and a month that opens under it in 140 ms: Monday first, today ringed, the chosen day filled.
+   Every day is a 36px target inside a 44px row grid; tokens only. */
+.dp-field { position: relative; }
+.dp-trigger { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; text-align: left; cursor: pointer; }
+.dp-trigger:disabled { cursor: default; }
+.dp-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dp-icon { flex: 0 0 auto; width: 18px; height: 18px; fill: none; stroke: var(--sp-navy-2); stroke-width: 1.6; stroke-linecap: round; }
+.dp-trigger[aria-expanded="true"] { border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.dp-pop { position: fixed; z-index: 60; width: 304px; box-sizing: border-box; padding: var(--space-3); border: 1px solid var(--sp-line);
+  border-radius: 16px; background: var(--white); color: var(--sp-navy);
+  box-shadow: 0 18px 40px rgba(12, 27, 56, .18), 0 2px 6px rgba(12, 27, 56, .08); transform-origin: top left; animation: dp-open .14s ease-out; }
+@keyframes dp-open { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+.dp-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.dp-title { font-size: 0.98rem; font-weight: 800; color: var(--sp-navy); }
+.dp-nav { width: 36px; height: 36px; border: 1px solid var(--sp-line); border-radius: 10px; background: var(--white); color: var(--sp-navy);
+  font-size: 1.25rem; line-height: 1; cursor: pointer; transition: background .12s ease, border-color .12s ease; }
+.dp-nav:hover { background: var(--sp-ground); border-color: var(--sp-field-edge); }
+.dp-week, .dp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.dp-week span { padding: 6px 0; text-align: center; font-size: 0.72rem; font-weight: 800; letter-spacing: .04em; color: var(--sp-muted); }
+.dp-days { animation: dp-month .14s ease-out; }
+@keyframes dp-month { from { opacity: .3; } to { opacity: 1; } }
+.dp-day { height: 38px; border: 0; border-radius: 10px; background: none; color: var(--sp-navy); font-size: 0.88rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; cursor: pointer; transition: background .1s ease, color .1s ease, transform .1s ease; }
+.dp-day:hover { background: var(--sp-blue-soft); }
+.dp-day:active { transform: scale(.94); }
+.dp-day.is-other { color: var(--sp-muted); font-weight: 500; }
+.dp-day.is-today { box-shadow: inset 0 0 0 2px var(--sp-mode-on-start); font-weight: 800; }
+.dp-day.is-picked { background: var(--sp-navy-2); color: var(--white); font-weight: 800; }
+.dp-day:disabled { color: var(--sp-line); cursor: not-allowed; background: none; }
+.dp-day:focus-visible, .dp-nav:focus-visible, .dp-today:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.dp-foot { display: flex; justify-content: flex-end; margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--sp-line); }
+.dp-today { min-height: 36px; padding: 0 14px; border: 1px solid var(--sp-line); border-radius: 10px; background: var(--sp-ground);
+  color: var(--sp-navy-2); font-weight: 800; cursor: pointer; }
+.dp-today:hover { border-color: var(--sp-field-edge); }
+
+/* THE BUTTON THAT DOES A JOB (components/shared/ProgressButton.tsx, owner 19 Dec 2026). Pressed sinks; working shows a
+   turning ring; done turns green with a tick that draws itself. The width holds still between the three. */
+.pb { position: relative; justify-content: center; min-height: 44px; }
+.pb:active:not(:disabled) { transform: translateY(1px) scale(.97); }
+.pb-mark { display: inline-flex; width: 0; height: 18px; align-items: center; justify-content: center; overflow: hidden; transition: width .15s ease; }
+.pb--busy .pb-mark, .pb--done .pb-mark { width: 18px; }
+.pb-ring { width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: var(--white);
+  animation: pb-spin .7s linear infinite; }
+@keyframes pb-spin { to { transform: rotate(360deg); } }
+.pb-tick { width: 18px; height: 18px; fill: none; stroke: var(--white); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 18; stroke-dashoffset: 18; animation: pb-tick .32s .06s ease-out forwards; }
+@keyframes pb-tick { to { stroke-dashoffset: 0; } }
+.btn.pb--busy:disabled, .btn.pb--done:disabled { opacity: 1; cursor: default; }
+.doc-themed .btn-primary.pb--busy:disabled { background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); color: var(--white); box-shadow: var(--sp-mode-on-shadow); }
+.btn.pb--done, .doc-themed .btn-primary.pb--done:disabled { background: var(--success-strong); border-color: var(--success-strong); color: var(--white); box-shadow: none; animation: pb-pop .3s ease-out; }
+@keyframes pb-pop { 0% { transform: scale(1); } 45% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .dp-pop, .dp-days, .btn.pb--done { animation: none; }
+  .pb-ring { animation-duration: 2s; }
+  .pb-tick { animation: none; stroke-dashoffset: 0; }
+}
+
+/* The party form's Showroom tick (features/parties/ShowroomAllowedField.tsx, local 143). A 44px row with a box that
+   says ✓ in words as well as colour. */
+.party-showroom-field { display: grid; gap: 6px; }
+.party-showroom-title { font-size: 0.82rem; font-weight: 700; color: var(--text-2); }
+.party-showroom-option { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-1); color: var(--text); font-weight: 700; cursor: pointer; width: fit-content; }
+.party-showroom-option input { position: absolute; opacity: 0; pointer-events: none; }
+.party-showroom-option:focus-within { outline: 2px solid var(--primary-blue); outline-offset: 2px; }
+.party-showroom-box { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 2px solid var(--sp-field-edge);
+  border-radius: 6px; color: var(--white); font-size: 0.8rem; font-weight: 800; }
+.party-showroom-option.is-on { border-color: var(--primary-blue); background: var(--sp-blue-soft); }
+.party-showroom-option.is-on .party-showroom-box { border-color: var(--primary-blue); background: var(--primary-blue); }
+.party-showroom-hint { margin: 0; font-size: 0.8rem; color: var(--text-3); }
+
+/* Who the cash bill is for (features/showroomBill/CustomerSection.tsx, owner 20 Dec 2026): a walk-in or a party on
+   credit. The picker's label stays up (it always holds a choice); notes under a field are readable navy, errors red. */
+.sr-bill-panel .sr-buyer-field .pv-item-combobox { width: 100%; }
+.sr-bill-panel .sr-field-note { margin: 4px 2px 0; font-size: 0.82rem; line-height: 1.35; color: var(--sp-navy-2); }
+.sr-bill-panel .sr-credit-note { font-weight: 700; }
+.sr-inline-link { min-height: 32px; padding: 0 6px; border: 0; background: none; color: var(--primary-blue); font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+/* Where a ledger sale was made (features/customerLedger/LedgerRows.tsx, local 143): Factory navy, Showroom teal-blue,
+   each with its word. */
+/* One saved bill window for factory and showroom (owner, 21 Dec 2026). */
+.sbd-badges { display: inline-flex; align-items: center; gap: 10px; margin-right: 6px; }
+.rm-modal.sbd { --site: var(--site-factory); border-top: 6px solid var(--site); }
+.rm-modal.sbd-showroom { --site: var(--site-showroom); }
+.rm-modal.doc-themed.sbd .member-modal-header h2 { color: color-mix(in srgb, var(--site) 82%, black); }
+.sbd-site { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px 6px 10px; border-radius: 999px; background: var(--site); color: white;
+  font-size: 0.78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.sbd-site svg { width: 14px; height: 14px; }
+.rm-modal.sbd .cbl-dialog-figures .is-net dd { color: color-mix(in srgb, var(--site) 82%, black); }
+.sbd-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0 0 var(--space-3); }
+.sbd-facts div { display: grid; gap: 2px; }
+.sbd-facts dt { color: var(--sp-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.sbd-facts dd { margin: 0; color: var(--sp-navy); font-weight: 700; }
+/* Cash or Credit at the bill's top right (owner, 21 Dec 2026). */
+.sr-panel-head { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.sr-term { --term: var(--ok); display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+  background: color-mix(in srgb, var(--term) 12%, white); border: 1px solid color-mix(in srgb, var(--term) 35%, transparent);
+  color: color-mix(in srgb, var(--term) 62%, black); font-size: 0.72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.sr-term-credit { --term: var(--sp-cat-2); }
+.sr-term-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--term); }
+/* A sale's rows on the Customer Ledger, quietly in its site's colour, as its bill window is (owner, 21 Dec 2026):
+   a thin edge down the left, the number in that colour, and the faintest wash. */
+tr.cl-row-site { --site: var(--site-factory); }
+tr.cl-row-showroom { --site: var(--site-showroom); }
+tr.cl-row-site > td { background-color: color-mix(in srgb, var(--site) 3%, transparent); }
+tr.cl-row-site > td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--site) 70%, transparent); }
+tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 82%, black); }
+.cl-site-type { --site: var(--site-factory); color: color-mix(in srgb, var(--site) 78%, black); }
+.cl-site-type.cl-site-showroom { --site: var(--site-showroom); }
+.cl-site-type .customer-ledger-type-dot { background: var(--site); }

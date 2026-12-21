@@ -68,6 +68,7 @@ export const partiesMethods = {
     remarks?: string;
     status?: string;
     balanceLimit?: number | null;
+    showroomAllowed?: boolean;
   }): string {
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -89,9 +90,9 @@ export const partiesMethods = {
       .prepare(
         `INSERT INTO parties (
           id, party_code, party_name, party_name_urdu, party_type, contact_person, mobile_number, whatsapp_number, phone_number,
-          email, address, city, party_group_id, remarks, status, is_active, balance_limit_paisa,
+          email, address, city, party_group_id, remarks, status, is_active, balance_limit_paisa, showroom_allowed,
           created_at, updated_at, deleted_at, deleted_by, delete_reason
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, NULL, NULL, NULL)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL, NULL, NULL)`
       )
       .run(
         id,
@@ -110,6 +111,7 @@ export const partiesMethods = {
         input.remarks ?? null,
         input.status ?? "ACTIVE",
         toPaisaOrNull(input.balanceLimit),
+        input.showroomAllowed ? 1 : 0,
         now,
         now
       );
@@ -146,6 +148,7 @@ export const partiesMethods = {
       remarks?: string;
       status?: string;
       balanceLimit?: number | null;
+      showroomAllowed?: boolean;
     }
   ): void {
     const updates: string[] = [];
@@ -203,6 +206,10 @@ export const partiesMethods = {
       updates.push("balance_limit_paisa = ?");
       values.push(toPaisaOrNull(input.balanceLimit));
     }
+    if (input.showroomAllowed !== undefined) {
+      updates.push("showroom_allowed = ?");
+      values.push(input.showroomAllowed ? 1 : 0);
+    }
 
     if (updates.length === 0) return;
 
@@ -218,7 +225,7 @@ export const partiesMethods = {
     const row = this.db
       .prepare(
         `SELECT id, party_code, party_name, party_name_urdu, party_type, contact_person, mobile_number, whatsapp_number, phone_number,
-                email, address, city, party_group_id, remarks, status, balance_limit_paisa, created_at, updated_at
+                email, address, city, party_group_id, remarks, status, balance_limit_paisa, showroom_allowed, created_at, updated_at
          FROM parties WHERE id = ? AND deleted_at IS NULL LIMIT 1`
       )
       .get(partyId) as Record<string, unknown> | undefined;
@@ -244,6 +251,7 @@ export const partiesMethods = {
       remarks: row.remarks ? String(row.remarks) : null,
       status: String(row.status ?? "ACTIVE"),
       balanceLimit: fromPaisaOrNull(row.balance_limit_paisa == null ? null : Number(row.balance_limit_paisa)),
+      showroomAllowed: Number(row.showroom_allowed ?? 0) === 1,
       createdAt: String(row.created_at ?? ""),
       updatedAt: String(row.updated_at ?? ""),
     };
@@ -386,6 +394,18 @@ export const partiesMethods = {
       page,
       pageSize,
     };
+  },
+
+  /** The parties the showroom may bill (local 143): active, ticked Showroom allowed on PC1, by name. */
+  listShowroomParties(this: SqliteDatabase): Array<{ id: string; partyCode: string; partyName: string; partyNameUrdu: string; city: string | null }> {
+    const rows = this.db.prepare(
+      `SELECT id, party_code, party_name, party_name_urdu, city FROM parties
+       WHERE deleted_at IS NULL AND showroom_allowed = 1 AND status = 'ACTIVE' ORDER BY party_name COLLATE NOCASE`
+    ).all() as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      id: String(row.id), partyCode: String(row.party_code ?? ""), partyName: String(row.party_name ?? ""),
+      partyNameUrdu: row.party_name_urdu ? String(row.party_name_urdu) : "", city: row.city ? String(row.city) : null,
+    }));
   },
 
   listCities(this: SqliteDatabase): string[] {

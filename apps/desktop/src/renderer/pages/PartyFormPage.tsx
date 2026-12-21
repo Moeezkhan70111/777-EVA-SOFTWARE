@@ -8,6 +8,7 @@ import { LEASE_DOMAIN } from "@erp/domain";
 import { LeaseNotices } from "../features/sync/LeaseNotices";
 import { desktopApi } from "../hooks/useDesktopApi";
 import { leaseRefusalText } from "../../shared/leaseRefusal";
+import { ShowroomAllowedField } from "../features/parties/ShowroomAllowedField";
 
 /** Parties and machines are master data: written on one computer, read on the others (docs/37 section W). */
 /** Parties are written under their own lease, held by the accounts computer, PC1 (docs/51, docs/55). */
@@ -71,6 +72,7 @@ interface PartyFormData {
   remarks: string;
   status: string;
   balanceLimit: string; // stored as string in form, converted to number/null on submit
+  showroomAllowed: boolean;
 }
 
 interface PartyGroup {
@@ -109,6 +111,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     remarks: "",
     status: "ACTIVE",
     balanceLimit: "",
+    showroomAllowed: false,
   });
 
   const [groups, setGroups] = useState<PartyGroup[]>([]);
@@ -177,6 +180,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
           remarks: party.remarks || "",
           status: party.status || "ACTIVE",
           balanceLimit: party.balanceLimit != null ? String(party.balanceLimit) : "",
+          showroomAllowed: party.showroomAllowed === true,
         });
         setUrduNameEdited(Boolean(party.partyNameUrdu));
       }
@@ -187,7 +191,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     }
   };
 
-  const handleInputChange = (field: keyof PartyFormData, value: string) => {
+  const handleInputChange = (field: Exclude<keyof PartyFormData, "showroomAllowed">, value: string) => {
     setFormData((prev) => ({
       ...prev,
       [field]: value,
@@ -442,6 +446,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
         remarks: "",
         status: "ACTIVE",
         balanceLimit: "",
+        showroomAllowed: false,
       });
       setUrduNameEdited(false);
       setSubmitted(false);
@@ -774,6 +779,10 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
                 placeholder="e.g. 100000"
               />
             </div>
+
+          {formData.partyType === "CUSTOMER" && (
+            <ShowroomAllowedField checked={formData.showroomAllowed} onChange={(showroomAllowed) => setFormData((prev) => ({ ...prev, showroomAllowed }))} />
+          )}
 
           <div className="form-group">
               <label htmlFor="status">{copy.columns.status}</label>

@@ -54,7 +54,7 @@ function writeCartonStockEvent(sql: SyncSqlHandle, event: CartonStockEventPayloa
           `INSERT INTO carton_stock_events (
              id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_by, created_at,
              origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
-             transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision, showroom_gatepass_id, showroom_gatepass_line_id
+             transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision, showroom_bill_id, showroom_bill_item_id
            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO NOTHING`
         )
@@ -63,7 +63,7 @@ function writeCartonStockEvent(sql: SyncSqlHandle, event: CartonStockEventPayloa
           event.createdBy, event.createdAt, sender, replicatedAt, event.manualProductionEntryId, event.gatepassId, event.gatepassLineId, event.reason,
           event.transfer?.transferId ?? null, event.transfer?.lineId ?? null, event.transfer?.step ?? null,
           event.transfer?.direction ?? null, event.transfer?.revision ?? null,
-          event.showroomGatepass?.gatepassId ?? null, event.showroomGatepass?.lineId ?? null
+          event.showroomSale?.billId ?? null, event.showroomSale?.itemId ?? null
         )
     ) > 0;
   if (!inserted) return false;

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { ACCESS_STATUS, PERMISSION, RAW_MATERIAL_KIND, USER_ROLE } from "@erp/domain";
+import { ACCESS_STATUS, PERMISSION, RAW_MATERIAL_KIND, SITE, USER_ROLE } from "@erp/domain";
 import { Navbar } from "../components/layout/Navbar";
 import { NotificationCenter } from "../components/layout/NotificationCenter";
 import { useNumberRangeWarning } from "../hooks/useNumberRangeWarning";
@@ -11,8 +11,8 @@ import { KindStockPage } from "../features/kindStock/KindStockPage";
 import { CartonStockPage } from "../features/cartonStock/CartonStockPage";
 import { StockAdjustmentPage } from "../features/stockAdjustment/StockAdjustmentPage";
 import { StockTransferPage } from "../features/stockTransfer/StockTransferPage";
-import { ShowroomBillPage } from "../pages/ShowroomBillPage";
-import { ShowroomGatepassPage } from "../pages/ShowroomGatepassPage";
+import { CashCustomerBillingPage } from "../pages/CashCustomerBillingPage";
+import { CashBillListPage } from "../features/showroomBill/CashBillListPage";
 import { UpperStockPage } from "../features/upperStock/UpperStockPage";
 import { StockSplitView } from "../features/stockSplit/StockSplitView";
 import { NAV_ICONS } from "../features/navigation/NavIcons";
@@ -187,7 +187,8 @@ export const App = () => {
   // Pages PC1 has hidden on this computer (cloud 062), for every account here.
   const hiddenFromPc1 = useHiddenScreens(session?.id);
   // A showroom computer shows the showroom's screens only (docs/65 phase 4, features/showroom/showroomMode.ts).
-  const hiddenBySite = hiddenOnSite(useOwnSite(session?.id));
+  const ownSite = useOwnSite(session?.id);
+  const hiddenBySite = hiddenOnSite(ownSite);
   const hiddenRoutes = useMemo<ReadonlySet<AppRoute>>(
     () => new Set([...hiddenLedgers, ...hiddenSalaries, ...hiddenFromPc1, ...hiddenBySite]),
     [hiddenLedgers, hiddenSalaries, hiddenFromPc1, hiddenBySite]
@@ -255,12 +256,6 @@ export const App = () => {
     setSelectedProductId(undefined);
     setSaleVoucherGatepassId(gatepassId);
     setRoute("sale-voucher-form");
-  }, []);
-  /** A showroom gatepass's Make Bill: the showroom bill screen for it (the factory's flow, docs/65 step 4.2). */
-  const openShowroomBillForGatepass = useCallback((gatepassId: string) => {
-    setSelectedProductId(undefined);
-    setSaleVoucherGatepassId(gatepassId);
-    setRoute("showroom-bill");
   }, []);
   /** Edit on Gatepass List: the Gatepass screen, opened on that gatepass's edit. */
   const editGatepass = useCallback((gatepassId: string) => {
@@ -467,10 +462,10 @@ export const App = () => {
         return <StockAdjustmentPage />;
       case "stock-transfer":
         return <StockTransferPage />;
-      case "showroom-gatepass":
-        return <ShowroomGatepassPage onMakeBill={openShowroomBillForGatepass} />;
       case "showroom-bill":
-        return <ShowroomBillPage key={saleVoucherGatepassId ?? "new"} fromGatepassId={saleVoucherGatepassId} onLeave={() => navigateTo("home")} />;
+        return <CashCustomerBillingPage key={selectedProductId ?? "new"} openBillId={selectedProductId} onLeave={() => navigateTo("home")} />;
+      case "showroom-bill-list":
+        return <CashBillListPage onNavigate={navigateTo} readOnly={ownSite !== SITE.SHOWROOM} isAdmin={session.role === USER_ROLE.ADMIN} />;
       // One workspace, three doors. The two deep-link routes keep the permission their old
       // page had, and open on the tab that replaced it.
       case "raw-material":

@@ -7,13 +7,11 @@ import { copy } from "../../config/copy";
 interface GatepassStepsProps {
   partyDone: boolean;
   articlesDone: boolean;
-  /** Step 1's name: "Party" at the factory, "Customer" at the showroom. */
-  firstStep?: string;
 }
 
-export const GatepassSteps: React.FC<GatepassStepsProps> = ({ partyDone, articlesDone, firstStep = copy.gatepass.steps.party }) => {
+export const GatepassSteps: React.FC<GatepassStepsProps> = ({ partyDone, articlesDone }) => {
   const current = !partyDone ? 1 : !articlesDone ? 2 : 3;
-  const steps = [firstStep, copy.gatepass.steps.articles, copy.gatepass.steps.summary];
+  const steps = [copy.gatepass.steps.party, copy.gatepass.steps.articles, copy.gatepass.steps.summary];
 
   return (
     <ol className="gp-steps" aria-label="Progress">

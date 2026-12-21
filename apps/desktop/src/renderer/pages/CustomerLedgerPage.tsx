@@ -20,6 +20,13 @@ import { PeriodBar } from "../features/customerLedger/PeriodBar";
 import { useCustomerLedger, useLedgerCustomers } from "../features/customerLedger/useCustomerLedger";
 import { useLedgerView } from "../features/customerLedger/useLedgerView";
 import { VoucherDetail } from "../features/customerLedger/VoucherDetail";
+import { FactorySaleDialog } from "../features/customerLedger/FactorySaleDialog";
+import { openSaleVoucherPrintWindow } from "../utils/saleVoucherPrint";
+import { CashBillDialog } from "../features/showroomBill/CashBillDialog";
+import type { ShowroomBill } from "../features/showroomBill/showroomBillReply";
+import { printShowroomBill } from "../features/showroomBill/showroomBillPrint";
+import { useShowroomWrites } from "../features/showroomBill/useShowroomBills";
+import { useNotifications } from "../state/NotificationsContext";
 import { ArchiveStrip } from "../features/ledgerArchive/ArchiveStrip";
 import { LedgerHistoryActions } from "../features/ledgerArchive/LedgerHistoryActions";
 import { useLedgerArchive } from "../features/ledgerArchive/useLedgerArchive";
@@ -53,7 +60,11 @@ export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNaviga
   const [fromDate, setFromDate] = useState(() => periodStart(DEFAULT_LEDGER_PERIOD, toIsoDate()));
   const [toDate, setToDate] = useTodayFollowingDate();
   const [showImported, setShowImported] = useState(false);
-  const [detail, setDetail] = useState<{ voucher: CashVoucher | SaleVoucher; type: LedgerType } | null>(null);
+  const [detail, setDetail] = useState<{ voucher: CashVoucher; type: LedgerType } | null>(null);
+  const [showroomBill, setShowroomBill] = useState<ShowroomBill | null>(null);
+  const [sale, setSale] = useState<SaleVoucher | null>(null);
+  const showroom = useShowroomWrites();
+  const { push } = useNotifications();
   const ledger = useCustomerLedger(partyId, fromDate, toDate);
   const archive = useLedgerArchive(partyId, fromDate, toDate);
   const downloads = useLedgerDownloads();
@@ -65,8 +76,22 @@ export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNaviga
 
   const openVoucher = async (entry: LedgerEntry) => {
     if (!opensVoucher(entry.voucherType)) return;
-    const voucher = entry.voucherType === "SALE" ? await api.getSaleVoucher(entry.voucherId) : await api.getCashVoucher(entry.voucherId);
+    if (entry.site === "SHOWROOM") { await openShowroomBill(entry.voucherId); return; }
+    if (entry.voucherType === "SALE") { setSale(await api.getSaleVoucher(entry.voucherId)); return; }
+    const voucher = await api.getCashVoucher(entry.voucherId);
     if (voucher) setDetail({ voucher, type: entry.voucherType });
+  };
+  // A showroom bill opens as it was saved, read-only: only the showroom's computer edits or cancels it.
+  const openShowroomBill = async (billId: string) => {
+    const found = await showroom.getBill(billId);
+    if (found.ok) setShowroomBill(found.value); else push("error", copy.cashBillList.openFailed, found.reason);
+  };
+  const printBill = (bill: ShowroomBill) => { if (!printShowroomBill(bill)) push("error", copy.toast.popupBlocked, copy.common.popupBlocked); };
+  const printSale = (sale: SaleVoucher) => { if (!openSaleVoucherPrintWindow(sale)) push("error", copy.toast.popupBlocked, copy.common.popupBlocked); };
+  const editSale = () => {
+    if (!sale) return;
+    setSale(null);
+    onNavigate("sale-voucher-form", sale.id);
   };
   const editVoucher = () => {
     if (!detail) return;
@@ -102,6 +127,8 @@ export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNaviga
           <ArchiveStrip state={archive.state} summary={view.archiveSummary} statements={archive.view.statements} onRetry={archive.reload} note={text.historyNote} />
         </Modal>
       )}
+      {showroomBill && <CashBillDialog bill={showroomBill} canConfirm={false} onUpdated={setShowroomBill} onPrint={printBill} onClose={() => setShowroomBill(null)} />}
+      {sale && <FactorySaleDialog sale={sale} onPrint={printSale} onEdit={editSale} onClose={() => setSale(null)} />}
       {detail && <VoucherDetail voucher={detail.voucher} type={detail.type} onClose={() => setDetail(null)} onEdit={editVoucher} />}
       <header className="cl-head">
         <div className="cl-head-title">

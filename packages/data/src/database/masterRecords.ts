@@ -40,8 +40,10 @@ export type MasterRecordType =
   | typeof SYNC_AGGREGATE.PRODUCTION_DAY
   | typeof SYNC_AGGREGATE.STOCK_TRANSFER
   | typeof SYNC_AGGREGATE.STOCK_RETURN
-  | typeof SYNC_AGGREGATE.SHOWROOM_GATEPASS
   | typeof SYNC_AGGREGATE.SHOWROOM_BILL
+  | typeof SYNC_AGGREGATE.SHOWROOM_DAY_CLOSE
+  | typeof SYNC_AGGREGATE.SHOWROOM_PAYMENT_CONFIRM
+  | typeof SYNC_AGGREGATE.OFFICE_PAYMENT_CONFIRM
   | typeof SYNC_AGGREGATE.STORE_HAND_VOUCHER
   | typeof SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT
   | typeof SYNC_AGGREGATE.LEDGER_ARCHIVE_ENTRY_PAGE
@@ -90,6 +92,12 @@ const STOCK_TRANSFER_RECORD: RecordTableSpec = {
   children: [{ table: "stock_transfer_lines", parentColumn: "transfer_id", references: [variantRef] }],
 };
 
+/** An online showroom payment confirmed: it names the bill its payment is on, which must be here first. */
+const PAYMENT_CONFIRMATION_RECORD: RecordTableSpec = {
+  table: "showroom_payment_confirmations",
+  references: [{ column: "bill_id", table: "showroom_bills", record: SYNC_AGGREGATE.SHOWROOM_BILL }],
+};
+
 const PRODUCT_GROUPING: readonly RecordReference[] = [
   { column: "main_group_id", table: "main_groups", record: SYNC_AGGREGATE.MAIN_GROUP },
   { column: "product_group_id", table: "product_groups", record: SYNC_AGGREGATE.PRODUCT_GROUP },
@@ -127,8 +135,11 @@ export const MASTER_RECORD_TYPES: readonly MasterRecordType[] = [
   SYNC_AGGREGATE.PRODUCTION_DAY,
   SYNC_AGGREGATE.STOCK_TRANSFER,
   SYNC_AGGREGATE.STOCK_RETURN,
-  SYNC_AGGREGATE.SHOWROOM_GATEPASS,
   SYNC_AGGREGATE.SHOWROOM_BILL,
+  SYNC_AGGREGATE.SHOWROOM_DAY_CLOSE,
+  // After the bill: a confirmation names the bill its payment is on.
+  SYNC_AGGREGATE.SHOWROOM_PAYMENT_CONFIRM,
+  SYNC_AGGREGATE.OFFICE_PAYMENT_CONFIRM,
   SYNC_AGGREGATE.STORE_HAND_VOUCHER,
   SYNC_AGGREGATE.LEDGER_ARCHIVE_STATEMENT,
   // After its statement: a page names the statement it belongs to.
@@ -286,17 +297,24 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
   // own; what was received and settled is read from them, never from here. Its store is the factory's own row id.
   [SYNC_AGGREGATE.STOCK_TRANSFER]: STOCK_TRANSFER_RECORD,
   [SYNC_AGGREGATE.STOCK_RETURN]: STOCK_TRANSFER_RECORD,
-  // A showroom gatepass (docs/65 phase 4): its movements travel on their own, as SHOWROOM_STOCK_EVENT.
-  [SYNC_AGGREGATE.SHOWROOM_GATEPASS]: {
-    table: "showroom_gatepasses",
-    children: [{ table: "showroom_gatepass_lines", parentColumn: "gatepass_id", references: [variantRef] }],
-  },
-  // A showroom cash bill: made from its gatepass, which arrives first.
+  // A showroom cash bill (local 142): its lines, then its items, each item naming its line. Its movements travel on
+  // their own, as SHOWROOM_STOCK_EVENT.
   [SYNC_AGGREGATE.SHOWROOM_BILL]: {
     table: "showroom_bills",
-    references: [{ column: "gatepass_id", table: "showroom_gatepasses", record: SYNC_AGGREGATE.SHOWROOM_GATEPASS }],
-    children: [{ table: "showroom_bill_lines", parentColumn: "bill_id", references: [variantRef] }],
+    // A bill to a Showroom-allowed party (local 143) names it: the party lands first.
+    references: [partyRef("party_id")],
+    children: [
+      { table: "showroom_bill_lines", parentColumn: "bill_id", references: [variantRef] },
+      { table: "showroom_bill_items", parentColumn: "bill_id", references: [variantRef] },
+      // What the customer paid (owner, 17 Dec 2026): each payment, its method, and whether it was confirmed or refunded.
+      { table: "showroom_bill_payments", parentColumn: "bill_id" },
+    ],
   },
+  // The showroom's day closed (local 142): one row, referring to nothing.
+  [SYNC_AGGREGATE.SHOWROOM_DAY_CLOSE]: { table: "showroom_day_closings" },
+  // An online payment confirmed (owner, 18 Dec 2026): one row named by the payment, from the showroom or from PC1.
+  [SYNC_AGGREGATE.SHOWROOM_PAYMENT_CONFIRM]: PAYMENT_CONFIRMATION_RECORD,
+  [SYNC_AGGREGATE.OFFICE_PAYMENT_CONFIRM]: PAYMENT_CONFIRMATION_RECORD,
   // A store hand voucher (docs/49): its party, and each line's material. Its movements travel as STOCK_EVENT.
   [SYNC_AGGREGATE.STORE_HAND_VOUCHER]: {
     table: "store_hand_vouchers",

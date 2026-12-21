@@ -161,11 +161,16 @@ export const SYNC_AGGREGATE = {
   STOCK_TRANSFER: "STOCK_TRANSFER",
   /** The same document, sent by the showroom back to the factory: written under the showroom's lease. */
   STOCK_RETURN: "STOCK_RETURN",
-  /** A showroom gatepass with its lines (local 142, docs/65 phase 4). Its cartons leave the showroom by
-   * SHOWROOM_GATEPASS_ISSUE movements, which travel as SHOWROOM_STOCK_EVENT. Written only by the showroom, under its lease. */
-  SHOWROOM_GATEPASS: "SHOWROOM_GATEPASS",
-  /** A showroom cash bill with its lines, made from one showroom gatepass (local 142). It moves no stock. */
+  /** A showroom cash bill with its lines and items (local 142, docs/65 phase 4). Its cartons leave the showroom by
+   * SHOWROOM_SALE movements, which travel as SHOWROOM_STOCK_EVENT. Written only by the showroom, under its lease. */
   SHOWROOM_BILL: "SHOWROOM_BILL",
+  /** The showroom's day closed (local 142): the cash counted against the cash its payments say is there. Written only by
+   * the showroom, under its lease. */
+  SHOWROOM_DAY_CLOSE: "SHOWROOM_DAY_CLOSE",
+  /** An online showroom payment confirmed (local 142, owner 18 Dec 2026): on the showroom's computer, under its lease ... */
+  SHOWROOM_PAYMENT_CONFIRM: "SHOWROOM_PAYMENT_CONFIRM",
+  /** ... or at the factory, by PC1, under the accounts lease. The same row, named by the payment. */
+  OFFICE_PAYMENT_CONFIRM: "OFFICE_PAYMENT_CONFIRM",
   // ── Accounts: written only by the cloud (migrations 020, 021), received by every PC ──
   // Never captured or pushed from a PC. Each is a whole snapshot at a revision (accounts.ts).
   PERSON: "PERSON",
@@ -206,8 +211,10 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   [SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT]: LEASE_DOMAIN.SHOWROOM_STOCK,
   [SYNC_AGGREGATE.STOCK_TRANSFER]: LEASE_DOMAIN.CARTON_STOCK,
   [SYNC_AGGREGATE.STOCK_RETURN]: LEASE_DOMAIN.SHOWROOM_STOCK,
-  [SYNC_AGGREGATE.SHOWROOM_GATEPASS]: LEASE_DOMAIN.SHOWROOM_STOCK,
   [SYNC_AGGREGATE.SHOWROOM_BILL]: LEASE_DOMAIN.SHOWROOM_STOCK,
+  [SYNC_AGGREGATE.SHOWROOM_DAY_CLOSE]: LEASE_DOMAIN.SHOWROOM_STOCK,
+  [SYNC_AGGREGATE.SHOWROOM_PAYMENT_CONFIRM]: LEASE_DOMAIN.SHOWROOM_STOCK,
+  [SYNC_AGGREGATE.OFFICE_PAYMENT_CONFIRM]: LEASE_DOMAIN.ACCOUNTS,
   [SYNC_AGGREGATE.MAIN_GROUP]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.PRODUCT_GROUP]: LEASE_DOMAIN.MASTER_DATA,
   [SYNC_AGGREGATE.ARTICLE_SERIES]: LEASE_DOMAIN.MASTER_DATA,

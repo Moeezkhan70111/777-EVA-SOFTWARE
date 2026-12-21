@@ -12,6 +12,7 @@ import { BillDoesNotMatchGatepassError, DiscountExceedsAllowedError, GatepassBil
 import type { DeleteSaleVoucherResult, PagedResult, SaleVoucherListRow, SaleVoucherRecord } from "./types.js";
 import { allocateNumberInRange } from "./numberRange.js";
 import { customerOldLedgerPaisaSql, openingBalancePaisaSql } from "./partyOpeningBalances.js";
+import { showroomPartyBillsPaisaSql } from "./showroomPartyBills.js";
 import { RequestConflictError, fingerprintText, isRequestId, requestFingerprint } from "./requestFingerprint.js";
 
 /** One line of a bill as the desk typed it. `lineId` is the screen's id for that line, so a repeated add is one line. */
@@ -78,8 +79,10 @@ const parseDiscountSource = (value: unknown): DiscountSource =>
   typeof value === "string" && DISCOUNT_SOURCES.has(value) ? (value as DiscountSource) : DISCOUNT_SOURCE.NONE;
 
 // A party's totals as of a date (?1), for the balance list. Exact integer arithmetic over *_paisa columns.
-const SALES_PAISA_SQL = `(SELECT COALESCE(SUM(sv.total_amount_paisa), 0) FROM live_sale_vouchers sv
-  WHERE sv.party_id = p.id AND sv.deleted_at IS NULL AND sv.voucher_date <= ?1)`;
+// Its sales at both sites: the factory's sale vouchers and the showroom's bills on credit (local 143).
+const SALES_PAISA_SQL = `((SELECT COALESCE(SUM(sv.total_amount_paisa), 0) FROM live_sale_vouchers sv
+  WHERE sv.party_id = p.id AND sv.deleted_at IS NULL AND sv.voucher_date <= ?1)
+  + ${showroomPartyBillsPaisaSql("p.id", "b.business_date <= ?1")})`;
 /** The customer's posted opening balance (docs/53), taking effect on or before the date (?1). */
 const OPENING_PAISA_SQL = openingBalancePaisaSql("CUSTOMER", "p.id", "ob.effective_date <= ?1");
 /** The customer's old ledger (owner, 25 Nov 2026: old + new): its printed balance on the last archived line up to the date (?1). */
@@ -422,9 +425,10 @@ export const salesMethods = {
            - COALESCE((SELECT SUM(sr.total_amount_paisa) FROM live_sale_returns sr WHERE sr.party_id = ? AND sr.deleted_at IS NULL AND sr.status = 'ACTIVE'), 0)
            + ${openingBalancePaisaSql("CUSTOMER", "?")}
            + ${customerOldLedgerPaisaSql("?")}
+           + ${showroomPartyBillsPaisaSql("?")}
            AS balance_paisa`
       )
-         .get(partyId, partyId, partyId, partyId, partyId, partyId, partyId, partyId, partyId) as { balance_paisa: number };
+         .get(partyId, partyId, partyId, partyId, partyId, partyId, partyId, partyId, partyId, partyId) as { balance_paisa: number };
     return fromPaisa(Number(row?.balance_paisa ?? 0));
   },
 
@@ -1581,6 +1585,10 @@ export const salesMethods = {
                SELECT sr.return_date AS dt
                FROM live_sale_returns sr
                WHERE sr.party_id = p.id AND sr.deleted_at IS NULL AND sr.status = 'ACTIVE' AND sr.return_date <= ?1
+               UNION ALL
+               SELECT b.business_date AS dt
+               FROM showroom_bills b
+               WHERE b.party_id = p.id AND b.status = 'SAVED' AND b.business_date <= ?1
              )
            ) AS last_voucher_date
          FROM parties p

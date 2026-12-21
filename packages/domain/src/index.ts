@@ -43,3 +43,4 @@ export * from "./supplierBills.js";
 export * from "./sites.js";
 export * from "./stockTransfer.js";
 export * from "./showroomBill.js";
+export * from "./showroomPayment.js";

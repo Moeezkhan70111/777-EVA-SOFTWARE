@@ -1,5 +1,5 @@
--- Undo 142. It fails, changing nothing, while any showroom gatepass movement exists (the 141 table refuses its type),
--- so no carton a showroom gatepass took is ever dropped from the figure. (No semicolons in comments.)
+-- Undo 142. It fails, changing nothing, while any showroom sale movement exists (the 141 table refuses its type),
+-- so no carton a showroom cash bill took is ever dropped from the figure. (No semicolons in comments.)
 
 CREATE TABLE carton_stock_events_without_showroom_sales (
   id TEXT PRIMARY KEY,
@@ -64,10 +64,14 @@ CREATE INDEX IF NOT EXISTS idx_carton_stock_events_transfer ON carton_stock_even
 CREATE UNIQUE INDEX IF NOT EXISTS idx_carton_stock_events_transfer_step_once
   ON carton_stock_events(transfer_line_id, transfer_step, location_type) WHERE transfer_line_id IS NOT NULL;
 
+DROP TABLE IF EXISTS showroom_day_closings;
+
+DROP TABLE IF EXISTS showroom_payment_confirmations;
+
+DROP TABLE IF EXISTS showroom_bill_payments;
+
+DROP TABLE IF EXISTS showroom_bill_items;
+
 DROP TABLE IF EXISTS showroom_bill_lines;
 
 DROP TABLE IF EXISTS showroom_bills;
-
-DROP TABLE IF EXISTS showroom_gatepass_lines;
-
-DROP TABLE IF EXISTS showroom_gatepasses;

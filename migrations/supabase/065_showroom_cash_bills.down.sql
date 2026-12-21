@@ -1,12 +1,12 @@
--- Undoes 065. Refused once any showroom gatepass, its movements or a bill is in the cloud: they would be left meaning nothing.
+-- Undoes 065. Refused once any showroom bill or its movements is in the cloud: they would be left meaning nothing.
 
 begin;
 
 do $$
 begin
-  if exists (select 1 from public.carton_stock_events where showroom_gatepass_id is not null)
-     or exists (select 1 from public.sync_event_log where aggregate_type in ('SHOWROOM_GATEPASS', 'SHOWROOM_BILL')) then
-    raise exception 'SHOWROOM_BILLS_EXIST: 065 cannot be undone once a showroom gatepass or bill reached the cloud';
+  if exists (select 1 from public.carton_stock_events where showroom_bill_id is not null)
+     or exists (select 1 from public.sync_event_log where aggregate_type in ('SHOWROOM_BILL', 'SHOWROOM_DAY_CLOSE', 'SHOWROOM_PAYMENT_CONFIRM', 'OFFICE_PAYMENT_CONFIRM')) then
+    raise exception 'SHOWROOM_BILLS_EXIST: 065 cannot be undone once a showroom bill reached the cloud';
   end if;
 end;
 $$;
@@ -239,12 +239,12 @@ begin
 end;
 $$;
 
-drop index if exists public.idx_carton_stock_events_showroom_line_once;
-drop index if exists public.idx_carton_stock_events_showroom_gatepass;
-alter table public.carton_stock_events drop column if exists showroom_gatepass_line_id;
-alter table public.carton_stock_events drop column if exists showroom_gatepass_id;
+drop index if exists public.idx_carton_stock_events_showroom_item_once;
+drop index if exists public.idx_carton_stock_events_showroom_bill;
+alter table public.carton_stock_events drop column if exists showroom_bill_item_id;
+alter table public.carton_stock_events drop column if exists showroom_bill_id;
 
-delete from public.leased_record_types where aggregate_type in ('SHOWROOM_GATEPASS', 'SHOWROOM_BILL');
-delete from public.sync_aggregate_types where aggregate_type in ('SHOWROOM_GATEPASS', 'SHOWROOM_BILL');
+delete from public.leased_record_types where aggregate_type in ('SHOWROOM_BILL', 'SHOWROOM_DAY_CLOSE', 'SHOWROOM_PAYMENT_CONFIRM', 'OFFICE_PAYMENT_CONFIRM');
+delete from public.sync_aggregate_types where aggregate_type in ('SHOWROOM_BILL', 'SHOWROOM_DAY_CLOSE', 'SHOWROOM_PAYMENT_CONFIRM', 'OFFICE_PAYMENT_CONFIRM');
 
 commit;

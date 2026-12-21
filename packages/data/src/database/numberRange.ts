@@ -200,7 +200,6 @@ export const NUMBER_SITES = {
   manualProduction: { table: "manual_production_entries", column: "entry_number", parse: { kind: "INT" }, noun: "manual production numbers", origin: "origin_device_id", travelsAs: "MANUAL_PRODUCTION_ENTRY" },
   cartonAdjustment: { table: "carton_stock_adjustments", column: "document_number", parse: { kind: "INT" }, noun: "stock adjustment numbers", origin: "origin_device_id", travelsAs: "CARTON_STOCK_ADJUSTMENT" },
   stockTransfer: { table: "stock_transfers", column: "transfer_number", parse: { kind: "INT" }, noun: "stock transfer numbers", origin: "origin_device_id", travelsAs: "STOCK_TRANSFER" },
-  showroomGatepass: { table: "showroom_gatepasses", column: "gatepass_number", parse: { kind: "INT" }, noun: "showroom gatepass numbers", origin: "origin_device_id", travelsAs: "SHOWROOM_GATEPASS" },
   showroomBill: { table: "showroom_bills", column: "bill_number", parse: { kind: "INT" }, noun: "showroom bill numbers", origin: "origin_device_id", travelsAs: "SHOWROOM_BILL" },
   storeInVoucher: { table: "store_hand_vouchers", column: "voucher_number", parse: { kind: "INT" }, where: "direction = 'IN'", noun: "Move In voucher numbers", origin: "origin_device_id", travelsAs: "STORE_HAND_VOUCHER" },
   storeOutVoucher: { table: "store_hand_vouchers", column: "voucher_number", parse: { kind: "INT" }, where: "direction = 'OUT'", noun: "Move Out voucher numbers", origin: "origin_device_id", travelsAs: "STORE_HAND_VOUCHER" },

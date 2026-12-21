@@ -56,7 +56,7 @@ const SHOWROOM_WRITES_MOVEMENT = (() => {
     pairs.push(`(${ROW}.transfer_direction = '${direction}' AND ${ROW}.transfer_step IN (${steps.map((step) => `'${step}'`).join(", ")}))`);
   }
   // A showroom cash bill's movements are the showroom's own too (local 142).
-  pairs.push(`(${ROW}.event_type IN ('${CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_ISSUE}', '${CARTON_STOCK_EVENT_TYPE.SHOWROOM_GATEPASS_CANCEL}'))`);
+  pairs.push(`(${ROW}.event_type IN ('${CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE}', '${CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE_CANCEL}'))`);
   return `(${pairs.join(" OR ")})`;
 })();
 
@@ -171,12 +171,20 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
     recordId: `${ROW}.transfer_id`,
     split: { record: SYNC_AGGREGATE.STOCK_RETURN, when: RETURN_DOCUMENT(`${ROW}.transfer_id`) },
   },
-  // A showroom gatepass, and the cash bill made from it, with their lines (local 142, docs/65 phase 4): the showroom's
-  // alone, under its lease.
-  { table: "showroom_gatepasses", record: SYNC_AGGREGATE.SHOWROOM_GATEPASS, recordId: `${ROW}.id` },
-  { table: "showroom_gatepass_lines", record: SYNC_AGGREGATE.SHOWROOM_GATEPASS, recordId: `${ROW}.gatepass_id` },
-  { table: "showroom_bills", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.id` },
+  // A showroom cash bill with its lines and items (local 142, docs/65 phase 4): the showroom's alone, under its
+  // lease.
+    { table: "showroom_bills", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.id` },
   { table: "showroom_bill_lines", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.bill_id` },
+  { table: "showroom_bill_items", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.bill_id` },
+  { table: "showroom_bill_payments", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.bill_id` },
+  { table: "showroom_day_closings", record: SYNC_AGGREGATE.SHOWROOM_DAY_CLOSE, recordId: `${ROW}.id` },
+  // An online payment confirmed: the showroom's under its lease, PC1's under the accounts lease (owner, 18 Dec 2026).
+  {
+    table: "showroom_payment_confirmations",
+    record: SYNC_AGGREGATE.SHOWROOM_PAYMENT_CONFIRM,
+    recordId: `${ROW}.id`,
+    split: { record: SYNC_AGGREGATE.OFFICE_PAYMENT_CONFIRM, when: `${ROW}.confirmed_site = 'FACTORY'` },
+  },
 ];
 
 /**

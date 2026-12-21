@@ -7,7 +7,7 @@ import type { ShowroomBill } from "./showroomBillReply";
 // factory bill's own print (utils/saleVoucherPrint.ts) with the factory's own figures, so the two bills look alike and
 // change together (R1). Each line is printed at its rate per pair, its less handed over as the line's discount, which
 // the factory print never shows (owner, 28 Nov 2026: the less is confidential): lines and total before the less. The
-// customer, or "Walk-in customer", is Bill to; the gatepass code is printed as on a factory bill.
+// customer, or "Walk-in customer", is Bill to. One line per article and size: colours are never printed.
 
 const asPrintable = (bill: ShowroomBill): PrintableBill => ({
   voucherNumber: bill.code,
@@ -18,7 +18,7 @@ const asPrintable = (bill: ShowroomBill): PrintableBill => ({
   subPartyNameUrdu: null,
   remarks: bill.remarks,
   gatepassId: null,
-  gatepassCode: bill.gatepassCode,
+  gatepassCode: null,
   lineItems: bill.lines.map((line) => ({
     quantity: cartonsToPairs(line.cartons) / PAIRS_PER_DOZEN,
     unitPrice: fromPaisa(line.pairRatePaisa),

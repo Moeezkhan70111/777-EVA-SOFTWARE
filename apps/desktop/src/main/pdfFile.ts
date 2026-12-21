@@ -7,6 +7,7 @@
 
 import { BrowserWindow, dialog } from "electron";
 import fs from "node:fs";
+import { giveTypingBack } from "./typingFocus";
 import path from "node:path";
 
 export type SavePdfResult =
@@ -80,5 +81,6 @@ export async function saveHtmlAsPdf(options: SavePdfOptions): Promise<SavePdfRes
   } finally {
     if (!printWindow.isDestroyed()) printWindow.destroy();
     try { fs.unlinkSync(tempHtmlPath); } catch { /* already removed */ }
+    giveTypingBack(options.parent);
   }
 }

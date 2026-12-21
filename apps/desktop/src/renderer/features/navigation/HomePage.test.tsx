@@ -1,7 +1,9 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { SITE } from "@erp/domain";
 import { HomePage } from "./HomePage";
+import { hiddenOnSite } from "../showroom/showroomMode";
 import type { AuthUser } from "../../types/desktopApi";
 import type { AppRoute } from "../../app/routes";
 
@@ -134,14 +136,26 @@ describe("HomePage — the Dashboard's own cards", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Your pages are in the sidebar");
   });
 
-  it("shows an administrator Carton Stock first, then both stock cards, Daily Production, Enter Orders, Pending Orders, Customer Balance, Salaries and Pictures, and Carton Stock opens its page", () => {
+  it("shows an administrator Carton Stock first, then Showroom Cash Sales, both stock cards, Daily Production, Enter Orders, Pending Orders, Customer Balance, Salaries and Pictures, and Carton Stock opens its page", () => {
     const onNavigate = vi.fn();
-    render(<HomePage user={user([], "ADMIN")} onNavigate={onNavigate} />);
-    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-upper-stock", "nav-tile-dana-stock", "nav-tile-daily-production", "nav-tile-orders-entry", "nav-tile-pending-orders", "nav-tile-customer-balance", "nav-tile-salaries", "nav-tile-pictures"]);
+    render(<HomePage user={user([], "ADMIN")} onNavigate={onNavigate} hiddenRoutes={hiddenOnSite(SITE.FACTORY)} />);
+    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-showroom-bill-list", "nav-tile-upper-stock", "nav-tile-dana-stock", "nav-tile-daily-production", "nav-tile-orders-entry", "nav-tile-pending-orders", "nav-tile-customer-balance", "nav-tile-salaries", "nav-tile-pictures"]);
     const card = screen.getByRole("button", { name: "Carton Stock" });
     expect(card.querySelector("img")).toHaveAttribute("src", "./assets/stock/carton-stock.png");
     fireEvent.click(card);
     expect(onNavigate).toHaveBeenLastCalledWith("carton-stock");
+  });
+
+  // Owner, 17 Dec 2026: "make a card of the cash sale billing voucher on the dashboard on showroom screen".
+  it("shows the showroom computer Carton Stock, Cash Customer Billing and Showroom Cash Sales, and the card opens the bill; a factory computer shows Showroom Cash Sales only", () => {
+    const onNavigate = vi.fn();
+    const view = render(<HomePage user={user(["showroom"])} onNavigate={onNavigate} hiddenRoutes={hiddenOnSite(SITE.SHOWROOM)} />);
+    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-showroom-bill", "nav-tile-showroom-bill-list"]);
+    fireEvent.click(screen.getByRole("button", { name: "Cash Customer Billing" }));
+    expect(onNavigate).toHaveBeenLastCalledWith("showroom-bill");
+    view.unmount();
+    render(<HomePage user={user(["showroom"])} onNavigate={onNavigate} hiddenRoutes={hiddenOnSite(SITE.FACTORY)} />);
+    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-showroom-bill-list"]);
   });
 
   // Owner, 25 Nov 2026: Customer Balance is a Dashboard card, for whoever may see it, where the ledgers are offered.

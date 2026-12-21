@@ -3,7 +3,7 @@ import { AddColorControl } from "../../components/shared/AddColorControl";
 import { RemoveColorControl } from "../../components/shared/RemoveColorControl";
 import { RenameColorControl } from "../../components/shared/RenameColorControl";
 import { MissingSizeCell } from "../../components/shared/MissingSizeCell";
-import { SizeColourGrid } from "../../components/shared/SizeColourGrid";
+import { SizeColourGrid, type GridTrailing } from "../../components/shared/SizeColourGrid";
 import { copy } from "../../config/copy";
 import { articleWithGroup, type StockGrid } from "../../utils/gatepassGrid";
 import { ProductThumb } from "./ProductThumb";
@@ -34,6 +34,10 @@ interface ArticleGridCardProps {
   onQuantityChange: (productVariantId: string, text: string) => void;
   /** After a colour was added to Product Master: the store is read again, so its boxes appear. */
   onColourAdded: () => void;
+  /** Columns after the colours (the showroom's price of each size); none on the factory gatepass. */
+  trailing?: GridTrailing;
+  /** Said after the closed card's quantity, e.g. its amount. */
+  metaExtra?: string;
 }
 
 const ChevronIcon = () => (
@@ -48,16 +52,16 @@ const TrashIcon = () => (
   </svg>
 );
 
-const collapsedMeta = (group: DraftArticleGroup): string => {
+const collapsedMeta = (group: DraftArticleGroup, extra?: string): string => {
   if (group.errorCount > 0) return `⚠ ${words.needsAttention(group.errorCount)}`;
   if (group.selectedCount === 0) return words.noQuantityYet;
-  return `${words.colorsSelected(group.selectedCount)} · ${words.totalQty(dozensText(group.total))}`;
+  return `${words.colorsSelected(group.selectedCount)} · ${words.totalQty(dozensText(group.total))}${extra ? ` · ${extra}` : ""}`;
 };
 
 const colourTotal = (group: DraftArticleGroup, colour: string): number =>
   group.sizes.reduce((sum, entry) => sum + (entry.colours.find((c) => c.colour === colour)?.check.value ?? 0), 0);
 
-export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, expanded, image, canAddColour, onToggle, onRemove, onQuantityChange, onColourAdded }) => {
+export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, expanded, image, canAddColour, onToggle, onRemove, onQuantityChange, onColourAdded, trailing, metaExtra }) => {
   const name = articleWithGroup(group.article, group.groupName);
   const slug = group.article.replace(/[^\w.-]+/g, "-");
   const bodyId = `gp-article-body-${slug}`;
@@ -78,7 +82,7 @@ export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, e
             </span>
             <span>{words.sizesOnCard(group.sizes.length)}</span>
           </span>
-          <span className="gp-article-meta" data-testid={`gatepass-article-meta-${slug}`}>{collapsedMeta(group)}</span>
+          <span className="gp-article-meta" data-testid={`gatepass-article-meta-${slug}`}>{collapsedMeta(group, metaExtra)}</span>
           <ChevronIcon />
         </button>
         <button type="button" className="gp-icon-btn gp-icon-btn--danger" aria-label={words.removeArticle(name)} onClick={onRemove}>
@@ -112,6 +116,7 @@ export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, e
               return <GatepassQtyCell entry={entry} colour={cell} box={box} onChange={onQuantityChange} />;
             }}
             footer={{ label: words.colourTotal, renderCell: (colour) => <td className="gp-grid-total">{dozensText(colourTotal(group, colour))}</td> }}
+            trailing={trailing}
           />
         </div>
       )}

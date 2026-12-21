@@ -6,7 +6,8 @@
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { refuseTestFinancialDocument } from "./stockProtection.js";
 import type { PagedResult, SaleVoucherLineRecord } from "./types.js";
-import { addMoney, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
+import { addMoney, formatLedgerSaleNumber, formatShowroomBillCode, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
+import { showroomPartyBillsPaisaSql } from "./showroomPartyBills.js";
 import { allocateNumberInRange } from "./numberRange.js";
 import { OPENING_BALANCE_ENTRY_NUMBER, customerOldLedgerPaisaSql, openingBalancePaisaSql } from "./partyOpeningBalances.js";
 import { RequestConflictError, fingerprintText, isRequestId, requestFingerprint } from "./requestFingerprint.js";
@@ -447,6 +448,8 @@ export const cashMethods = {
       referenceNo?: string;
       /** A cash voucher's kind: CLAIM for a customer's claim (local 127), CASH otherwise. Absent on other entries. */
       voucherKind?: string;
+      /** Which site sold it (local 143): FACTORY for a sale voucher, SHOWROOM for a showroom bill. Absent on other entries. */
+      site?: "FACTORY" | "SHOWROOM";
       debitAmount: number;  // Sales and Cash Payments
       creditAmount: number; // Cash Receipts and Sale Returns
       balance: number;
@@ -473,6 +476,10 @@ export const cashMethods = {
     // so SQLite does exact integer arithmetic; converted back to rupees once, at the end.
     const openingSales = this.db
       .prepare("SELECT COALESCE(SUM(total_amount_paisa), 0) as total FROM live_sale_vouchers WHERE party_id = ? AND voucher_date < ? AND status != 'CANCELLED' AND deleted_at IS NULL")
+      .get(partyId, fromDate) as { total: number };
+    // Its showroom bills on credit before the range (local 143), counted with its sales.
+    const openingShowroom = this.db
+      .prepare(`SELECT ${showroomPartyBillsPaisaSql("?", "b.business_date < ?")} AS total`)
       .get(partyId, fromDate) as { total: number };
 
     // Opening receipts/payments: use line amounts when the voucher has lines, else header amount.
@@ -503,7 +510,7 @@ export const cashMethods = {
     const oldBefore = this.db.prepare(`SELECT ${customerOldLedgerPaisaSql("?1", "e.entry_date < ?2")} AS paisa`);
     const oldUpTo = this.db.prepare(`SELECT ${customerOldLedgerPaisaSql("?1", "e.entry_date <= ?2")} AS paisa`);
     const oldAt = (date: string): number => fromPaisa(Number((oldUpTo.get(partyId, date) as { paisa?: number } | undefined)?.paisa ?? 0));
-    const newOpening = fromPaisa(posted.beforePaisa + openingSales.total - openingReceipts.total + openingPayments.total - openingReturns.total);
+    const newOpening = fromPaisa(posted.beforePaisa + openingSales.total + openingShowroom.total - openingReceipts.total + openingPayments.total - openingReturns.total);
     const oldBeforePaisa = Number((oldBefore.get(partyId, fromDate) as { paisa?: number } | undefined)?.paisa ?? 0);
     const openingBalance = addMoney(newOpening, fromPaisa(oldBeforePaisa));
 
@@ -517,6 +524,7 @@ export const cashMethods = {
       modeOfTransfer?: string;
       subPartyUrdu?: string;
       voucherKind?: string;
+      site?: "FACTORY" | "SHOWROOM";
       amount: number;
       /** Only for OPENING_BALANCE: which column it is in. */
       debit?: boolean;
@@ -548,12 +556,26 @@ export const cashMethods = {
     for (const sale of sales) {
       transactions.push({
         id: String(sale.id),
-        number: String(sale.voucher_number),
+        number: formatLedgerSaleNumber("FACTORY", String(sale.voucher_number)),
         date: String(sale.voucher_date),
         type: "SALE",
         description: `Sale voucher ${sale.voucher_number}${sale.remarks ? ` - ${sale.remarks}` : ''}`,
         subPartyUrdu: String(sale.sub_party_urdu || ""),
+        site: "FACTORY",
         amount: fromPaisa(Number(sale.total_amount_paisa)),
+      });
+    }
+
+    // Its showroom bills on credit (owner, 20 Dec 2026, local 143): sales too, with a Showroom badge and the bill's code.
+    const showroomSales = this.db
+      .prepare(`SELECT id, bill_number, business_date, net_paisa, COALESCE(remarks, '') AS remarks FROM showroom_bills
+        WHERE party_id = ? AND status = 'SAVED' AND business_date BETWEEN ? AND ? ORDER BY business_date ASC, created_at ASC`)
+      .all(partyId, fromDate, toDate) as Array<Record<string, unknown>>;
+    for (const bill of showroomSales) {
+      const code = formatShowroomBillCode(Number(bill.bill_number));
+      transactions.push({
+        id: String(bill.id), number: formatLedgerSaleNumber("SHOWROOM", Number(bill.bill_number)), date: String(bill.business_date), type: "SALE", site: "SHOWROOM",
+        description: `Showroom bill ${code}${bill.remarks ? ` - ${String(bill.remarks)}` : ""}`, amount: fromPaisa(Number(bill.net_paisa)),
       });
     }
 
@@ -690,7 +712,9 @@ export const cashMethods = {
       // The ledger shows a line's figures only, not how its discount was arrived at.
       let lineItems: Array<Omit<SaleVoucherLineRecord, "productVariantId" | "priceType" | "discountPerPair" | "discountSource">> = [];
       let saleDescription = tx.description;
-      if (tx.type === "SALE") {
+      if (tx.type === "SALE" && tx.site === "SHOWROOM") {
+        lineItems = this.showroomLedgerLines(tx.id);
+      } else if (tx.type === "SALE") {
         const items = this.db
           .prepare(`
             SELECT sli.id, pv.article, pv.color, pv.size, pg.group_name,
@@ -713,7 +737,8 @@ export const cashMethods = {
           discount: fromPaisa(Number(it.discount_paisa)),
           totalPrice: fromPaisa(Number(it.total_price_paisa)),
         }));
-
+      }
+      if (tx.type === "SALE") {
         // Build description as QTY@DISCOUNT per unique discount group, e.g. "0.5@240 , 0.5@300"
         const qtyByDiscount = new Map<number, number>();
         for (const li of lineItems) {
@@ -737,6 +762,7 @@ export const cashMethods = {
         description: saleDescription,
         modeOfTransfer: tx.modeOfTransfer,
         voucherKind: tx.voucherKind,
+        site: tx.site,
         debitAmount,
         creditAmount,
         balance: addMoney(runningBalance, oldAt(tx.date)),

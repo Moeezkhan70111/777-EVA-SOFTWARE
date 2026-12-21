@@ -60,8 +60,8 @@ const READS = new Set([
   "listSaleReturns", "getPartyDiscountReport", "resolveProductDiscount", "resolveProductDiscountWithPrice", "findSaleVoucherByGatepass", "getSaleVoucher", "listSaleVouchers",
   "findSaleVoucherByRequest",
   // showroomBills
-  "listShowroomGatepasses", "getShowroomGatepass", "listShowroomBills", "getShowroomBill",
-  "listShowroomStock", "getShowroomGatepassByNumber", "getShowroomBillByNumber", "getShowroomWorth",
+  "listShowroomBills", "getShowroomDay", "getShowroomBill", "listShowroomParties",
+  "listShowroomStock", "getShowroomBillByNumber", "getShowroomWorth",
   // cash
   "getNextCashVoucherNumber", "getCashVoucher", "getCashVoucherByNumber", "listCashVouchers", "getCustomerLedgerWithCash",
   "findCashVoucherByRequest",
@@ -210,8 +210,8 @@ describe("lease classification", () => {
     expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH, LEASE_DOMAIN.SHOWROOM_STOCK]);
   });
 
-  it("a showroom gatepass and its bill are saved and cancelled only by the showroom's lease holder (docs/65 phase 4)", () => {
-    for (const channel of [IPC.saveShowroomGatepass, IPC.cancelShowroomGatepass, IPC.saveShowroomBill, IPC.cancelShowroomBill]) {
+  it("a showroom cash bill is saved and cancelled only by the showroom's lease holder (docs/65 phase 4)", () => {
+    for (const channel of [IPC.saveShowroomBill, IPC.editShowroomBill, IPC.cancelShowroomBill, IPC.receiveShowroomPayment, IPC.reverseShowroomPayment, IPC.closeShowroomDay, IPC.reopenShowroomDay]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SHOWROOM_STOCK]);
     }
   });

@@ -14,9 +14,12 @@ interface LineNumberInputProps {
   disabled?: boolean;
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   inputRef?: React.Ref<HTMLInputElement>;
+  /** For a visible <label htmlFor>, and a box outside the table (the showroom's less for every line). */
+  id?: string;
+  className?: string;
 }
 
-export const LineNumberInput: React.FC<LineNumberInputProps> = ({ value, onChange, label, placeholder, disabled, onKeyDown, inputRef }) => {
+export const LineNumberInput: React.FC<LineNumberInputProps> = ({ value, onChange, label, placeholder, disabled, onKeyDown, inputRef, id, className }) => {
   const [text, setText] = useState(value === 0 ? "" : String(value));
   const lastValue = useRef(value);
 
@@ -32,7 +35,8 @@ export const LineNumberInput: React.FC<LineNumberInputProps> = ({ value, onChang
       ref={inputRef}
       type="text"
       inputMode="decimal"
-      className="bill-num-input"
+      id={id}
+      className={className ?? "bill-num-input"}
       aria-label={label}
       value={text}
       placeholder={placeholder ?? "0"}

@@ -198,11 +198,6 @@ export const buildDraftFromDocument = (document: Pick<Gatepass, "lines">): Gatep
 /** Why Create is not allowed yet, or null when the document is ready. */
 export const createBlocker = (draft: GatepassDraft, partyId: string): string | null => {
   if (!partyId) return copy.gatepass.blockerParty;
-  return articlesBlocker(draft);
-};
-
-/** Why the articles are not ready yet, or null: the part of createBlocker a showroom gatepass (no party) asks too. */
-export const articlesBlocker = (draft: GatepassDraft): string | null => {
   if (draft.errorCount > 0) return copy.gatepass.blockerErrors;
   if (draft.lines.length === 0) return copy.gatepass.blockerLines;
   return null;

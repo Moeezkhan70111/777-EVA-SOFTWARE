@@ -109,7 +109,7 @@ describe("SaleVoucherFormPage from a gatepass", () => {
     expect(screen.getByTestId("gatepass-link-chip")).toHaveTextContent("From Gatepass GP-000007");
     expect(screen.getByTestId("party-card")).toHaveTextContent("ABC Traders");
     expect(screen.getByTestId("party-card")).toHaveTextContent("P-0001 · Lahore");
-    expect(screen.getByDisplayValue("2026-09-18")).toBeInTheDocument();
+    expect(screen.getByLabelText(copy.columns.date)).toHaveTextContent("18 Sept 2026");
     // Remarks are left blank for the desk to write the sub party in Urdu.
     expect(screen.getByLabelText(copy.billing.remarksUrdu)).toHaveValue("");
     // BLUE 20 + RED 10 cartons → one SK6 7/10 line of 15 dozens at Rs 550 less Rs 10 / pair. No colour anywhere.

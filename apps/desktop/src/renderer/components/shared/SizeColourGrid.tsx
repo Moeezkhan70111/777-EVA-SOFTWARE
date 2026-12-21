@@ -10,6 +10,17 @@ import { SidewaysScrollArea } from "./SidewaysScrollArea";
 // WHAT IS IN A CELL is the page's own: `renderCell` returns the <td>. An input in it joins the keyboard moves by
 // spreading the `box` it is given (data-row, data-column, onKeyDown).
 
+/** Columns after the colours, one set per size, e.g. the showroom's price of each size (Cash Customer Billing). */
+export interface GridTrailing {
+  headers: readonly string[];
+  /** The page's own <td>s for one size, as many as headers. */
+  renderCells: (size: GridSize) => React.ReactNode;
+  /** The page's own <td>s under them in the footer row, as many as headers. */
+  footerCells?: React.ReactNode;
+  /** Their width together when the page pins them to the right (position: sticky), so only the colours scroll. */
+  pinnedWidth?: number;
+}
+
 /** The pinned Size column's width, for the sideways-scroll fades. */
 const SIZE_COLUMN_WIDTH = 96;
 
@@ -40,9 +51,10 @@ interface SizeColourGridProps {
   footer?: { label: string; renderCell: (colour: string) => React.ReactNode };
   /** How a colour's name reads in its heading, e.g. in Urdu (ColourName, the order pages). The stored English by default. */
   renderColourName?: (colour: string) => React.ReactNode;
+  trailing?: GridTrailing;
 }
 
-export const SizeColourGrid: React.FC<SizeColourGridProps> = ({ label, sizeHeader, sizes, colours, onEnter, renderCell, renderColourAction, footer, renderColourName }) => {
+export const SizeColourGrid: React.FC<SizeColourGridProps> = ({ label, sizeHeader, sizes, colours, onEnter, renderCell, renderColourAction, footer, renderColourName, trailing }) => {
   const tableRef = useRef<HTMLTableElement>(null);
 
   const keyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -55,7 +67,7 @@ export const SizeColourGrid: React.FC<SizeColourGridProps> = ({ label, sizeHeade
   };
 
   return (
-    <SidewaysScrollArea label={label} colourCount={colours.length} pinnedStart={SIZE_COLUMN_WIDTH}>
+    <SidewaysScrollArea label={label} colourCount={colours.length} pinnedStart={SIZE_COLUMN_WIDTH} pinnedEnd={trailing?.pinnedWidth ?? 0}>
       <table ref={tableRef} className="data-table sa-grid">
         <thead>
           <tr>
@@ -65,6 +77,7 @@ export const SizeColourGrid: React.FC<SizeColourGridProps> = ({ label, sizeHeade
                 <span className="sa-grid-colour-name"><ColorSwatch color={colour} />{renderColourName ? renderColourName(colour) : colour}{renderColourAction?.(colour)}</span>
               </th>
             ))}
+            {trailing?.headers.map((header, index) => <th scope="col" key={header} className={`sa-grid-trail sa-trail-${index}${index === 0 ? " sa-grid-trail--first" : ""} num`}>{header}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -74,6 +87,7 @@ export const SizeColourGrid: React.FC<SizeColourGridProps> = ({ label, sizeHeade
               {colours.map((colour, column) => (
                 <React.Fragment key={colour}>{renderCell(size, colour, { "data-row": row, "data-column": column, onKeyDown: keyDown })}</React.Fragment>
               ))}
+              {trailing?.renderCells(size)}
             </tr>
           ))}
         </tbody>
@@ -84,6 +98,7 @@ export const SizeColourGrid: React.FC<SizeColourGridProps> = ({ label, sizeHeade
               {colours.map((colour) => (
                 <React.Fragment key={colour}>{footer.renderCell(colour)}</React.Fragment>
               ))}
+              {trailing?.footerCells}
             </tr>
           </tfoot>
         ) : null}

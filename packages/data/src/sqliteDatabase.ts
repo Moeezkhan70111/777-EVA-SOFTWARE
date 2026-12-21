@@ -76,7 +76,9 @@ import { cartonStockAdjustMethods, type CartonStockAdjustMethods } from "./datab
 import { cartonStockDocumentMethods, type CartonStockDocumentMethods } from "./database/cartonStockDocuments.js";
 import { stockTransferMethods, type StockTransferMethods } from "./database/stockTransfers.js";
 import { showroomBillMethods, type ShowroomBillMethods } from "./database/showroomBills.js";
-import { showroomGatepassMethods, type ShowroomGatepassMethods } from "./database/showroomGatepasses.js";
+import { showroomPartyBillMethods, type ShowroomPartyBillMethods } from "./database/showroomPartyBills.js";
+import { showroomPaymentMethods, type ShowroomPaymentMethods } from "./database/showroomPayments.js";
+import { showroomStockMethods, type ShowroomStockMethods } from "./database/showroomStock.js";
 import { articleColorRemovalMethods, type ArticleColorRemovalMethods } from "./database/articleColorRemoval.js";
 import { articleColorRequestMethods, type ArticleColorRequestMethods } from "./database/articleColorRequests.js";
 import { employeeMethods, type EmployeeMethods } from "./database/employees.js";
@@ -1785,7 +1787,9 @@ export interface SqliteDatabase
     CartonStockDocumentMethods,
     StockTransferMethods,
     ShowroomBillMethods,
-    ShowroomGatepassMethods,
+    ShowroomPartyBillMethods,
+    ShowroomPaymentMethods,
+    ShowroomStockMethods,
     ArticleColorRemovalMethods,
     ArticleColorRequestMethods,
     EmployeeMethods,
@@ -1860,7 +1864,9 @@ Object.assign(
   cartonStockDocumentMethods,
   stockTransferMethods,
   showroomBillMethods,
-  showroomGatepassMethods,
+  showroomPartyBillMethods,
+  showroomPaymentMethods,
+  showroomStockMethods,
   articleColorRemovalMethods,
   articleColorRequestMethods,
   employeeMethods,

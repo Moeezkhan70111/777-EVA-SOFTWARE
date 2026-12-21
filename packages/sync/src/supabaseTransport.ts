@@ -712,9 +712,9 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
         transfer_step: event.transfer?.step ?? null,
         transfer_direction: event.transfer?.direction ?? null,
         transfer_revision: event.transfer?.revision ?? null,
-        // A showroom gatepass movement, out or back (cloud 065): at the showroom, under the showroom's lease.
-        showroom_gatepass_id: event.showroomGatepass?.gatepassId ?? null,
-        showroom_gatepass_line_id: event.showroomGatepass?.lineId ?? null,
+        // A showroom sale movement, out or back (cloud 065): at the showroom, under the showroom's lease.
+        showroom_bill_id: event.showroomSale?.billId ?? null,
+        showroom_bill_item_id: event.showroomSale?.itemId ?? null,
         lease_epoch: leaseEpoch,
       });
     }

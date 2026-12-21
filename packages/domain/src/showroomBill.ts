@@ -1,14 +1,13 @@
-// Showroom gatepass and cash bill: a walk-in customer's sale at the showroom (owner, 17 Dec 2026; docs/65 phase 4 step 4.2).
+// The showroom's cash customer bill: a walk-in's sale at the showroom (owner, 17 Dec 2026; docs/65 phase 4 step 4.2).
 //
-// GATEPASS, THEN BILL, as at the factory (owner, 17 Dec 2026: "make it gatepass -> bill"). The gatepass, SHRMGP-0000001,
-// takes its cartons out of the showroom's stock as it is saved. The bill, SHRMBILL-00001, is made from one gatepass:
-// its lines are the gatepass's, priced. A bill moves no stock. Cancelling a bill leaves the cartons out and the
-// gatepass ready to bill again. A gatepass is cancelled, its cartons back in, only while it has no live bill. The
-// customer pays cash: no party, no ledger, no cash book (allowed parties come in phase 5).
+// ONE BILL, ONE STEP (owner, 17 Dec 2026: "our current 100% final system design for a walk in cash customer"). The
+// desk picks articles by size and colour, and saving the bill, SHRMBILL-00001, takes those cartons out of the
+// showroom's stock. The bill shows one line per article and size, never the colours. Cancelling a bill puts its
+// cartons back. The customer pays cash: no party, no ledger, no cash book (allowed parties come in phase 5).
 //
-// THE SAME SCREENS AS THE FACTORY (owner, 17 Dec 2026), for cash: the bill is one line per article and size, in
-// dozens, its quantity the gatepass's, each line at a rate per pair (the Product List's NORMAL rate, or B-TYPE derived
-// from it, or typed) less a "less" per pair, as on a factory bill. No party, so no discount rules: the less is typed.
+// THE LESS (owner, 17 Dec 2026): typed once for the bill, every line takes it, and any one line's less may then be
+// changed on its own. Each line is at a rate per pair (the Product List's NORMAL rate, or B-TYPE derived from it, as
+// on a factory bill) less its less per pair. A B-TYPE line carries no less.
 //
 // THE MONEY, IN PAISA (R15):
 //
@@ -26,28 +25,27 @@ export const SHOWROOM_BILL_STATUS = {
 
 export type ShowroomBillStatus = (typeof SHOWROOM_BILL_STATUS)[keyof typeof SHOWROOM_BILL_STATUS];
 
-/** A gatepass as the showroom sees it: waiting for its bill, billed, or cancelled (its cartons back in). */
-export const SHOWROOM_GATEPASS_STATUS = {
-  OPEN: "OPEN",
-  BILLED: "BILLED",
-  CANCELLED: "CANCELLED",
-} as const;
-
-export type ShowroomGatepassStatus = (typeof SHOWROOM_GATEPASS_STATUS)[keyof typeof SHOWROOM_GATEPASS_STATUS];
-
 export const SHOWROOM_BILL_MAX_LINES = 200;
 export const SHOWROOM_BILL_MAX_CARTONS = 10_000;
 
 /** SHRMBILL-00001: the showroom's bills never look like the factory's SV- bills (owner). */
 export const formatShowroomBillCode = (billNumber: number): string => `SHRMBILL-${String(billNumber).padStart(5, "0")}`;
 
-/** SHRMGP-0000001: the showroom's gatepasses. */
-export const formatShowroomGatepassCode = (gatepassNumber: number): string => `SHRMGP-${String(gatepassNumber).padStart(7, "0")}`;
+/** Which showroom sales a list shows (owner, 21 Dec 2026): every one, the walk-ins' cash sales, or the parties' credit sales. */
+export const SHOWROOM_SALE_KIND = { ALL: "ALL", CASH: "CASH", CREDIT: "CREDIT" } as const;
+export type ShowroomSaleKind = (typeof SHOWROOM_SALE_KIND)[keyof typeof SHOWROOM_SALE_KIND];
+export const isShowroomSaleKind = (value: unknown): value is ShowroomSaleKind =>
+  typeof value === "string" && Object.values(SHOWROOM_SALE_KIND).some((kind) => kind === value);
+
+/** A sale's number on the Customer Ledger (owner, 21 Dec 2026): FAC-5 from the factory, SHR-7 from the showroom.
+ *  Short, the same shape, and the site in its prefix, so the two series never read alike. */
+export const LEDGER_SALE_PREFIX = { FACTORY: "FAC", SHOWROOM: "SHR" } as const;
+export const formatLedgerSaleNumber = (site: keyof typeof LEDGER_SALE_PREFIX, number: number | string): string => `${LEDGER_SALE_PREFIX[site]}-${number}`;
 
 /** Why a line's cartons cannot be sold; null when they can. */
 export function showroomCartonsProblem(cartons: number): string | null {
   if (!Number.isInteger(cartons) || cartons <= 0) return "Type how many dozens, in half dozens.";
-  if (cartons > SHOWROOM_BILL_MAX_CARTONS) return "That is more than one gatepass can carry.";
+  if (cartons > SHOWROOM_BILL_MAX_CARTONS) return "That is more than one bill can carry.";
   return null;
 }
 
