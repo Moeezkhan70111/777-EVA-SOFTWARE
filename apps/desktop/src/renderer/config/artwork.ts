@@ -36,7 +36,7 @@ export const CARTON_STOCK_ARTWORK_URL = "./assets/stock/carton-stock.png";
  * The Daily Production card (14 Nov 2026): a production sheet with its day's bars, a machine and a finished 777
  * carton. Drawn as a vector (SVG) in the cards' sky palette, so it stays sharp; the card draws its cloud and sparks.
  */
-// Since 29 Nov 2026 the owner's own design (the machine line and the day's sheet), cut from their card like Carton Stock.
+// Since 21 Dec 2026 the owner's new design (the moulding machine, a desk calendar, the day's sheet and a stack of soles), cut from their card like Carton Stock.
 export const DAILY_PRODUCTION_ARTWORK_URL = "./assets/production/daily-production.png";
 
 /**

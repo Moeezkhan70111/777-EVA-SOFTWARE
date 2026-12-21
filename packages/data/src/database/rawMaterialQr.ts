@@ -31,7 +31,10 @@ import type { MutableTransactionContext } from "./shared.js";
 import { EFFECTIVE_PACK_NAME_SQL, searchLimit } from "./shared.js";
 import type { TransactionContext } from "@erp/application";
 import {
-  isRawMaterialReceiptPartyType,
+  RECEIVING_SESSION_KIND,
+  receivingSessionKindOf,
+  receivingSessionPartyTypes,
+  type ReceivingSessionKind,
   RAW_MATERIAL_KIND,
   RAW_MATERIAL_QR_STATUS,
   buildRawMaterialQrId,
@@ -51,6 +54,10 @@ import {
  * Reads a movement event's material through its QR to its item, for the printed slip's category
  * badges and the Store page's lists. Each is a LEFT JOIN on a key, so an event is still exactly one row.
  */
+/** SQL: the party types of one kind of receiving session. Constants only, never user input. */
+const partyTypeIn = (kind: ReceivingSessionKind, column = "party_type"): string =>
+  `${column} IN (${receivingSessionPartyTypes(kind).map((type) => `'${type}'`).join(", ")})`;
+
 const EVENT_ITEM_JOINS = `
          LEFT JOIN raw_material_qrs q ON q.id = e.qr_id
          LEFT JOIN inventory_items ii ON ii.id = q.item_id`;
@@ -659,6 +666,8 @@ export const rawMaterialQrMethods = {
        * because 0.3.6 ships no migration -- getRawMaterialQrJourney reads it back with json_extract.
        */
       issuedToPartyId?: string | null;
+      /** Return (owner, 21 Dec 2026): the contractor the packet came back from. In metadata_json, like issuedToPartyId. */
+      returnedFromPartyId?: string | null;
       /** The scan this event takes back (store scan reversals, local 139). Null for an ordinary scan. */
       reversesEventId?: string | null;
     },
@@ -702,6 +711,7 @@ export const rawMaterialQrMethods = {
           actor: payload.actor ?? null,
           sessionId: payload.sessionId ?? null,
           ...(payload.issuedToPartyId ? { issuedToPartyId: payload.issuedToPartyId } : {}),
+          ...(payload.returnedFromPartyId ? { returnedFromPartyId: payload.returnedFromPartyId } : {}),
           ...(payload.reversesEventId ? { reversesEventId: payload.reversesEventId } : {}),
         }),
         payload.occurredAt,
@@ -726,6 +736,23 @@ export const rawMaterialQrMethods = {
       .prepare("SELECT id, party_name, party_type, status FROM parties WHERE id = ? AND deleted_at IS NULL LIMIT 1")
       .get(partyId) as { id: string; party_name: string; party_type: string; status: string } | undefined;
     return row ? { id: row.id, partyName: row.party_name, partyType: row.party_type, status: row.status } : null;
+  },
+
+  /**
+   * Who the packet's last Move Out (not taken back) sent it to, or null when it was never moved out or that Move Out
+   * named nobody (before 0.3.6). A Return checks it, so a packet comes back only from the contractor that has it.
+   */
+  getRawMaterialLastIssuedTo(this: SqliteDatabase, qrId: string, tx: TransactionContext): { id: string; partyName: string } | null {
+    const context = tx as MutableTransactionContext;
+    const row = context.db
+      .prepare(
+        `SELECT p.id, p.party_name FROM raw_material_qr_events e
+           JOIN parties p ON p.id = json_extract(e.metadata_json, '$.issuedToPartyId')
+          WHERE e.qr_id = ? AND e.event_type = 'STORE_EXIT' AND e.reverses_event_id IS NULL AND ${NOT_REVERSED_SQL("e")}
+          ORDER BY e.event_ts_local DESC, e.rowid DESC LIMIT 1`
+      )
+      .get(qrId) as { id: string; party_name: string } | undefined;
+    return row ? { id: row.id, partyName: row.party_name } : null;
   },
 
   // ─── QR Management / QR Journey reads ──────────────────────────────────────────
@@ -833,13 +860,15 @@ export const rawMaterialQrMethods = {
                 e.previous_status, e.new_status, e.sync_status, e.reverses_event_id,
                 u.code AS unit_code, ws.name AS section_name,
                 f.name AS factory_name, w.name AS workstation_name,
-                issued_to.party_name AS issued_to_party_name
+                issued_to.party_name AS issued_to_party_name,
+                returned_from.party_name AS returned_from_party_name
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id
          LEFT JOIN work_sections ws ON ws.id = e.section_id
          LEFT JOIN factories f ON f.id = e.factory_id
          LEFT JOIN workstations w ON w.id = e.workstation_id
          LEFT JOIN parties issued_to ON issued_to.id = json_extract(e.metadata_json, '$.issuedToPartyId')
+         LEFT JOIN parties returned_from ON returned_from.id = json_extract(e.metadata_json, '$.returnedFromPartyId')
          WHERE e.qr_id = ?
          ORDER BY e.event_ts_local ASC, e.rowid ASC`
       )
@@ -916,6 +945,7 @@ export const rawMaterialQrMethods = {
       const to = row.issued_to_party_name ?? row.section_name;
       return `${amount} issued${to ? ` to ${String(to)}` : ""}`;
     }
+    if (row.returned_from_party_name) return `${amount} returned from ${String(row.returned_from_party_name)}`;
     return `${amount} received into the store`;
   },
 
@@ -929,13 +959,15 @@ export const rawMaterialQrMethods = {
                 e.previous_status, e.new_status, e.sync_status, e.reverses_event_id,
                 u.code AS unit_code, ws.name AS section_name,
                 f.name AS factory_name, w.name AS workstation_name,
-                issued_to.party_name AS issued_to_party_name
+                issued_to.party_name AS issued_to_party_name,
+                returned_from.party_name AS returned_from_party_name
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id
          LEFT JOIN work_sections ws ON ws.id = e.section_id
          LEFT JOIN factories f ON f.id = e.factory_id
          LEFT JOIN workstations w ON w.id = e.workstation_id
          LEFT JOIN parties issued_to ON issued_to.id = json_extract(e.metadata_json, '$.issuedToPartyId')
+         LEFT JOIN parties returned_from ON returned_from.id = json_extract(e.metadata_json, '$.returnedFromPartyId')
          WHERE e.qr_id = ?
          ORDER BY e.event_ts_local ASC, e.rowid ASC`
       )
@@ -1084,6 +1116,7 @@ export const rawMaterialQrMethods = {
       sessionNumber,
       partyId: String(row.party_id),
       partyName: String(row.party_name ?? ""),
+      kind: receivingSessionKindOf(String(row.party_type ?? "")) ?? RECEIVING_SESSION_KIND.DELIVERY,
       deviceId: String(row.device_id),
       startedBy: row.started_by ? String(row.started_by) : null,
       status: row.status === "CLOSED" ? "CLOSED" : "OPEN",
@@ -1093,9 +1126,10 @@ export const rawMaterialQrMethods = {
   },
 
   /**
-   * Opens a receiving session for one supplier. Any session still open on this terminal is
-   * closed first: a storekeeper can only be unloading one delivery at a time, and leaving
-   * an old one open would let packets land in the wrong delivery.
+   * Opens a receiving session for one supplier (a DELIVERY) or one contractor (a RETURN, owner 21 Dec 2026). Any
+   * session of the same kind still open on this terminal is closed first: a storekeeper can only be unloading one
+   * delivery at a time, and leaving an old one open would let packets land in the wrong delivery. A delivery and a
+   * return are separate scanners on the Store page, so each keeps its own session.
    */
   startRawMaterialReceivingSession(
     this: SqliteDatabase,
@@ -1103,22 +1137,26 @@ export const rawMaterialQrMethods = {
   ): RawMaterialReceivingSession {
     const partyId = String(input.partyId ?? "").trim();
     const deviceId = String(input.deviceId ?? "").trim();
-    if (!partyId) throw new Error("Choose the supplier whose delivery you are receiving.");
+    if (!partyId) throw new Error("Choose the supplier whose delivery you are receiving, or the contractor returning goods.");
     if (!deviceId) throw new Error("Device is required to start a receiving session.");
 
     const party = this.db
       .prepare("SELECT id, party_name, party_type FROM parties WHERE id = ? AND deleted_at IS NULL LIMIT 1")
       .get(partyId) as { id: string; party_name: string; party_type: string } | undefined;
-    if (!party) throw new Error("That supplier was not found.");
-    if (!isRawMaterialReceiptPartyType(party.party_type)) {
-      throw new Error(`Only a supplier's delivery is received here, and ${party.party_name} is not a supplier. Nothing was started.`);
+    if (!party) throw new Error("That party was not found.");
+    const kind = receivingSessionKindOf(party.party_type);
+    if (!kind) {
+      throw new Error(`Only a supplier's delivery or a contractor's return is received here, and ${party.party_name} is neither. Nothing was started.`);
     }
 
     const now = new Date().toISOString();
     this.db.exec("BEGIN IMMEDIATE TRANSACTION");
     try {
       this.db
-        .prepare("UPDATE raw_material_receiving_sessions SET status = 'CLOSED', closed_at = ?, updated_at = ? WHERE device_id = ? AND status = 'OPEN'")
+        .prepare(
+          `UPDATE raw_material_receiving_sessions SET status = 'CLOSED', closed_at = ?, updated_at = ?
+            WHERE device_id = ? AND status = 'OPEN' AND party_id IN (SELECT id FROM parties WHERE ${partyTypeIn(kind)})`
+        )
         .run(now, now, deviceId);
 
       const next = allocateNumberInRange(this, "rmReceivingSession");
@@ -1142,7 +1180,7 @@ export const rawMaterialQrMethods = {
   getRawMaterialReceivingSession(this: SqliteDatabase, sessionId: string): RawMaterialReceivingSession | null {
     const row = this.db
       .prepare(
-        `SELECT s.*, p.party_name FROM raw_material_receiving_sessions s
+        `SELECT s.*, p.party_name, p.party_type FROM raw_material_receiving_sessions s
          JOIN parties p ON p.id = s.party_id
          WHERE s.id = ? LIMIT 1`
       )
@@ -1150,13 +1188,13 @@ export const rawMaterialQrMethods = {
     return row ? this.mapRawMaterialSession(row) : null;
   },
 
-  /** The session this terminal is currently receiving into, if any. */
-  getOpenRawMaterialReceivingSession(this: SqliteDatabase, deviceId: string): RawMaterialReceivingSession | null {
+  /** The session of this kind this terminal is currently receiving into, if any: a delivery unless a return is asked for. */
+  getOpenRawMaterialReceivingSession(this: SqliteDatabase, deviceId: string, kind: ReceivingSessionKind = RECEIVING_SESSION_KIND.DELIVERY): RawMaterialReceivingSession | null {
     const row = this.db
       .prepare(
-        `SELECT s.*, p.party_name FROM raw_material_receiving_sessions s
+        `SELECT s.*, p.party_name, p.party_type FROM raw_material_receiving_sessions s
          JOIN parties p ON p.id = s.party_id
-         WHERE s.device_id = ? AND s.status = 'OPEN'
+         WHERE s.device_id = ? AND s.status = 'OPEN' AND ${partyTypeIn(kind, "p.party_type")}
          ORDER BY s.started_at DESC LIMIT 1`
       )
       .get(String(deviceId ?? "").trim()) as Record<string, unknown> | undefined;
@@ -1258,7 +1296,7 @@ export const rawMaterialQrMethods = {
 
     const rows = this.db
       .prepare(
-        `SELECT s.*, p.party_name FROM raw_material_receiving_sessions s
+        `SELECT s.*, p.party_name, p.party_type FROM raw_material_receiving_sessions s
          JOIN parties p ON p.id = s.party_id
          ${whereClause}
          ORDER BY s.started_at DESC LIMIT ?`

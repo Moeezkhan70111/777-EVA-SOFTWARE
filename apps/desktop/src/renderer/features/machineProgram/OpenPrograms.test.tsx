@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationsProvider } from "../../state/NotificationsContext";
 import { OpenPrograms } from "./OpenPrograms";
+import type { StoreMode } from "../store/page/storeTabs";
 
 // OPEN PROGRAMS (0.3.8): every program still open, whatever its date, and a delete that is hard to
 // press by accident -- the reason has to be typed, and it is what is sent. The main process checks
@@ -32,7 +33,7 @@ function installApi(
   return api;
 }
 
-const renderList = (onDeleted = vi.fn(), options: { canDelete?: boolean; onOpenInStore?: (programId: string, mode: "receiving" | "issuing") => void } = {}) =>
+const renderList = (onDeleted = vi.fn(), options: { canDelete?: boolean; onOpenInStore?: (programId: string, mode: StoreMode) => void } = {}) =>
   render(
     <NotificationsProvider>
       <OpenPrograms canDelete={options.canDelete ?? true} onOpenInStore={options.onOpenInStore} onDeleted={onDeleted} />

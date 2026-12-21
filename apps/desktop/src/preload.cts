@@ -82,7 +82,7 @@ contextBridge.exposeInMainWorld("desktop", {
     listWorkSections: () => ipcRenderer.invoke(IPC.listWorkSections),
     startRawMaterialReceivingSession: (partyId: string, opts?: Record<string, unknown>) =>
       ipcRenderer.invoke(IPC.startRawMaterialReceivingSession, partyId, opts),
-    getOpenRawMaterialReceivingSession: () => ipcRenderer.invoke(IPC.getOpenRawMaterialReceivingSession),
+    getOpenRawMaterialReceivingSession: (kind?: string) => ipcRenderer.invoke(IPC.getOpenRawMaterialReceivingSession, kind),
     closeRawMaterialReceivingSession: (sessionId: string) =>
       ipcRenderer.invoke(IPC.closeRawMaterialReceivingSession, sessionId),
     getRawMaterialReceivingSessionSummary: (sessionId: string) =>

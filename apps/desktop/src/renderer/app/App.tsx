@@ -118,6 +118,7 @@ const FULLSCREEN_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "live-return",
   "store-receiving",
   "store-issuing",
+  "store-returning",
   "munshi-home",
   "munshi-stock",
   "store-scanning",
@@ -542,6 +543,7 @@ export const App = () => {
       // the page — and both scan stations with their sessions — mounted.
       case "store-receiving":
       case "store-issuing":
+      case "store-returning":
         return (
           <StorePage
             mode={storeModeOfRoute(route)}

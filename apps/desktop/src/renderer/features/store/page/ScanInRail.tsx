@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react";
+import { RECEIVING_SESSION_KIND, type ReceivingSessionKind } from "@erp/domain";
 import { copy } from "../../../config/copy";
 import { RawMaterialInputPage } from "../../../pages/RawMaterialInputPage";
 import { ScanRailHeader } from "./ScanRailHeader";
@@ -19,18 +20,21 @@ interface ScanInRailProps {
   /** Where its session stands, as it last reported it. */
   status: StationStatus;
   onStatus: (status: StationStatus) => void;
+  /** Move In's supplier delivery (the default), or Return's contractor (owner, 21 Dec 2026): the same station. */
+  kind?: ReceivingSessionKind;
 }
 
-export const ScanInRail: React.FC<ScanInRailProps> = ({ token, username, hidden, active, status, onStatus }) => {
+export const ScanInRail: React.FC<ScanInRailProps> = ({ token, username, hidden, active, status, onStatus, kind = RECEIVING_SESSION_KIND.DELIVERY }) => {
+  const title = kind === RECEIVING_SESSION_KIND.RETURN ? copy.storeReturn.railTitle : copy.store.scanMaterialTitle;
   // The station's own print action, while it has a receipt to print; it prints, the head shows the button.
   const [printReceipt, setPrintReceipt] = useState<(() => void) | null>(null);
   // Wrapped, because handing setState a function would run it as an updater instead of storing it.
   const onPrintReceipt = useCallback((print: (() => void) | null) => setPrintReceipt(() => print), []);
 
   return (
-    <aside className="sp-rail sp-rail--in si-scan" aria-label={copy.store.scanMaterialTitle} hidden={hidden}>
+    <aside className="sp-rail sp-rail--in si-scan" aria-label={title} hidden={hidden}>
       <ScanRailHeader
-        title={copy.store.scanMaterialTitle}
+        title={title}
         ready={status.open}
         actions={
           printReceipt ? (
@@ -40,7 +44,7 @@ export const ScanInRail: React.FC<ScanInRailProps> = ({ token, username, hidden,
           ) : null
         }
       />
-      <RawMaterialInputPage token={token} username={username} embedded active={active} onStatus={onStatus} onPrintReceipt={onPrintReceipt} />
+      <RawMaterialInputPage token={token} username={username} embedded active={active} onStatus={onStatus} onPrintReceipt={onPrintReceipt} kind={kind} />
     </aside>
   );
 };

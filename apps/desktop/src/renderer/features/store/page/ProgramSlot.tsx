@@ -31,7 +31,7 @@ export const ProgramWork: React.FC<{ store: StoreProgram; mode: StoreMode }> = (
     <div className="sp-work">
       <section className="sp-work-pane" aria-label={store.program.program?.code ?? copy.storePage.programs.title}>
         {mode === "issuing" ? <ReadOnlyNotice status={storeLease.status} /> : null}
-        <ProgramOutPanel state={store.program} onClose={store.program.close} viewOnly={mode === "receiving" || !storeLease.canWrite} close={store.close} />
+        <ProgramOutPanel state={store.program} onClose={store.program.close} viewOnly={mode !== "issuing" || !storeLease.canWrite} close={store.close} />
       </section>
     </div>
   );
@@ -41,7 +41,7 @@ export const ProgramWork: React.FC<{ store: StoreProgram; mode: StoreMode }> = (
 export const ProgramRail: React.FC<{ store: StoreProgram; mode: StoreMode; token: string }> = ({ store, mode, token }) => {
   const program = store.program.program;
   if (!program) return null;
-  if (mode === "receiving") {
+  if (mode !== "issuing") {
     return (
       <aside className="sp-rail sp-rail--in" aria-label={copy.programOut.cartonInStationTitle(program.code)}>
         <CartonInStation

@@ -37,7 +37,7 @@ const ISSUE_ROW = {
 function installApi({ receivingOpen = true, receivedPackets = 2 } = {}) {
   const api = {
     listParties: vi.fn(async () => ({ rows: [SUPPLIER, CONTRACTOR], total: 2, page: 1, pageSize: 1000 })),
-    getOpenRawMaterialReceivingSession: vi.fn(async () => (receivingOpen ? RECEIVING : null)),
+    getOpenRawMaterialReceivingSession: vi.fn(async (kind?: string) => (receivingOpen && kind !== "RETURN" ? RECEIVING : null)),
     getRawMaterialReceivingSessionSummary: vi.fn(async () => ({
       session: RECEIVING, totalPackets: receivedPackets,
       byMaterial: receivedPackets ? [{ itemDisplayName: "DANA — EVA — RED", packets: receivedPackets, quantity: receivedPackets * 25, unitCode: "KG" }] : [],
@@ -177,7 +177,26 @@ describe("Store page — the two modes", () => {
     fireEvent.click(modeButton(/Move in/));
     expect(screen.getByRole("complementary", { name: "Scan Material" })).toBeVisible();
     expect(modeButton(/Move in/)).toHaveTextContent("Session open · 2 packets");
-    expect(api.getOpenRawMaterialReceivingSession).toHaveBeenCalledTimes(1);
+    expect(api.getOpenRawMaterialReceivingSession.mock.calls.filter(([kind]) => kind !== "RETURN")).toHaveLength(1);
+  });
+
+  // Owner, 21 Dec 2026: Return is the third mode — its own scanner, opened for a contractor, never a supplier.
+  it("switches to Return: Scan Return on the right, contractors only, and Move in's session kept", async () => {
+    const api = installApi();
+    renderPage();
+    await waitFor(() => expect(modeButton(/Move in/)).toHaveTextContent("Session open"));
+
+    fireEvent.click(modeButton(/Return/));
+    expect(modeButton(/Return/)).toHaveAttribute("aria-pressed", "true");
+    const rail = screen.getByRole("complementary", { name: "Scan Return" });
+    expect(rail).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Scan Material" })).toBeNull();
+    expect(api.getOpenRawMaterialReceivingSession).toHaveBeenCalledWith("RETURN");
+
+    fireEvent.click(within(rail).getByRole("combobox", { name: "Contractor" }));
+    expect(within(rail).getByRole("option", { name: /DANIYAL/ })).toBeInTheDocument();
+    expect(within(rail).queryByRole("option", { name: /SHEHZAD RUBBER/ })).toBeNull();
+    expect(modeButton(/Move in/)).toHaveTextContent("Session open · 2 packets");
   });
 
   it("opens the Daily report for the mode on screen as its tab, and leaves it for another tab", async () => {

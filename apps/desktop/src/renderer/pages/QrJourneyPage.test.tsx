@@ -303,4 +303,20 @@ describe("formatDuration", () => {
     expect(formatDuration(4 * DAY + 6 * HOUR + 59 * MIN)).toBe("4 d 6 h");
     expect(formatDuration(15 * DAY)).toBe("15 d");
   });
+
+  it("re-reads the code on screen when a scan or a sync changes it, without a refresh", async () => {
+    const journeys: Record<string, QrJourney> = { [JOURNEY.qrId]: JOURNEY };
+    const api = installBackend(journeys);
+    let announce: (change: unknown) => void = () => undefined;
+    Object.assign(api, { onDataChanged: vi.fn((listener: (change: unknown) => void) => { announce = listener; return () => undefined; }) });
+    renderPage();
+
+    trace("SK6_RED_7/10_000037");
+    await waitFor(() => expect(screen.getByTestId("journey-product")).toHaveTextContent("SK6 · RED · 7/10"));
+
+    journeys[JOURNEY.qrId] = { ...JOURNEY, color: "BLUE" };
+    announce({ kinds: ["LABELS"], id: "c1" });
+    await waitFor(() => expect(screen.getByTestId("journey-product")).toHaveTextContent("SK6 · BLUE · 7/10"));
+    expect(api.getQrJourney).toHaveBeenCalledTimes(2);
+  });
 });

@@ -11,6 +11,8 @@ import { MachineProgramsDialog } from "./MachineProgramsDialog";
 import { ModeSwitch } from "./ModeSwitch";
 import { ProgramRail, ProgramWork } from "./ProgramSlot";
 import { ReceivingWorkArea } from "./ReceivingWorkArea";
+import { ReturnWorkArea } from "./ReturnWorkArea";
+import { RECEIVING_SESSION_KIND } from "@erp/domain";
 import { ScanInRail } from "./ScanInRail";
 import { ScanOutRail } from "./ScanOutRail";
 import type { StoreAccess, StoreMode } from "./storeTabs";
@@ -71,6 +73,7 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
   // Issuing's open session onto its slip.
   const [receivingStatus, setReceivingStatus] = useState<StationStatus>(NO_SESSION);
   const [issuingStatus, setIssuingStatus] = useState<StationStatus>(NO_SESSION);
+  const [returningStatus, setReturningStatus] = useState<StationStatus>(NO_SESSION);
   const programs = useStoreProgram({ token, issueSessionId: issuingStatus.sessionId, initialProgramId: props.initialProgramId, onInitialProgramConsumed: props.onInitialProgramConsumed });
   // A panel may take the scanner's focus only while its mode is on screen and nothing else has the
   // page — a machine program, or the pick-list. When that ends, it takes the focus back by itself.
@@ -113,6 +116,7 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
         mode={mode}
         receiving={receivingStatus}
         issuing={issuingStatus}
+        returning={returningStatus}
         onSelect={onModeChange}
       />
 
@@ -122,6 +126,9 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
         </div>
         <div hidden={!showing("issuing")} className="sp-work-slot">
           <IssuingWorkArea {...shared} sessionKey={issuingKey} />
+        </div>
+        <div hidden={!showing("returning")} className="sp-work-slot">
+          <ReturnWorkArea token={token} username={username} />
         </div>
         {programs.isOpen ? <ProgramWork store={programs} mode={mode} /> : null}
         <SplitHandle
@@ -150,6 +157,15 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
           status={issuingStatus}
           onStatus={setIssuingStatus}
           onMachineProgramScan={programs.openProgram}
+        />
+        <ScanInRail
+          token={token}
+          username={username}
+          hidden={!showing("returning")}
+          active={mode === "returning" && free}
+          status={returningStatus}
+          onStatus={setReturningStatus}
+          kind={RECEIVING_SESSION_KIND.RETURN}
         />
         {programs.isOpen ? <ProgramRail store={programs} mode={mode} token={token} /> : null}
       </div>

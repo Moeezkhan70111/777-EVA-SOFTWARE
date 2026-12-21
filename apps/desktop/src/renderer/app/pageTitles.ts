@@ -33,6 +33,7 @@ export const PAGE_TITLES: Record<AppRoute, string> = {
   "munshi-stock": "Raw Material Stock",
   "store-receiving": "Store · Receiving",
   "store-issuing": "Store · Issuing",
+  "store-returning": "Store · Return",
   "store-scanning": copy.nav.items.storeMoveIn.label,
   "store-move-out": copy.nav.items.storeMoveOut.label,
   gatepass: "Create Gatepass",

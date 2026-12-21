@@ -93,6 +93,14 @@ export const MoveInIcon: React.FC = () => (
   </svg>
 );
 
+/** An arrow turning back into the tray: Return, material a contractor brings back (owner, 21 Dec 2026). */
+export const ReturnIcon: React.FC = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M16.5 3.5H11a4 4 0 0 0-4 4V13M4.5 10.5 7 13l2.5-2.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M10 11h8.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 /** A tray with an arrow leaving it upwards: Move out, material issued from the store. */
 export const MoveOutIcon: React.FC = () => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">

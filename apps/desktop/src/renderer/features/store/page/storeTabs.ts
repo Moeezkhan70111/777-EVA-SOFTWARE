@@ -10,17 +10,23 @@ import { copy } from "../../../config/copy";
 // Each tab carries the permission it has always needed. The page itself needs store scanning, so a
 // tab that needs nothing more is open to everyone who can see the page.
 
-export type StoreMode = "receiving" | "issuing";
+// RETURNING (owner, 21 Dec 2026): a contractor bringing back what was moved out to them.
+export type StoreMode = "receiving" | "issuing" | "returning";
 
 export const STORE_MODE_ROUTE: Record<StoreMode, AppRoute> = {
   receiving: "store-receiving",
   issuing: "store-issuing",
+  returning: "store-returning",
 };
 
-export const storeModeOfRoute = (route: AppRoute): StoreMode => (route === "store-issuing" ? "issuing" : "receiving");
+export const storeModeOfRoute = (route: AppRoute): StoreMode => {
+  if (route === STORE_MODE_ROUTE.issuing) return "issuing";
+  if (route === STORE_MODE_ROUTE.returning) return "returning";
+  return "receiving";
+};
 
-/** Either of the Store page's two routes. */
-export const isStoreRoute = (route: AppRoute): boolean => route === STORE_MODE_ROUTE.receiving || route === STORE_MODE_ROUTE.issuing;
+/** Any of the Store page's routes. */
+export const isStoreRoute = (route: AppRoute): boolean => (Object.values(STORE_MODE_ROUTE) as AppRoute[]).includes(route);
 
 /** What this account may open beyond the page itself. */
 export interface StoreAccess {

@@ -2209,7 +2209,8 @@ export interface DesktopApi {
     partyId: string,
     opts?: { token?: string }
   ): Promise<{ accepted: boolean; session?: RawMaterialReceivingSession; reason?: string }>;
-  getOpenRawMaterialReceivingSession(): Promise<RawMaterialReceivingSession | null>;
+  /** The open delivery session on this computer, or the open return session when kind is RETURN. */
+  getOpenRawMaterialReceivingSession(kind?: "DELIVERY" | "RETURN"): Promise<RawMaterialReceivingSession | null>;
   closeRawMaterialReceivingSession(sessionId: string): Promise<RawMaterialReceivingSession | null>;
   getRawMaterialReceivingSessionSummary(sessionId: string): Promise<RawMaterialReceivingSessionSummary | null>;
   listRawMaterialReceivingSessions(filters?: {
@@ -3479,6 +3480,8 @@ export interface RawMaterialReceivingSession {
   sessionNumber: number;
   partyId: string;
   partyName: string;
+  /** A supplier's DELIVERY, or a contractor's RETURN (owner, 21 Dec 2026). Absent from an older main: a delivery. */
+  kind?: "DELIVERY" | "RETURN";
   deviceId: string;
   startedBy: string | null;
   status: "OPEN" | "CLOSED";
@@ -3509,6 +3512,8 @@ export type RawMaterialReceiptOutcome =
   | "RECEIVED"
   | "ALREADY_IN_STORE"
   | "WRONG_PARTY"
+  /** Return: the packet was never moved out (owner, 21 Dec 2026). */
+  | "NOT_ISSUED"
   | "UNKNOWN_QR"
   | "NOT_ELIGIBLE"
   | "NOT_CONFIGURED"

@@ -27,6 +27,33 @@ export const isRawMaterialIssuePartyType = (partyType: string): boolean =>
  */
 export const RAW_MATERIAL_RECEIPT_PARTY_TYPES: readonly PartyType[] = ['SUPPLIER'];
 
+/**
+ * Who a packet may be RETURNED from on the Store page's Return (owner, 21 Dec 2026): the contractor it was moved out
+ * to. The packet keeps its supplier for ever; the return only says which contractor it came back from, and the next
+ * Move Out may go to any contractor.
+ */
+export const RAW_MATERIAL_RETURN_PARTY_TYPES: readonly PartyType[] = [CONTRACTOR_PARTY_TYPE];
+
+export const isRawMaterialReturnPartyType = (partyType: string): boolean =>
+  (RAW_MATERIAL_RETURN_PARTY_TYPES as readonly string[]).includes(partyType);
+
+/**
+ * A receiving session is a supplier's DELIVERY or a contractor's RETURN, told apart by its party's type: the two lists
+ * never share a type, so no column is needed and an old session reads as the delivery it was.
+ */
+export const RECEIVING_SESSION_KIND = { DELIVERY: "DELIVERY", RETURN: "RETURN" } as const;
+export type ReceivingSessionKind = (typeof RECEIVING_SESSION_KIND)[keyof typeof RECEIVING_SESSION_KIND];
+
+export const receivingSessionKindOf = (partyType: string): ReceivingSessionKind | null => {
+  if (isRawMaterialReturnPartyType(partyType)) return RECEIVING_SESSION_KIND.RETURN;
+  if (isRawMaterialReceiptPartyType(partyType)) return RECEIVING_SESSION_KIND.DELIVERY;
+  return null;
+};
+
+/** The party types of one kind of receiving session, for SQL: 'SUPPLIER' or 'CONTRACTOR'. */
+export const receivingSessionPartyTypes = (kind: ReceivingSessionKind): readonly PartyType[] =>
+  kind === RECEIVING_SESSION_KIND.RETURN ? RAW_MATERIAL_RETURN_PARTY_TYPES : RAW_MATERIAL_RECEIPT_PARTY_TYPES;
+
 export const isRawMaterialReceiptPartyType = (partyType: string): boolean =>
   (RAW_MATERIAL_RECEIPT_PARTY_TYPES as readonly string[]).includes(partyType);
 

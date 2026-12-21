@@ -971,22 +971,20 @@ test("the Move Out slip's summary names the party and totals each material, as t
 // A packet is received only into a session for the party its label names, and labels follow the
 // same rule. Anyone else -- a contractor, a customer, a dealer -- is refused. Return Upper has its own path.
 
-test("a receiving session is started for a supplier, never anyone else", () => {
+test("a receiving session is started for a supplier (a delivery) or a contractor (a return), never anyone else", () => {
   const f = createFixture();
   try {
     const customer = f.db.createParty({ partyName: "WALK-IN BUYER", partyType: "CUSTOMER", city: "Lahore", mobileNumber: "0300-8888888", status: "ACTIVE" });
     const before = f.countRows("raw_material_receiving_sessions");
     assert.throws(
       () => f.db.startRawMaterialReceivingSession({ partyId: customer, deviceId: "device-1", startedBy: "aslam" }),
-      /WALK-IN BUYER is not a supplier\. Nothing was started\./
+      /WALK-IN BUYER is neither\. Nothing was started\./
     );
     assert.equal(f.countRows("raw_material_receiving_sessions"), before, "nothing was started, and no number was used");
 
+    // Owner, 21 Dec 2026: a contractor's session is a RETURN (storeReturn.test.ts), never a delivery.
     const contractor = f.db.createParty({ partyName: "ASLAM UPPER MAKER", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-9999999", status: "ACTIVE" });
-    assert.throws(
-      () => f.db.startRawMaterialReceivingSession({ partyId: contractor, deviceId: "device-1", startedBy: "aslam" }),
-      /ASLAM UPPER MAKER is not a supplier\. Nothing was started\./
-    );
+    assert.equal(f.db.startRawMaterialReceivingSession({ partyId: contractor, deviceId: "device-1", startedBy: "aslam" }).kind, "RETURN");
     assert.ok(f.db.startRawMaterialReceivingSession({ partyId: f.otherSupplier, deviceId: "device-1", startedBy: "aslam" }).id);
   } finally {
     f.cleanup();

@@ -90,9 +90,13 @@ export interface RawMaterialMovementRepository {
        * not a column, because 0.3.6 ships no migration. Null for every other movement.
        */
       issuedToPartyId?: string | null;
+      /** Return (owner, 21 Dec 2026): the contractor the packet came back from. Null for every other movement. */
+      returnedFromPartyId?: string | null;
     },
     tx: TransactionContext
   ): void;
+  /** Who the packet's last Move Out (not taken back) went to, or null when none is recorded. */
+  getRawMaterialLastIssuedTo(qrId: string, tx: TransactionContext): { id: string; partyName: string } | null;
   /** A party as the Scan Out rule needs to judge it, or null when there is no such party. */
   getRawMaterialIssueParty(
     partyId: string,
@@ -181,8 +185,10 @@ export type RawMaterialReceiptOutcome =
   | "RECEIVED"
   /** The packet is already in the store. Nothing changed. */
   | "ALREADY_IN_STORE"
-  /** The label belongs to a different supplier than the open session. Nothing changed. */
+  /** The label belongs to a different supplier than the open session (or, on Return, went out to another contractor). */
   | "WRONG_PARTY"
+  /** Return: the packet was never moved out, so it has nothing to come back from. Nothing changed. */
+  | "NOT_ISSUED"
   /** The value parses as a raw material label but was never generated. */
   | "UNKNOWN_QR"
   /** Registered but not receivable: voided, or its material has been retired. */
@@ -202,9 +208,11 @@ export type RawMaterialReceiptOutcome =
 
 export interface RawMaterialReceiptInput {
   rawScan: string;
-  /** The supplier the open session belongs to. Every scan is checked against it. */
+  /** The supplier the open session belongs to (or, on Return, the contractor). Every scan is checked against it. */
   partyId: string;
   sessionId: string;
+  /** A supplier's DELIVERY (the default) or a contractor's RETURN, read by main from the stored session. */
+  kind?: "DELIVERY" | "RETURN";
   context: ScanOperationalContext;
   actor?: string | null;
 }
@@ -251,12 +259,15 @@ export interface RawMaterialReceiptDeps {
  * Where a packet is being received from — the one thing the two ways of receiving differ in.
  *
  *   SESSION         a supplier's delivery: every packet must be that supplier's
+ *   RETURN          a contractor bringing back what was moved out to them (owner, 21 Dec 2026): the packet must be
+ *                   out, and out to THAT contractor; it keeps its supplier, and its next Move Out may go to anyone
  *   PROGRAM_RETURN  a sealed packet coming home from a machine program it went out for, scanned
  *                   in that program's reconciliation: it must have gone out for THAT program,
  *                   the program must be open, and none of the packet's cartons may be back yet
  */
 type ReceiptMode =
   | { kind: "SESSION"; partyId: string; sessionId: string }
+  | { kind: "RETURN"; partyId: string; sessionId: string }
   | { kind: "PROGRAM_RETURN"; programId: string };
 
 interface ReceiptRequest {
@@ -320,6 +331,17 @@ const checkProgramReturn = async (
   }
 };
 
+/** Refuses a packet that is not out with the contractor it is being returned from. */
+const checkReturn = (repo: RawMaterialMovementRepository, raw: string, unit: RawMaterialMovementUnit, contractorId: string, identity: Identity, tx: TransactionContext): void => {
+  if (unit.currentStatus !== RAW_MATERIAL_QR_STATUS.ISSUED) {
+    throw new RawMaterialReceiptRejectedError("NOT_ISSUED", "This packet was never moved out, so it cannot be returned. A supplier's delivery comes in on Move In.", identity);
+  }
+  const out = repo.getRawMaterialLastIssuedTo(raw, tx);
+  if (out && out.id !== contractorId) {
+    throw new RawMaterialReceiptRejectedError("WRONG_PARTY", `This packet was moved out to ${out.partyName}. Return it from ${out.partyName}.`, identity);
+  }
+};
+
 /** The packet, read and checked — everything that can refuse a receipt before anything is written. */
 const checkPacket = async (repo: RawMaterialMovementRepository, request: ReceiptRequest, tx: TransactionContext): Promise<RawMaterialMovementUnit> => {
   const unit = repo.getRawMaterialQrForMovement(request.raw, tx);
@@ -340,6 +362,7 @@ const checkPacket = async (repo: RawMaterialMovementRepository, request: Receipt
   if (unit.packingQuantity == null || !unit.packingUnitId) {
     throw new RawMaterialReceiptRejectedError("NOT_CONFIGURED", `Set how much one packet of ${unit.displayName} holds in Raw Material Packing before receiving it.`, identity);
   }
+  if (request.mode.kind === "RETURN") checkReturn(repo, request.raw, unit, request.mode.partyId, identity, tx);
   if (request.mode.kind === "PROGRAM_RETURN") await checkProgramReturn(repo, request.raw, request.mode.programId, identity, tx);
   return unit;
 };
@@ -403,7 +426,7 @@ const receivePacket = async (
       workstationId: request.context.workstationId,
       deviceId: request.context.deviceId,
       actor: request.actor,
-      sessionId: request.mode.kind === "SESSION" ? request.mode.sessionId : null,
+      sessionId: request.mode.kind === "PROGRAM_RETURN" ? null : request.mode.sessionId,
       quantity: applied.quantity,
       unitId: applied.unitId,
       previousStatus: unit.currentStatus,
@@ -411,6 +434,7 @@ const receivePacket = async (
       sectionId: null,
       itemDisplayName: unit.displayName,
       machineProgramLineId,
+      returnedFromPartyId: request.mode.kind === "RETURN" ? request.mode.partyId : null,
     },
     tx
   );
@@ -419,7 +443,7 @@ const receivePacket = async (
   // service — unless its machine has since been given another program, in which case the
   // completed one stays closed rather than fighting for the machine. A packet RETURNED in a
   // reconciliation is the opposite case: the program is being closed, and owes nothing more.
-  if (request.mode.kind === "SESSION" && releasedProgram?.status === "COMPLETED") {
+  if (request.mode.kind !== "PROGRAM_RETURN" && releasedProgram?.status === "COMPLETED") {
     await repo.reopenMachineProgram(releasedProgram.programId, tx.nowIso, tx);
   }
 
@@ -470,7 +494,9 @@ export class ReceiveRawMaterialScanUseCase {
 
   async execute(input: RawMaterialReceiptInput): Promise<RawMaterialReceiptResult> {
     const raw = String(input.rawScan ?? "").trim().toUpperCase();
-    const mode: ReceiptMode = { kind: "SESSION", partyId: input.partyId, sessionId: input.sessionId };
+    const mode: ReceiptMode = input.kind === "RETURN"
+      ? { kind: "RETURN", partyId: input.partyId, sessionId: input.sessionId }
+      : { kind: "SESSION", partyId: input.partyId, sessionId: input.sessionId };
     return runReceipt(this.deps, { raw, mode, context: input.context, actor: input.actor ?? null }, input.sessionId);
   }
 }

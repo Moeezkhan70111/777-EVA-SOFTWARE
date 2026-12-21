@@ -3687,6 +3687,28 @@ export const copy = {
 
   // THE STORE PAGE (0.3.9) — Receiving and Issuing on one page, in place of Store Station, Store In
   // and Store Out.
+  // RETURN on the Store page (owner, 21 Dec 2026): a contractor brings back what was moved out to them. The packet
+  // keeps its supplier, the return names the contractor, and its next Move Out may go to any contractor.
+  storeReturn: {
+    railTitle: "Scan Return",
+    contractor: "Contractor",
+    selectContractor: "Select Contractor",
+    noContractors: "No contractors yet",
+    returnedFrom: "Returned from",
+    scanToBegin: "Choose the contractor, start a session, then scan what they brought back.",
+    recentlyReturned: "Recently Returned",
+    nothingReturnedYet: "No packets returned in this session yet.",
+    lastReturned: "Last returned",
+    returned: "✓ RETURNED",
+    returnedMessage: (packing: string) => `${packing || "Pack"} back in stock`,
+    wrongContractor: "✕ WRONG CONTRACTOR",
+    notIssued: "✕ NOT MOVED OUT",
+    notIssuedMessage: "This packet was never moved out, so it cannot be returned.",
+    alreadyBack: "⚠ ALREADY IN STORE",
+    slipTitle: "Raw Material Returned",
+    slipNothing: "Nothing was returned in this session.",
+    sessionKind: "Return",
+  },
   storePage: {
     title: "Store",
     // Above a raw material station opened on its own (its direct link), where the Store page's
@@ -3698,12 +3720,15 @@ export const copy = {
     // The two modes, named Move in and Move out since 0.4.2 (the owner's design).
     receiving: "Move in",
     issuing: "Move out",
+    // The third mode (owner, 21 Dec 2026): goods a contractor brings back. The packet keeps its supplier.
+    returning: "Return",
     /** The chip on a mode whose session is open: its packets so far. */
     /** Packets, then what they hold: "Open · 1/20". */
     modeOpen: (n: number, quantity?: string) => `Open · ${n.toLocaleString()}${quantity ? `/${quantity}` : ""}`,
-    keyHint: "Press 1 or 2",
+    keyHint: "Press 1, 2 or 3",
     receivingSections: "Move in sections",
     issuingSections: "Move out sections",
+    returningSections: "Return sections",
     tabs: {
       addMaterial: "Add material",
       labels: "Labels",

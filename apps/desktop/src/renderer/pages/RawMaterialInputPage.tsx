@@ -17,7 +17,7 @@ import { formatDateTime } from "../utils/dates";
 import { printReceivingReceipt } from "../features/rawMaterial/receivingReceipt";
 import { announceVoucherPrint, quantityFigure } from "../features/rawMaterial/storeVoucher";
 import { isCompleteQr, sanitizeScanInput } from "../utils/qr";
-import { LEASE_DOMAIN, isRawMaterialReceiptPartyType, isValidRawMaterialQrId } from "@erp/domain";
+import { LEASE_DOMAIN, RECEIVING_SESSION_KIND, isRawMaterialReceiptPartyType, isRawMaterialReturnPartyType, isValidRawMaterialQrId, type ReceivingSessionKind } from "@erp/domain";
 import { LeasedStation } from "../features/store/LeasedStation";
 import { LockedParty } from "../features/store/LockedParty";
 import { StepHeading } from "../components/shared/StepHeading";
@@ -66,15 +66,33 @@ const IDLE: ScanStationFeedback = {
 const packingLabel = (quantity?: number, unitCode?: string | null, packName?: string | null): string =>
   quantity == null ? "" : `1 ${(packName ?? "").trim() || "PACK"} (${quantity} ${unitCode ?? ""})`.trim();
 
+const back = copy.storeReturn;
+
+/** A Return's own answers (owner, 21 Dec 2026); null leaves the answer to the delivery's words. */
+const returnFeedback = (result: RawMaterialReceiptResult, packing: string): Pick<ScanStationFeedback, "tone" | "title" | "message"> | null => {
+  switch (result.outcome) {
+    case "RECEIVED":
+      return { tone: "success", title: back.returned, message: back.returnedMessage(packing) };
+    case "WRONG_PARTY":
+      return { tone: "error", title: back.wrongContractor, message: result.reason ?? back.notIssuedMessage };
+    case "NOT_ISSUED":
+      return { tone: "error", title: back.notIssued, message: result.reason ?? back.notIssuedMessage };
+    case "ALREADY_IN_STORE":
+      return { tone: "warn", title: back.alreadyBack, message: result.reason ?? back.notIssuedMessage };
+    default:
+      return null;
+  }
+};
+
 /** Turns the business layer's answer into what the operator reads. Text always, never colour alone. */
-const feedbackFor = (result: RawMaterialReceiptResult, seq: number): ScanStationFeedback => {
+const feedbackFor = (result: RawMaterialReceiptResult, seq: number, kind: ReceivingSessionKind = RECEIVING_SESSION_KIND.DELIVERY): ScanStationFeedback => {
   const packing = packingLabel(result.packingQuantity, result.packingUnitCode, result.packName);
   const base = {
     seq,
     result: {
       qrId: result.qrId,
       product: result.itemDisplayName,
-      fromStatus: "Generated",
+      fromStatus: kind === RECEIVING_SESSION_KIND.RETURN ? "Moved out" : "Generated",
       toStatus: "In Store",
       currentStatusLabel: result.currentStatus === "IN_STORE" ? "In Store" : (result.currentStatus ?? null),
       facts: [
@@ -86,6 +104,8 @@ const feedbackFor = (result: RawMaterialReceiptResult, seq: number): ScanStation
     },
   };
 
+  const returned = kind === RECEIVING_SESSION_KIND.RETURN ? returnFeedback(result, packing) : null;
+  if (returned) return { ...base, ...returned };
   switch (result.outcome) {
     case "RECEIVED":
       return { ...base, tone: "success", title: "✓ RECEIVED", message: `${packing || "Pack"} added to stock` };
@@ -134,9 +154,20 @@ interface RawMaterialInputPageProps {
    * station hands it the print action while a session is open, and leaves its own button out.
    */
   onPrintReceipt?: (print: (() => void) | null) => void;
+  /** A supplier's DELIVERY (Move In, the default) or a contractor's RETURN (owner, 21 Dec 2026). */
+  kind?: ReceivingSessionKind;
 }
 
-const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, username, onBack, onNavigate, embedded = false, active = true, onStatus, onPrintReceipt }) => {
+/** Who each kind of session is opened for, and what its picker and lists say. */
+const KIND_WORDS = {
+  DELIVERY: { isParty: isRawMaterialReceiptPartyType, label: copy.columns.supplier, select: copy.store.selectSupplier, none: "No suppliers yet",
+    from: copy.store.receivingFrom, begin: copy.store.scanToBegin, recent: copy.store.recentlyReceived, nothing: copy.store.nothingReceivedYet },
+  RETURN: { isParty: isRawMaterialReturnPartyType, label: back.contractor, select: back.selectContractor, none: back.noContractors,
+    from: back.returnedFrom, begin: back.scanToBegin, recent: back.recentlyReturned, nothing: back.nothingReturnedYet },
+} as const;
+
+const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, username, onBack, onNavigate, embedded = false, active = true, onStatus, onPrintReceipt, kind = RECEIVING_SESSION_KIND.DELIVERY }) => {
+  const words = KIND_WORDS[kind];
   const api = useDesktopApi();
   const { push } = useNotifications();
 
@@ -170,9 +201,9 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
     try {
       const [parties, openSession] = await Promise.all([
         api.listParties({ search: "", status: "ACTIVE", page: 1, pageSize: 500 }),
-        api.getOpenRawMaterialReceivingSession(),
+        api.getOpenRawMaterialReceivingSession(kind),
       ]);
-      setSuppliers(parties.rows.filter((party) => isRawMaterialReceiptPartyType(party.partyType)));
+      setSuppliers(parties.rows.filter((party) => words.isParty(party.partyType)));
       setSession(openSession);
       if (openSession) {
         setPartyId(openSession.partyId);
@@ -181,7 +212,7 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : copy.states.loadFailedBody);
     }
-  }, [api]);
+  }, [api, kind, words]);
 
   useEffect(() => {
     void load();
@@ -269,7 +300,7 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
       if (!session || session.status !== "OPEN") return;
       seq.current += 1;
       const result = await api.rawMaterialReceiptScan(code, { token, sessionId: session.id });
-      setFeedback(feedbackFor(result, seq.current));
+      setFeedback(feedbackFor(result, seq.current, kind));
       playScanSound(result.accepted ? "success" : "error");
       if (result.accepted) await refreshSummary(session.id);
     },
@@ -378,8 +409,8 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
                   value={partyId}
                   options={supplierOptions}
                   onChange={setPartyId}
-                  ariaLabel={copy.columns.supplier}
-                  placeholder={supplierOptions.length === 0 ? "No suppliers yet" : copy.store.selectSupplier}
+                  ariaLabel={words.label}
+                  placeholder={supplierOptions.length === 0 ? words.none : words.select}
                   icon={<PersonIcon />}
                   searchPlaceholder={copy.store.searchParty}
                   emptyLabel={copy.store.noPartyMatch}
@@ -457,11 +488,11 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
                 is nothing a scan could land in yet), then who it is with across the top and End
                 session under the scan. */}
             <ScanPanel
-              feedback={open || !embedded ? feedback : { ...IDLE, message: copy.store.scanToBegin }}
+              feedback={open || !embedded ? feedback : { ...IDLE, message: words.begin }}
               header={
                 embedded && open && session ? (
                   <ScanPartyHeader
-                    eyebrow={copy.store.receivingFrom}
+                    eyebrow={words.from}
                     name={session.partyName}
                     partyType={suppliers.find((party) => party.id === session.partyId)?.partyType}
                   />
@@ -493,7 +524,7 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
                     totalAmount={quantityTotalLine(summary?.byMaterial ?? [])}
                     countLabel={copy.storeStation.packets}
                     totalLabel={copy.columns.total}
-                    emptyLabel={copy.store.nothingReceivedYet}
+                    emptyLabel={words.nothing}
                   />
                 ) : (
                   <SessionCard
@@ -525,9 +556,9 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
         // The Store page's rail lists them line by line; the full-screen station keeps its table.
         embedded ? (
           <RecentScansList
-            title={copy.store.recentlyReceived}
+            title={words.recent}
             note={copy.store.lastInSession(RECENT_LIMIT)}
-            emptyLabel={copy.store.nothingReceivedYet}
+            emptyLabel={words.nothing}
             rows={scanRows}
           />
         ) : (
