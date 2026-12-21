@@ -24,7 +24,7 @@ import { PICTURE_ARTICLES_LIST_ID, usePictureArticles } from "./usePictureArticl
 //   [ ⌕ Search by name… ]   ( All 12 ) ( Posters 3 )
 //   ▣ ▣ ▣ ▣                one square card per article (ArticleCard); a click opens its gallery
 //
-// Every computer shows them. They are added, renamed and removed where Product Master is written (MASTER_DATA, PC1):
+// Every computer shows them. They are added, renamed and removed where the PICTURES lease is held (21 Dec 2026, cloud 066):
 // anywhere else the page reads and says why it cannot upload (ReadOnlyNotice).
 
 const words = copy.pictures;
@@ -93,7 +93,7 @@ export const PicturesPage: React.FC = () => {
   // Every picture, once: the article strip shows all of an article's pictures, whatever is searched.
   const pictures = usePictures("", null);
   const articles = usePictureArticles();
-  const lease = useWriteLease(LEASE_DOMAIN.MASTER_DATA);
+  const lease = useWriteLease(LEASE_DOMAIN.PICTURES);
   const actions = usePictureActions();
   const all = useMemo(() => pictures.rows ?? [], [pictures.rows]);
   // One card per article; a click opens the article's gallery on its thumbnail, which is the gallery's first picture (13 Dec 2026).

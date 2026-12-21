@@ -1,7 +1,7 @@
 // THE CLOUD'S PICTURE STORE (owner, 29 Nov 2026: the Pictures page, cloud 045). A picture's record travels like every
 // leased record; its files (the picture and its thumbnail) are kept in the private storage bucket "pictures", put there
 // by the computer that added the picture and fetched by every other one. Signed in as this computer's device account,
-// through the bucket's own policies: any device may read, and only the computer holding MASTER_DATA may write.
+// through the bucket's own policies: any device may read, and only the computer holding PICTURES may write (MASTER_DATA until cloud 066).
 //
 // Bytes, not JSON, so this does not go through requestJson. A rejected token is thrown away and the request tried once
 // more with a fresh one, as the transport does (authedRequest).

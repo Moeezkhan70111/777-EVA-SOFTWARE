@@ -202,7 +202,14 @@ describe("lease classification", () => {
 
   it("the domains that replicate are enforced, and the two that do not yet are not", () => {
     const domains = new Set(Object.values(LEASED_CHANNELS).flat());
-    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH]);
+    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.PICTURES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH]);
+  });
+
+  // Owner, 21 Dec 2026 (cloud 066): pictures are written under their own lease, so another computer than PC4 can hold them.
+  it("pictures are written under their own lease, apart from Product Master (cloud 066)", () => {
+    for (const channel of [IPC.addPicture, IPC.renamePicture, IPC.removePicture, IPC.setPictureArticle, IPC.setPictureThumbnail]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.PICTURES]);
+    }
   });
 
   it("a claim is posted, rejected and reversed only by the accounts holder, and the store can only ask, in closing a program (docs/55)", () => {

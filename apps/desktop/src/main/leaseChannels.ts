@@ -25,6 +25,8 @@ const STORE: readonly LeaseDomain[] = [LEASE_DOMAIN.RAW_MATERIAL_STORE];
 const MASTER: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA];
 /** Parties and party groups: their own lease, held by the accounts computer, PC1 (cloud 035, docs/51, docs/55). */
 const PARTIES: readonly LeaseDomain[] = [LEASE_DOMAIN.PARTIES];
+/** The Pictures page, on a computer of its own (21 Dec 2026, cloud 066). */
+const PICTURES: readonly LeaseDomain[] = [LEASE_DOMAIN.PICTURES];
 const BOTH: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.RAW_MATERIAL_STORE];
 const CARTONS: readonly LeaseDomain[] = [LEASE_DOMAIN.CARTON_STOCK];
 const SALES: readonly LeaseDomain[] = [LEASE_DOMAIN.SALES_DISPATCH];
@@ -187,12 +189,12 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.createCashVoucher]: ACCOUNTS,
   [IPC.createClaimVoucher]: ACCOUNTS,
   [IPC.updateClaimVoucher]: ACCOUNTS,
-  // Pictures are added where Product Master is written (29 Nov 2026).
-  [IPC.addPicture]: MASTER,
-  [IPC.renamePicture]: MASTER,
-  [IPC.removePicture]: MASTER,
-  [IPC.setPictureArticle]: MASTER,
-  [IPC.setPictureThumbnail]: MASTER,
+  // Pictures under their own lease (21 Dec 2026, cloud 066), no longer where Product Master is written.
+  [IPC.addPicture]: PICTURES,
+  [IPC.renamePicture]: PICTURES,
+  [IPC.removePicture]: PICTURES,
+  [IPC.setPictureArticle]: PICTURES,
+  [IPC.setPictureThumbnail]: PICTURES,
   [IPC.updateCashVoucher]: ACCOUNTS,
   [IPC.deleteCashVoucher]: ACCOUNTS,
   // An imported old ledger is accounts work, and travels under the accounts lease (docs/50). It is never accounting.

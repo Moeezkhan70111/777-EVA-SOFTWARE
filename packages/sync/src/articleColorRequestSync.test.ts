@@ -26,6 +26,7 @@ class Cloud {
     [LEASE_DOMAIN.MASTER_DATA, { holder: "dev-pc1", epoch: 4 }],
     [LEASE_DOMAIN.PARTIES, { holder: "dev-pc1", epoch: 2 }],
     [LEASE_DOMAIN.ORDERS, { holder: "dev-pc3", epoch: 5 }],
+    [LEASE_DOMAIN.PICTURES, { holder: "dev-pc1", epoch: 1 }],
   ]);
 
   private accept(envelope: SyncEnvelope, device: string): SyncAck {
@@ -213,7 +214,7 @@ test("a colour's old product hanging off a size record no longer live is linked 
   });
 });
 
-// Owner, 29 Nov 2026: the Pictures page, on every computer. A picture's record is added on PC1 (MASTER_DATA) and reaches
+// Owner, 29 Nov 2026: the Pictures page, on every computer. A picture's record is added on PC1 (PICTURES) and reaches
 // PC2 and PC3, its renaming and its removal too. Its files travel beside it (pictureFiles in the desktop).
 test("a picture added on PC1 reaches every computer, renamed and removed there as on PC1", async () => {
   await withOffice(async (cloud, pc1, pc2, pc3) => {

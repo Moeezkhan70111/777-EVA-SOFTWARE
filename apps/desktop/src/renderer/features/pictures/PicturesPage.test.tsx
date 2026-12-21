@@ -35,7 +35,7 @@ const show = (writes = true, rows: Picture[] = ROWS) => {
     renamePicture: vi.fn(async (id: string, name: string) => ({ accepted: true, value: { ...rows.find((row) => row.id === id), name } })),
     removePicture: vi.fn(async () => ({ accepted: true, value: undefined })),
     setPictureThumbnail: vi.fn(async (id: string, isThumbnail: boolean) => ({ accepted: true, value: { ...rows.find((row) => row.id === id), isThumbnail } })),
-    getWriteLeases: vi.fn(async () => [{ domain: "MASTER_DATA", canWrite: writes, reason: writes ? null : "HELD_ELSEWHERE", holderLabel: writes ? null : "PC 1" }]),
+    getWriteLeases: vi.fn(async () => [{ domain: "PICTURES", canWrite: writes, reason: writes ? null : "HELD_ELSEWHERE", holderLabel: writes ? null : "PC 1" }]),
   };
   Object.defineProperty(window, "desktop", { value: { versions: {}, api }, configurable: true });
   render(<NotificationsProvider><PicturesPage /></NotificationsProvider>);

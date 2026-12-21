@@ -187,3 +187,5 @@ Changing this is a schema change (a tenant column on `qr_master` and `product_va
 backfill, and policies on both tables), not a policy change. A test in
 `packages/sync/src/cloudSchema.test.ts` pins the current behaviour so that changing it fails
 loudly.
+
+`066_pictures_lease.up.sql` follows `062` (it needs `011`, `013` and `045`): pictures (`PICTURE`) move from MASTER_DATA to a lease of their own, PICTURES, so the Pictures page can be written on a computer other than the one holding Product Master (owner, 21 Dec 2026). The `pictures` bucket's upload and replace policies follow the lease. Rows and policies only, as `035`: the lease is created held by nobody, its barrier at the last picture in the log. Numbered 066 because `063` to `065` are the showroom work. **Apply only after every computer runs the release that knows PICTURES and the MASTER_DATA holder has sent every picture it holds; then grant PICTURES to the chosen computer in the same sitting. TEST first.** Not applied yet.

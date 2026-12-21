@@ -34,6 +34,12 @@ export const LEASE_DOMAIN = {
    * order, so the two computers never write the same record.
    */
   ORDERS: "ORDERS",
+  /**
+   * The Pictures page (owner, 21 Dec 2026: "make picture lease separate, I want it on another computer, not PC4";
+   * cloud 066): taken out of MASTER_DATA, so pictures are added, renamed and removed on a computer of their own
+   * while products, sizes, machines and colours stay with MASTER_DATA. Every computer still shows every picture.
+   */
+  PICTURES: "PICTURES",
 } as const;
 
 export type LeaseDomain = (typeof LEASE_DOMAIN)[keyof typeof LEASE_DOMAIN];

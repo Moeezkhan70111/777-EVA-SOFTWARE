@@ -210,7 +210,8 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   // Salaries are accounts work, written where cash vouchers are (owner, 27 Nov 2026).
   [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.ACCOUNTS,
   // Added where Product Master is written (owner, 29 Nov 2026: the Pictures page), and seen everywhere.
-  [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.MASTER_DATA,
+  // Its own lease since 21 Dec 2026 (cloud 066): pictures may be written on another computer than products.
+  [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.PICTURES,
   // Received where the store is, like its hand vouchers, and billed where the accounts are (Pending Supplier Bills).
   [SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION]: LEASE_DOMAIN.RAW_MATERIAL_STORE,
   [SYNC_AGGREGATE.CASH_VOUCHER]: LEASE_DOMAIN.ACCOUNTS,
