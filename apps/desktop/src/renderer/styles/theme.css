@@ -11331,10 +11331,10 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .cl-page .customer-ledger-back:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; }
 
 /* Who, and how they stand: the customer card and the balance, side by side; stacked on a phone. */
-.cl-top { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.cl-top { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .cl-top.has-party { grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); }
 @media (max-width: 860px) { .cl-top.has-party { grid-template-columns: minmax(0, 1fr); } }
-.cl-customer.card { display: grid; gap: 16px; align-content: start; padding: 18px 20px; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--sp-card-shadow); }
+.cl-customer.card { display: grid; gap: 10px; align-content: start; padding: 12px 16px; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--sp-card-shadow); }
 .cl-customer-field { display: grid; gap: 6px; }
 .cl-customer-field .input-label { color: var(--sp-field-label); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 
@@ -11351,14 +11351,14 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 
 /* THE CURRENT BALANCE. */
 .cl-hero {
-  display: grid; gap: 6px; align-content: center; padding: 20px 22px; border-radius: var(--dash-card-radius); color: var(--white);
+  display: grid; gap: 4px; align-content: center; padding: 12px 18px; border-radius: var(--dash-card-radius); color: var(--white);
   background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
   transition: opacity 160ms ease; animation: ord-chip-in 240ms var(--ease-out-expo) both;
 }
 .cl-hero[aria-busy="true"] { opacity: 0.8; }
 .cl-hero-label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.92; }
 .cl-hero-label small { font-weight: 600; letter-spacing: 0.02em; text-transform: none; }
-.cl-hero-figure { font-size: clamp(2rem, 1.5rem + 1.6vw, 2.6rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.cl-hero-figure { font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .cl-hero-position { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .cl-hero-position svg { width: 18px; height: 18px; flex: none; }
 .cl-hero-note { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.92; }
@@ -11375,7 +11375,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 
 /* The workspace: tabs and the period in one head (common region), the tab's body under it. */
 .cl-workspace.card { padding: 0; overflow: clip; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--sp-card-shadow); }
-.cl-workspace-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 20px; border-bottom: 1px solid var(--sp-line); background: var(--sp-ground); }
+.cl-workspace-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 8px 16px; border-bottom: 1px solid var(--sp-line); background: var(--sp-ground); }
 /* A section's name, so each region of the page is named and found at a glance (hierarchy: page h1 > section h2). */
 .cl-section-title { margin: 0; color: var(--sp-navy); font-size: 1.1rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
 .cl-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--sp-radius-control); background: var(--white); box-shadow: var(--sp-card-shadow); }
@@ -11390,29 +11390,35 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .cl-period-dates .input { min-height: 44px; border-color: var(--sp-line); border-radius: var(--sp-radius-control); font-variant-numeric: tabular-nums; }
 
 /* The Ledger tab. */
-.cl-ledger-tab { display: grid; gap: 18px; padding: 20px; }
+.cl-ledger-tab { display: grid; gap: 10px; padding: 12px 16px; }
+
+/* A ledger is its rows (owner, 21 Dec 2026: the background took more room than the data): the whole width, not a
+   narrow column with empty ground either side. The Party Parcha keeps its sheet width. */
+.customer-ledger-page.cl-page:not(.pp-page), .contractor-ledger-page { max-width: none; }
+.customer-ledger-page.cl-page:not(.pp-page) { gap: 12px; }
+.customer-ledger-page.cl-page:not(.pp-page) .cl-head { padding-bottom: 8px; }
 .cl-page .ledger-archive-strip { margin: 0; }
-.cl-page .cl-ledger-tab .customer-ledger-table-wrap { margin: 0; max-height: min(70vh, 760px); overflow: auto; border-color: var(--sp-line); box-shadow: none; transition: opacity 160ms ease; }
+.cl-page .cl-ledger-tab .customer-ledger-table-wrap { margin: 0; max-height: 78vh; overflow: auto; border-color: var(--sp-line); box-shadow: none; transition: opacity 160ms ease; }
 .cl-page .customer-ledger-table-wrap.is-refreshing { opacity: 0.55; }
 
 /* Brought forward + debit − credit = balance. */
 .cl-equation { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--sp-ground); }
 @media (max-width: 760px) { .cl-equation { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cl-eq-term { position: relative; display: grid; gap: 4px; padding: 16px 18px 16px 38px; animation: ord-chip-in 220ms var(--ease-out-expo) both; }
+.cl-eq-term { position: relative; display: grid; gap: 2px; padding: 8px 14px 8px 34px; animation: ord-chip-in 220ms var(--ease-out-expo) both; }
 .cl-eq-term + .cl-eq-term { border-inline-start: 1px solid var(--sp-line); }
 .cl-eq-term:nth-child(2) { animation-delay: 30ms; }
 .cl-eq-term:nth-child(3) { animation-delay: 60ms; }
 .cl-eq-term:nth-child(4) { animation-delay: 90ms; }
 .cl-eq-sign { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--sp-faint); font-size: 1.2rem; font-weight: 700; }
 .cl-eq-label { color: var(--sp-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.cl-eq-value { color: var(--sp-navy); font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cl-eq-value { color: var(--sp-navy); font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .cl-eq-term small { color: var(--sp-muted); font-variant-numeric: tabular-nums; }
 .cl-eq-term.is-total { border-radius: 0 var(--sp-radius-card) var(--sp-radius-card) 0; background: var(--white); box-shadow: inset 4px 0 0 var(--sp-blue); }
-.cl-eq-term.is-total .cl-eq-value { color: var(--sp-blue); font-size: 1.6rem; }
+.cl-eq-term.is-total .cl-eq-value { color: var(--sp-blue); font-size: 1.35rem; }
 .cl-eq-term.is-total .cl-eq-label { color: var(--sp-navy-2); }
 
 /* Search and what to show. */
-.cl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 18px; border-top: 1px solid var(--sp-line); }
+.cl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--sp-line); }
 .cl-filters { flex-wrap: wrap; }
 
 /* The table: the head stays while the rows scroll; rows answer the pointer; the voucher number is the button. */

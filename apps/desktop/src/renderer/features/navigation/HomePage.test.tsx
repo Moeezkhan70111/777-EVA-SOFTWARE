@@ -147,11 +147,11 @@ describe("HomePage — the Dashboard's own cards", () => {
   });
 
   // Owner, 17 Dec 2026: "make a card of the cash sale billing voucher on the dashboard on showroom screen".
-  it("shows the showroom computer Carton Stock, Cash Customer Billing and Showroom Cash Sales, and the card opens the bill; a factory computer shows Showroom Cash Sales only", () => {
+  it("shows the showroom computer Carton Stock, Billing and Showroom Cash Sales, and the card opens the bill; a factory computer shows Showroom Cash Sales only", () => {
     const onNavigate = vi.fn();
     const view = render(<HomePage user={user(["showroom"])} onNavigate={onNavigate} hiddenRoutes={hiddenOnSite(SITE.SHOWROOM)} />);
     expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-showroom-bill", "nav-tile-showroom-bill-list"]);
-    fireEvent.click(screen.getByRole("button", { name: "Cash Customer Billing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Billing" }));
     expect(onNavigate).toHaveBeenLastCalledWith("showroom-bill");
     view.unmount();
     render(<HomePage user={user(["showroom"])} onNavigate={onNavigate} hiddenRoutes={hiddenOnSite(SITE.FACTORY)} />);
