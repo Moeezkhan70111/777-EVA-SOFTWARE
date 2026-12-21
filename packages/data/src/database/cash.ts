@@ -6,7 +6,7 @@
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { refuseTestFinancialDocument } from "./stockProtection.js";
 import type { PagedResult, SaleVoucherLineRecord } from "./types.js";
-import { addMoney, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
+import { addMoney, formatLedgerSaleNumber, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
 import { allocateNumberInRange } from "./numberRange.js";
 import { OPENING_BALANCE_ENTRY_NUMBER, customerOldLedgerPaisaSql, openingBalancePaisaSql } from "./partyOpeningBalances.js";
 import { RequestConflictError, fingerprintText, isRequestId, requestFingerprint } from "./requestFingerprint.js";
@@ -447,6 +447,8 @@ export const cashMethods = {
       referenceNo?: string;
       /** A cash voucher's kind: CLAIM for a customer's claim (local 127), CASH otherwise. Absent on other entries. */
       voucherKind?: string;
+      /** Which site sold it: FACTORY for a sale voucher. Absent on other entries. */
+      site?: "FACTORY" | "SHOWROOM";
       debitAmount: number;  // Sales and Cash Payments
       creditAmount: number; // Cash Receipts and Sale Returns
       balance: number;
@@ -517,6 +519,7 @@ export const cashMethods = {
       modeOfTransfer?: string;
       subPartyUrdu?: string;
       voucherKind?: string;
+      site?: "FACTORY" | "SHOWROOM";
       amount: number;
       /** Only for OPENING_BALANCE: which column it is in. */
       debit?: boolean;
@@ -548,9 +551,10 @@ export const cashMethods = {
     for (const sale of sales) {
       transactions.push({
         id: String(sale.id),
-        number: String(sale.voucher_number),
+        number: formatLedgerSaleNumber("FACTORY", String(sale.voucher_number)),
         date: String(sale.voucher_date),
         type: "SALE",
+        site: "FACTORY",
         description: `Sale voucher ${sale.voucher_number}${sale.remarks ? ` - ${sale.remarks}` : ''}`,
         subPartyUrdu: String(sale.sub_party_urdu || ""),
         amount: fromPaisa(Number(sale.total_amount_paisa)),
@@ -737,6 +741,7 @@ export const cashMethods = {
         description: saleDescription,
         modeOfTransfer: tx.modeOfTransfer,
         voucherKind: tx.voucherKind,
+        site: tx.site,
         debitAmount,
         creditAmount,
         balance: addMoney(runningBalance, oldAt(tx.date)),

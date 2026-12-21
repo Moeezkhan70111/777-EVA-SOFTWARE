@@ -23,6 +23,31 @@ export const copy = {
     printGatepass: "Print",
   },
 
+  datePicker: {
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    today: "Today",
+    weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const,
+    todayMark: "today",
+  },
+  // One saved sale bill, read only (features/billing/SavedBillDialog.tsx).
+  savedBill: {
+    quantities: { title: "Quantities as the bill was saved", hint: "Read only. Open the bill on its own screen to change it.", cell: "Saved" },
+    bookNo: "Book No.",
+    subParty: "Sub-party",
+    remarks: "Remarks",
+    dozens: "Dozens",
+    gross: "Before less",
+    less: "Less given",
+    net: "Net (Rs.)",
+  },
+  // Cash or Credit on a saved bill (features/showroomBill/PaymentTermBadge.tsx).
+  showroomBill: {
+    terms: {
+      labels: { CASH: "Cash", CREDIT: "Credit" },
+      hints: { CASH: "Paid at the counter", CREDIT: "Sold on credit: it goes on the party's ledger and is paid at the factory" },
+    },
+  },
   common: {
     loading: "Loading…",
     retry: "Retry",
@@ -31,6 +56,7 @@ export const copy = {
     cancel: "Cancel",
     close: "Close",
     saving: "Saving…",
+    saved: "Saved",
     back: "Back",
     yes: "Yes",
     no: "No",
@@ -3006,6 +3032,9 @@ export const copy = {
   },
 
   customerLedger: {
+    sites: { FACTORY: "Factory", SHOWROOM: "Showroom" },
+    siteSales: { FACTORY: "Factory sale", SHOWROOM: "Showroom sale" },
+    siteLabel: (site: string) => `Sold at the ${site.toLowerCase()}`,
     title: "Customer Ledger",
     back: "Customer balances",
     customer: "Customer",

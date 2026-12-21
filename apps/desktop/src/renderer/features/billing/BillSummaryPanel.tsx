@@ -2,11 +2,13 @@ import React from "react";
 import { formatMoney, formatWholeMoney } from "../../app/format";
 import { copy } from "../../config/copy";
 import { UrduInput } from "../../components/shared/UrduInput";
+import { DatePicker } from "../../components/shared/DatePicker";
 import { PartyCard, type PartyFacts } from "../parties/PartyCard";
 import type { PartyBalanceState } from "../parties/usePartyBalance";
 import type { BillTotals } from "./billLines";
 import { projectPartyCredit, type PartyCredit } from "./partyCredit";
 import { formatFigure } from "./LineNumberInput";
+import { ProgressButton, type ProgressState } from "../../components/shared/ProgressButton";
 
 // The right-hand column of the bill: who it is for and where their credit stands, the
 // few header fields the desk fills by hand, the totals, and Save. It stays in view while
@@ -34,6 +36,14 @@ interface BillSummaryPanelProps {
   onSave: () => void;
   onDelete: () => void;
   onCancel: () => void;
+  /** The sub party's Urdu name field; off at the showroom, whose customer walks in. */
+  subParty?: boolean;
+  /** What the saved bill's delete button says: the showroom cancels with a reason instead. */
+  deleteLabel?: string;
+  /** Fields of this bill's own, above the date: the showroom's less for every line. */
+  extraFields?: React.ReactNode;
+  /** A saved bill that is never changed (the showroom's): its fields are read only and there is no Save. */
+  fieldsLocked?: boolean;
 }
 
 const rupees = (value: number): string => `Rs ${formatWholeMoney(value)}`;
@@ -68,48 +78,71 @@ const ProjectionRow: React.FC<{ credit: PartyCredit | null; show: boolean }> = (
   );
 };
 
-export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = ({ party, balance, balanceLimit, totals, fields, onFieldsChange, saved, busy, canSave, onSave, onDelete, onCancel }) => {
-  const credit = creditFor(balance, balanceLimit, totals.net, saved);
-  return (
-  <aside className="card gp-card gp-summary bill-summary" aria-label={copy.billing.voucherDetails} data-testid="bill-summary">
-    {party && <PartyCard party={party} balance={balance} detail={<CreditLine credit={credit} />} />}
+type FieldsProps = Pick<BillSummaryPanelProps, "fields" | "onFieldsChange" | "saved" | "busy" | "subParty" | "extraFields" | "fieldsLocked">;
 
-    <div className="bill-fields">
-      <div className="gp-field">
-        <label htmlFor="sv-date">{copy.columns.date}</label>
-        <input id="sv-date" type="date" className="form-input" value={fields.voucherDate} disabled={saved || busy} onChange={(event) => onFieldsChange({ voucherDate: event.target.value })} />
-      </div>
-      <div className="gp-field">
-        <label htmlFor="sv-book">{copy.billing.bookNo}</label>
-        <input id="sv-book" type="text" className="form-input" value={fields.bookNo} disabled={busy} placeholder={copy.billing.optional} onChange={(event) => onFieldsChange({ bookNo: event.target.value })} />
-      </div>
+/** The header fields the desk fills by hand. The panel's, and the showroom's bar above its articles (R1). */
+export const BillFieldsGrid: React.FC<FieldsProps & { className?: string }> = ({ fields, onFieldsChange, saved, busy, subParty = true, extraFields, fieldsLocked = false, className }) => (
+  <div className={className ? `bill-fields ${className}` : "bill-fields"}>
+    {extraFields}
+    <DatePicker id="sv-date" label={copy.columns.date} value={fields.voucherDate} disabled={saved || busy || fieldsLocked} onChange={(voucherDate) => onFieldsChange({ voucherDate })} />
+    <div className="gp-field">
+      <label htmlFor="sv-book">{copy.billing.bookNo}</label>
+      <input id="sv-book" type="text" className="form-input" value={fields.bookNo} disabled={busy || fieldsLocked} placeholder={copy.billing.optional} onChange={(event) => onFieldsChange({ bookNo: event.target.value })} />
+    </div>
+    {subParty && (
       <div className="gp-field">
         <label htmlFor="sv-subparty-urdu">{copy.billing.subPartyUrdu}</label>
         <UrduInput id="sv-subparty-urdu" value={fields.subPartyNameUrdu} disabled={busy} placeholder={copy.billing.optionalUrdu} onChange={(subPartyNameUrdu) => onFieldsChange({ subPartyNameUrdu })} />
       </div>
-      <div className="gp-field">
-        <label htmlFor="sv-rem">{copy.billing.remarksUrdu}</label>
-        <UrduInput id="sv-rem" value={fields.remarks} disabled={busy} placeholder={copy.billing.optionalUrdu} onChange={(remarks) => onFieldsChange({ remarks })} />
-      </div>
+    )}
+    <div className="gp-field">
+      <label htmlFor="sv-rem">{copy.billing.remarksUrdu}</label>
+      <UrduInput id="sv-rem" value={fields.remarks} disabled={busy || fieldsLocked} placeholder={copy.billing.optionalUrdu} onChange={(remarks) => onFieldsChange({ remarks })} />
     </div>
+  </div>
+);
 
-    <dl className="bill-totals" data-testid="bill-totals">
-      <div><dt>{copy.billing.totalDozens}</dt><dd>{formatFigure(totals.dzn)}</dd></div>
-      <div><dt>{copy.billing.beforeDiscount}</dt><dd>{formatMoney(totals.gross)}</dd></div>
-      <div><dt>{copy.billing.discount}</dt><dd className="bill-totals-less">− {formatMoney(totals.disc)}</dd></div>
-      <div className="bill-totals-grand"><dt>{copy.billing.grandTotal}</dt><dd>Rs {formatMoney(totals.net)}</dd></div>
-      <ProjectionRow credit={credit} show={!saved && totals.net > 0} />
-    </dl>
+/** Dozens, before the less, the less and the grand total; where the party lands, when it has a limit. */
+export const BillTotalsList: React.FC<{ totals: BillTotals; credit?: PartyCredit | null; saved: boolean }> = ({ totals, credit = null, saved }) => (
+  <dl className="bill-totals" data-testid="bill-totals">
+    <div><dt>{copy.billing.totalDozens}</dt><dd>{formatFigure(totals.dzn)}</dd></div>
+    <div><dt>{copy.billing.beforeDiscount}</dt><dd>{formatMoney(totals.gross)}</dd></div>
+    <div><dt>{copy.billing.discount}</dt><dd className="bill-totals-less">− {formatMoney(totals.disc)}</dd></div>
+    <div className="bill-totals-grand"><dt>{copy.billing.grandTotal}</dt><dd>Rs {formatMoney(totals.net)}</dd></div>
+    <ProjectionRow credit={credit} show={!saved && totals.net > 0} />
+  </dl>
+);
 
-    <div className="bill-actions">
-      <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>{copy.common.cancel}</button>
-      {saved && (
-        <button type="button" className="btn btn-secondary bill-delete" onClick={onDelete} disabled={busy} aria-label={copy.billing.deleteVoucher} title={copy.billing.deleteVoucher}>🗑 Delete</button>
-      )}
-      <button type="button" className="btn btn-primary bill-save" onClick={onSave} disabled={busy || !canSave} data-testid="bill-save">
-        {busy ? copy.billing.saving : saved ? copy.billing.updateVoucher : copy.billing.createVoucher}
-      </button>
-    </div>
-  </aside>
+type ActionsProps = Pick<BillSummaryPanelProps, "saved" | "busy" | "canSave" | "onSave" | "onDelete" | "onCancel" | "deleteLabel" | "fieldsLocked"> & {
+  /** Save's own progress when the caller runs it (pressed, saving, saved); else it follows busy. */
+  saveState?: ProgressState;
+  /** What Save says, when not the usual (the showroom's "Save on credit"). */
+  saveLabel?: string;
+};
+
+/** Cancel, Delete on a saved bill, and Save. */
+export const BillActionsRow: React.FC<ActionsProps> = ({ saved, busy, canSave, onSave, onDelete, onCancel, deleteLabel, fieldsLocked = false, saveState, saveLabel }) => (
+  <div className="bill-actions">
+    <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>{copy.common.cancel}</button>
+    {saved && (
+      <button type="button" className="btn btn-secondary bill-delete" onClick={onDelete} disabled={busy} aria-label={deleteLabel ?? copy.billing.deleteVoucher} title={deleteLabel ?? copy.billing.deleteVoucher}>{deleteLabel ?? "🗑 Delete"}</button>
+    )}
+    {fieldsLocked ? null : (
+      <ProgressButton className="btn btn-primary bill-save" state={saveState ?? (busy ? "busy" : "idle")} onClick={onSave} disabled={!canSave || (busy && saveState === "idle")} data-testid="bill-save"
+        idleLabel={saveLabel ?? (saved ? copy.billing.updateVoucher : copy.billing.createVoucher)} busyLabel={copy.billing.saving} doneLabel={copy.common.saved} />
+    )}
+  </div>
+);
+
+export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = (props) => {
+  const { party, balance, balanceLimit, totals, saved } = props;
+  const credit = creditFor(balance, balanceLimit, totals.net, saved);
+  return (
+    <aside className="card gp-card gp-summary bill-summary" aria-label={copy.billing.voucherDetails} data-testid="bill-summary">
+      {party && <PartyCard party={party} balance={balance} detail={<CreditLine credit={credit} />} />}
+      <BillFieldsGrid {...props} />
+      <BillTotalsList totals={totals} credit={credit} saved={saved} />
+      <BillActionsRow {...props} />
+    </aside>
   );
 };

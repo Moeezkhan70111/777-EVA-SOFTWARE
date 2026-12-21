@@ -20,10 +20,22 @@ interface BillLinesTableProps {
   disabled?: boolean;
   /** The gatepass this bill must keep saying. Null when the bill was not made from one. */
   gatepassCode?: string | null;
+  /** Where the quantities come from, when not a gatepass (the showroom's colours picked above): locks them as a gatepass does. */
+  quantitySource?: QuantitySource | null;
   onFieldChange: (index: number, field: EditableLineField, value: number) => void;
   onPriceTypeChange: (index: number, priceType: PriceType) => void;
   onRemove: (index: number) => void;
 }
+
+/** The words for locked quantities: the note above the table, its hint, and the line under each figure. */
+export interface QuantitySource {
+  title: string;
+  hint: string;
+  cell: string;
+}
+
+const gatepassSource = (code: string | null | undefined): QuantitySource | null =>
+  code ? { title: copy.billing.quantityFromGatepass(code), hint: copy.billing.quantityLockedHint, cell: copy.billing.quantityLockedCell(code) } : null;
 
 const HEADERS: Array<{ label: string; numeric?: boolean }> = [
   { label: copy.billing.articleSize },
@@ -40,19 +52,20 @@ const HEADERS: Array<{ label: string; numeric?: boolean }> = [
 
 const sourceLabel = (line: BillLine): string => (line.discSource ? copy.billing.discountSource[line.discSource] : "");
 
-export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled, gatepassCode, onFieldChange, onPriceTypeChange, onRemove }) => {
+export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled, gatepassCode, quantitySource, onFieldChange, onPriceTypeChange, onRemove }) => {
   if (lines.length === 0) {
     return <StateView kind="empty" compact title={copy.billing.noLinesOnBill} />;
   }
 
-  const locked = Boolean(gatepassCode);
+  const source = quantitySource ?? gatepassSource(gatepassCode);
+  const locked = source !== null;
 
   return (
     <div className="bill-lines-scroll">
       {locked ? (
         <p className="bill-lines-locked-note">
-          <strong>{copy.billing.quantityFromGatepass(gatepassCode ?? "")}</strong>
-          <span>{copy.billing.quantityLockedHint}</span>
+          <strong>{source.title}</strong>
+          <span>{source.hint}</span>
         </p>
       ) : null}
       <table className="gp-table bill-lines" data-testid="bill-lines">
@@ -91,7 +104,7 @@ export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled,
                   {locked ? (
                     <>
                       <ComputedCell value={line.dznQty} strong />
-                      <span className="bill-line-hint">{copy.billing.quantityLockedCell(gatepassCode ?? "")}</span>
+                      <span className="bill-line-hint">{source.cell}</span>
                     </>
                   ) : (
                     <LineNumberInput value={line.dznQty} onChange={(value) => onFieldChange(index, "dznQty", value)} label={`${copy.billing.dozens} ${name}`} disabled={disabled} />
