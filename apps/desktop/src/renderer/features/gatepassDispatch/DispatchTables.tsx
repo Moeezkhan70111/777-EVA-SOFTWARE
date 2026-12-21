@@ -3,6 +3,7 @@ import { formatDozens } from "../../app/format";
 import { copy } from "../../config/copy";
 import type { ArticleSizeGroup } from "../reports/dailyReport";
 import type { DispatchGatepass } from "../../types/desktopApi";
+import { gatepassCode as code } from "./dispatchDay";
 
 // The day's two tables, each in its own card (common region):
 //
@@ -13,7 +14,6 @@ import type { DispatchGatepass } from "../../types/desktopApi";
 // words, never by colour alone.
 
 const words = copy.gatepassDispatch;
-const code = (number: number) => `GP-${String(number).padStart(6, "0")}`;
 
 export const GatepassTable: React.FC<{ gatepasses: readonly DispatchGatepass[]; totalCartons: number; onOpen?: (id: string) => void }> = ({ gatepasses, totalCartons, onOpen }) => (
   <section className="card gd-card" aria-labelledby="gd-gatepasses">

@@ -28,7 +28,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({ value, onChange, label
     <label className="ord-search">
       <span className="sr-only">{label}</span>
       <span className="ord-search-icon" aria-hidden="true">{RAIL_ICONS.search}</span>
-      <input ref={inputRef} className="input" type="search" value={value} placeholder={placeholder} aria-keyshortcuts="/" title={shortcutHint}
+      <input ref={inputRef} className="input" type="search" value={value} placeholder={placeholder} aria-keyshortcuts="/ Control+F" title={shortcutHint}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape" && value) { event.stopPropagation(); onChange(""); } }} />
       {value ? (

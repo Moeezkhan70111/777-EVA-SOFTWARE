@@ -5,7 +5,7 @@ import { copy } from "../../config/copy";
 import { NotificationsProvider } from "../../state/NotificationsContext";
 import type { GatepassDispatchDay } from "../../types/desktopApi";
 import { GatepassDispatchPage } from "./GatepassDispatchPage";
-import { groupsOf, shiftDay } from "./dispatchDay";
+import { groupsOf, searchDay, shiftDay } from "./dispatchDay";
 
 // Owner, 30 Nov 2026: "make a page where I can see daily dispatch done through gatepasses".
 
@@ -49,6 +49,32 @@ describe("Gatepass Dispatch", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.previousDay })); });
     const asked = api.getGatepassDispatchDay.mock.calls.map((call) => call[0]);
     expect(asked[asked.length - 1]).toBe(shiftDay(asked[0] as string, -1));
+  });
+});
+
+describe("Gatepass Dispatch search (owner, 21 Dec 2026)", () => {
+  it("narrows the gatepasses as you type, Ctrl+F goes to the search, and says so when nothing matches", async () => {
+    show();
+    await screen.findByTestId("gd-dispatched");
+    const box = screen.getByRole("searchbox", { name: words.searchLabel });
+    fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    expect(box).toHaveFocus();
+
+    fireEvent.change(box, { target: { value: "ali" } });
+    const table = screen.getByRole("region", { name: words.gatepassesTitle });
+    expect(within(table).queryByText("MAMA CHAPPAL")).not.toBeInTheDocument();
+    expect(within(table).getByText("ALI TRADERS")).toBeInTheDocument();
+    expect(within(table).getByTestId("gd-total")).toHaveTextContent("3");
+    expect(screen.getByTestId("gd-dispatched")).toHaveTextContent("15");
+
+    fireEvent.change(box, { target: { value: "nobody" } });
+    expect(screen.getByText(words.noMatchTitle("nobody"))).toBeInTheDocument();
+  });
+
+  it("matches a gatepass by its number and an article line by its colour", () => {
+    expect(searchDay(DAY, "41").gatepasses.map((g) => g.id)).toEqual(["g1"]);
+    expect(searchDay(DAY, "navy").lines.map((l) => l.color)).toEqual(["NAVY"]);
+    expect(searchDay(DAY, "  ")).toBe(DAY);
   });
 });
 

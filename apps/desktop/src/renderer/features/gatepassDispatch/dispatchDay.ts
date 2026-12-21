@@ -38,3 +38,24 @@ export const shiftDay = (day: string, by: number): string => {
   const moved = new Date(Date.UTC(year, month - 1, date + by));
   return moved.toISOString().slice(0, 10);
 };
+
+/** How a gatepass number reads on this page and its sheet: GP-000041. */
+export const gatepassCode = (number: number): string => `GP-${String(number).padStart(6, "0")}`;
+
+const matches = (text: string, values: ReadonlyArray<string | null>): boolean =>
+  values.some((value) => value !== null && value.toUpperCase().includes(text));
+
+/**
+ * The day narrowed to what a search names (owner, 21 Dec 2026): gatepasses by number, party, city, article or bill;
+ * the article lines by article, size or colour. A blank search is the whole day. The day's figures are not narrowed.
+ */
+export const searchDay = (day: GatepassDispatchDay, search: string): GatepassDispatchDay => {
+  const text = search.trim().toUpperCase();
+  if (text === "") return day;
+  return {
+    date: day.date,
+    gatepasses: day.gatepasses.filter((gatepass) =>
+      matches(text, [gatepassCode(gatepass.gatepassNumber), gatepass.partyName, gatepass.city, gatepass.billNumber, ...gatepass.articles])),
+    lines: day.lines.filter((line) => matches(text, [line.article, line.size, line.color])),
+  };
+};

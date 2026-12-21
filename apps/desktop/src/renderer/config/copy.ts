@@ -171,6 +171,12 @@ export const copy = {
     emptyTitle: (day: string) => `No gatepass on ${day}`,
     emptyHint: "Pick another day, or make a gatepass and it shows here.",
     failed: "The day's dispatch could not be read. Try again.",
+    searchLabel: "Search the day's dispatch",
+    searchPlaceholder: "Gatepass, party, city, article or bill",
+    searchClear: "Clear search",
+    searchShortcut: "Press / or Ctrl+F to search",
+    noMatchTitle: (search: string) => `Nothing on this day matches “${search}”`,
+    noMatchHint: "Check the spelling, or clear the search to see the whole day.",
   },
 
   // The Cash Voucher (30 Nov 2026 redesign, docs/56): receipts from and payments to parties, and its print.
@@ -460,7 +466,7 @@ export const copy = {
     searchLabel: "Search claims",
     searchPlaceholder: "Claim no., customer, article or remarks",
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     summary: (count: number, amount: string) => `${count.toLocaleString()} ${count === 1 ? "claim" : "claims"} · ${amount} claimed`,
     tableLabel: "Claim vouchers",
     columns: { number: "Claim no.", date: "Date", customers: "Customers", lines: "Lines", remarks: "Remarks", amount: "Claim (Rs.)" },
@@ -502,7 +508,7 @@ export const copy = {
     searchLabel: "Search bills",
     searchPlaceholder: "Bill no., supplier or reference",
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     pendingCount: (count: number) => `${count.toLocaleString()} ${count === 1 ? "delivery" : "deliveries"} waiting`,
   },
 
@@ -650,6 +656,7 @@ export const copy = {
   // Gatepass List: its search also takes the QR printed on a sale voucher (26 Nov 2026).
   gatepassList: {
     searchPlaceholder: "Gatepass number, party, or scan a bill's QR",
+    searchShortcut: "Press / or Ctrl+F to search",
   },
 
   // The printed Sale Voucher, the bill the party is handed (utils/saleVoucherPrint.ts; 26 Nov 2026 redesign, docs/56).
@@ -687,7 +694,7 @@ export const copy = {
     searchLabel: "Search customers",
     searchPlaceholder: "Name, city or amount",
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     customerCount: (count: number) => `${count.toLocaleString()} ${count === 1 ? "customer" : "customers"}`,
     salesLabel: "Sales",
     receiptsLabel: "Cash received",
@@ -852,7 +859,7 @@ export const copy = {
     searchLabel: "Search customers",
     searchPlaceholder: "Customer name",
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     customer: "Customer",
     discountColumn: "Discount / pair (Rs)",
     sizeColumn: (size: string) => `Size ${size}`,
@@ -3074,7 +3081,7 @@ export const copy = {
     searchLabel: "Search transactions",
     searchPlaceholder: "Search voucher, article or note",
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     showLabel: "Show",
     filters: { ALL: "All", SALE: "Sales", SALE_RETURN: "Returns", CASH_RECEIPT: "Receipts", CASH_PAYMENT: "Payments" },
     types: { SALE: "Sale Voucher", SALE_RETURN: "Sale return", CASH_RECEIPT: "Receipt", CASH_PAYMENT: "Payment" },
@@ -4035,7 +4042,7 @@ export const copy = {
     searchPlaceholder: "Search party or article",
     // The page's UI/UX pass (owner, 24 Nov 2026).
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     heroLabel: "Total pending",
     heroValue: (dozens: string) => `${dozens} dozen`,
     percentDispatched: (percent: number) => `${percent}% dispatched`,
@@ -4647,7 +4654,7 @@ export const copy = {
     // The 26 Nov 2026 redesign (docs/56): the total in the blue, "/" to search, one table card.
     searchLabel: "Search materials",
     searchClear: "Clear search",
-    searchShortcut: "Press / to search",
+    searchShortcut: "Press / or Ctrl+F to search",
     totalLabel: "In store",
     materialCount: (count: number) => `${count.toLocaleString()} ${count === 1 ? "material" : "materials"}`,
     emptyBadge: "Empty",
