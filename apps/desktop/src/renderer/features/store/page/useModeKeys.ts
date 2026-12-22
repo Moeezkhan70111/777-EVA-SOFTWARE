@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { StoreMode } from "./storeTabs";
 
-// KEYS 1, 2 AND 3 pick the Store page's mode — but a scanner types digits too, and in a burst. So a key
+// KEYS 1 TO 4 pick the Store page's mode — but a scanner types digits too, and in a burst. So a key
 // counts only when it is a SINGLE press:
 //
 //   * no field that takes typing has the focus (a scan box, a search, a form);
@@ -14,7 +14,7 @@ import type { StoreMode } from "./storeTabs";
 /** Keys closer together than this are a scanner, not a person. */
 export const SCANNER_BURST_GAP_MS = 60;
 
-const KEY_MODE: Record<string, StoreMode> = { "1": "receiving", "2": "issuing", "3": "returning" };
+const KEY_MODE: Record<string, StoreMode> = { "1": "receiving", "2": "issuing", "3": "returning", "4": "returningOut" };
 
 const typingTarget = (element: Element | null): boolean =>
   element instanceof HTMLInputElement ||

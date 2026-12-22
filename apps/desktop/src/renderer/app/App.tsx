@@ -119,6 +119,7 @@ const FULLSCREEN_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "store-receiving",
   "store-issuing",
   "store-returning",
+  "store-returning-out",
   "munshi-home",
   "munshi-stock",
   "store-scanning",
@@ -544,6 +545,7 @@ export const App = () => {
       case "store-receiving":
       case "store-issuing":
       case "store-returning":
+      case "store-returning-out":
         return (
           <StorePage
             mode={storeModeOfRoute(route)}

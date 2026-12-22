@@ -11,7 +11,7 @@ import { rejection } from "../authorize";
 import { announceDataChanged } from "../dataChanged";
 import { DATA_KIND } from "../../shared/dataChange";
 import { parseReconciliationEntries } from "./reconciliationInput";
-import { ACCESS_STATUS, PERMISSION, QR_GENERATOR_ACCESS, RECEIVING_SESSION_KIND, STORE_DIRECTION, USER_ROLE, asOptionalNumber, asOptionalString, asString, asStringArray, isRecord, optionalOneOf } from "@erp/domain";
+import { ACCESS_STATUS, ISSUE_SESSION_KIND, PERMISSION, QR_GENERATOR_ACCESS, RECEIVING_SESSION_KIND, STORE_DIRECTION, USER_ROLE, asOptionalNumber, asOptionalString, asString, asStringArray, isIssueSessionKind, isRecord, optionalOneOf } from "@erp/domain";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -151,7 +151,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
 
   // ─── Raw Material Output ──────────────────────────────────────────────────────
 
-  ipcMain.handle(IPC.startRawMaterialIssueSession, (_event, opts?: { token?: string; startNew?: boolean }) => {
+  ipcMain.handle(IPC.startRawMaterialIssueSession, (_event, opts?: { token?: string; startNew?: boolean; kind?: unknown }) => {
     const auth = resolveStoreOperator(opts?.token);
     if (!auth.ok) return { accepted: false, reason: auth.reason };
     try {
@@ -159,6 +159,8 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         deviceId,
         startedBy: auth.username,
         startNew: Boolean(opts?.startNew),
+        // Move Out to contractors, or Return Move Out to a supplier (owner, 22 Dec 2026): each keeps its own session.
+        kind: isIssueSessionKind(opts?.kind) ? opts.kind : ISSUE_SESSION_KIND.ISSUE,
       });
       return { accepted: true, session };
     } catch (error) {
@@ -168,7 +170,9 @@ export function registerStoreHandlers(ctx: IpcContext): void {
 
   // Finds this terminal's open session without starting one: Move Out starts a session only when
   // the operator presses New session for a chosen party (0.3.8).
-  ipcMain.handle(IPC.getOpenRawMaterialIssueSession, () => db.getOpenRawMaterialIssueSession(deviceId));
+  ipcMain.handle(IPC.getOpenRawMaterialIssueSession, (_event, kind?: unknown) =>
+    db.getOpenRawMaterialIssueSession(deviceId, isIssueSessionKind(kind) ? kind : ISSUE_SESSION_KIND.ISSUE)
+  );
 
   // Issued today (every computer, as Receipts) and the last session this computer closed. The
   // screen never names a computer: "this computer" is resolved here.
@@ -225,6 +229,8 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         sessionId: session.id,
         // Judged by the use case, never trusted from the screen.
         issuedToPartyId,
+        // From the stored session, never from the screen: a supplier return counts no Machine Program.
+        kind: session.kind,
         actor: auth.username,
         context: scanContext,
       });

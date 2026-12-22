@@ -81,8 +81,9 @@ test("a voucher with one bad line is refused whole, and nothing moves", () => {
   refused([{ itemId: f.dana, quantity: 5, unitCode: "KG" }, { itemId: f.dana, quantity: 2, unitCode: "KG" }], /entered twice/);
   refused([{ itemId: f.dana, quantity: 5, unitCode: "KG" }, { itemId: f.nawaar, quantity: 0, unitCode: "RULE" }], /Line 2: .*above 0/);
   refused([{ itemId: f.dana, quantity: 5, unitCode: "KG" }, { itemId: f.nawaar, quantity: 1, unitCode: "KG" }], /Line 2: KG is not one of the units/);
-  const contractor = f.db.createParty({ partyName: "ASLAM", partyType: "CONTRACTOR" });
-  assert.throws(() => f.db.saveHandVoucher({ direction: "IN", requestId: crypto.randomUUID(), partyId: contractor, lines: [{ itemId: f.dana, quantity: 1, unitCode: "KG" }], actor: "aslam" }), /not a supplier/);
+  // A contractor may bring material back by hand (Return In, 22 Dec 2026); a customer never moves anything in.
+  const customer = f.db.createParty({ partyName: "MAMA CHAPPAL", partyType: "CUSTOMER" });
+  assert.throws(() => f.db.saveHandVoucher({ direction: "IN", requestId: crypto.randomUUID(), partyId: customer, lines: [{ itemId: f.dana, quantity: 1, unitCode: "KG" }], actor: "aslam" }), /neither/);
 
   assert.equal(f.onHand(f.dana), 0);
   assert.equal(f.count("SELECT COUNT(*) AS n FROM store_hand_vouchers"), 0);
@@ -275,4 +276,30 @@ test("deleting a Move Out voucher puts every line back, and the day's Move Out c
   assert.equal(new Map(out.summary.byMaterial.map((total) => [total.itemId, total.quantity])).get(f.dana), 20, "30 out and 30 put back net to nothing");
   const into = f.db.getStoreDailyReport(f.db.localYmd(new Date()), "IN")!;
   assert.equal(new Map(into.summary.byMaterial.map((total) => [total.itemId, total.quantity])).get(f.dana), 100, "the put-back is not a receipt");
+});
+
+// RETURNS BY HAND (owner, 22 Dec 2026): Return In from a contractor, Return Out to a supplier. The same SIV / SOV vouchers,
+// told apart by their party, and only the movement is recorded: no supplier bill, no ledger.
+
+test("Return In by hand from a contractor puts stock back and waits for no supplier bill", () => {
+  const { f, contractor } = stocked();
+  issue(f, contractor, [{ itemId: f.dana, quantity: 30, unitCode: "KG" }]);
+  const { voucher } = f.db.saveHandVoucher({ direction: "IN", requestId: crypto.randomUUID(), partyId: contractor, note: null, lines: [{ itemId: f.dana, quantity: 10, unitCode: "KG" }], actor: "aslam" });
+  assert.equal(f.onHand(f.dana), 80);
+  assert.equal(f.db.listPendingSupplierBills().some((bill) => bill.id === voucher.id), false, "a contractor's return is not a delivery");
+
+  assert.equal(f.db.handVoucherView("IN", null, "RETURN").voucher?.id, voucher.id);
+  assert.notEqual(f.db.handVoucherView("IN", null).voucher?.id, voucher.id, "Move In by hand does not show the return");
+  assert.equal(f.db.handVoucherView("IN", null, "RETURN").previousNumber, null, "the supplier's Move In voucher is not its neighbour");
+});
+
+test("Return Out by hand sends stock back to a supplier, apart from Move Out's run", () => {
+  const { f, contractor } = stocked();
+  const { voucher } = issue(f, f.supplier, [{ itemId: f.dana, quantity: 20, unitCode: "KG" }], "Return to supplier");
+  assert.equal(f.onHand(f.dana), 80);
+  assert.equal(voucher.partyName, "SHEHZAD RUBBER");
+  issue(f, contractor, [{ itemId: f.dana, quantity: 5, unitCode: "KG" }]);
+  assert.equal(f.db.handVoucherView("OUT", null, "RETURN").voucher?.id, voucher.id);
+  assert.equal(f.db.handVoucherView("OUT", null).voucher?.partyName, "ASLAM");
+  assert.equal(f.db.handVoucherView("OUT", null).previousNumber, null, "the return is not on Move Out's run");
 });

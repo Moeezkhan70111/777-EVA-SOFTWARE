@@ -134,7 +134,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     label: s.store,
     tone: "action",
     items: [
-      item("store-receiving", t.storeHome, "store", ["store-issuing", "store-returning"]),
+      item("store-receiving", t.storeHome, "store", ["store-issuing", "store-returning", "store-returning-out"]),
       item("store-scanning", t.storeMoveIn, "scan"),
       item("store-move-out", t.storeMoveOut, "dispatch"),
       item("raw-material-input", t.rawMaterialInput, "scan"),

@@ -32,6 +32,8 @@ function createFixture() {
 
   const unitId = db.createInventoryUnit({ code: "DOZ", name: "Dozen", unitFamily: "COUNT" }) as unknown as string;
   const supplier = db.createParty({ partyName: "SHEHZAD RUBBER", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-1111111", status: "ACTIVE" });
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = db.createParty({ partyName: "STORE OUT CONTRACTOR", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-5555555", status: "ACTIVE" });
   const categoryId = db.createInventoryCategory({ name: "RUBBER UPPER" });
   db.addInventoryCategoryField({ categoryId, fieldKey: "colour", label: "Colour", fieldType: "TEXT", required: true, sortOrder: 1 });
 
@@ -49,7 +51,7 @@ function createFixture() {
          VALUES ('RAW_MATERIAL_STORE', 'device-1', 'Store PC', ?, 0, ?, 'https://test.supabase.co', ?)`
       ).run(epoch, NOW, NOW),
     scanIn: (qrId: string) => receive.execute({ rawScan: qrId, partyId: supplier, sessionId: session.id, context: CONTEXT, actor: "store-op" }),
-    scanOut: (qrId: string) => issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: supplier, context: CONTEXT, actor: "store-op" }),
+    scanOut: (qrId: string) => issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: outContractor, context: CONTEXT, actor: "store-op" }),
     balance: (itemId: string) =>
       Number((db.db.prepare("SELECT quantity_on_hand AS q FROM inventory_stock_balances WHERE item_id = ?").get(itemId) as { q: number } | undefined)?.q ?? 0),
     queued: () =>

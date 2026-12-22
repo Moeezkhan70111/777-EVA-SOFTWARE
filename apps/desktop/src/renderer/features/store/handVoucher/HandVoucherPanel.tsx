@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { LEASE_DOMAIN, handVoucherPrefix, type StoreDirection } from "@erp/domain";
+import { LEASE_DOMAIN, STORE_PURPOSE, handVoucherPrefix, type StoreDirection, type StorePurpose } from "@erp/domain";
 import { ConfirmDialog } from "../../../components/shared/ConfirmDialog";
 import { DocumentNavigator, type DocumentNavigatorLabels } from "../../../components/shared/DocumentNavigator";
 import { StateView } from "../../../components/shared/StateView";
@@ -14,6 +14,7 @@ import { useHandVoucher } from "./useHandVoucher";
 import { VoucherDetails } from "./VoucherDetails";
 import { VoucherForm } from "./VoucherForm";
 import { draftOf, emptyDraft, heldBackOf, type LineContext } from "./voucherDraft";
+import { startingNote, voucherWords } from "./voucherWords";
 
 // STORE > MOVE IN / MOVE OUT > BY HAND: the store hand voucher (docs/49), one panel for either direction.
 //
@@ -25,8 +26,8 @@ import { draftOf, emptyDraft, heldBackOf, type LineContext } from "./voucherDraf
 
 const words = copy.handVoucher;
 
-const navLabels = (direction: StoreDirection): DocumentNavigatorLabels => ({
-  group: words[direction].navigator,
+const navLabels = (direction: StoreDirection, purpose: StorePurpose): DocumentNavigatorLabels => ({
+  group: voucherWords(direction, purpose).navigator,
   number: words.voucherNumber,
   previous: words.previous,
   next: words.next,
@@ -43,17 +44,19 @@ interface HandVoucherPanelProps {
   username?: string;
   /** This computer only reads the store: browse and print, never write. */
   readOnly?: boolean;
+  /** A move (the default), or a return (owner, 22 Dec 2026): Return In from a contractor, Return Out to a supplier. */
+  purpose?: StorePurpose;
 }
 
-const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, username, readOnly = false }) => {
+const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, username, readOnly = false, purpose = STORE_PURPOSE.MOVE }) => {
   const { push } = useNotifications();
-  const side = words[direction];
-  const state = useHandVoucher(token, direction);
-  const choices = useVoucherChoices(token, direction);
+  const side = voucherWords(direction, purpose);
+  const state = useHandVoucher(token, direction, purpose);
+  const choices = useVoucherChoices(token, direction, purpose);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { mode, voucher, neighbours, busy } = state;
   const today = useMemo(() => new Date().toISOString(), []);
-  const newContext = useMemo<LineContext>(() => ({ direction, heldBack: new Map() }), [direction]);
+  const newContext = useMemo<LineContext>(() => ({ direction, purpose, heldBack: new Map() }), [direction, purpose]);
 
   // A computer that only reads the store has nothing to write: it opens on the newest voucher.
   const { goTo } = state;
@@ -86,7 +89,7 @@ const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, usern
   };
 
   const print = async () => {
-    if (voucher) announceVoucherPrint(await printHandSlip(voucher, username ?? null), push);
+    if (voucher) announceVoucherPrint(await printHandSlip(voucher, username ?? null, purpose), push);
   };
 
   const body = (() => {
@@ -95,7 +98,7 @@ const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, usern
     if (choices.loadError) return <StateView kind="error" compact message={choices.loadError} onRetry={() => void choices.reload()} />;
     if (mode === "new" && readOnly) return <StateView kind="empty" compact title={side.emptyTitle} />;
     if (mode === "new") {
-      return <VoucherForm key={`new-${neighbours.latestNumber ?? 0}`} initial={emptyDraft()} context={newContext} dateIso={today} choices={choices} editing={false} busy={busy} onSave={saveNew} />;
+      return <VoucherForm key={`new-${neighbours.latestNumber ?? 0}`} initial={emptyDraft(startingNote(direction, purpose))} context={newContext} dateIso={today} choices={choices} editing={false} busy={busy} onSave={saveNew} />;
     }
     if (!voucher) return <StateView kind="empty" compact title={side.emptyTitle} />;
     if (mode === "edit") {
@@ -103,7 +106,7 @@ const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, usern
         <VoucherForm
           key={`edit-${voucher.id}-${voucher.revision}`}
           initial={draftOf(voucher)}
-          context={{ direction, heldBack: heldBackOf(voucher) }}
+          context={{ direction, purpose, heldBack: heldBackOf(voucher) }}
           dateIso={voucher.createdAt}
           choices={choices}
           editing
@@ -129,7 +132,7 @@ const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, usern
       <div className="siv-toolbar">
         <DocumentNavigator
           prefix={`${handVoucherPrefix(direction)} -`}
-          labels={navLabels(direction)}
+          labels={navLabels(direction, purpose)}
           current={mode === "new" ? null : (voucher?.voucherNumber ?? null)}
           latest={neighbours.latestNumber}
           newNumber={null}

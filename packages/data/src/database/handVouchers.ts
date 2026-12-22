@@ -36,7 +36,9 @@ import {
   formatHandVoucherCode,
   handVoucherEditable,
   handVoucherNeedsNote,
-  isRawMaterialIssuePartyType,
+  handVoucherPartyTypes,
+  isHandVoucherPartyType,
+  type StorePurpose,
   isStoreDirection,
   type HandVoucherStatus,
   type StoreDirection,
@@ -61,7 +63,7 @@ export interface HandVoucherLineInput {
 
 /** The voucher's own words, the same for a new voucher and an edited one. */
 export interface HandVoucherBody {
-  /** Supplier moving in; supplier or contractor moving out. */
+  /** A supplier or a contractor: which, with the direction, says whether it is a move or a return (handVoucherPartyTypes). */
   readonly partyId: string;
   /** Moving in, a reference (optional). Moving out, what it is for (required). */
   readonly note?: string | null;
@@ -261,20 +263,26 @@ export const handVoucherMethods = {
     });
   },
 
-  /** One voucher of `direction` by number, or the newest when `voucherNumber` is null, with its neighbours. */
-  handVoucherView(this: SqliteDatabase, direction: StoreDirection, voucherNumber: number | null): HandVoucherView {
+  /**
+   * One voucher of `direction` and `purpose` by number, or the newest when `voucherNumber` is null, with its neighbours.
+   * A move and a return share the SIV / SOV numbers and are told apart by their party (handVoucherPartyTypes, owner
+   * 22 Dec 2026), so Previous / Next on Move In by hand step over a contractor's return, and the other way round.
+   */
+  handVoucherView(this: SqliteDatabase, direction: StoreDirection, voucherNumber: number | null, purpose: StorePurpose = "MOVE"): HandVoucherView {
+    const types = handVoucherPartyTypes(direction, purpose).map((type) => `'${type}'`).join(", ");
+    const ofPurpose = `FROM store_hand_vouchers v JOIN parties p ON p.id = v.party_id WHERE v.direction = ? AND p.party_type IN (${types})`;
     const scalar = (sql: string, ...args: Array<string | number>): number | null => {
       const value = (this.db.prepare(sql).get(direction, ...args) as Row).n;
       return value == null ? null : Number(value);
     };
-    const latestNumber = scalar("SELECT MAX(voucher_number) AS n FROM store_hand_vouchers WHERE direction = ?");
+    const latestNumber = scalar(`SELECT MAX(v.voucher_number) AS n ${ofPurpose}`);
     const wanted = voucherNumber ?? latestNumber;
     if (wanted === null) return { voucher: null, previousNumber: null, nextNumber: null, latestNumber: null };
-    const row = this.db.prepare("SELECT id FROM store_hand_vouchers WHERE direction = ? AND voucher_number = ?").get(direction, wanted) as Row | undefined;
+    const row = this.db.prepare(`SELECT v.id ${ofPurpose} AND v.voucher_number = ?`).get(direction, wanted) as Row | undefined;
     return {
       voucher: row ? this.requireHandVoucher(text(row.id)) : null,
-      previousNumber: scalar("SELECT MAX(voucher_number) AS n FROM store_hand_vouchers WHERE direction = ? AND voucher_number < ?", wanted),
-      nextNumber: scalar("SELECT MIN(voucher_number) AS n FROM store_hand_vouchers WHERE direction = ? AND voucher_number > ?", wanted),
+      previousNumber: scalar(`SELECT MAX(v.voucher_number) AS n ${ofPurpose} AND v.voucher_number < ?`, wanted),
+      nextNumber: scalar(`SELECT MIN(v.voucher_number) AS n ${ofPurpose} AND v.voucher_number > ?`, wanted),
       latestNumber,
     };
   },
@@ -342,11 +350,11 @@ export const handVoucherMethods = {
     }
   },
 
-  /** @internal Moving out, the party must be a supplier or contractor here (moving in, checkHandMove asks for a supplier). */
+  /** @internal Moving out, the party must be a contractor (Move Out) or a supplier (Return Move Out, owner 22 Dec 2026). */
   requireIssueParty(this: SqliteDatabase, partyId: string): void {
     const party = this.db.prepare("SELECT party_name, party_type FROM parties WHERE id = ? AND deleted_at IS NULL").get(partyId) as Row | undefined;
     if (!party) throw new HandVoucherRefused("That party is not in the Party Master.");
-    if (!isRawMaterialIssuePartyType(text(party.party_type))) {
+    if (!isHandVoucherPartyType(text(party.party_type))) {
       throw new HandVoucherRefused(`Material goes out only to a supplier or contractor, and ${text(party.party_name)} is neither. Nothing was moved.`);
     }
   },

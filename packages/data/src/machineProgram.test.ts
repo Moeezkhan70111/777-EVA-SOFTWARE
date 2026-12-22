@@ -85,6 +85,8 @@ function createFixture(options: { withDana?: boolean } = {}) {
   const contractorB = party("CONTRACTOR B", "CONTRACTOR", "0300-2222222");
   const supplierA = party("ABC UPPER", "SUPPLIER", "0300-3333333");
   const supplierB = party("XYZ UPPER", "SUPPLIER", "0300-4444444");
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = party("STORE OUT CONTRACTOR", "CONTRACTOR", "0300-5555555");
 
   // Product Master.
   const articleSize = (article: string, size: string): string => {
@@ -149,7 +151,7 @@ function createFixture(options: { withDana?: boolean } = {}) {
   /** A plain Raw Material Output scan — the storekeeper names no program. */
   const issueOut = async (qrId: string) => {
     const session = db.startOrResumeRawMaterialIssueSession({ deviceId: "device-1", startedBy: ACTOR });
-    return useCases.issue.execute({ rawScan: qrId, sessionId: session.id, issuedToPartyId: supplierA, context: CONTEXT, actor: ACTOR });
+    return useCases.issue.execute({ rawScan: qrId, sessionId: session.id, issuedToPartyId: outContractor, context: CONTEXT, actor: ACTOR });
   };
 
   const bringBack = async (qrId: string, partyId: string) => {

@@ -1,6 +1,6 @@
 import type { PrinterRole } from "../../shared/printerRole";
 import type { DataChangeTrace } from "../../shared/dataChange";
-import type { ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait } from "@erp/domain";
+import type { IssueSessionKind, StorePurpose, ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait } from "@erp/domain";
 
 export type SortOrder = "ASC" | "DESC";
 
@@ -2225,10 +2225,10 @@ export interface DesktopApi {
     opts?: { token?: string; sessionId?: string }
   ): Promise<RawMaterialReceiptResult>;
   startRawMaterialIssueSession(
-    opts?: { token?: string; startNew?: boolean }
+    opts?: { token?: string; startNew?: boolean; kind?: IssueSessionKind }
   ): Promise<{ accepted: boolean; session?: RawMaterialIssueSession; reason?: string }>;
   /** This terminal's open issue session from today, or null. Never starts one. */
-  getOpenRawMaterialIssueSession(): Promise<RawMaterialIssueSession | null>;
+  getOpenRawMaterialIssueSession(kind?: IssueSessionKind): Promise<RawMaterialIssueSession | null>;
   /**
    * Issue sessions, newest first, with their party and packet count. thisComputerOnly limits them
    * to this computer's (the last session it closed); otherwise every computer's (Issued today).
@@ -2416,7 +2416,7 @@ export interface DesktopApi {
    */
   reverseStoreScans(input: { direction: StoreDirection; sessionId: string; eventIds: string[] | null }, opts?: { token?: string }): Promise<unknown>;
   /** One voucher of a direction by number, or the newest when null, with its neighbours. Replies are read by handVoucherReply.ts. */
-  getHandVoucher(direction: StoreDirection, voucherNumber: number | null, opts?: { token?: string }): Promise<unknown>;
+  getHandVoucher(direction: StoreDirection, voucherNumber: number | null, opts?: { token?: string; purpose?: StorePurpose }): Promise<unknown>;
   // Customer orders and Pending Orders (docs/52). Every reply is read by features/orders/orderReply.ts (R25).
   /** A new order: every line, or none. `requestId` makes a retried Save safe. */
   saveCustomerOrder(input: CustomerOrderBodyInput & { requestId: string }, opts?: { token?: string }): Promise<unknown>;
@@ -3557,6 +3557,8 @@ export interface RawMaterialIssueSession {
   status: "OPEN" | "CLOSED";
   startedAt: string;
   closedAt: string | null;
+  /** A run to contractors, or packets going back to their supplier (Return Move Out). */
+  kind?: IssueSessionKind;
 }
 
 /** One issue session in a list: who its packets went to and how many (Issued today, last session). */
@@ -3599,6 +3601,8 @@ export interface RawMaterialIssueSessionSummary {
 
 export type RawMaterialIssueOutcome =
   | "ISSUED"
+  /** Return Move Out: the packet came from another supplier. Nothing was moved. */
+  | "WRONG_SUPPLIER"
   | "NOT_IN_STORE"
   | "UNKNOWN_QR"
   | "NOT_ELIGIBLE"

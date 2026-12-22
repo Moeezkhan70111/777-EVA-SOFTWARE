@@ -8281,22 +8281,23 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    names and icons cross-fade between navy and white, so the switch moves rather than blinks. */
 .sp-modes {
   --sp-mode-slide: var(--sp-slide);
-  position: relative; align-self: center; flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr); width: min(100%, 640px);
+  position: relative; align-self: center; flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); width: min(100%, 960px);
   border-radius: 999px; background: var(--white); box-shadow: var(--sp-mode-shadow);
 }
 .sp-modes::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / 3); border-radius: 999px;
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / 4); border-radius: 999px;
   background: linear-gradient(90deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
   transition: transform var(--sp-mode-slide);
 }
 .sp-modes[data-mode="issuing"]::before { transform: translateX(100%); }
-/* Return, the third (owner, 21 Dec 2026). */
+/* Return Move In, the third (owner, 21 Dec 2026), and Return Move Out, the fourth (22 Dec 2026). */
 .sp-modes[data-mode="returning"]::before { transform: translateX(200%); }
-/* Room for "Open · 3/50 KG + 1 BUNDLE": wider only while a session is open on any of the three. */
-.sp-modes:has(.sp-mode-chip) { width: min(100%, 980px); }
+.sp-modes[data-mode="returningOut"]::before { transform: translateX(300%); }
+/* Room for "Open · 3/50 KG + 1 BUNDLE": wider only while a session is open on any of the four. */
+.sp-modes:has(.sp-mode-chip) { width: min(100%, 1180px); }
 .sp-mode {
   position: relative; z-index: 1;
-  display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; padding: 0 20px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 14px;
   border: 0; border-radius: 999px; background: transparent; color: var(--sp-mode-off-text); cursor: pointer;
   transition: background 160ms ease, color var(--sp-mode-slide);
 }
@@ -8315,6 +8316,16 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sp-mode:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .sp-modes::before, .sp-mode, .sp-mode-icon, .sp-mode-chip { transition: none; }
+}
+/* Four modes on a narrow window: the names get smaller before they wrap, and the icons step aside last. */
+@media (max-width: 1100px) {
+  .sp-mode { gap: 8px; padding: 0 10px; }
+  .sp-mode-name { font-size: 16px; }
+  .sp-mode-icon svg { width: 22px; height: 22px; }
+}
+@media (max-width: 760px) {
+  .sp-mode-icon { display: none; }
+  .sp-mode-name { font-size: 14px; white-space: normal; text-align: center; }
 }
 
 /* Work area | handle | scan rail (0.4.1). The rail's width is --sp-rail-width: this default (half, 1 Nov 2026), or the

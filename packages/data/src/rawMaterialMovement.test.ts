@@ -73,6 +73,9 @@ function createFixture() {
     partyName: "SHEHZAD RUBBER TOPPING", partyType: "SUPPLIER", city: "Lahore",
     mobileNumber: "0300-1111111", status: "ACTIVE",
   });
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = db.createParty({ partyName: "STORE OUT CONTRACTOR", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-5555555", status: "ACTIVE" });
+  const otherContractor = db.createParty({ partyName: "BILAL UPPER MAKER", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-6666666", status: "ACTIVE" });
   const otherSupplier = db.createParty({
     partyName: "AL NOOR RUBBER", partyType: "SUPPLIER", city: "Lahore",
     mobileNumber: "0300-2222222", status: "ACTIVE",
@@ -127,11 +130,11 @@ function createFixture() {
   const scanOutTo = (qrId: string, issuedToPartyId: string) =>
     issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId, context: CONTEXT, actor: "store-op" });
   const scanOut = (qrId: string) =>
-    issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: supplier, context: CONTEXT, actor: "store-op" });
+    issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: outContractor, context: CONTEXT, actor: "store-op" });
 
   return {
     db, raw, unitId, packingSectionId: packing.id, makeItem, labelsFor,
-    supplier, otherSupplier, cartonMoveIn,
+    supplier, otherSupplier, outContractor, otherContractor, cartonMoveIn,
     stockOf, statusOf, journeyOf, countRows, scanIn, scanOut, scanOutTo, issueSession,
     get session() { return session; },
     openSessionFor: (partyId: string) => {
@@ -789,7 +792,7 @@ test("the journey names the party the packet was moved out to, and no section", 
     assert.ok(journey);
     // Since 0.3.6 Scan Out records who it went to, and the exit hop says so. Sections were
     // removed on 2026-10-07 and stay removed: the current-stage label still names none.
-    assert.equal(journey.steps[2].toStatusLabel, "Issued to SHEHZAD RUBBER TOPPING");
+    assert.equal(journey.steps[2].toStatusLabel, "Issued to STORE OUT CONTRACTOR");
     assert.equal(journey.stageLabel, null);
     // A packet in the store is in a place the status already names, so no override.
     assert.equal(journey.steps[1].toStatusLabel, null);
@@ -812,7 +815,7 @@ test("a second material is issued the same way — to its party, never to a sect
     await f.scanOut(label);
 
     const journey = f.db.getQrJourney(label);
-    assert.equal(journey?.steps[2].toStatusLabel, "Issued to SHEHZAD RUBBER TOPPING");
+    assert.equal(journey?.steps[2].toStatusLabel, "Issued to STORE OUT CONTRACTOR");
     assert.equal(journey?.stageLabel, null);
   } finally {
     f.cleanup();
@@ -915,11 +918,11 @@ test("a session's party is its first packet's, and a session with nothing in it 
     const m = readyMaterial(f, "7/10", 2);
     await f.scanIn(m.labels[0]);
     await f.scanIn(m.labels[1]);
-    await f.scanOutTo(m.labels[0], f.otherSupplier);
-    await f.scanOutTo(m.labels[1], f.supplier);
+    await f.scanOutTo(m.labels[0], f.otherContractor);
+    await f.scanOutTo(m.labels[1], f.outContractor);
 
-    assert.equal(f.db.rawMaterialIssueSessionPartyId(f.issueSession.id), f.otherSupplier, "the first packet decides");
-    assert.equal(f.db.getRawMaterialIssueSessionSummary(f.issueSession.id)?.partyId, f.otherSupplier);
+    assert.equal(f.db.rawMaterialIssueSessionPartyId(f.issueSession.id), f.otherContractor, "the first packet decides");
+    assert.equal(f.db.getRawMaterialIssueSessionSummary(f.issueSession.id)?.partyId, f.otherContractor);
   } finally {
     f.cleanup();
   }
@@ -931,15 +934,15 @@ test("a Machine Program batch on the session, which names no party, does not dec
     const m = readyMaterial(f, "7/10", 2);
     await f.scanIn(m.labels[0]);
     await f.scanIn(m.labels[1]);
-    await f.scanOutTo(m.labels[0], f.otherSupplier);
+    await f.scanOutTo(m.labels[0], f.otherContractor);
     // A program batch rides this session with no party stamped: the first exit, recorded that way.
     f.raw
       .prepare("UPDATE raw_material_qr_events SET metadata_json = json_remove(metadata_json, '$.issuedToPartyId') WHERE qr_id = ? AND event_type = 'STORE_EXIT'")
       .run(m.labels[0]);
     assert.equal(f.db.rawMaterialIssueSessionPartyId(f.issueSession.id), null, "a program batch alone does not lock the session");
 
-    await f.scanOutTo(m.labels[1], f.supplier);
-    assert.equal(f.db.rawMaterialIssueSessionPartyId(f.issueSession.id), f.supplier, "the first scanned packet decides");
+    await f.scanOutTo(m.labels[1], f.outContractor);
+    assert.equal(f.db.rawMaterialIssueSessionPartyId(f.issueSession.id), f.outContractor, "the first scanned packet decides");
   } finally {
     f.cleanup();
   }
@@ -954,10 +957,10 @@ test("the Move Out slip's summary names the party and totals each material, as t
 
     const m = readyMaterial(f, "7/10", 3);
     for (const label of m.labels) await f.scanIn(label);
-    for (const label of m.labels) await f.scanOutTo(label, f.otherSupplier);
+    for (const label of m.labels) await f.scanOutTo(label, f.otherContractor);
 
     const summary = f.db.getRawMaterialIssueSessionSummary(f.issueSession.id);
-    assert.equal(summary?.partyName, f.db.getParty(f.otherSupplier)?.partyName);
+    assert.equal(summary?.partyName, f.db.getParty(f.otherContractor)?.partyName);
     assert.equal(summary?.byMaterial.length, 1, "one material, one line");
     assert.equal(summary?.byMaterial[0].packets, 3);
     const bySectionQuantity = summary?.bySection.flatMap((section) => section.materials).reduce((sum, row) => sum + row.quantity, 0);
@@ -991,7 +994,8 @@ test("a receiving session is started for a supplier (a delivery) or a contractor
   }
 });
 
-test("material is moved in by hand from a supplier, never anyone else", () => {
+// A contractor may bring it back by hand too (Return In, owner 22 Dec 2026); a customer never moves anything in.
+test("material is moved in by hand from a supplier or a contractor, never anyone else", () => {
   const f = createFixture();
   try {
     const m = readyMaterial(f, "7/10", 2);
@@ -1001,12 +1005,12 @@ test("material is moved in by hand from a supplier, never anyone else", () => {
 
     const refused = f.db.moveRawMaterialByHand({ itemId: m.itemId, direction: "IN", quantity: 2, unitCode, partyId: customer, actor: "aslam" });
     assert.equal(refused.outcome, "NO_SUPPLIER");
-    assert.match(refused.reason ?? "", /WALK-IN BUYER is not a supplier/);
+    assert.match(refused.reason ?? "", /WALK-IN BUYER is neither/);
     assert.equal(f.stockOf(m.itemId), 0, "nothing was moved");
 
     const fromContractor = f.db.moveRawMaterialByHand({ itemId: m.itemId, direction: "IN", quantity: 2, unitCode, partyId: contractor, actor: "aslam" });
-    assert.equal(fromContractor.outcome, "NO_SUPPLIER");
-    assert.equal(f.stockOf(m.itemId), 0, "nothing was moved");
+    assert.equal(fromContractor.outcome, "MOVED", fromContractor.reason);
+    assert.equal(f.stockOf(m.itemId), 2);
 
     const moved = f.db.moveRawMaterialByHand({ itemId: m.itemId, direction: "IN", quantity: 2, unitCode, partyId: f.supplier, actor: "aslam" });
     assert.equal(moved.outcome, "MOVED", moved.reason);
@@ -1022,8 +1026,8 @@ test("issue sessions are listed newest first, each with its party and packet cou
   try {
     const m = readyMaterial(f, "7/10", 2);
     for (const label of m.labels) await f.scanIn(label);
-    await f.scanOutTo(m.labels[0], f.otherSupplier);
-    await f.scanOutTo(m.labels[1], f.otherSupplier);
+    await f.scanOutTo(m.labels[0], f.otherContractor);
+    await f.scanOutTo(m.labels[1], f.otherContractor);
     f.db.closeRawMaterialIssueSession(f.issueSession.id);
     // Another computer's session today, with nothing in it yet.
     const elsewhere = f.db.startOrResumeRawMaterialIssueSession({ deviceId: "device-2", startedBy: "babar" });
@@ -1033,8 +1037,8 @@ test("issue sessions are listed newest first, each with its party and packet cou
     assert.deepEqual(rows.map((row) => row.session.id), [elsewhere.id, f.issueSession.id], "every computer's, newest first");
     const mine = rows[1];
     assert.equal(mine.packets, 2);
-    assert.equal(mine.partyId, f.otherSupplier);
-    assert.equal(mine.partyName, f.db.getParty(f.otherSupplier)?.partyName);
+    assert.equal(mine.partyId, f.otherContractor);
+    assert.equal(mine.partyName, f.db.getParty(f.otherContractor)?.partyName);
     assert.equal(rows[0].packets, 0);
     assert.equal(rows[0].partyName, null, "a session with nothing in it has no party yet");
 

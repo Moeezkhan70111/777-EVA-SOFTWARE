@@ -31,7 +31,10 @@ import type { MutableTransactionContext } from "./shared.js";
 import { EFFECTIVE_PACK_NAME_SQL, searchLimit } from "./shared.js";
 import type { TransactionContext } from "@erp/application";
 import {
+  ISSUE_SESSION_KIND,
   RECEIVING_SESSION_KIND,
+  isRawMaterialSupplierReturnPartyType,
+  type IssueSessionKind,
   receivingSessionKindOf,
   receivingSessionPartyTypes,
   type ReceivingSessionKind,
@@ -860,7 +863,7 @@ export const rawMaterialQrMethods = {
                 e.previous_status, e.new_status, e.sync_status, e.reverses_event_id,
                 u.code AS unit_code, ws.name AS section_name,
                 f.name AS factory_name, w.name AS workstation_name,
-                issued_to.party_name AS issued_to_party_name,
+                issued_to.party_name AS issued_to_party_name, issued_to.party_type AS issued_to_party_type,
                 returned_from.party_name AS returned_from_party_name
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id
@@ -943,6 +946,8 @@ export const rawMaterialQrMethods = {
     if (row.reverses_event_id) return String(row.event_type) === "STORE_EXIT" ? `${amount} scan in removed` : `${amount} scan out removed`;
     if (String(row.event_type) === "STORE_EXIT") {
       const to = row.issued_to_party_name ?? row.section_name;
+      // Sent back to its supplier on Return Move Out (owner, 22 Dec 2026): a return, not an issue.
+      if (row.issued_to_party_name && isRawMaterialSupplierReturnPartyType(String(row.issued_to_party_type ?? ""))) return `${amount} returned to ${String(to)}`;
       return `${amount} issued${to ? ` to ${String(to)}` : ""}`;
     }
     if (row.returned_from_party_name) return `${amount} returned from ${String(row.returned_from_party_name)}`;
@@ -959,7 +964,7 @@ export const rawMaterialQrMethods = {
                 e.previous_status, e.new_status, e.sync_status, e.reverses_event_id,
                 u.code AS unit_code, ws.name AS section_name,
                 f.name AS factory_name, w.name AS workstation_name,
-                issued_to.party_name AS issued_to_party_name,
+                issued_to.party_name AS issued_to_party_name, issued_to.party_type AS issued_to_party_type,
                 returned_from.party_name AS returned_from_party_name
          FROM raw_material_qr_events e
          LEFT JOIN inventory_units u ON u.id = e.unit_id
@@ -1017,7 +1022,8 @@ export const rawMaterialQrMethods = {
       // An exit hop names where it went, because "Issued" on its own does not tell the operator
       // whether it went to packing or to the upper maker. The Scan Out party wins when there is one.
       const issuedTo = row.issued_to_party_name ?? row.section_name;
-      const toStatusLabel = to === "ISSUED" && issuedTo ? `Issued to ${String(issuedTo)}` : null;
+      const toSupplier = Boolean(row.issued_to_party_name) && isRawMaterialSupplierReturnPartyType(String(row.issued_to_party_type ?? ""));
+      const toStatusLabel = to === "ISSUED" && issuedTo ? `${toSupplier ? "Returned to" : "Issued to"} ${String(issuedTo)}` : null;
       push({
         id: String(row.id),
         kind: String(row.event_type) === "STORE_EXIT" ? "STORE_EXIT" : "STORE_ENTRY",
@@ -1320,23 +1326,26 @@ export const rawMaterialQrMethods = {
       status: row.status === "CLOSED" ? "CLOSED" : "OPEN",
       startedAt: String(row.started_at),
       closedAt: row.closed_at ? String(row.closed_at) : null,
+      kind: row.kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN ? ISSUE_SESSION_KIND.SUPPLIER_RETURN : ISSUE_SESSION_KIND.ISSUE,
     };
   },
 
   /**
-   * The session this terminal issues into. Reopening the station on the same local day
+   * The session this terminal issues into, of one kind (a run to contractors unless Return Move Out asks, local 140).
+   * Each kind keeps its own open session, so Move Out and Return Move Out never share one. Reopening the station on the same local day
    * resumes its open session rather than starting a new one; an open session left over
    * from an earlier day is closed and a fresh one started, so a run means one day's work.
    */
   startOrResumeRawMaterialIssueSession(
     this: SqliteDatabase,
-    input: { deviceId: string; startedBy?: string | null; startNew?: boolean }
+    input: { deviceId: string; startedBy?: string | null; startNew?: boolean; kind?: IssueSessionKind }
   ): RawMaterialIssueSession {
     const deviceId = String(input.deviceId ?? "").trim();
     if (!deviceId) throw new Error("Device is required to start an issue session.");
+    const kind = input.kind ?? ISSUE_SESSION_KIND.ISSUE;
 
     if (!input.startNew) {
-      const open = this.getOpenRawMaterialIssueSession(deviceId);
+      const open = this.getOpenRawMaterialIssueSession(deviceId, kind);
       if (open) return open;
     }
 
@@ -1344,18 +1353,18 @@ export const rawMaterialQrMethods = {
     this.db.exec("BEGIN IMMEDIATE TRANSACTION");
     try {
       this.db
-        .prepare("UPDATE raw_material_issue_sessions SET status = 'CLOSED', closed_at = ?, updated_at = ? WHERE device_id = ? AND status = 'OPEN'")
-        .run(now, now, deviceId);
+        .prepare("UPDATE raw_material_issue_sessions SET status = 'CLOSED', closed_at = ?, updated_at = ? WHERE device_id = ? AND status = 'OPEN' AND kind = ?")
+        .run(now, now, deviceId, kind);
 
       const next = allocateNumberInRange(this, "rmIssueSession");
       const id = crypto.randomUUID();
       this.db
         .prepare(
           `INSERT INTO raw_material_issue_sessions
-             (id, session_number, device_id, started_by, status, started_at, closed_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'OPEN', ?, NULL, ?, ?)`
+             (id, session_number, device_id, started_by, status, started_at, closed_at, created_at, updated_at, kind)
+           VALUES (?, ?, ?, ?, 'OPEN', ?, NULL, ?, ?, ?)`
         )
-        .run(id, next, deviceId, input.startedBy?.trim() || null, now, now, now);
+        .run(id, next, deviceId, input.startedBy?.trim() || null, now, now, now, kind);
       this.db.exec("COMMIT");
 
       return this.getRawMaterialIssueSession(id)!;
@@ -1369,10 +1378,10 @@ export const rawMaterialQrMethods = {
    * This terminal's open issue session from today, or null -- without starting one. A session left
    * open from an earlier day is not offered: the next one started closes it (startOrResume above).
    */
-  getOpenRawMaterialIssueSession(this: SqliteDatabase, deviceId: string): RawMaterialIssueSession | null {
+  getOpenRawMaterialIssueSession(this: SqliteDatabase, deviceId: string, kind: IssueSessionKind = ISSUE_SESSION_KIND.ISSUE): RawMaterialIssueSession | null {
     const open = this.db
-      .prepare("SELECT * FROM raw_material_issue_sessions WHERE device_id = ? AND status = 'OPEN' ORDER BY started_at DESC LIMIT 1")
-      .get(String(deviceId ?? "").trim()) as Record<string, unknown> | undefined;
+      .prepare("SELECT * FROM raw_material_issue_sessions WHERE device_id = ? AND status = 'OPEN' AND kind = ? ORDER BY started_at DESC LIMIT 1")
+      .get(String(deviceId ?? "").trim(), kind) as Record<string, unknown> | undefined;
     if (!open) return null;
     const todayStart = this.localDayStartIso(this.localYmd(new Date()));
     return todayStart && String(open.started_at) >= todayStart ? this.mapRawMaterialIssueSession(open) : null;

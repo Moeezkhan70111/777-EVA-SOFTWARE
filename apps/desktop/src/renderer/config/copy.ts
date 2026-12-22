@@ -3658,7 +3658,7 @@ export const copy = {
     recentlyReceived: "Recently Received",
     thisSession: "This Session",
     // Move out on the Store page, in the same words as Move in.
-    selectParty: "Select Supplier or Contractor",
+    selectParty: "Select Contractor",
     movingOutTo: "Moving out to",
     scanToBeginIssuing: "Scan a packet QR code to begin issuing.",
     recentlyIssued: "Recently Issued",
@@ -3701,7 +3701,7 @@ export const copy = {
   // RETURN on the Store page (owner, 21 Dec 2026): a contractor brings back what was moved out to them. The packet
   // keeps its supplier, the return names the contractor, and its next Move Out may go to any contractor.
   storeReturn: {
-    railTitle: "Scan Return",
+    railTitle: "Scan Return In",
     contractor: "Contractor",
     selectContractor: "Select Contractor",
     noContractors: "No contractors yet",
@@ -3720,6 +3720,25 @@ export const copy = {
     slipNothing: "Nothing was returned in this session.",
     sessionKind: "Return",
   },
+  // RETURN MOVE OUT (owner, 22 Dec 2026): packets going back to the supplier they came from. Only the movement is
+  // recorded: no ledger, no supplier bill, no Machine Program.
+  supplierReturn: {
+    railTitle: "Scan Return Out",
+    supplier: "Supplier",
+    selectSupplier: "Select Supplier",
+    noSuppliers: "No suppliers yet",
+    noSupplierMatch: "No supplier found",
+    returningTo: "Returning to",
+    scanToBegin: "Choose the supplier, start a session, then scan what goes back to them.",
+    partyHelp: "Choose the supplier the packets are going back to, then press New session.",
+    partyLocked: "Every packet in this session goes back to this supplier. End the session to choose another.",
+    returned: "✓ RETURNED TO SUPPLIER",
+    returnedMessage: (packing: string, to: string) => `${packing || "Pack"} returned to ${to}`,
+    toStatus: (to: string) => `Returned to ${to}`,
+    wrongSupplier: "✕ WRONG SUPPLIER",
+    recentlyReturned: "Recently Returned",
+    nothingReturnedYet: "No packets returned to the supplier in this session yet.",
+  },
   storePage: {
     title: "Store",
     // Above a raw material station opened on its own (its direct link), where the Store page's
@@ -3731,15 +3750,18 @@ export const copy = {
     // The two modes, named Move in and Move out since 0.4.2 (the owner's design).
     receiving: "Move in",
     issuing: "Move out",
-    // The third mode (owner, 21 Dec 2026): goods a contractor brings back. The packet keeps its supplier.
-    returning: "Return",
+    // Return Move In (owner, 21 Dec 2026): goods a contractor brings back. The packet keeps its supplier.
+    returning: "Return Move In",
+    // Return Move Out (owner, 22 Dec 2026): goods going back to their supplier. Only the movement is recorded.
+    returningOut: "Return Move Out",
     /** The chip on a mode whose session is open: its packets so far. */
     /** Packets, then what they hold: "Open · 1/20". */
     modeOpen: (n: number, quantity?: string) => `Open · ${n.toLocaleString()}${quantity ? `/${quantity}` : ""}`,
-    keyHint: "Press 1, 2 or 3",
+    keyHint: "Press 1, 2, 3 or 4",
     receivingSections: "Move in sections",
     issuingSections: "Move out sections",
-    returningSections: "Return sections",
+    returningSections: "Return Move In sections",
+    returningOutSections: "Return Move Out sections",
     tabs: {
       addMaterial: "Add material",
       labels: "Labels",
@@ -3824,6 +3846,8 @@ export const copy = {
     scanLine: "Scan a packet's QR to issue it out of the store.",
     manualInTitle: "Move In by Hand",
     manualTitle: "Move Out by Hand",
+    manualReturnInTitle: "Return In by Hand",
+    manualReturnOutTitle: "Return Out by Hand",
     manualLine: "For loose stock with no label — nawaar cut off a roll, and the like.",
 
     stepMaterial: "Select Material",
@@ -3836,9 +3860,9 @@ export const copy = {
 
     // SCAN OUT names who the packets are going to, before the first scan (0.3.6).
     scanPartyStep: "Moving out to",
-    chooseScanParty: "Choose supplier or contractor…",
-    noScanParties: "No suppliers or contractors yet",
-    noScanPartyMatch: "No supplier or contractor found",
+    chooseScanParty: "Choose contractor…",
+    noScanParties: "No contractors yet",
+    noScanPartyMatch: "No contractor found",
     scanPartyHelp: "Choose who the packets are going to, then press New session.",
     // The session belongs to one party (0.3.8): choose the party, New session, scan, End session.
     scanPartyLocked: "Every packet in this session goes to this party. End the session to choose another.",
@@ -4163,9 +4187,9 @@ export const copy = {
     OUT: {
       navigator: "Go to Move Out voucher",
       party: "Moving out to",
-      choosePartyPlaceholder: "Choose supplier or contractor…",
-      noParties: "No suppliers or contractors yet",
-      noPartyMatch: "No supplier or contractor found",
+      choosePartyPlaceholder: "Choose contractor…",
+      noParties: "No contractors yet",
+      noPartyMatch: "No contractor found",
       note: "What for",
       notePlaceholder: "Where it went — e.g. cutting table",
       noteMissing: "Say what this is going out for before saving.",
@@ -4176,6 +4200,31 @@ export const copy = {
       deletedNote: "These lines are kept for the record. All of it is back in the store.",
       emptyTitle: "No Move Out vouchers yet",
       slipTitle: "Raw Material Issued",
+    },
+    /** A return by hand (owner, 22 Dec 2026): the same voucher, with these words over its direction's. */
+    RETURN: {
+      IN: {
+        navigator: "Go to Return In voucher",
+        party: "Contractor",
+        choosePartyPlaceholder: "Choose contractor…",
+        noParties: "No contractors yet",
+        noPartyMatch: "No contractor found",
+        savedBody: (lines: number) => `${lines} ${lines === 1 ? "material" : "materials"} returned into the store.`,
+        emptyTitle: "No Return In vouchers yet",
+        slipTitle: "Raw Material Returned",
+      },
+      OUT: {
+        navigator: "Go to Return Out voucher",
+        party: "Supplier",
+        choosePartyPlaceholder: "Choose supplier…",
+        noParties: "No suppliers yet",
+        noPartyMatch: "No supplier found",
+        notePlaceholder: "Why it is going back — e.g. wrong colour",
+        noteDefault: "Return to supplier",
+        savedBody: (lines: number) => `${lines} ${lines === 1 ? "material" : "materials"} returned to the supplier.`,
+        emptyTitle: "No Return Out vouchers yet",
+        slipTitle: "Raw Material Returned to Supplier",
+      },
     },
   },
 

@@ -10,18 +10,21 @@ import { copy } from "../../../config/copy";
 // Each tab carries the permission it has always needed. The page itself needs store scanning, so a
 // tab that needs nothing more is open to everyone who can see the page.
 
-// RETURNING (owner, 21 Dec 2026): a contractor bringing back what was moved out to them.
-export type StoreMode = "receiving" | "issuing" | "returning";
+// RETURNING is Return Move In (owner, 21 Dec 2026): a contractor bringing back what was moved out to them.
+// RETURNING OUT is Return Move Out (owner, 22 Dec 2026): material going back to its supplier, only the movement recorded.
+export type StoreMode = "receiving" | "issuing" | "returning" | "returningOut";
 
 export const STORE_MODE_ROUTE: Record<StoreMode, AppRoute> = {
   receiving: "store-receiving",
   issuing: "store-issuing",
   returning: "store-returning",
+  returningOut: "store-returning-out",
 };
 
 export const storeModeOfRoute = (route: AppRoute): StoreMode => {
   if (route === STORE_MODE_ROUTE.issuing) return "issuing";
   if (route === STORE_MODE_ROUTE.returning) return "returning";
+  if (route === STORE_MODE_ROUTE.returningOut) return "returningOut";
   return "receiving";
 };
 
@@ -45,6 +48,8 @@ type Needs = keyof StoreAccess | null;
 // The Daily report is a tab in each mode (0.4.1), last, for everyone who can see the page.
 export type ReceivingTab = "material" | "labels" | "stock" | "receipts" | "byHand" | "setup" | "journey" | "report";
 export type IssuingTab = "byHand" | "issuedToday" | "stock" | "journey" | "report";
+/** Both returns: scanning is on the rail, these beside it (owner, 22 Dec 2026). */
+export type ReturnTab = "byHand" | "stock" | "journey";
 
 interface TabDef<T extends string> {
   id: T;
@@ -71,6 +76,12 @@ export const ISSUING_TABS: readonly TabDef<IssuingTab>[] = [
   { id: "stock", label: t.stock, needs: "stock" },
   { id: "journey", label: t.qrJourney, needs: null },
   { id: "report", label: t.dailyReport, needs: null },
+];
+
+export const RETURN_TABS: readonly TabDef<ReturnTab>[] = [
+  { id: "byHand", label: t.byHand, needs: null },
+  { id: "stock", label: t.stock, needs: "stock" },
+  { id: "journey", label: t.qrJourney, needs: null },
 ];
 
 /** The tabs this account may open, in order. */

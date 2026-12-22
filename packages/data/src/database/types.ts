@@ -2,7 +2,7 @@
 // \@erp/data\ keeps the same exports; feature modules import from here to avoid cycles.
 
 import type { GatepassStatus } from "@erp/application";
-import type { CartonGrade, DiscountSource, PriceType, ReceivingSessionKind, UpperProductionComparison } from "@erp/domain";
+import type { CartonGrade, DiscountSource, IssueSessionKind, PriceType, ReceivingSessionKind, UpperProductionComparison } from "@erp/domain";
 
 export interface SqliteDatabaseOptions {
   dbPath: string;
@@ -1705,6 +1705,8 @@ export interface RawMaterialIssueSession {
   status: "OPEN" | "CLOSED";
   startedAt: string;
   closedAt: string | null;
+  /** A run to contractors, or packets going back to their supplier (Return Move Out, local 140). */
+  kind: IssueSessionKind;
 }
 
 /** One issue session in a list: who its packets went to and how many (Issued today, last session). */

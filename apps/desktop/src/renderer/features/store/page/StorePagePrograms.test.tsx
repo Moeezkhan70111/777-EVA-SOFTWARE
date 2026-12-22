@@ -45,7 +45,7 @@ const RECEIVING = {
 
 // The stations wait for the lease answer before they mount (LeasedStation, useWriteLease): one more
 // hop than 0.3.9 had, which can outlast the default second when the whole suite runs at once.
-const LEASE_SETTLES = { timeout: 3000 };
+const LEASE_SETTLES = { timeout: 6000 };
 
 function installApi() {
   const api = {

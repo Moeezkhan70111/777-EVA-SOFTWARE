@@ -1,6 +1,6 @@
 import React from "react";
 import { copy } from "../../../config/copy";
-import { MoveInIcon, MoveOutIcon, ReturnIcon } from "../StoreIcons";
+import { MoveInIcon, MoveOutIcon, ReturnIcon, ReturnOutIcon } from "../StoreIcons";
 import type { StoreMode } from "./storeTabs";
 
 // MOVE IN | MOVE OUT (0.4.2, the owner's design) — one pill under STORE, a blue thumb behind the
@@ -18,7 +18,7 @@ export interface ModeSession {
 const stateLine = (session: ModeSession): string =>
   session.open ? copy.storeStation.sessionOpen(session.packets) : copy.storeStation.nothingStarted;
 
-const MODE_ICONS: Record<StoreMode, React.FC> = { receiving: MoveInIcon, issuing: MoveOutIcon, returning: ReturnIcon };
+const MODE_ICONS: Record<StoreMode, React.FC> = { receiving: MoveInIcon, issuing: MoveOutIcon, returning: ReturnIcon, returningOut: ReturnOutIcon };
 
 const ModeHalf: React.FC<{ mode: StoreMode; label: string; session: ModeSession; active: boolean; onSelect: (mode: StoreMode) => void }> = ({
   mode,
@@ -43,13 +43,15 @@ interface ModeSwitchProps {
   receiving: ModeSession;
   issuing: ModeSession;
   returning: ModeSession;
+  returningOut: ModeSession;
   onSelect: (mode: StoreMode) => void;
 }
 
-export const ModeSwitch: React.FC<ModeSwitchProps> = ({ mode, receiving, issuing, returning, onSelect }) => (
+export const ModeSwitch: React.FC<ModeSwitchProps> = ({ mode, receiving, issuing, returning, returningOut, onSelect }) => (
   <div className="sp-modes" data-mode={mode} role="group" aria-label={copy.storePage.modesLabel} title={copy.storePage.keyHint}>
     <ModeHalf mode="receiving" label={copy.storePage.receiving} session={receiving} active={mode === "receiving"} onSelect={onSelect} />
     <ModeHalf mode="issuing" label={copy.storePage.issuing} session={issuing} active={mode === "issuing"} onSelect={onSelect} />
     <ModeHalf mode="returning" label={copy.storePage.returning} session={returning} active={mode === "returning"} onSelect={onSelect} />
+    <ModeHalf mode="returningOut" label={copy.storePage.returningOut} session={returningOut} active={mode === "returningOut"} onSelect={onSelect} />
   </div>
 );

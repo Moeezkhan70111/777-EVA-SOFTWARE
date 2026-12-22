@@ -32,6 +32,8 @@ function createFixture() {
 
   const unitId = db.createInventoryUnit({ code: "DOZ", name: "Dozen", unitFamily: "COUNT" }) as unknown as string;
   const supplier = db.createParty({ partyName: "SHEHZAD RUBBER", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-1111111", status: "ACTIVE" });
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = db.createParty({ partyName: "STORE OUT CONTRACTOR", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-5555555", status: "ACTIVE" });
   const categoryId = db.createInventoryCategory({ name: "RUBBER UPPER" });
   db.addInventoryCategoryField({ categoryId, fieldKey: "size", label: "Size", fieldType: "TEXT", required: true, sortOrder: 1 });
   const material = (size: string, packedDozens: number) => {
@@ -45,7 +47,7 @@ function createFixture() {
   const session = db.startRawMaterialReceivingSession({ partyId: supplier, deviceId: "device-1", startedBy: "aslam" });
   const issueSession = db.startOrResumeRawMaterialIssueSession({ deviceId: "device-1", startedBy: "aslam" });
   const scanIn = (qrId: string) => receive.execute({ rawScan: qrId, partyId: supplier, sessionId: session.id, context: CONTEXT, actor: "store" });
-  const scanOut = (qrId: string) => issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: supplier, context: CONTEXT, actor: "store" });
+  const scanOut = (qrId: string) => issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: outContractor, context: CONTEXT, actor: "store" });
   const raw = db.db;
   return { db, raw, supplier, session, material, labels, scanIn, scanOut, cleanup: () => { db.close(); fs.rmSync(tempDir, { recursive: true, force: true }); } };
 }

@@ -8,6 +8,7 @@ import type { HandVoucherBodyInput } from "../../../types/desktopApi";
 import { formatDate } from "../../../utils/dates";
 import type { VoucherChoices } from "./useVoucherChoices";
 import { VoucherLineRow } from "./VoucherLineRow";
+import { voucherWords } from "./voucherWords";
 import { availableFor, blankLine, bodyOf, draftReady, duplicateItems, isBlankLine, lineProblem, startingUnit, type DraftLine, type LineContext, type VoucherDraft } from "./voucherDraft";
 
 // The voucher being written or edited:
@@ -39,7 +40,7 @@ const withTrailingBlank = (lines: DraftLine[]): DraftLine[] => {
 
 export const VoucherForm: React.FC<VoucherFormProps> = ({ initial, context, dateIso, choices, editing, busy, onSave, onCancel }) => {
   const words = copy.handVoucher;
-  const side = words[context.direction];
+  const side = voucherWords(context.direction, context.purpose);
   const [draft, setDraft] = useState<VoucherDraft>(initial);
   const [refusal, setRefusal] = useState<string | null>(null);
   const twice = duplicateItems(draft.lines);
@@ -132,7 +133,7 @@ export const VoucherForm: React.FC<VoucherFormProps> = ({ initial, context, date
       </ol>
       <p className="field-help">{words.blankLineHint}</p>
 
-      <NoteField direction={context.direction} value={draft.note} onChange={(note) => update({ note })} />
+      <NoteField direction={context.direction} side={side} value={draft.note} onChange={(note) => update({ note })} />
 
       {refusal ? (
         <p className="mp-problem" role="alert">
@@ -155,8 +156,7 @@ export const VoucherForm: React.FC<VoucherFormProps> = ({ initial, context, date
 };
 
 /** Moving in, an optional reference. Moving out, what it is for, required. */
-const NoteField: React.FC<{ direction: StoreDirection; value: string; onChange: (note: string) => void }> = ({ direction, value, onChange }) => {
-  const side = copy.handVoucher[direction];
+const NoteField: React.FC<{ direction: StoreDirection; side: ReturnType<typeof voucherWords>; value: string; onChange: (note: string) => void }> = ({ direction, side, value, onChange }) => {
   const required = handVoucherNeedsNote(direction);
   return (
     <label className="siv-field">

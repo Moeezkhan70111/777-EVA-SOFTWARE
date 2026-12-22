@@ -36,6 +36,8 @@ function createFixture() {
 
   const dozen = db.createInventoryUnit({ code: "DOZEN", name: "Dozen", unitFamily: "COUNT" });
   const supplier = db.createParty({ partyName: "SHEHZAD RUBBER", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-1111111", status: "ACTIVE" });
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = db.createParty({ partyName: "STORE OUT CONTRACTOR", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-5555555", status: "ACTIVE" });
 
   /** A material in a category under a top-level one, with article / color / size fields. */
   const category = (top: string, sub: string) => {
@@ -79,7 +81,7 @@ function createFixture() {
   const exits = () => count("SELECT COUNT(*) AS n FROM raw_material_qr_events WHERE event_type = 'STORE_EXIT'");
 
   return {
-    db, raw, deps, supplier, upperOut, upperCategory, otherCategory, material, stockIn, machine, session, issue, onHand, count, exits,
+    db, raw, deps, supplier, outContractor, upperOut, upperCategory, otherCategory, material, stockIn, machine, session, issue, onHand, count, exits,
     cleanup: () => {
       db.close();
       fs.rmSync(tempDir, { recursive: true, force: true });
@@ -275,7 +277,7 @@ test("K: the generic Raw Material Output scanner still issues every category, an
     const [packet] = await f.stockIn(red, 1);
     const generic = new IssueRawMaterialScanUseCase(f.deps);
     for (const qr of [bag, packet]) {
-      const result = await generic.execute({ rawScan: qr, sessionId: f.session(), issuedToPartyId: f.supplier, context: CONTEXT, actor: "store" });
+      const result = await generic.execute({ rawScan: qr, sessionId: f.session(), issuedToPartyId: f.outContractor, context: CONTEXT, actor: "store" });
       assert.equal(result.outcome, "ISSUED", result.reason);
     }
     assert.equal(f.onHand(poly), 0);

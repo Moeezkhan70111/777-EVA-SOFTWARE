@@ -15,7 +15,7 @@ import { printIssueSlip } from "../features/rawMaterial/issueSlip";
 import { announceVoucherPrint } from "../features/rawMaterial/storeVoucher";
 import { formatDateTime } from "../utils/dates";
 import { isCompleteQr, sanitizeScanInput } from "../utils/qr";
-import { LEASE_DOMAIN, isMachineProgramCodeScan, isRawMaterialIssuePartyType, isValidRawMaterialQrId } from "@erp/domain";
+import { ISSUE_SESSION_KIND, LEASE_DOMAIN, isMachineProgramCodeScan, isValidRawMaterialQrId, issueSessionPartyTypes, type IssueSessionKind } from "@erp/domain";
 import { LeasedStation } from "../features/store/LeasedStation";
 import { LockedParty } from "../features/store/LockedParty";
 import { ScanPartyHeader } from "../features/store/ScanPartyHeader";
@@ -78,8 +78,32 @@ const choosePartyFirst = (seq: number): ScanStationFeedback => ({
   seq,
 });
 
+/** Who each kind of session is opened for, and what its picker and lists say (Return Move Out, owner 22 Dec 2026). */
+const back = copy.supplierReturn;
+const KIND_WORDS = {
+  ISSUE: {
+    step: copy.moveOut.scanPartyStep, select: copy.store.selectParty, choose: copy.moveOut.chooseScanParty, none: copy.moveOut.noScanParties,
+    noMatch: copy.moveOut.noScanPartyMatch, help: copy.moveOut.scanPartyHelp, locked: copy.moveOut.scanPartyLocked, toLabel: copy.store.movingOutTo,
+    scanToBegin: copy.store.scanToBeginIssuing, recent: copy.store.recentlyIssued, nothingYet: copy.store.nothingIssuedYet,
+  },
+  SUPPLIER_RETURN: {
+    step: back.supplier, select: back.selectSupplier, choose: back.selectSupplier, none: back.noSuppliers,
+    noMatch: back.noSupplierMatch, help: back.partyHelp, locked: back.partyLocked, toLabel: back.returningTo,
+    scanToBegin: back.scanToBegin, recent: back.recentlyReturned, nothingYet: back.nothingReturnedYet,
+  },
+} as const satisfies Record<IssueSessionKind, Record<string, string>>;
+
+/** A packet sent back to its supplier reads as a return, never an issue: there is no section and no program. */
+const supplierReturnFeedback = (result: RawMaterialIssueResult, packing: string, base: Omit<ScanStationFeedback, "tone" | "title" | "message">): ScanStationFeedback | null => {
+  const to = result.issuedToPartyName ?? "";
+  const shown = base.result ? { ...base.result, toStatus: back.toStatus(to), facts: (base.result.facts ?? []).filter((fact) => fact.label !== "Goes to") } : null;
+  if (result.outcome === "ISSUED") return { ...base, result: shown, tone: "success", title: back.returned, message: back.returnedMessage(packing, to) };
+  if (result.outcome === "WRONG_SUPPLIER") return { ...base, result: shown, tone: "error", title: back.wrongSupplier, message: result.reason ?? "" };
+  return null;
+};
+
 /** Turns the business layer's answer into what the operator reads. Text always, never colour alone. */
-const feedbackFor = (result: RawMaterialIssueResult, seq: number): ScanStationFeedback => {
+const feedbackFor = (result: RawMaterialIssueResult, seq: number, kind: IssueSessionKind = ISSUE_SESSION_KIND.ISSUE): ScanStationFeedback => {
   const packing = packingLabel(result.packingQuantity, result.packingUnitCode, result.packName);
   const base = {
     seq,
@@ -111,6 +135,8 @@ const feedbackFor = (result: RawMaterialIssueResult, seq: number): ScanStationFe
     },
   };
 
+  const returned = kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN ? supplierReturnFeedback(result, packing, base) : null;
+  if (returned) return returned;
   switch (result.outcome) {
     case "ISSUED": {
       const program = result.machineProgram;
@@ -163,9 +189,10 @@ function sessionMetaLine(session: RawMaterialIssueSession | null, partyName: str
 }
 
 /** The party picker's placeholder: none to choose from, or what to do on the Store page or the full screen. */
-function pickerPlaceholder(partyCount: number, embedded: boolean): string {
-  if (partyCount === 0) return copy.moveOut.noScanParties;
-  return embedded ? copy.store.selectParty : copy.moveOut.chooseScanParty;
+function pickerPlaceholder(partyCount: number, embedded: boolean, kind: IssueSessionKind): string {
+  const words = KIND_WORDS[kind];
+  if (partyCount === 0) return words.none;
+  return embedded ? words.select : words.choose;
 }
 
 /** The full-screen station's scanner pill. */
@@ -209,6 +236,8 @@ interface RawMaterialOutputPageProps {
    * station hands it the print action while there is a slip to print, and leaves its own button out.
    */
   onPrintSlip?: (print: (() => void) | null) => void;
+  /** Move Out to a contractor (the default), or Return Move Out to a supplier (owner, 22 Dec 2026): the same station. */
+  kind?: IssueSessionKind;
 }
 
 const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
@@ -222,7 +251,9 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
   active = true,
   onStatus,
   onPrintSlip,
+  kind = ISSUE_SESSION_KIND.ISSUE,
 }) => {
+  const words = KIND_WORDS[kind];
   const api = useDesktopApi();
   const { push } = useNotifications();
 
@@ -259,7 +290,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
   const loadOpenSession = useCallback(async () => {
     setSessionError(null);
     try {
-      const open = await api.getOpenRawMaterialIssueSession();
+      const open = await api.getOpenRawMaterialIssueSession(kind);
       setSession(open);
       if (!open) return;
       const current = await api.getRawMaterialIssueSessionSummary(open.id);
@@ -271,7 +302,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
     } catch (error) {
       setSessionError(error instanceof Error ? error.message : copy.states.loadFailedBody);
     }
-  }, [api]);
+  }, [api, kind]);
 
   useEffect(() => {
     void loadOpenSession();
@@ -286,7 +317,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
     }
     setSessionError(null);
     try {
-      const result = await api.startRawMaterialIssueSession({ token, startNew: true });
+      const result = await api.startRawMaterialIssueSession({ token, startNew: true, kind });
       if (!result.accepted || !result.session) {
         setSessionError(result.reason ?? "The session could not be started.");
         return;
@@ -298,7 +329,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
     } catch (error) {
       setSessionError(error instanceof Error ? error.message : copy.states.loadFailedBody);
     }
-  }, [api, partyId, push, refreshSummary, token]);
+  }, [api, kind, partyId, push, refreshSummary, token]);
 
   // Only active suppliers and contractors may receive packets — the same domain rule the main
   // process enforces, so the list cannot offer a party the scan would be refused for.
@@ -306,11 +337,12 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
     setPartiesError(null);
     try {
       const result = await api.listParties({ pageSize: 1000 });
-      setParties(result.rows.filter((party) => party.status === "ACTIVE" && isRawMaterialIssuePartyType(party.partyType)));
+      const fits: readonly string[] = issueSessionPartyTypes(kind);
+      setParties(result.rows.filter((party) => party.status === "ACTIVE" && fits.includes(party.partyType)));
     } catch (error) {
       setPartiesError(error instanceof Error ? error.message : copy.states.loadFailedBody);
     }
-  }, [api]);
+  }, [api, kind]);
 
   useEffect(() => {
     void loadParties();
@@ -373,7 +405,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
         return;
       }
       const result = await api.rawMaterialIssueScan(code, { token, sessionId: session.id, issuedToPartyId: sessionPartyId });
-      setFeedback(feedbackFor(result, seq.current));
+      setFeedback(feedbackFor(result, seq.current, kind));
       playScanSound(result.accepted ? "success" : "error");
       if (result.accepted) await refreshSummary(session.id);
     },
@@ -483,9 +515,9 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
       icon={<PersonIcon />}
       searchPlaceholder={copy.store.searchParty}
       options={partyOptions}
-      placeholder={pickerPlaceholder(partyOptions.length, embedded)}
-      emptyLabel={copy.moveOut.noScanPartyMatch}
-      ariaLabel={copy.moveOut.scanPartyStep}
+      placeholder={pickerPlaceholder(partyOptions.length, embedded, kind)}
+      emptyLabel={words.noMatch}
+      ariaLabel={words.step}
       onChange={(next) => {
         setPartyId(next);
         setFeedback(IDLE);
@@ -558,7 +590,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
 
       {!blocked && !embedded && (
         <section className="qr-step">
-          <StepHeading index={1} done={Boolean(partyId)} title={copy.moveOut.scanPartyStep} />
+          <StepHeading index={1} done={Boolean(partyId)} title={words.step} />
           <div className="qr-step-body">
             {partiesError ? (
               <StateView kind="error" compact message={partiesError} onRetry={() => void loadParties()} />
@@ -566,13 +598,13 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
               <LockedParty
                 name={parties.find((party) => party.id === sessionPartyId)?.partyName}
                 partyType={parties.find((party) => party.id === sessionPartyId)?.partyType}
-                note={copy.moveOut.scanPartyLocked}
+                note={words.locked}
               />
             ) : (
               <>
                 {partyPicker}
                 <PartyTypeBadge partyType={chosenParty?.partyType} />
-                <p className="field-help">{copy.moveOut.scanPartyHelp}</p>
+                <p className="field-help">{words.help}</p>
               </>
             )}
           </div>
@@ -589,11 +621,11 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
         ) : (
           <>
             <ScanPanel
-              feedback={locked || !embedded ? feedback : { ...IDLE, message: copy.store.scanToBeginIssuing }}
+              feedback={locked || !embedded ? feedback : { ...IDLE, message: words.scanToBegin }}
               header={
                 embedded && locked ? (
                   <ScanPartyHeader
-                    eyebrow={copy.store.movingOutTo}
+                    eyebrow={words.toLabel}
                     name={sessionParty?.partyName ?? summary?.partyName ?? "—"}
                     partyType={sessionParty?.partyType}
                   />
@@ -625,7 +657,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
                   totalAmount={quantityTotalLine(summary?.byMaterial ?? [])}
                   countLabel={copy.storeStation.packets}
                   totalLabel={copy.columns.total}
-                  emptyLabel={copy.store.nothingIssuedYet}
+                  emptyLabel={words.nothingYet}
                 />
               </aside>
             ) : null}
@@ -660,9 +692,9 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
       {/* The Store page's rail lists them line by line, as on Move in; the full-screen station keeps its table. */}
       {!blocked && embedded && showSessionDetails ? (
         <RecentScansList
-          title={copy.store.recentlyIssued}
+          title={words.recent}
           note={copy.store.lastInSession(RECENT_LIMIT)}
-          emptyLabel={copy.store.nothingIssuedYet}
+          emptyLabel={words.nothingYet}
           rows={scanRows}
         />
       ) : null}

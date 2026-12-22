@@ -123,6 +123,7 @@ export const routePermission: Partial<Record<AppRoute, PermissionCode>> = {
   "store-receiving": PERMISSION.STORE_SCANNING,
   "store-issuing": PERMISSION.STORE_SCANNING,
   "store-returning": PERMISSION.STORE_SCANNING,
+  "store-returning-out": PERMISSION.STORE_SCANNING,
 
   // The Munshi's station. Only the station screen itself is the Munshi's permission; the
   // stock section keeps the Stock permission its page has always required.

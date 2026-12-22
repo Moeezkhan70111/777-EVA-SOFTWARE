@@ -93,7 +93,7 @@ contextBridge.exposeInMainWorld("desktop", {
       ipcRenderer.invoke(IPC.rawMaterialReceiptScan, rawScan, opts),
     startRawMaterialIssueSession: (opts?: Record<string, unknown>) =>
       ipcRenderer.invoke(IPC.startRawMaterialIssueSession, opts),
-    getOpenRawMaterialIssueSession: () => ipcRenderer.invoke(IPC.getOpenRawMaterialIssueSession),
+    getOpenRawMaterialIssueSession: (kind?: string) => ipcRenderer.invoke(IPC.getOpenRawMaterialIssueSession, kind),
     listRawMaterialIssueSessions: (filters?: Record<string, unknown>) => ipcRenderer.invoke(IPC.listRawMaterialIssueSessions, filters),
     closeRawMaterialIssueSession: (sessionId: string) =>
       ipcRenderer.invoke(IPC.closeRawMaterialIssueSession, sessionId),
@@ -159,7 +159,7 @@ contextBridge.exposeInMainWorld("desktop", {
     editHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editHandVoucher, input, opts),
     deleteHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.deleteHandVoucher, input, opts),
     reverseStoreScans: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.reverseStoreScans, input, opts),
-    getHandVoucher: (direction: string, voucherNumber: number | null, opts?: { token?: string }) => ipcRenderer.invoke(IPC.getHandVoucher, direction, voucherNumber, opts),
+    getHandVoucher: (direction: string, voucherNumber: number | null, opts?: { token?: string; purpose?: string }) => ipcRenderer.invoke(IPC.getHandVoucher, direction, voucherNumber, opts),
     saveCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.saveCustomerOrder, input, opts),
     editCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editCustomerOrder, input, opts),
     cancelCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.cancelCustomerOrder, input, opts),

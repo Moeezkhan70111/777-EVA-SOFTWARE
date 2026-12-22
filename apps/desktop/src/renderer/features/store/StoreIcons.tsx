@@ -101,6 +101,14 @@ export const ReturnIcon: React.FC = () => (
   </svg>
 );
 
+/** A curved arrow going back out of a tray: Return Move Out, material going back to its supplier (22 Dec 2026). */
+export const ReturnOutIcon: React.FC = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M7.5 13V7.5a4 4 0 0 1 4-4H17M14.5 1 17 3.5 14.5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 /** A tray with an arrow leaving it upwards: Move out, material issued from the store. */
 export const MoveOutIcon: React.FC = () => (
   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">

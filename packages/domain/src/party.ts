@@ -7,10 +7,53 @@ export const PARTY_TYPES: readonly PartyType[] = ['CUSTOMER', 'SUPPLIER', 'CONTR
 export const CONTRACTOR_PARTY_TYPE: PartyType = 'CONTRACTOR';
 
 /**
- * Who a packet may be moved out TO on the Scan Out station: suppliers and contractors (owner
- * request, 0.3.6). One list, read by the use case that enforces it and the screen that offers it.
+ * Who a packet may be moved out TO on Move Out: contractors (owner, 22 Dec 2026). From 0.3.6 to 22 Dec 2026 suppliers
+ * were offered too; a packet going back to its supplier is now Return Move Out (RAW_MATERIAL_SUPPLIER_RETURN_PARTY_TYPES).
+ * One list, read by the use case that enforces it and the screen that offers it.
  */
-export const RAW_MATERIAL_ISSUE_PARTY_TYPES: readonly PartyType[] = ['SUPPLIER', CONTRACTOR_PARTY_TYPE];
+export const RAW_MATERIAL_ISSUE_PARTY_TYPES: readonly PartyType[] = [CONTRACTOR_PARTY_TYPE];
+
+/**
+ * Who a packet may be sent back TO on Return Move Out (owner, 22 Dec 2026): its supplier. Only the movement is recorded:
+ * no supplier bill, no ledger line, no Machine Program is counted.
+ */
+export const RAW_MATERIAL_SUPPLIER_RETURN_PARTY_TYPES: readonly PartyType[] = ['SUPPLIER'];
+
+export const isRawMaterialSupplierReturnPartyType = (partyType: string): boolean =>
+  (RAW_MATERIAL_SUPPLIER_RETURN_PARTY_TYPES as readonly string[]).includes(partyType);
+
+/** A Move Out session is a run to contractors (ISSUE) or back to a supplier (SUPPLIER_RETURN), kept on the session row (local 140). */
+export const ISSUE_SESSION_KIND = { ISSUE: "ISSUE", SUPPLIER_RETURN: "SUPPLIER_RETURN" } as const;
+export type IssueSessionKind = (typeof ISSUE_SESSION_KIND)[keyof typeof ISSUE_SESSION_KIND];
+
+export const isIssueSessionKind = (value: unknown): value is IssueSessionKind =>
+  value === ISSUE_SESSION_KIND.ISSUE || value === ISSUE_SESSION_KIND.SUPPLIER_RETURN;
+
+/** Who a Move Out session of this kind may send to. */
+export const issueSessionPartyTypes = (kind: IssueSessionKind): readonly PartyType[] =>
+  kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN ? RAW_MATERIAL_SUPPLIER_RETURN_PARTY_TYPES : RAW_MATERIAL_ISSUE_PARTY_TYPES;
+
+/**
+ * A by-hand voucher is a plain move or a return (owner, 22 Dec 2026), told apart by its party, so no column is needed:
+ *
+ *   IN   MOVE    from a supplier (Move In by hand)          IN   RETURN  from a contractor (Return Move In by hand)
+ *   OUT  MOVE    to a contractor (Move Out by hand)         OUT  RETURN  to a supplier (Return Move Out by hand)
+ *
+ * Every one only moves stock. A by-hand move in from a supplier is the only one that waits for a supplier bill.
+ */
+export const STORE_PURPOSE = { MOVE: "MOVE", RETURN: "RETURN" } as const;
+export type StorePurpose = (typeof STORE_PURPOSE)[keyof typeof STORE_PURPOSE];
+
+export const isStorePurpose = (value: unknown): value is StorePurpose => value === STORE_PURPOSE.MOVE || value === STORE_PURPOSE.RETURN;
+
+/** The parties a by-hand voucher of this direction ("IN" | "OUT") and purpose names. */
+export const handVoucherPartyTypes = (direction: "IN" | "OUT", purpose: StorePurpose): readonly PartyType[] => {
+  const fromSupplier = (direction === "IN") === (purpose === STORE_PURPOSE.MOVE);
+  return fromSupplier ? ['SUPPLIER'] : [CONTRACTOR_PARTY_TYPE];
+};
+
+/** Any party a by-hand voucher may name, either way and for either purpose: a supplier or a contractor. */
+export const isHandVoucherPartyType = (partyType: string): boolean => partyType === 'SUPPLIER' || partyType === CONTRACTOR_PARTY_TYPE;
 
 export const isRawMaterialIssuePartyType = (partyType: string): boolean =>
   (RAW_MATERIAL_ISSUE_PARTY_TYPES as readonly string[]).includes(partyType);
