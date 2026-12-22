@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
+import { usePolledRead } from "../../hooks/usePolledRead";
 import { copy } from "../../config/copy";
 import { StateView } from "../../components/shared/StateView";
 import type { ConnectedComputers } from "../../types/desktopApi";
@@ -12,41 +13,42 @@ import { ComputerDetail } from "./ComputerDetail";
 // the tab reads at a glance (Hick, Progressive Disclosure): a row of small tiles -- name, on or off,
 // two counts -- and one detail card for the chosen tile, which opens on this computer.
 //
-// Read when the tab opens and on Refresh, never polled. A refresh keeps the tiles on screen with a
-// quiet busy state (Layout shift). On PC1 an administrator moves rights from the detail card (cloud 068); the cloud checks it.
+// Read when the tab opens, on Refresh, and every minute while the tab is open and the window is
+// visible (usePolledRead; nothing is read while hidden or after the tab is left). Online means "reported
+// within 20 minutes" (computerPresence), measured against the clock: read once and left open, the tab
+// used to call a computer offline that was still reporting (owner, 22 Dec 2026: PC3 offline until
+// Refresh). A refresh keeps the tiles on screen with a quiet busy state (Layout shift). On PC1 an
+// administrator moves rights from the detail card (cloud 068); the cloud checks it.
 
 const text = copy.connectedComputers;
 
+/** How often the open tab re-reads the computers: well inside the 20-minute online window. */
+export const COMPUTERS_POLL_MS = 60_000;
+
 export const ConnectedComputersCard: React.FC = () => {
   const api = useDesktopApi();
-  const [answer, setAnswer] = useState<ConnectedComputers | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const read = useCallback(() => api.getConnectedComputers(), [api]);
+  const { value: answer, loading, error, stale, reload } = usePolledRead(read, { intervalMs: COMPUTERS_POLL_MS, failed: text.failed });
+  const [refreshing, setRefreshing] = useState(false);
+  const busy = loading || refreshing;
+  // A read that fails after a good one is said, as Refresh always did: presence on an old answer is what misled.
+  const shownError = error ?? (stale ? text.failed : null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setRefreshing(true);
     try {
-      const reply = await api.getConnectedComputers();
-      if (reply.accepted) setAnswer(reply.value);
-      else setError(reply.reason ?? text.failed);
-    } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : text.failed);
+      await reload();
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
-  }, [api]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  }, [reload]);
 
   const now = Date.now();
   const computers = answer?.computers ?? null;
   const online = (computers ?? []).filter((computer) => computerPresence(computer.lastSeenAt, now) === "ONLINE").length;
 
   return (
-    <section className="prf-panel" aria-labelledby="connected-computers-title" aria-busy={loading}>
+    <section className="prf-panel" aria-labelledby="connected-computers-title" aria-busy={busy}>
       <div className="prf-panel-head">
         <div>
           <h2 className="prf-panel-title" id="connected-computers-title">{text.title}</h2>
@@ -55,12 +57,12 @@ export const ConnectedComputersCard: React.FC = () => {
             {text.intro}
           </p>
         </div>
-        <button type="button" className="btn btn-secondary prf-head-btn" disabled={loading} onClick={() => void load()}>
+        <button type="button" className="btn btn-secondary prf-head-btn" disabled={busy} onClick={() => void load()}>
           <span className="prf-btn-icon">{PROFILE_ICONS.refresh}</span>
           {text.refresh}
         </button>
       </div>
-      <ComputersBody answer={answer} error={error} loading={loading} now={now} onReload={() => void load()} />
+      <ComputersBody answer={answer} error={shownError} loading={busy} now={now} onReload={() => void load()} />
     </section>
   );
 };
