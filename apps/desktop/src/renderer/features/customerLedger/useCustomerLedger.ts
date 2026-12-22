@@ -20,7 +20,8 @@ export type LedgerState =
   | { status: "error" }
   | { status: "ready"; partyId: string; data: CustomerLedgerData };
 
-export function useLedgerCustomers() {
+/** The customers to choose from; with onlyShowroom (a showroom computer), only the parties ticked Showroom. */
+export function useLedgerCustomers(onlyShowroom = false) {
   const api = useDesktopApi();
   const [customers, setCustomers] = useState<Party[]>([]);
   const [failed, setFailed] = useState(false);
@@ -30,10 +31,10 @@ export function useLedgerCustomers() {
   useEffect(() => {
     let current = true;
     api.listParties({ pageSize: PARTY_PAGE })
-      .then((result) => { if (current) { setCustomers(result.rows.filter((party) => party.partyType === CUSTOMER)); setFailed(false); } })
+      .then((result) => { if (current) { setCustomers(result.rows.filter((party) => party.partyType === CUSTOMER && (!onlyShowroom || party.showroomAllowed === true))); setFailed(false); } })
       .catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [api, reads]);
+  }, [api, reads, onlyShowroom]);
   return { customers, failed, reload };
 }
 

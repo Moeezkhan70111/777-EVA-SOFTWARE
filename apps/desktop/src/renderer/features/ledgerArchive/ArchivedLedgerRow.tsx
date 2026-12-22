@@ -54,8 +54,7 @@ export const ArchivedLedgerRow: React.FC<{ entry: ArchiveEntry; compact?: boolea
         {entry.transactionType ? archiveTypeLabel(entry.transactionType) : "-"}
       </span>
     </td>
-    <td>{entry.billNumber || "-"}</td>
-    <td className="ledger-archived-desc">{entry.description}</td>
+    <td className="ledger-archived-desc">{entry.billNumber ? `${text.billNo} ${entry.billNumber} · ` : ""}{entry.description}</td>
     <td className="amount">{entry.quantityText || "-"}</td>
     <td className="amount">-</td>
     <td className="amount">-</td>

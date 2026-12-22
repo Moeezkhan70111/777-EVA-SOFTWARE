@@ -67,10 +67,9 @@ export const SupplierLedgerPage: React.FC<SupplierLedgerPageProps> = ({ onNaviga
       <section className="cl-workspace card">
         <div className="cl-workspace-head">
           <h2 className="cl-section-title">{ledgerText.transactionsTitle}</h2>
-          <PeriodBar fromDate={fromDate} toDate={toDate} onFrom={setFromDate} onTo={setToDate} />
         </div>
         <OpeningBalancePanel side={SIDE} partyId={partyId} partyName={partyName} statements={archive.view.statements} onChanged={ledger.reload} />
-        <SupplierLedgerTab data={data} archive={archive} fromDate={fromDate} toDate={toDate} resetKey={`${partyId}|${fromDate}|${toDate}`} refreshing={refreshing} onOpenBill={openBill} />
+        <SupplierLedgerTab period={<PeriodBar fromDate={fromDate} toDate={toDate} onFrom={setFromDate} onTo={setToDate} />} data={data} archive={archive} fromDate={fromDate} toDate={toDate} resetKey={`${partyId}|${fromDate}|${toDate}`} refreshing={refreshing} onOpenBill={openBill} />
       </section>
     );
   };

@@ -9793,20 +9793,22 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    A strip above it says so with arrow buttons that do it, the side with more colours fades out, and the
    scrollbar is thick and coloured rather than the thin grey one nobody notices. */
 .sideways-strip {
-  display: flex; align-items: center; gap: 12px; padding: 8px 10px;
-  border-bottom: 1px solid var(--sp-line); background: var(--sp-blue-soft);
+  display: flex; align-items: center; gap: 8px; padding: 4px 4px 6px;
 }
-.sideways-hint { flex: 1; margin: 0; color: var(--sp-navy-2); font-size: 17px; font-weight: 700; text-align: center; }
+/* One quiet line, the arrows together at its end (21 Dec 2026 redesign: the strip was as tall as the article). */
+.sideways-hint { order: 0; flex: 1; margin: 0; color: var(--sp-muted); font-size: 0.85rem; font-weight: 700; text-align: start; }
+.sideways-btn--left { order: 1; }
+.sideways-btn--right { order: 2; }
 .sideways-btn {
-  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 52px; height: 44px;
-  border: 0; border-radius: var(--sp-radius-control); background: var(--sp-blue); color: var(--white); cursor: pointer;
-  box-shadow: var(--sp-mode-on-shadow);
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 44px; height: 44px;
+  border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-blue); cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
-.sideways-btn:hover:not(:disabled) { background: var(--sp-navy-2); }
+.sideways-btn:hover:not(:disabled) { border-color: var(--sp-blue); background: var(--sp-blue-soft); }
 .sideways-btn:focus-visible { outline: 3px solid var(--sp-navy); outline-offset: 2px; }
-.sideways-btn:disabled { background: var(--us-chip); color: var(--sp-faint); box-shadow: none; cursor: default; }
-.sideways-icon { display: inline-flex; width: 26px; height: 26px; }
-.sideways-icon svg { width: 100%; height: 100%; stroke-width: 3; }
+.sideways-btn:disabled { color: var(--sp-faint); cursor: default; }
+.sideways-icon { display: inline-flex; width: 20px; height: 20px; }
+.sideways-icon svg { width: 100%; height: 100%; stroke-width: 2.6; }
 .sideways-btn--left .sideways-icon { transform: rotate(-90deg); }
 .sideways-btn--right .sideways-icon { transform: rotate(90deg); }
 .sideways-frame { position: relative; min-width: 0; }
@@ -10732,30 +10734,33 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-article-list { gap: 14px; }
 .doc-themed .gp-article { padding: 10px; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--sp-card-shadow); }
 .doc-themed .gp-article.has-error { border-color: var(--danger-line); box-shadow: 0 0 0 2px var(--danger-soft); }
+/* THE ARTICLE CARD'S HEAD (21 Dec 2026 redesign: the dark band shouted louder than the quantities under it). Light,
+   with a navy edge; the article is the biggest thing in it, what has been entered reads as plain figures beside it,
+   and the two buttons look like what they do: open or close (neutral, round), remove (red outline). */
 .doc-themed .gp-article-head {
-  gap: 8px; min-height: 62px; padding: 6px 10px 6px 8px; border-radius: 12px;
-  background: var(--us-band-sheen), var(--us-band-navy); color: var(--white);
+  gap: 8px; min-height: 64px; padding: 8px 12px 8px 10px; background: var(--white); color: var(--sp-navy);
+  box-shadow: inset 4px 0 0 var(--sp-navy);
 }
-.doc-themed .gp-article:nth-child(even) .gp-article-head { background: var(--us-band-sheen), var(--us-band-blue); }
-.doc-themed .gp-article-toggle { gap: 14px; padding: 4px 6px; border-radius: 10px; color: var(--white); }
-.doc-themed .gp-article-toggle:hover { background: rgba(255, 255, 255, 0.08); }
-.doc-themed .gp-article-toggle:focus-visible { outline: 2px solid var(--white); }
-.doc-themed .gp-article-head .gp-thumb { border: 0; border-radius: 10px; background: var(--white); }
-.doc-themed .gp-article-title strong { color: var(--white); font-size: 1.35rem; letter-spacing: -0.01em; }
-.doc-themed .gp-article-group { color: rgba(255, 255, 255, 0.78); }
+.doc-themed .gp-article.is-expanded .gp-article-head { box-shadow: inset 4px 0 0 var(--sp-blue); border-bottom: 1px solid var(--sp-line); }
+.doc-themed .gp-article-toggle { gap: 14px; padding: 4px 6px; border-radius: 10px; color: var(--sp-navy); }
+.doc-themed .gp-article-toggle:hover { background: var(--sp-ground); }
+.doc-themed .gp-article-toggle:focus-visible { outline: 3px solid var(--sp-blue); }
+.doc-themed .gp-article-head .gp-thumb { border: 1px solid var(--sp-line); border-radius: 10px; background: var(--white); }
+.doc-themed .gp-article-title strong { color: var(--sp-navy); font-size: 1.25rem; letter-spacing: -0.01em; }
+.doc-themed .gp-article-group { color: var(--sp-muted); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .doc-themed .gp-article-title > span:last-child:not(.gp-article-name) {
-  align-self: flex-start; padding: 1px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.18);
-  color: var(--white); font-size: 0.8rem; font-weight: 700;
+  align-self: flex-start; padding: 1px 10px; border-radius: 999px; background: var(--sp-ground);
+  color: var(--sp-navy-2); font-size: 0.78rem; font-weight: 700;
 }
-.doc-themed .gp-article-meta { padding: 6px 12px; border-radius: 10px; background: var(--white); color: var(--sp-navy-2); font-size: 0.84rem; font-weight: 700; }
+.doc-themed .gp-article-meta { padding: 0 8px; color: var(--sp-navy-2); font-size: 0.92rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .doc-themed .gp-article.has-error .gp-article-meta { color: var(--err); }
 .doc-themed .gp-chevron {
-  box-sizing: content-box; width: 20px; height: 20px; padding: 10px; border-radius: 10px;
-  background: rgba(255, 255, 255, 0.16); color: var(--white);
+  box-sizing: content-box; width: 20px; height: 20px; padding: 11px; border-radius: 50%;
+  background: var(--sp-ground); color: var(--sp-navy);
 }
-.doc-themed .gp-article-head .gp-icon-btn { width: 40px; height: 40px; border-radius: 10px; background: rgba(255, 255, 255, 0.16); color: var(--white); }
-.doc-themed .gp-article-head .gp-icon-btn:hover { background: var(--danger-soft); color: var(--err); }
-.doc-themed .gp-article-head .gp-icon-btn:focus-visible { outline: 2px solid var(--white); }
+.doc-themed .gp-article-head .gp-icon-btn { width: 44px; height: 44px; border: 1px solid color-mix(in oklch, var(--err) 35%, var(--white)); border-radius: 10px; background: var(--white); color: var(--err); }
+.doc-themed .gp-article-head .gp-icon-btn:hover { background: var(--danger-soft); border-color: var(--err); }
+.doc-themed .gp-article-head .gp-icon-btn:focus-visible { outline: 3px solid var(--sp-blue); }
 .doc-themed .gp-article-body { padding: 12px 0 0; border-top: 0; }
 
 /* The colour table: Upper Stock's ruled matrix, tinted head, the free figure and the chosen rows in the blue. */
@@ -11418,7 +11423,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .cl-eq-term.is-total .cl-eq-label { color: var(--sp-navy-2); }
 
 /* Search and what to show. */
-.cl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--sp-line); }
+.cl-toolbar { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sp-line); }
+.cl-toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.cl-toolbar-row .cl-filter-tabs { flex: 1 1 auto; }
 .cl-filters { flex-wrap: wrap; }
 
 /* The table: the head stays while the rows scroll; rows answer the pointer; the voucher number is the button. */
@@ -11466,8 +11473,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .cl-page .rm-action-menu-panel { width: 260px; }
 
 /* The old software's nine columns by default (Jakob, Miller); "More columns" brings Less, Tot. Disc and Reference. */
-.cl-table--simple thead th:is(:nth-child(7), :nth-child(8), :nth-child(12)),
-.cl-table--simple tbody tr > td:is(:nth-child(7), :nth-child(8), :nth-child(12)) { display: none; }
+.cl-table--simple thead th:is(:nth-child(6), :nth-child(7), :nth-child(11)),
+.cl-table--simple tbody tr > td:is(:nth-child(6), :nth-child(7), :nth-child(11)) { display: none; }
 .cl-columns-toggle[aria-pressed="true"] { border-color: var(--sp-blue-line); background: var(--sp-blue-soft); color: var(--sp-blue); }
 .cl-toolbar .cl-columns-toggle { margin-inline-start: auto; }
 
@@ -11515,6 +11522,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .cl-skeleton--period { width: 420px; max-width: 50%; height: 44px; }
 .cl-skeleton--equation { height: 84px; }
 .cl-skeleton--row { height: 40px; }
+/* The skeleton rows at the end of a ledger still drawing (LoadMoreRows). */
+.cl-page .cl-more-row td { padding: 4px 12px; background: var(--white); }
+.cl-page .cl-more-row .cl-skeleton--row { height: 32px; }
 @keyframes cl-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 /* Fitts: the voucher number is a bigger target. */
@@ -13203,3 +13213,29 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .cl-site-type { --site: var(--site-factory); color: color-mix(in srgb, var(--site) 78%, black); }
 .cl-site-type.cl-site-showroom { --site: var(--site-showroom); }
 .cl-site-type .customer-ledger-type-dot { background: var(--site); }
+
+/* ── THE LEDGER'S CONTROLS, EACH LOOKING LIKE WHAT IT DOES (owner, 21 Dec 2026: "every button looks the same") ──
+   Download, the page's output, is the one filled button; Old ledgers is outlined; both carry a picture. The period is a
+   date-range button (DateRangeMenu), the row types are underlined tabs, and More columns is an on/off switch. */
+.rm-action-menu-trigger-icon { display: inline-flex; margin-inline-end: 6px; }
+.rm-action-menu-trigger-icon svg { width: 18px; height: 18px; }
+.cl-page .cl-head-actions .rm-action-menu > .btn { display: inline-flex; align-items: center; }
+/* What to show: plain tabs, the chosen one underlined (owner, 21 Dec 2026). */
+.cl-filter-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; border-bottom: 1px solid var(--sp-line); }
+.cl-filter-tab {
+  min-height: 44px; padding: 0 12px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: transparent;
+  color: var(--sp-muted); font-weight: 700; cursor: pointer; transition: color 120ms ease, border-color 120ms ease;
+}
+.cl-filter-tab:hover { color: var(--sp-navy); }
+.cl-filter-tab[aria-pressed="true"] { color: var(--sp-blue); border-bottom-color: var(--sp-blue); }
+.cl-filter-tab:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: -3px; }
+
+.cl-switch-btn {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-inline-start: auto; padding: 0 4px; border: 0; background: transparent;
+  color: var(--sp-navy-2); font-weight: 700; cursor: pointer;
+}
+.cl-switch-btn:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; border-radius: var(--sp-radius-control); }
+.cl-switch { position: relative; width: 38px; height: 22px; flex: none; border-radius: 999px; background: var(--sp-line); transition: background-color 140ms ease; }
+.cl-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--white); box-shadow: var(--sp-card-shadow); transition: transform 160ms var(--ease-out-expo); }
+.cl-switch-btn[aria-pressed="true"] .cl-switch { background: var(--sp-blue); }
+.cl-switch-btn[aria-pressed="true"] .cl-switch::after { transform: translateX(16px); }

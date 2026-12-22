@@ -47,7 +47,6 @@ const SaleLineRow: React.FC<{ entry: LedgerEntry; line: LedgerLineItem; first: b
       <td>{first ? formatDate(entry.voucherDate, entry.voucherDate) : ""}</td>
       <td>{first ? <VoucherNumber entry={entry} onOpen={onOpen} /> : ""}</td>
       <td>{first ? <SaleTypeBadge entry={entry} /> : ""}</td>
-      <td>{first ? dash : ""}</td>
       <td className="ledger-line-desc-cell">
         <span className="ll-article">{line.article}</span>
         {line.groupName && <><span className="ll-sep">|</span><span className="ll-group">{line.groupName}</span></>}
@@ -92,7 +91,6 @@ const OneRow: React.FC<{ entry: LedgerEntry; onOpen: (entry: LedgerEntry) => voi
       <td>{formatDate(entry.voucherDate, entry.voucherDate)}</td>
       <td><VoucherNumber entry={entry} onOpen={onOpen} /></td>
       <td><TypeBadge type={entry.voucherType} /></td>
-      <td>{dash}</td>
       <td><CashDescription entry={entry} /></td>
       <td className="amount">{dash}</td>
       <td className="amount">{dash}</td>

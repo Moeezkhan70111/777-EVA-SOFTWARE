@@ -11,7 +11,8 @@ import type { SaleVoucher } from "../../types/desktopApi";
 interface FactorySaleDialogProps {
   sale: SaleVoucher;
   onPrint: (sale: SaleVoucher) => void;
-  onEdit: () => void;
+  /** Absent where the bill may only be read (a showroom computer). */
+  onEdit?: () => void;
   onClose: () => void;
 }
 

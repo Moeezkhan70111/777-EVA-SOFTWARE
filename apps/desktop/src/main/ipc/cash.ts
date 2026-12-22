@@ -9,6 +9,7 @@ import type { IpcContext } from "./context";
 import { PERMISSION } from "@erp/domain";
 import { SAVED_REQUEST_KIND, isRequestId, type SqliteDatabase } from "@erp/data";
 import { requestConflictAnswer } from "./requestConflict";
+import { showroomMayNotRead } from "../showroomParties";
 
 export function registerCashHandlers(ctx: IpcContext): void {
   const { db, logger, authorizer, deviceId, useCases } = ctx;
@@ -261,9 +262,10 @@ export function registerCashHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle(IPC.getCustomerLedgerWithCash, (_event, partyId?: string, query?: Record<string, unknown>) => {
+  ipcMain.handle(IPC.getCustomerLedgerWithCash, async (_event, partyId?: string, query?: Record<string, unknown>) => {
     try {
-      if (typeof partyId !== "string" || !partyId.trim()) {
+      // A showroom computer reads only the parties ticked Showroom (showroomParties.ts): anyone else reads as no ledger.
+      if (typeof partyId !== "string" || !partyId.trim() || (await showroomMayNotRead(db, partyId))) {
         return { partyId: "", partyName: "", openingBalance: 0, closingBalance: 0, entries: [] };
       }
       return db.getCustomerLedgerWithCash(partyId, {

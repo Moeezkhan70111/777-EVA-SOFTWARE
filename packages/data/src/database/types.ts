@@ -272,6 +272,8 @@ export interface PartyRecord {
   balanceLimit: number | null;
   /** PC1 ticked it (local 143): the showroom may bill it on credit, on its one ledger. */
   showroomAllowed: boolean;
+  /** The form's own choice (local 144), or null when none was made and the LOCAL group decides. */
+  showroomChoice: boolean | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -288,6 +290,8 @@ export interface PartyListRow {
   mobileNumber: string | null;
   status: string;
   balanceLimit: number | null;
+  /** Ticked Showroom allowed (local 143). */
+  showroomAllowed: boolean;
   createdAt: string;
 }
 

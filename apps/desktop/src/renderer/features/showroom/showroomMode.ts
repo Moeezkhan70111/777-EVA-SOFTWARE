@@ -17,6 +17,10 @@ export const SHOWROOM_SCREENS: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "stock-transfer",
   "showroom-bill",
   "showroom-bill-list",
+  // The ledgers of the parties ticked Showroom (owner, 21 Dec 2026): Customer Balance is the Dashboard card, and its
+  // rows open each one's Customer Ledger. Only those parties are listed or read (main/showroomParties.ts).
+  "customer-balance",
+  "customer-ledger",
   "settings",
   "health",
   "logs",

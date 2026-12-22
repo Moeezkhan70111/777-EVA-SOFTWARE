@@ -38,6 +38,10 @@ interface ActionMenuProps {
   /** The trigger is a round "⋯" named by `label` (the picture viewer's panel, 2 Dec 2026), not the label as text. */
   compact?: boolean;
   tone?: "light" | "dark";
+  /** A picture before the label, saying what the menu is for (the ledger's Download and Old ledgers). Decorative. */
+  icon?: React.ReactNode;
+  /** The page's main action is filled (primary); every other menu is outlined (the default). */
+  emphasis?: "primary" | "secondary";
 }
 
 const usableItems = (panel: HTMLElement | null): HTMLButtonElement[] =>
@@ -71,7 +75,7 @@ const MenuItem: React.FC<{ item: ActionMenuItem; onChoose: (item: ActionMenuItem
   </button>
 );
 
-export const ActionMenu: React.FC<ActionMenuProps> = ({ label, groups, compact = false, tone = "light" }) => {
+export const ActionMenu: React.FC<ActionMenuProps> = ({ label, groups, compact = false, tone = "light", icon, emphasis = "secondary" }) => {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -118,10 +122,10 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ label, groups, compact =
 
   return (
     <div className="rm-action-menu" ref={wrapRef}>
-      <button ref={triggerRef} type="button" className={compact ? "rm-action-menu-compact" : "btn btn-secondary"}
+      <button ref={triggerRef} type="button" className={compact ? "rm-action-menu-compact" : `btn btn-${emphasis}`}
         aria-label={compact ? label : undefined} title={compact ? label : undefined}
         aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((value) => !value)}>
-        {compact ? <span aria-hidden="true">⋯</span> : <>{label}<span className="rm-action-menu-chevron" aria-hidden="true">▾</span></>}
+        {compact ? <span aria-hidden="true">⋯</span> : <>{icon ? <span className="rm-action-menu-trigger-icon" aria-hidden="true">{icon}</span> : null}{label}<span className="rm-action-menu-chevron" aria-hidden="true">▾</span></>}
       </button>
 
       {open ? (

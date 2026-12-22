@@ -285,6 +285,6 @@ describe("CustomerLedgerPage with an archived ledger", () => {
     expect(closing.textContent).toContain("49,520");
     fireEvent.click(screen.getByRole("button", { name: "More columns" }));
     expect(table.classList.contains("cl-table--simple")).toBe(false);
-    expect(screen.getByRole("button", { name: "Fewer columns" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "More columns" })).toHaveAttribute("aria-pressed", "true");
   });
 });

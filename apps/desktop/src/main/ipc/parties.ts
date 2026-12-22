@@ -7,6 +7,7 @@
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
+import { onlyShowroomParties } from "../showroomParties";
 import { PARTY_TYPES, PERMISSION } from "@erp/domain";
 
 /** At most this many parties in one paste: a list, not an import of the whole book. */
@@ -169,7 +170,8 @@ export function registerPartiesHandlers(ctx: IpcContext): void {
         remarks: typeof input?.remarks === "string" ? input.remarks : undefined,
         status: typeof input?.status === "string" ? input.status : "ACTIVE",
         balanceLimit: typeof input?.balanceLimit === "number" ? input.balanceLimit : (input?.balanceLimit == null ? null : undefined),
-        showroomAllowed: input?.showroomAllowed === true,
+        // Left out when nobody chose on the form: the party's group decides (local 144).
+        showroomAllowed: typeof input?.showroomAllowed === "boolean" ? input.showroomAllowed : undefined,
       });
 
       logger.log({
@@ -317,11 +319,14 @@ export function registerPartiesHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle(IPC.listCustomerBalances, (_event, query?: Record<string, unknown>) => {
+  ipcMain.handle(IPC.listCustomerBalances, async (_event, query?: Record<string, unknown>) => {
     try {
-      return db.listCustomerBalances({
+      const list = db.listCustomerBalances({
         asOfDate: typeof query?.asOfDate === "string" ? query.asOfDate : undefined,
       });
+      // A showroom computer lists only the parties ticked Showroom (showroomParties.ts).
+      const rows = await onlyShowroomParties(db, list.rows);
+      return rows.length === list.rows.length ? list : { ...list, rows, total: rows.length };
     } catch (error) {
       logger.log({
         module: "party",

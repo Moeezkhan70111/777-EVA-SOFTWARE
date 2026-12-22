@@ -9,6 +9,7 @@ import { LeaseNotices } from "../features/sync/LeaseNotices";
 import { desktopApi } from "../hooks/useDesktopApi";
 import { leaseRefusalText } from "../../shared/leaseRefusal";
 import { ShowroomAllowedField } from "../features/parties/ShowroomAllowedField";
+import { showroomAllowedOf } from "@erp/domain";
 
 /** Parties and machines are master data: written on one computer, read on the others (docs/37 section W). */
 /** Parties are written under their own lease, held by the accounts computer, PC1 (docs/51, docs/55). */
@@ -72,8 +73,16 @@ interface PartyFormData {
   remarks: string;
   status: string;
   balanceLimit: string; // stored as string in form, converted to number/null on submit
-  showroomAllowed: boolean;
+  /** The Showroom tick as chosen here, or null when nobody chose and the group decides (LOCAL: on). */
+  showroomChoice: boolean | null;
 }
+
+/** What the form saves: the balance limit as a number, and the Showroom tick only when chosen here (local 144). */
+const partyPayload = (form: PartyFormData) => {
+  const { showroomChoice, ...fields } = form;
+  const limit = form.balanceLimit.trim() !== "" ? parseFloat(form.balanceLimit) : null;
+  return { ...fields, showroomAllowed: showroomChoice ?? undefined, balanceLimit: limit != null && Number.isFinite(limit) ? limit : null };
+};
 
 interface PartyGroup {
   id: string;
@@ -111,7 +120,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     remarks: "",
     status: "ACTIVE",
     balanceLimit: "",
-    showroomAllowed: false,
+    showroomChoice: null,
   });
 
   const [groups, setGroups] = useState<PartyGroup[]>([]);
@@ -180,7 +189,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
           remarks: party.remarks || "",
           status: party.status || "ACTIVE",
           balanceLimit: party.balanceLimit != null ? String(party.balanceLimit) : "",
-          showroomAllowed: party.showroomAllowed === true,
+          showroomChoice: party.showroomChoice ?? null,
         });
         setUrduNameEdited(Boolean(party.partyNameUrdu));
       }
@@ -191,7 +200,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     }
   };
 
-  const handleInputChange = (field: Exclude<keyof PartyFormData, "showroomAllowed">, value: string) => {
+  const handleInputChange = (field: Exclude<keyof PartyFormData, "showroomChoice">, value: string) => {
     setFormData((prev) => ({
       ...prev,
       [field]: value,
@@ -263,6 +272,8 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     }
   };
 
+  // The Showroom tick as shown: the choice made here, else on for a LOCAL group party (owner, 21 Dec 2026).
+  const showroomShown = showroomAllowedOf(formData.showroomChoice, groups.find((group) => group.id === formData.partyGroupId)?.groupName);
   const matchingGroups = groups.filter((group) =>
     group.groupName.toLowerCase().includes(groupQuery.trim().toLowerCase()),
   );
@@ -382,17 +393,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     try {
       setLoading(true);
 
-      // Convert balanceLimit string → number | null
-      const balanceLimitValue = formData.balanceLimit.trim() !== ""
-        ? parseFloat(formData.balanceLimit)
-        : null;
-
-      const payload = {
-        ...formData,
-        balanceLimit: balanceLimitValue != null && Number.isFinite(balanceLimitValue)
-          ? balanceLimitValue
-          : null,
-      };
+      const payload = partyPayload(formData);
 
       let result;
       if (partyId) {
@@ -424,8 +425,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
     if (!validateForm()) { setSubmitted(true); return; }
     try {
       setLoading(true);
-      const balanceLimitValue = formData.balanceLimit.trim() !== "" ? parseFloat(formData.balanceLimit) : null;
-      const payload = { ...formData, balanceLimit: balanceLimitValue != null && Number.isFinite(balanceLimitValue) ? balanceLimitValue : null };
+      const payload = partyPayload(formData);
       const result = await desktopApi().createParty(payload as unknown as Record<string, unknown>);
       if (!result.accepted) { alert(result.reason || "Operation failed"); return; }
       // Reset for the next party, keeping the chosen type for fast repeated entry.
@@ -446,7 +446,7 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
         remarks: "",
         status: "ACTIVE",
         balanceLimit: "",
-        showroomAllowed: false,
+        showroomChoice: null,
       });
       setUrduNameEdited(false);
       setSubmitted(false);
@@ -781,7 +781,8 @@ export const PartyFormPage: React.FC<PartyFormPageProps> = ({ partyId, onNavigat
             </div>
 
           {formData.partyType === "CUSTOMER" && (
-            <ShowroomAllowedField checked={formData.showroomAllowed} onChange={(showroomAllowed) => setFormData((prev) => ({ ...prev, showroomAllowed }))} />
+            <ShowroomAllowedField checked={showroomShown} byGroup={formData.showroomChoice === null && showroomShown}
+              onChange={(showroomChoice) => setFormData((prev) => ({ ...prev, showroomChoice }))} />
           )}
 
           <div className="form-group">

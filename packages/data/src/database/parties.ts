@@ -6,7 +6,21 @@
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import type { PagedResult, PartyListRow, PartyRecord } from "./types.js";
 import { orderBy } from "./shared.js";
-import { fromPaisaOrNull, toPaisaOrNull } from "@erp/domain";
+import { SHOWROOM_DEFAULT_GROUP, fromPaisaOrNull, toPaisaOrNull } from "@erp/domain";
+
+/**
+ * May the showroom have this party (local 144, owner 21 Dec 2026)? The form's choice when one was made (showroom_set),
+ * else a party of the LOCAL group, or one ticked before the choice was kept. The one SQL form of showroomAllowedOf, used
+ * by every read that lists, checks or shows it, so the party list, the showroom's bill and its ledgers agree.
+ */
+export const showroomAllowedSql = (table: string): string =>
+  `(CASE WHEN ${table}.showroom_set = 1 THEN ${table}.showroom_allowed = 1
+     ELSE (${table}.showroom_allowed = 1 OR EXISTS (SELECT 1 FROM party_groups sg WHERE sg.id = ${table}.party_group_id
+       AND UPPER(TRIM(sg.group_name)) = '${SHOWROOM_DEFAULT_GROUP}')) END)`;
+
+/** The form's own choice, or null when none was made and the group decides. */
+const showroomChoiceOf = (row: Record<string, unknown>): boolean | null =>
+  Number(row.showroom_set ?? 0) === 1 ? Number(row.showroom_allowed ?? 0) === 1 : null;
 import { allocateNumberInRange } from "./numberRange.js";
 
 export const partiesMethods = {
@@ -90,9 +104,9 @@ export const partiesMethods = {
       .prepare(
         `INSERT INTO parties (
           id, party_code, party_name, party_name_urdu, party_type, contact_person, mobile_number, whatsapp_number, phone_number,
-          email, address, city, party_group_id, remarks, status, is_active, balance_limit_paisa, showroom_allowed,
+          email, address, city, party_group_id, remarks, status, is_active, balance_limit_paisa, showroom_allowed, showroom_set,
           created_at, updated_at, deleted_at, deleted_by, delete_reason
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NULL, NULL, NULL)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, NULL, NULL)`
       )
       .run(
         id,
@@ -112,6 +126,8 @@ export const partiesMethods = {
         input.status ?? "ACTIVE",
         toPaisaOrNull(input.balanceLimit),
         input.showroomAllowed ? 1 : 0,
+        // Not chosen on the form: the group decides (showroomAllowedSql).
+        input.showroomAllowed === undefined ? 0 : 1,
         now,
         now
       );
@@ -207,7 +223,8 @@ export const partiesMethods = {
       values.push(toPaisaOrNull(input.balanceLimit));
     }
     if (input.showroomAllowed !== undefined) {
-      updates.push("showroom_allowed = ?");
+      // Chosen on the form, on or off: the choice wins over the group from now on (local 144).
+      updates.push("showroom_allowed = ?", "showroom_set = 1");
       values.push(input.showroomAllowed ? 1 : 0);
     }
 
@@ -225,7 +242,8 @@ export const partiesMethods = {
     const row = this.db
       .prepare(
         `SELECT id, party_code, party_name, party_name_urdu, party_type, contact_person, mobile_number, whatsapp_number, phone_number,
-                email, address, city, party_group_id, remarks, status, balance_limit_paisa, showroom_allowed, created_at, updated_at
+                email, address, city, party_group_id, remarks, status, balance_limit_paisa, showroom_allowed, showroom_set,
+                ${showroomAllowedSql("parties")} AS showroom_effective, created_at, updated_at
          FROM parties WHERE id = ? AND deleted_at IS NULL LIMIT 1`
       )
       .get(partyId) as Record<string, unknown> | undefined;
@@ -251,7 +269,8 @@ export const partiesMethods = {
       remarks: row.remarks ? String(row.remarks) : null,
       status: String(row.status ?? "ACTIVE"),
       balanceLimit: fromPaisaOrNull(row.balance_limit_paisa == null ? null : Number(row.balance_limit_paisa)),
-      showroomAllowed: Number(row.showroom_allowed ?? 0) === 1,
+      showroomAllowed: Number(row.showroom_effective ?? 0) === 1,
+      showroomChoice: showroomChoiceOf(row),
       createdAt: String(row.created_at ?? ""),
       updatedAt: String(row.updated_at ?? ""),
     };
@@ -365,7 +384,7 @@ export const partiesMethods = {
     const rows = this.db
       .prepare(
         `SELECT parties.id, parties.party_code, parties.party_name, parties.party_name_urdu, parties.party_type, parties.city, parties.party_group_id, parties.mobile_number, parties.status, parties.created_at,
-                parties.balance_limit_paisa,
+                parties.balance_limit_paisa, ${showroomAllowedSql("parties")} AS showroom_effective,
                 party_groups.group_name
          FROM parties
          LEFT JOIN party_groups ON party_groups.id = parties.party_group_id
@@ -388,6 +407,8 @@ export const partiesMethods = {
         mobileNumber: row.mobile_number ? String(row.mobile_number) : null,
         status: String(row.status ?? "ACTIVE"),
         balanceLimit: fromPaisaOrNull(row.balance_limit_paisa == null ? null : Number(row.balance_limit_paisa)),
+        // Ticked Showroom allowed (local 143): a showroom computer lists only these on its ledgers (owner, 21 Dec 2026).
+        showroomAllowed: Number(row.showroom_effective ?? 0) === 1,
         createdAt: String(row.created_at ?? ""),
       })),
       total: totalRow.c,
@@ -400,7 +421,7 @@ export const partiesMethods = {
   listShowroomParties(this: SqliteDatabase): Array<{ id: string; partyCode: string; partyName: string; partyNameUrdu: string; city: string | null }> {
     const rows = this.db.prepare(
       `SELECT id, party_code, party_name, party_name_urdu, city FROM parties
-       WHERE deleted_at IS NULL AND showroom_allowed = 1 AND status = 'ACTIVE' ORDER BY party_name COLLATE NOCASE`
+       WHERE deleted_at IS NULL AND ${showroomAllowedSql("parties")} AND status = 'ACTIVE' ORDER BY party_name COLLATE NOCASE`
     ).all() as Array<Record<string, unknown>>;
     return rows.map((row) => ({
       id: String(row.id), partyCode: String(row.party_code ?? ""), partyName: String(row.party_name ?? ""),

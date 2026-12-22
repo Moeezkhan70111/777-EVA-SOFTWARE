@@ -1,4 +1,5 @@
 import React from "react";
+import { LoadMoreRows } from "../../components/shared/LoadMoreRows";
 import { copy } from "../../config/copy";
 import { formatWholeMoney } from "../../app/format";
 import { formatDate } from "../../utils/dates";
@@ -54,6 +55,8 @@ interface Props {
   totals: { debit: number; credit: number };
   refreshing: boolean;
   onOpenBill: (voucherId: string) => void;
+  /** More rows to come as the reader scrolls (infinite scroll, as the customer ledger). */
+  more?: { drawn: number; onMore: () => void };
 }
 
 const TypeBadge: React.FC<{ type: SupplierLedgerType }> = ({ type }) => (
@@ -127,6 +130,7 @@ export const SupplierLedgerTable: React.FC<Props> = (props) => (
         {props.timeline.map((item) => item.kind === "archived"
           ? <ArchivedLedgerRow key={`archived-${item.entry.id}`} entry={item.entry} compact />
           : <LiveRow key={`${item.entry.voucherId}-${item.entry.voucherType}`} entry={item.entry} onOpenBill={props.onOpenBill} />)}
+        {props.more && <LoadMoreRows columns={COLUMNS} drawn={props.more.drawn} label={ledgerText.loadingMore} onMore={props.more.onMore} />}
       </tbody>
       <Footer {...props} />
     </table>

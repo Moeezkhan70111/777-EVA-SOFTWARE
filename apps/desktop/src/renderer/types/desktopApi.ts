@@ -2009,6 +2009,8 @@ export interface Party {
   balanceLimit?: number | null;
   /** PC1 ticked it (local 143): the showroom may bill it on credit, on its one ledger. */
   showroomAllowed?: boolean;
+  /** The form's own Showroom choice (local 144), or null when the LOCAL group decides. */
+  showroomChoice?: boolean | null;
   createdAt: string;
   updatedAt?: string;
 }

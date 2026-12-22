@@ -7,14 +7,16 @@ import { DatePicker } from "./DatePicker";
 // One button for "which days" (owner, 21 Dec 2026: the From / To / Today / … row "I don't like"): it reads the range in
 // words (All dates, This month · 1 Dec – 21 Dec 2026) and opens a short menu, the usual ranges first and a custom
 // From → To under them. One control where there were six (Hick); a menu people know (Jakob). Escape or a press outside
-// closes it and gives the focus back.
+// closes it and gives the focus back. A page with its own usual ranges passes them (the ledgers: This month, Quarter,
+// Year, All).
 
 const text = copy.dateRange;
 const MENU = { width: 320, height: 380 };
 
 export interface DateRange { from: string; to: string }
 
-interface Preset { id: string; label: string; range: DateRange }
+export interface DateRangePreset { id: string; label: string; range: DateRange }
+type Preset = DateRangePreset;
 
 const presetsFor = (today: string): Preset[] => [
   { id: "all", label: text.all, range: { from: "", to: "" } },
@@ -33,14 +35,21 @@ const describe = (value: DateRange, presets: Preset[]): { name: string; dates: s
   return { name: preset ? preset.label : text.custom, dates: preset?.id === "all" ? "" : dates };
 };
 
-export const DateRangeMenu: React.FC<{ value: DateRange; onChange: (range: DateRange) => void }> = ({ value, onChange }) => {
+interface DateRangeMenuProps {
+  value: DateRange;
+  onChange: (range: DateRange) => void;
+  /** The page's own usual ranges, in place of All dates, Today, Yesterday, Last 7 days and This month. */
+  presets?: readonly DateRangePreset[];
+}
+
+export const DateRangeMenu: React.FC<DateRangeMenuProps> = ({ value, onChange, presets: own }) => {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const place = usePopoverPlace(open, trigger, MENU);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, root, close);
-  const presets = presetsFor(toIsoDate());
+  const presets = own ? [...own] : presetsFor(toIsoDate());
   const shown = describe(value, presets);
   const shut = () => { setOpen(false); trigger.current?.focus(); };
   const pick = (range: DateRange) => { onChange(range); shut(); };

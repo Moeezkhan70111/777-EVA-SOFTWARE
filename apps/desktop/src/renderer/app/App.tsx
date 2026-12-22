@@ -682,6 +682,7 @@ export const App = () => {
             key={ledgerPartyId ?? ""}
             initialPartyId={ledgerPartyId}
             onNavigate={navigateTo}
+            onShowroom={ownSite === SITE.SHOWROOM}
           />
         );
       case "party-parcha":

@@ -51,11 +51,16 @@ interface CustomerLedgerPageProps {
   onNavigate: (route: AppRoute, id?: string) => void;
   /** The customer to open on, when Customer Balance sent us here from their row. */
   initialPartyId?: string;
+  /**
+   * On a showroom computer (owner, 21 Dec 2026): only the parties ticked Showroom are listed (the main process allows
+   * no other), and a bill or voucher opens to read and print, not to edit: its forms are the factory's.
+   */
+  onShowroom?: boolean;
 }
 
-export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNavigate, initialPartyId }) => {
+export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNavigate, initialPartyId, onShowroom = false }) => {
   const api = useDesktopApi();
-  const customers = useLedgerCustomers();
+  const customers = useLedgerCustomers(onShowroom);
   const [partyId, setPartyId] = useState(initialPartyId ?? "");
   const [fromDate, setFromDate] = useState(() => periodStart(DEFAULT_LEDGER_PERIOD, toIsoDate()));
   const [toDate, setToDate] = useTodayFollowingDate();
@@ -113,9 +118,8 @@ export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNaviga
       <section className="cl-workspace card">
         <div className="cl-workspace-head">
           <h2 className="cl-section-title">{text.transactionsTitle}</h2>
-          <PeriodBar fromDate={fromDate} toDate={toDate} onFrom={setFromDate} onTo={setToDate} />
         </div>
-        <LedgerTab data={data} view={view} archive={archive} fromDate={fromDate} toDate={toDate} resetKey={`${partyId}|${fromDate}|${toDate}`} refreshing={refreshing} onOpen={(entry) => void openVoucher(entry)} />
+        <LedgerTab period={<PeriodBar fromDate={fromDate} toDate={toDate} onFrom={setFromDate} onTo={setToDate} />} data={data} view={view} archive={archive} fromDate={fromDate} toDate={toDate} resetKey={`${partyId}|${fromDate}|${toDate}`} refreshing={refreshing} onOpen={(entry) => void openVoucher(entry)} />
       </section>
     );
   };
@@ -128,8 +132,8 @@ export const CustomerLedgerPage: React.FC<CustomerLedgerPageProps> = ({ onNaviga
         </Modal>
       )}
       {showroomBill && <CashBillDialog bill={showroomBill} canConfirm={false} onUpdated={setShowroomBill} onPrint={printBill} onClose={() => setShowroomBill(null)} />}
-      {sale && <FactorySaleDialog sale={sale} onPrint={printSale} onEdit={editSale} onClose={() => setSale(null)} />}
-      {detail && <VoucherDetail voucher={detail.voucher} type={detail.type} onClose={() => setDetail(null)} onEdit={editVoucher} />}
+      {sale && <FactorySaleDialog sale={sale} onPrint={printSale} onEdit={onShowroom ? undefined : editSale} onClose={() => setSale(null)} />}
+      {detail && <VoucherDetail voucher={detail.voucher} type={detail.type} onClose={() => setDetail(null)} onEdit={onShowroom ? undefined : editVoucher} />}
       <header className="cl-head">
         <div className="cl-head-title">
           <button type="button" className="customer-ledger-back" onClick={() => onNavigate("customer-balance")}>‹ <span>{text.back}</span></button>

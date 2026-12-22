@@ -8,6 +8,7 @@
 import { cartonsToDozens, fromPaisa, toPaisa } from "@erp/domain";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { ShowroomBillRefused, showroomText } from "./showroomStock.js";
+import { showroomAllowedSql } from "./parties.js";
 
 /** A party's saved showroom bills, in paisa: what they add to its balance. `dateCondition` filters on b.business_date. */
 export const showroomPartyBillsPaisaSql = (partyExpr: string, dateCondition = "1 = 1"): string =>
@@ -24,11 +25,11 @@ export const showroomPartyBillMethods = {
   /** @internal The party a showroom bill names: it must be on file, active and ticked Showroom allowed. */
   showroomParty(this: SqliteDatabase, partyId: string): ShowroomParty {
     const row = this.db
-      .prepare("SELECT id, party_name, status, showroom_allowed FROM parties WHERE id = ? AND deleted_at IS NULL")
+      .prepare(`SELECT id, party_name, status, ${showroomAllowedSql("parties")} AS showroom_effective FROM parties WHERE id = ? AND deleted_at IS NULL`)
       .get(showroomText(partyId)) as Record<string, unknown> | undefined;
     if (!row) throw new ShowroomBillRefused("That party is not on file. Pick it again.");
     const name = showroomText(row.party_name);
-    if (Number(row.showroom_allowed) !== 1) throw new ShowroomBillRefused(`${name} is not allowed at the showroom. PC1 ticks it on the party's form.`);
+    if (Number(row.showroom_effective) !== 1) throw new ShowroomBillRefused(`${name} is not allowed at the showroom. PC1 ticks it on the party's form.`);
     if (showroomText(row.status) !== "ACTIVE") throw new ShowroomBillRefused(`${name} is not active.`);
     return { id: showroomText(row.id), partyName: name };
   },

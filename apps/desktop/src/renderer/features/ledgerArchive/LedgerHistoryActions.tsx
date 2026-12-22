@@ -7,6 +7,7 @@ import type { Party } from "../../types/desktopApi";
 import { BulkOpeningBalanceDialog } from "./BulkOpeningBalanceDialog";
 import { ImportArchiveDialog } from "./ImportArchiveDialog";
 import { ReconciliationDialog } from "./ReconciliationDialog";
+import { LEDGER_ICONS } from "../customerLedger/LedgerIcons";
 
 // The ledger header's history actions, the same on the Customer and the Supplier Ledger (docs/50, 53): download the
 // ledger as a spreadsheet or a PDF, import an old ledger (accounts users), open the reconciliation, and post every
@@ -61,8 +62,8 @@ export const LedgerHistoryActions: React.FC<Props> = ({ side, parties, noParty, 
     ] }];
     return (
       <>
-        <ActionMenu label={words.historyMenu} groups={history} />
-        <ActionMenu label={words.downloadMenu} groups={downloads} />
+        <ActionMenu label={words.historyMenu} groups={history} icon={LEDGER_ICONS.history} />
+        <ActionMenu label={words.downloadMenu} groups={downloads} icon={LEDGER_ICONS.download} emphasis="primary" />
         {dialogs}
       </>
     );

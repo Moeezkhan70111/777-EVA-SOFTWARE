@@ -102,3 +102,16 @@ export interface CreatePartyGroupInput {
   groupName: string;
   description?: string;
 }
+
+/**
+ * The party group whose parties the showroom may bill and read by default (owner, 21 Dec 2026: "by default local group
+ * parties are shown"). A choice on the party's own form, on or off, wins over it (local 144).
+ */
+export const SHOWROOM_DEFAULT_GROUP = 'LOCAL';
+
+export const isShowroomDefaultGroup = (groupName: string | null | undefined): boolean =>
+  (groupName ?? '').trim().toUpperCase() === SHOWROOM_DEFAULT_GROUP;
+
+/** Whether the showroom may have this party: the form's choice when one was made, else its group decides. */
+export const showroomAllowedOf = (choice: boolean | null, groupName: string | null | undefined): boolean =>
+  choice ?? isShowroomDefaultGroup(groupName);

@@ -26,7 +26,8 @@ export const copy = {
   partyShowroom: {
     title: "Showroom",
     label: "Showroom allowed",
-    hint: "The showroom may bill this party on credit. Its bills go on this same ledger with a Showroom badge.",
+    hint: "The showroom may bill this party on credit and read its ledger. Its bills go on this same ledger with a Showroom badge.",
+    localDefault: "On by default: this party is in the LOCAL group. Switch it off to keep it away from the showroom.",
   },
   dateRange: {
     label: "Dates",
@@ -3274,8 +3275,7 @@ export const copy = {
     openVoucher: (number: string) => `Open ${number}`,
     broughtForwardRow: "Balance brought forward",
     showing: (first: number, last: number, total: number) => `${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`,
-    rowsPerPage: "Rows per page",
-    perPage: (size: number) => `${size} / page`,
+    loadingMore: "Loading more rows…",
     returnsRow: "Total Returns (Credit)",
     // The second UI/UX pass (24 Nov 2026)
     downloadMenu: "Download",
@@ -3283,7 +3283,6 @@ export const copy = {
     historyMenu: "Old ledgers",
     historyGroup: "Old software ledgers",
     moreColumns: "More columns",
-    fewerColumns: "Fewer columns",
     moreColumnsHint: "Show Less, Tot. Disc and Reference",
     closingRow: (date: string) => `Closing balance on ${date}`,
     totalRow: (count: number) => `Total (${count.toLocaleString("en-US")} ${count === 1 ? "entry" : "entries"})`,
