@@ -91,6 +91,13 @@ export const normalizeAuthUser = (user: AuthUser): AuthUser => ({
   roleName: typeof user.roleName === "string" && user.roleName.trim() ? user.roleName.trim() : null,
 });
 
+/**
+ * Whether two sessions say the same thing about the user. The shell re-reads the session every few
+ * seconds; when nothing changed it keeps the object it has, so the whole app is not drawn again.
+ */
+export const sameAuthUser = (a: AuthUser, b: AuthUser): boolean =>
+  JSON.stringify(normalizeAuthUser(a)) === JSON.stringify(normalizeAuthUser(b));
+
 export const isAdmin = (user: AuthUser | null | undefined): boolean => user?.role === USER_ROLE.ADMIN;
 
 export const hasPermission = (user: AuthUser | null | undefined, permission: string): boolean =>

@@ -34,6 +34,7 @@ import { readSignedInAccounts } from "./signedInAccounts";
 import { describeCloudSyncConfig, readCloudSyncConfig, type CloudSyncConfigResult } from "./cloudConfig";
 import { DeviceCredentialStore } from "./deviceCredentialStore";
 import { announceDataChanged } from "./dataChanged";
+import { createPassTimer, type PassTimer } from "./passTiming";
 import { DATA_KIND, dataKindsOf } from "../shared/dataChange";
 
 export interface CloudSyncPassOutcome extends SyncPassResult {
@@ -241,14 +242,14 @@ function buildMasterRecords(db: SqliteDatabase, logger: StructuredLogger, device
  * Product Master, every request not yet dealt with is added, by itself (articleColorRequests.ts in @erp/data).
  * Elsewhere it does nothing. Returns how many were dealt with. Never throws: a request left over goes at the next pass.
  */
-function applyColourRequests(db: SqliteDatabase, logger: StructuredLogger, deviceId: string): number {
+function applyColourRequests(db: SqliteDatabase, logger: StructuredLogger, deviceId: string, timer: PassTimer): number {
   try {
-    const dealt = db.applyArticleColorRequests(new Date().toISOString());
+    const dealt = timer.step("colour requests", () => db.applyArticleColorRequests(new Date().toISOString()));
     if (dealt > 0) {
       logger.log({ module: "sync", severity: "INFO", operation: "colour-requests", deviceId, message: `Added ${String(dealt)} colour(s) asked for from Enter Orders.` });
     }
     // A colour on one size of an article is on all its sizes (owner, 28 Nov 2026), whoever added it, wherever.
-    const filled = db.fillArticleColourGaps();
+    const filled = timer.step("colour gaps", () => db.fillArticleColourGaps());
     if (filled > 0) {
       logger.log({ module: "sync", severity: "INFO", operation: "colour-gaps", deviceId, message: `Added ${String(filled)} size(s) a colour of their article was missing from.` });
     }
@@ -523,12 +524,17 @@ export async function runCloudSyncPass(
 ): Promise<CloudSyncPassOutcome> {
   const { db, logger, deviceId, workstationId, dataRoot, actor } = deps;
   const runId = db.startSyncRun(trigger);
+  // Measures the pass's steps (passTiming.ts); written to app.log only when it held the main thread.
+  const timer = createPassTimer();
+  const step = timer.step;
 
   /** Closes the run and hands the outcome back in one place, so no path can forget. */
   const finish = (
     outcome: SyncRunOutcome,
     result: Omit<CloudSyncPassOutcome, "outcome">
   ): CloudSyncPassOutcome => {
+    const timing = timer.summary();
+    if (timing !== null) logger.log({ module: "sync", severity: "INFO", operation: "pass-timing", deviceId, message: `${timing} (${trigger}, ${outcome})` });
     db.finishSyncRun(
       runId,
       outcome,
@@ -592,12 +598,12 @@ export async function runCloudSyncPass(
     // queued revision (masterRecords.ts), so this pass's drain carries it. A failure here is logged
     // and the pass goes on: the marks stay, and the next pass builds them. A colour asked for from Enter Orders and
     // left over from an earlier pass is added first, so it goes with them.
-    applyColourRequests(db, logger, deviceId);
-    buildMasterRecords(db, logger, deviceId);
+    applyColourRequests(db, logger, deviceId, timer);
+    step("master records", () => buildMasterRecords(db, logger, deviceId));
     // Then the labels the backfill marked, then the stock movements, each behind its material.
-    buildLabelRuns(db, logger, deviceId);
-    buildStockEvents(db, logger, deviceId);
-    buildCartonStockEvents(db, logger, deviceId);
+    step("label runs", () => buildLabelRuns(db, logger, deviceId));
+    step("stock events", () => buildStockEvents(db, logger, deviceId));
+    step("carton stock events", () => buildCartonStockEvents(db, logger, deviceId));
 
     const drain = new sync.OutboxDrain(db.db, transport, {
       deviceId,
@@ -607,12 +613,12 @@ export async function runCloudSyncPass(
     // BATCH AFTER BATCH while each comes back full, within the budget (backlog.ts): a backfill's
     // thousands of rows go in minutes, not hours. What was marked meanwhile is built between
     // batches, so a backfill's later master records and their stock join this pass.
-    const pushed = await sync.drainBacklog(drain, sync.DRAIN_BUDGET, () => {
-      buildMasterRecords(db, logger, deviceId);
-      buildLabelRuns(db, logger, deviceId);
-      buildStockEvents(db, logger, deviceId);
-      buildCartonStockEvents(db, logger, deviceId);
-    });
+    const pushed = await timer.stepAsync("send", () => sync.drainBacklog(drain, sync.DRAIN_BUDGET, () => {
+      step("master records", () => buildMasterRecords(db, logger, deviceId));
+      step("label runs", () => buildLabelRuns(db, logger, deviceId));
+      step("stock events", () => buildStockEvents(db, logger, deviceId));
+      step("carton stock events", () => buildCartonStockEvents(db, logger, deviceId));
+    }));
     if (pushed.parkedLocalStock > 0) {
       logger.log({
         module: "sync", severity: "WARNING", operation: "local-stock-protection", deviceId,
@@ -632,12 +638,12 @@ export async function runCloudSyncPass(
     // meant something in the old one.
     const pull = new sync.SyncPull(db.db, transport, { project: identity.url, batchSize: sync.PULL_BUDGET.batchSize });
     // Page after page while each comes back full: a new computer reads the log in minutes.
-    const pulled = await sync.pullBacklog(pull, sync.PULL_BUDGET);
+    const pulled = await timer.stepAsync("read", () => sync.pullBacklog(pull, sync.PULL_BUDGET));
     // A colour asked for on the orders computer has just arrived: added here and sent back in this same pass, so the
     // boss's column opens at that computer's next pull, not one pass later.
-    if (applyColourRequests(db, logger, deviceId) > 0) {
-      buildMasterRecords(db, logger, deviceId);
-      await sync.drainBacklog(drain, sync.DRAIN_BUDGET, () => buildMasterRecords(db, logger, deviceId));
+    if (applyColourRequests(db, logger, deviceId, timer) > 0) {
+      step("master records", () => buildMasterRecords(db, logger, deviceId));
+      await timer.stepAsync("send", () => sync.drainBacklog(drain, sync.DRAIN_BUDGET, () => step("master records", () => buildMasterRecords(db, logger, deviceId))));
       announceDataChanged([DATA_KIND.PRODUCTS]);
     }
     // Open screens showing what just arrived reload in place: a figure that is current in the
@@ -656,7 +662,7 @@ export async function runCloudSyncPass(
       });
     }
     // Asked for inside movePictureFiles, so a store that cannot be had never breaks the pass.
-    await movePictureFiles(db, () => transport.pictureStore(), dataRoot, logger, deviceId);
+    await timer.stepAsync("pictures", () => movePictureFiles(db, () => transport.pictureStore(), dataRoot, logger, deviceId));
     if (pulled.restartedForProject) {
       logger.log({
         module: "sync",
@@ -671,14 +677,14 @@ export async function runCloudSyncPass(
     // against what this computer has just read. The local write gate reads this cache, offline too.
     // A project without leases (no cloud migration 011) is not a failure: carton sync carries on,
     // and the cache keeps whatever it had. A failure to reach the cloud is one, like any other call.
-    const leaseError = await refreshLeaseCache(sync, transport, db, identity.url, deviceId, logger);
+    const leaseError = await timer.stepAsync("leases", () => refreshLeaseCache(sync, transport, db, identity.url, deviceId, logger));
 
     // WHETHER THIS COMPUTER IS WAITING ON ANYTHING, told to the cloud (migration 014), so a wait that
     // lasts is seen somewhere other than this computer's own Health page. Never fails the pass.
-    await reportSyncHealth(sync, transport, db, `${identity.url}|${deviceId}`);
+    await timer.stepAsync("health report", () => reportSyncHealth(sync, transport, db, `${identity.url}|${deviceId}`));
 
     // WHICH PAGES THIS COMPUTER HIDES, as PC1 set them (cloud 062). Never fails the pass.
-    await refreshHiddenScreens(sync, transport, db, deviceId);
+    await timer.stepAsync("hidden screens", () => refreshHiddenScreens(sync, transport, db, deviceId));
 
     // Read through a default. The drain always supplies this, but a pass must not be able to
     // throw on the SHAPE of its own result -- that would turn a reported refusal into an

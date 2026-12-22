@@ -57,6 +57,12 @@ export interface AdminData {
   handleReviewPermissionRequest: (requestId: string, decision: ReviewDecision, reviewNotes?: string) => Promise<void>;
 }
 
+/**
+ * Keeps the list on screen when a poll brings the same answer, so a poll that finds nothing new
+ * draws nothing again. The lists are small (members, roles, requests, one user's notifications).
+ */
+const keepIfSame = <T,>(next: T) => (previous: T): T => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+
 const toRoleOptions = (roles: RoleRecord[]): RoleOption[] =>
   roles.map((role) => ({ code: role.code, name: role.name, permissions: role.permissions }));
 
@@ -70,37 +76,40 @@ export const useAdminData = ({ api, push, session, sessionToken, setAuthError }:
   const shouted = useRef<Set<string>>(new Set());
 
   const isAdmin = session?.role === USER_ROLE.ADMIN;
+  // The poll follows WHO is signed in, not the session object: the shell re-reads the session every
+  // few seconds, and that must not restart this poll (it used to, firing all five reads each time).
+  const signedIn = session !== null;
   const roleOptions = toRoleOptions(roles);
 
   const refreshRoles = useCallback(async () => {
     if (!sessionToken || !isAdmin || typeof api.listRoles !== "function") return;
     const result = await api.listRoles(sessionToken);
-    if (result.accepted) setRoles(result.roles);
+    if (result.accepted) setRoles(keepIfSame<RoleRecord[]>(result.roles));
   }, [api, isAdmin, sessionToken]);
 
   const refreshMembers = useCallback(async () => {
     if (!sessionToken || !isAdmin || typeof api.listMembers !== "function") return;
     const result = await api.listMembers(sessionToken);
-    if (result.accepted) setMembers(result.members);
+    if (result.accepted) setMembers(keepIfSame<Member[]>(result.members));
   }, [api, isAdmin, sessionToken]);
 
   const refreshAccessRequests = useCallback(async () => {
     if (!sessionToken || !isAdmin) return;
     const result = await api.getAccessRequests(sessionToken);
-    if (result.accepted) setAccessRequests(result.requests);
+    if (result.accepted) setAccessRequests(keepIfSame<AccessRequestRow[]>(result.requests));
   }, [api, isAdmin, sessionToken]);
 
   const refreshPermissionRequests = useCallback(async () => {
     if (!sessionToken || !isAdmin || typeof api.getPermissionRequests !== "function") return;
     const result = await api.getPermissionRequests(sessionToken);
-    if (result.accepted) setPermissionRequests(result.requests);
+    if (result.accepted) setPermissionRequests(keepIfSame<PermissionRequestAdminView[]>(result.requests));
   }, [api, isAdmin, sessionToken]);
 
   const refreshNotifications = useCallback(async () => {
-    if (!sessionToken || !session || typeof api.getUserNotifications !== "function") return;
+    if (!sessionToken || !signedIn || typeof api.getUserNotifications !== "function") return;
     const result = await api.getUserNotifications(sessionToken);
     if (!result.accepted) return;
-    setUserNotifications(result.notifications);
+    setUserNotifications(keepIfSame<UserNotification[]>(result.notifications));
     // A cancelled gatepass with a bill behind it must not sit quietly in the bell: it is
     // shouted as a toast (once) the moment it is seen, on top of the badge.
     for (const notice of result.notifications) {
@@ -109,11 +118,11 @@ export const useAdminData = ({ api, push, session, sessionToken, setAuthError }:
       shouted.current.add(notice.id);
       push(notice.severity === "CRITICAL" ? "error" : "warning", notice.title, notice.message, notice.severity === "CRITICAL" ? 20000 : 10000);
     }
-  }, [api, push, session, sessionToken]);
+  }, [api, push, signedIn, sessionToken]);
 
   // One poll for everything the shell shows; nothing runs while signed out.
   useEffect(() => {
-    if (!sessionToken || !session) return;
+    if (!sessionToken || !signedIn) return;
     const refresh = () => {
       void refreshRoles();
       void refreshNotifications();
@@ -124,7 +133,7 @@ export const useAdminData = ({ api, push, session, sessionToken, setAuthError }:
     refresh();
     const timer = window.setInterval(refresh, ADMIN_REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [session, sessionToken, refreshRoles, refreshNotifications, refreshMembers, refreshAccessRequests, refreshPermissionRequests]);
+  }, [signedIn, sessionToken, refreshRoles, refreshNotifications, refreshMembers, refreshAccessRequests, refreshPermissionRequests]);
 
   const patchMember = (userId: string, patch: Partial<Member>) =>
     setMembers((current) => current.map((member) => (member.id === userId ? { ...member, ...patch } : member)));
