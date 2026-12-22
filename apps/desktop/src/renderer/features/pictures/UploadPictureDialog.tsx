@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { PICTURE_ARTICLE_MAX, PICTURE_KIND, PICTURE_NAME_MAX, cleanPictureArticle, pictureArticleProblem, pictureProblem, type PictureKind } from "@erp/domain";
+import { PICTURE_KIND, PICTURE_NAME_MAX, cleanPictureArticle, pictureArticleProblem, pictureProblem, type PictureKind } from "@erp/domain";
 import { Modal } from "../../components/shared/Modal";
+import { SearchableCombobox, type SearchableComboboxOption } from "../../components/shared/SearchableCombobox";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import type { Picture } from "../../types/desktopApi";
 import { readChosenPicture, type ChosenPicture } from "./imageFile";
 import { PictureDropZone } from "./PictureDropZone";
 import { addRateCopy, type RateCopyOutcome } from "./ratePicture";
-import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
+import { PICTURE_ICONS } from "./PictureIcons";
 
 // UPLOAD A PICTURE: choose the file (its preview shows at once), say which article and what it is, Upload. There is no
 // name field (owner, 16 Dec 2026): the name is the article and what the picture is — SK6_THUMBNAIL, SK6_COLORS,
@@ -22,6 +23,8 @@ import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
 const words = copy.pictures;
 
 interface UploadPictureDialogProps {
+  /** The ERP's articles: the article is chosen from these, and must be (owner, 22 Dec 2026). */
+  articles: readonly string[];
   /** The kind the page is showing: the likely answer (default effect). */
   initialKind: PictureKind;
   onClose: () => void;
@@ -71,11 +74,27 @@ const KindChoice: React.FC<{ kind: PictureKind; makesRateCopy: boolean; onChange
         ))}
       </div>
     </fieldset>
-    {kind === PICTURE_KIND.WITHOUT_RATE ? <p className="pic-hint">{makesRateCopy ? words.rateCopyHint : words.rateCopyNeedsArticle}</p> : null}
+    {kind === PICTURE_KIND.WITHOUT_RATE && !makesRateCopy ? <p className="pic-hint">{words.rateCopyNeedsArticle}</p> : null}
   </>
 );
 
-export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initialKind, onClose, onUploaded }) => {
+/** The article menu's rows: the article, with the tag icon of the Pictures icon family. */
+const articleOptions = (articles: readonly string[]): SearchableComboboxOption[] =>
+  articles.map((article) => ({ value: article, label: article, icon: PICTURE_ICONS.article }));
+
+/** The article to choose, from the ERP's list. Required: Upload waits for it, and the hint says so. */
+const ArticleField: React.FC<{ articles: readonly string[]; article: string; hint: string; onChange: (article: string) => void }> = ({ articles, article, hint, onChange }) => (
+  <div className="pic-field">
+    <label className="pic-label" htmlFor="picture-article">
+      {words.article}<span className="pic-required" aria-hidden="true"> *</span><span className="sr-only">{words.required}</span>
+    </label>
+    <SearchableCombobox id="picture-article" value={article} options={articleOptions(articles)} placeholder={words.articleChoose} dropdown menu required
+      ariaLabel={words.article} emptyLabel={words.noArticles} onChange={onChange} />
+    {hint ? <span id="picture-article-hint" className={article ? "pic-hint" : "pic-hint pic-hint--needed"}>{hint}</span> : null}
+  </div>
+);
+
+export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ articles, initialKind, onClose, onUploaded }) => {
   const api = useDesktopApi();
   const [chosen, setChosen] = useState<ChosenPicture | null>(null);
   const [kind, setKind] = useState<PictureKind>(UPLOAD_KINDS.includes(initialKind) ? initialKind : PICTURE_KIND.WITHOUT_RATE);
@@ -91,6 +110,10 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
   const [problem, setProblem] = useState<string | null>(null);
   const name = chosen ? baseName(chosen, article, isThumbnail, savedKind) : "";
   const check = chosen ? pictureProblem({ name, kind: savedKind, mimeType: chosen.mimeType, sizeBytes: chosen.sizeBytes }) ?? pictureArticleProblem(article) : null;
+  // Required (owner, 22 Dec 2026): no picture goes in without its article.
+  const missingArticle = article.trim() === "";
+  // Only what the person needs now (owner, 22 Dec 2026: the explanations went): what is missing, or the name it gets.
+  const articleHint = missingArticle ? words.articleNeeded : chosen ? words.savedAs(name) : "";
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -104,7 +127,7 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
   };
 
   const upload = async () => {
-    if (!chosen || check || busy) return;
+    if (!chosen || check || missingArticle || busy) return;
     setBusy(true);
     setProblem(null);
     const kept = await freeName(api, name);
@@ -121,28 +144,22 @@ export const UploadPictureDialog: React.FC<UploadPictureDialogProps> = ({ initia
   };
 
   const footer = (
-    <button type="button" className="btn btn-primary" disabled={!chosen || Boolean(check) || busy} onClick={() => void upload()}>{busy ? words.saving : words.save}</button>
+    <button type="button" className="btn btn-primary" disabled={!chosen || Boolean(check) || missingArticle || busy} onClick={() => void upload()}>{busy ? words.saving : words.save}</button>
   );
 
   return (
-    <Modal themed wide title={words.dialogTitle} subtitle={words.dialogSubtitle} onClose={onClose} footer={footer}>
+    <Modal themed wide title={words.dialogTitle} onClose={onClose} footer={footer}>
       <div className="pic-upload">
         <PictureDropZone chosen={chosen} onChoose={(file) => void choose(file)} />
         <div className="pic-upload-fields">
-          <div className="pic-field">
-            <label className="pic-label" htmlFor="picture-article">{words.articleOptional}</label>
-            <input id="picture-article" className="form-input" value={article} maxLength={PICTURE_ARTICLE_MAX} placeholder={words.articlePlaceholder} autoComplete="off"
-              list={PICTURE_ARTICLES_LIST_ID} aria-describedby="picture-article-hint" onChange={(event) => setArticle(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") void upload(); }} />
-            <span id="picture-article-hint" className="pic-hint">{chosen ? words.savedAs(name) : words.articleHint}</span>
-          </div>
+          <ArticleField articles={articles} article={article} hint={articleHint} onChange={setArticle} />
           <div className={canBeThumbnail ? "pic-switch-row" : "pic-switch-row is-off"}>
             <label className="pic-switch">
-              <input type="checkbox" checked={isThumbnail} disabled={!canBeThumbnail} aria-describedby="picture-thumbnail-hint"
+              <input type="checkbox" checked={isThumbnail} disabled={!canBeThumbnail} aria-describedby={canBeThumbnail ? undefined : "picture-thumbnail-hint"}
                 onChange={(event) => setThumbnail(event.target.checked)} />
               <span>{words.useAsThumbnail}</span>
             </label>
-            <span id="picture-thumbnail-hint" className="pic-hint">{canBeThumbnail ? words.thumbnailHint : words.thumbnailNeedsArticle}</span>
+            {canBeThumbnail ? null : <span id="picture-thumbnail-hint" className="pic-hint">{words.thumbnailNeedsArticle}</span>}
           </div>
           {isThumbnail ? null : <KindChoice kind={kind} makesRateCopy={makesRateCopy} onChange={setKind} />}
           {chosen && check ? <p className="pic-problem">⚠ {check}</p> : null}

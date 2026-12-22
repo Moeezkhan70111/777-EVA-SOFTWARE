@@ -24,7 +24,12 @@ export interface SearchableComboboxOption {
   badgeTone?: "info" | "ok";
   /** A picture before the badge's words. It only repeats them. */
   badgeIcon?: React.ReactNode;
+  /** A picture at the start of the row (menu mode), from one icon family. It only repeats the label. */
+  icon?: React.ReactNode;
 }
+
+/** In menu mode, the air between the field and its menu. */
+const MENU_GAP = 4;
 
 /** Lower-case, with the separators labels use (— · , |) turned into plain spaces. */
 const normalizeForSearch = (text: string): string => text.toLowerCase().replace(/[—–·,|]+/g, " ");
@@ -117,7 +122,16 @@ export const SearchableCombobox: React.FC<{
   autoFocus?: boolean;
   /** Told each time the list opens or closes: a picker shown only while choosing goes back to its button on close. */
   onOpenChange?: (open: boolean) => void;
-}> = ({ value, options, placeholder, emptyLabel = "No results found", ariaLabel, onChange, onEnter, dropdown = false, icon, searchPlaceholder, autoFocus = false, onOpenChange }) => {
+  /**
+   * The menu look (Pictures' article, 22 Dec 2026): roomy 44px rows inset in the menu with nested corners, each with its
+   * icon; one highlight that the mouse moves only when it
+   * really moves; and the menu grows out of the point that was clicked.
+   */
+  menu?: boolean;
+  /** The field must be answered (aria-required), for a form that says so beside its label. */
+  required?: boolean;
+  id?: string;
+}> = ({ value, options, placeholder, emptyLabel = "No results found", ariaLabel, onChange, onEnter, dropdown = false, icon, searchPlaceholder, autoFocus = false, onOpenChange, menu = false, required = false, id }) => {
   const panel = searchPlaceholder !== undefined;
   const isDropdown = dropdown || panel;
   const listId = useId();
@@ -131,6 +145,8 @@ export const SearchableCombobox: React.FC<{
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const [listStyle, setListStyle] = useState<React.CSSProperties>({});
+  // Where the field was last pressed, so a menu grows out of that point (menu mode).
+  const pressedAt = useRef<number | null>(null);
 
   const selected = options.find((o) => o.value === value);
   const displayValue = panel ? (selected?.label ?? "") : selected && !open ? selected.label : query;
@@ -200,7 +216,17 @@ export const SearchableCombobox: React.FC<{
     const wanted = panel
       ? Math.min(PANEL_MAX_HEIGHT, rows * PANEL_ROW_HEIGHT + PANEL_SEARCH_HEIGHT)
       : Math.min(LIST_MAX_HEIGHT, rows * ROW_HEIGHT + 8);
-    setListStyle(placeList(inputRef.current, wanted, panel ? PANEL_MAX_HEIGHT : LIST_MAX_HEIGHT));
+    const placed = placeList(inputRef.current, wanted, panel ? PANEL_MAX_HEIGHT : LIST_MAX_HEIGHT);
+    if (menu) {
+      const x = pressedAt.current ?? inputRef.current.getBoundingClientRect().left + 24;
+      const fromLeft = Math.max(0, x - inputRef.current.getBoundingClientRect().left);
+      placed.transformOrigin = `${fromLeft}px ${placed.top === "auto" ? "bottom" : "top"}`;
+      pressedAt.current = null;
+      // A little more air between the field and its menu.
+      if (typeof placed.top === "number") placed.top += MENU_GAP;
+      if (typeof placed.bottom === "number") placed.bottom += MENU_GAP;
+    }
+    setListStyle(placed);
     if (isDropdown) setQuery(seed);
     setOpen(true);
     setHighlight(0);
@@ -268,7 +294,8 @@ export const SearchableCombobox: React.FC<{
   };
 
   const list = (
-    <ComboboxOptionList id={listId} options={filtered} value={value} highlight={highlight} emptyLabel={emptyLabel} onSelect={select} />
+    <ComboboxOptionList id={listId} options={filtered} value={value} highlight={highlight} emptyLabel={emptyLabel} onSelect={select}
+      menu={menu} onHover={menu ? setHighlight : undefined} />
   );
 
   return (
@@ -280,8 +307,11 @@ export const SearchableCombobox: React.FC<{
       {!icon && !isDropdown ? <span className="city-search-icon" aria-hidden="true">⌕</span> : null}
       <input
         ref={inputRef}
+        id={id}
         type="text"
         className="form-input"
+        aria-required={required || undefined}
+        onMouseDown={(e) => { pressedAt.current = e.clientX; }}
         value={displayValue}
         placeholder={shownPlaceholder}
         aria-label={ariaLabel}
@@ -331,7 +361,7 @@ export const SearchableCombobox: React.FC<{
 
       {/* Fixed-positioned dropdown — never clipped by overflow */}
       {open && !panel && (
-        <div ref={listRef} id={listId} className="pv-item-dropdown city-options" style={listStyle} role="listbox">
+        <div ref={listRef} id={listId} className={menu ? "pv-item-dropdown city-options combobox-menu" : "pv-item-dropdown city-options"} style={listStyle} role="listbox">
           {list}
         </div>
       )}
