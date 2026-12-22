@@ -271,7 +271,10 @@ export const copy = {
     uploadLabel: "Upload a picture",
     search: "Search pictures by name or article",
     searchPlaceholder: "Search by name or article…",
+    searchClear: "Clear the search",
+    searchShortcut: "Press / or Ctrl+F to search",
     filters: "Show",
+    pictureCount: (count: number) => (count === 1 ? "1 picture" : `${count} pictures`),
     // WITHOUT_RATE is shown as Colors (owner, 14 Dec 2026): pictures of an article's colours, kept without a price.
     kinds: { ALL: "All", WITH_RATE: "With rate", WITHOUT_RATE: "Colors", POSTER: "Posters" },
     /** One picture's kind, on its tile, in the viewer and in the upload dialog. */

@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { LEASE_DOMAIN, PICTURE_KIND } from "@erp/domain";
 import { ReadOnlyNotice } from "../../components/shared/ReadOnlyNotice";
+import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
@@ -8,6 +9,7 @@ import { useNotifications } from "../../state/NotificationsContext";
 import type { Picture } from "../../types/desktopApi";
 import { useWriteLease } from "../sync/useWriteLease";
 import { ArticleCard } from "./ArticleCard";
+import { PICTURE_ICONS } from "./PictureIcons";
 import { PictureViewer } from "./PictureViewer";
 import { followArticle, remakeRateCopy } from "./ratePicture";
 import { UploadPictureDialog } from "./UploadPictureDialog";
@@ -32,12 +34,21 @@ const words = copy.pictures;
 type Filter = PictureFilter;
 // Owner, 16 Dec 2026: only All and Posters; the Colors and With rate buttons are gone (All shows them).
 const FILTERS: readonly Filter[] = ["ALL", PICTURE_KIND.POSTER];
+const TILE_ICONS: Record<Filter, React.ReactNode> = {
+  ALL: PICTURE_ICONS.allPictures, POSTER: PICTURE_ICONS.poster, WITHOUT_RATE: PICTURE_ICONS.colours, WITH_RATE: PICTURE_ICONS.allPictures,
+};
 
 const Filters: React.FC<{ value: Filter; counts: Record<Filter, number>; onChange: (value: Filter) => void }> = ({ value, counts, onChange }) => (
-  <div className="pic-filters" role="radiogroup" aria-label={words.filters}>
+  // One control with a segment per kind, in the title row (owner, 22 Dec 2026: one control, bigger, plain icons; not on a row of their own: "the users are naive, it should be clear"): an icon, the
+  // name and how many pictures; the chosen tile has a thick blue edge and a tint, so it never rests on colour alone (R18).
+  <div className="pic-tiles" role="radiogroup" aria-label={words.filters}>
     {FILTERS.map((filter) => (
-      <button key={filter} type="button" role="radio" aria-checked={filter === value} className={filter === value ? "pic-filter is-on" : "pic-filter"} onClick={() => onChange(filter)}>
-        {words.kinds[filter]}<span className="pic-filter-count">{counts[filter]}</span>
+      <button key={filter} type="button" role="radio" aria-checked={filter === value} className={`pic-tile pic-tile--${filter}`} onClick={() => onChange(filter)}>
+        <span className="pic-tile-icon" aria-hidden="true">{TILE_ICONS[filter]}</span>
+        <span className="pic-tile-text">
+          <span className="pic-tile-name">{words.kinds[filter]}</span>
+          <span className="pic-tile-count">{words.pictureCount(counts[filter])}</span>
+        </span>
       </button>
     ))}
   </div>
@@ -86,6 +97,7 @@ export const PicturesPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("ALL");
   const [uploading, setUploading] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   /** A removal waiting to be confirmed; the viewer steps aside for it and comes back if it is cancelled. */
   const [removal, setRemoval] = useState<{ ask: PictureRemoval; from: string } | null>(null);
   /** The picture open in the viewer, by id: it may have been opened from its article's strip, outside the list. */
@@ -117,21 +129,22 @@ export const PicturesPage: React.FC = () => {
 
   return (
     <div className="page doc-themed cl-page pic-page">
-      <header className="cl-head">
+      {/* One row: title, search, filters, Upload (owner, 22 Dec 2026: the Upload row left a lot of empty space). */}
+      <header className="cl-head pic-head">
         <div className="cl-head-title"><h1>{words.title}</h1></div>
+        <div className="pic-tools">
+          <SearchField value={search} onChange={setSearch} label={words.search} placeholder={words.searchPlaceholder}
+            clearLabel={words.searchClear} shortcutHint={words.searchShortcut} inputRef={searchRef} />
+        </div>
+        {/* The filter sits where Upload would be; Upload shows only on the computer that may add pictures (owner, 22 Dec 2026). */}
         <div className="cl-head-actions">
-          <button type="button" className="btn btn-primary" aria-label={words.uploadLabel} disabled={!lease.canWrite} onClick={() => setUploading(true)}>{words.upload}</button>
+          <Filters value={filter} counts={counts} onChange={setFilter} />
+          {lease.canWrite ? (
+            <button type="button" className="btn btn-primary" aria-label={words.uploadLabel} onClick={() => setUploading(true)}>{words.upload}</button>
+          ) : null}
         </div>
       </header>
       <ReadOnlyNotice status={lease.status} />
-      <div className="pic-tools">
-        <label className="pic-search">
-          <span className="sr-only">{words.search}</span>
-          <span aria-hidden="true">⌕</span>
-          <input type="search" value={search} placeholder={words.searchPlaceholder} onChange={(event) => setSearch(event.target.value)} />
-        </label>
-        <Filters value={filter} counts={counts} onChange={setFilter} />
-      </div>
       {body()}
       <datalist id={PICTURE_ARTICLES_LIST_ID}>{articles.map((article) => <option key={article} value={article} />)}</datalist>
       {opened ? (

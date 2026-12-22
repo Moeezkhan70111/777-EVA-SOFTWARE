@@ -12114,6 +12114,12 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    Search and the kind filters on one row, then the thumbnails in a grid that fits from 360px up. A tile is one big
    button (Fitts), its kind written on it, never shown by colour alone (R18). The viewer covers the window. */
 .pic-tools { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: 0 0 var(--space-4); }
+/* Title, search, filters and Upload share one row; they wrap under each other on a narrow window. */
+.pic-head { align-items: center; margin-bottom: var(--space-3); }
+.pic-head .pic-tools { flex: 1 1 30rem; margin: 0; }
+.pic-head .cl-head-actions .btn { min-height: 44px; }
+/* The search takes the room the row has (owner, 22 Dec 2026: "increase search bar length"). */
+.pic-head .ord-search { flex: 1 1 26rem; max-width: 44rem; }
 .pic-search { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 18rem; min-height: 44px; padding: 0 var(--space-3);
   border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-muted); }
 .pic-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--sp-navy); }
@@ -12831,3 +12837,26 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .cl-site-type { --site: var(--site-factory); color: color-mix(in srgb, var(--site) 78%, black); }
 .cl-site-type.cl-site-showroom { --site: var(--site-showroom); }
 .cl-site-type .customer-ledger-type-dot { background: var(--site); }
+
+/* Pictures: ONE control in the title row with a segment per kind (owner, 22 Dec 2026: one control, bigger, plain icons
+   without a box), in the Store page's Start/End mode style. The chosen segment: the blue gradient, white text, its glow.
+   The others: plain, a coloured icon per kind. Which one is on reads by the fill too, not by colour alone (R18). */
+.pic-tiles { display: inline-flex; align-items: stretch; gap: 4px; padding: 4px; border: 1px solid var(--sp-blue-line);
+  border-radius: calc(var(--sp-radius-mode) + 4px); background: var(--white); box-shadow: var(--sp-mode-shadow); }
+.pic-tile { --tile-accent: var(--sp-cat-1); display: inline-flex; align-items: center; gap: 12px; min-width: 9.5rem; min-height: 52px;
+  padding: 6px 22px 6px 16px; border: 0; border-radius: var(--sp-radius-mode); background: transparent; color: var(--sp-mode-off-text);
+  font: inherit; text-align: left; cursor: pointer; transition: background-color 140ms ease, box-shadow 140ms ease, color 140ms ease; }
+.pic-tile--POSTER { --tile-accent: var(--sp-cat-6); }
+.pic-tile--WITHOUT_RATE { --tile-accent: var(--sp-cat-3); }
+.pic-tile:hover { background: var(--sp-blue-wash); }
+.pic-tile[aria-checked="true"] { color: var(--white); background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end));
+  box-shadow: var(--sp-mode-on-shadow); }
+.pic-tile:focus-visible { outline: 3px solid var(--sp-navy); outline-offset: 2px; }
+.pic-tile-icon { display: inline-flex; flex: 0 0 auto; color: var(--tile-accent); }
+.pic-tile-icon svg { width: 26px; height: 26px; stroke-width: 2; }
+.pic-tile[aria-checked="true"] .pic-tile-icon { color: var(--white); }
+.pic-tile-text { display: grid; gap: 1px; line-height: 1.15; }
+.pic-tile-name { font-weight: 800; font-size: 1.08rem; letter-spacing: -0.01em; }
+.pic-tile-count { color: var(--sp-muted); font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pic-tile[aria-checked="true"] .pic-tile-count { color: rgba(255, 255, 255, 0.9); }
+@media (prefers-reduced-motion: reduce) { .pic-tile { transition: none; } }
