@@ -25,7 +25,7 @@ const text = copy.salaries;
 
 export const SalariesPage: React.FC = () => {
   const employees = useEmployees();
-  const lease = useWriteLease(LEASE_DOMAIN.ACCOUNTS);
+  const lease = useWriteLease(LEASE_DOMAIN.SALARIES);
   const { push } = useNotifications();
   const [adding, setAdding] = useState(false);
   /** The employee whose card is open. */

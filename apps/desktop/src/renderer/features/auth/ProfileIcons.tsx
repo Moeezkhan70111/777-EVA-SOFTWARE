@@ -55,4 +55,5 @@ export const DOMAIN_ICONS: Readonly<Record<LeaseDomain, React.ReactNode>> = {
   PARTIES: NAV_ICONS.party,
   ORDERS: NAV_ICONS.order,
   PICTURES: NAV_ICONS.picture,
+  SALARIES: NAV_ICONS.salary,
 };

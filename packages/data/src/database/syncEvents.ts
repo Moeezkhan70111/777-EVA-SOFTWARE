@@ -207,8 +207,9 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   // Asked where orders are entered (owner, 27 Nov 2026: the boss's computer adds colours in Enter Orders), and added to
   // Product Master by the computer that writes it.
   [SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST]: LEASE_DOMAIN.ORDERS,
-  // Salaries are accounts work, written where cash vouchers are (owner, 27 Nov 2026).
-  [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.ACCOUNTS,
+  // Salaries were accounts work, written where cash vouchers are (owner, 27 Nov 2026); their own lease since 22 Dec 2026
+  // (cloud 067), so PC1 writes them while another computer holds ACCOUNTS.
+  [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.SALARIES,
   // Added where Product Master is written (owner, 29 Nov 2026: the Pictures page), and seen everywhere.
   // Its own lease since 21 Dec 2026 (cloud 066): pictures may be written on another computer than products.
   [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.PICTURES,

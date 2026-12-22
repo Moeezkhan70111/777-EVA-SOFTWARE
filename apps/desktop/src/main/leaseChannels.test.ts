@@ -202,7 +202,14 @@ describe("lease classification", () => {
 
   it("the domains that replicate are enforced, and the two that do not yet are not", () => {
     const domains = new Set(Object.values(LEASED_CHANNELS).flat());
-    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.PICTURES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH]);
+    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.PICTURES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALARIES, LEASE_DOMAIN.SALES_DISPATCH]);
+  });
+
+  // Owner, 22 Dec 2026 (cloud 067): salaries are written under their own lease, so PC1 writes them while PC4 keeps ACCOUNTS.
+  it("employees and salary increments are written under their own lease, apart from the accounts (cloud 067)", () => {
+    for (const channel of [IPC.createEmployee, IPC.incrementEmployeeSalary]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SALARIES]);
+    }
   });
 
   // Owner, 21 Dec 2026 (cloud 066): pictures are written under their own lease, so another computer than PC4 can hold them.

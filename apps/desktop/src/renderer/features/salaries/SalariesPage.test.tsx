@@ -12,8 +12,8 @@ const employee = (overrides: Record<string, unknown> = {}) => ({
   id: "e1", name: "SYNTHETIC ALI", work: "CUTTING", phone: "0300-0000001", monthlySalaryPaisa: 2_500_000, joinedOn: "2026-11-01",
   status: "ACTIVE", createdAt: "2026-11-27T09:00:00.000Z", ...overrides,
 });
-const ACCOUNTS_HERE = [{ domain: "ACCOUNTS", canWrite: true, reason: null, holderLabel: null }];
-const ACCOUNTS_ELSEWHERE = [{ domain: "ACCOUNTS", canWrite: false, reason: "HELD_ELSEWHERE", holderLabel: "PC1 - ACCOUNTS" }];
+const ACCOUNTS_HERE = [{ domain: "SALARIES", canWrite: true, reason: null, holderLabel: null }];
+const ACCOUNTS_ELSEWHERE = [{ domain: "SALARIES", canWrite: false, reason: "HELD_ELSEWHERE", holderLabel: "PC1 - SALARIES" }];
 
 const Notices: React.FC = () => <ul aria-label="notices">{useNotifications().notices.map((notice) => <li key={notice.id}>{notice.title}</li>)}</ul>;
 
@@ -195,6 +195,6 @@ describe("An employee's card", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Increment SYNTHETIC ALI's salary" })).toBeDisabled());
-    expect(within(screen.getByRole("dialog")).getByText(/PC1 - ACCOUNTS/)).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getByText(/PC1 - SALARIES/)).toBeInTheDocument();
   });
 });

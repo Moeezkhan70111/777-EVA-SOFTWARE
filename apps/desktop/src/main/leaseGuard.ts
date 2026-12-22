@@ -50,6 +50,7 @@ const DOMAIN_WORDS: Readonly<Record<LeaseDomain, string>> = {
   [LEASE_DOMAIN.PARTIES]: "parties",
   [LEASE_DOMAIN.ORDERS]: "customer orders",
   [LEASE_DOMAIN.PICTURES]: "pictures",
+  [LEASE_DOMAIN.SALARIES]: "salaries",
 };
 
 /** A leased write refused on this computer. The message is for the operator, as it stands. */

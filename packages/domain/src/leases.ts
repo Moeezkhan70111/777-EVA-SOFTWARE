@@ -40,6 +40,12 @@ export const LEASE_DOMAIN = {
    * while products, sizes, machines and colours stay with MASTER_DATA. Every computer still shows every picture.
    */
   PICTURES: "PICTURES",
+  /**
+   * The Salaries page (owner, 22 Dec 2026: "make salaries page separate permission lease and PC1 as writer"; cloud
+   * 067): employees and their salary changes taken out of ACCOUNTS, so they are written on PC1 while cash vouchers,
+   * bills and the ledgers stay with ACCOUNTS' holder.
+   */
+  SALARIES: "SALARIES",
 } as const;
 
 export type LeaseDomain = (typeof LEASE_DOMAIN)[keyof typeof LEASE_DOMAIN];

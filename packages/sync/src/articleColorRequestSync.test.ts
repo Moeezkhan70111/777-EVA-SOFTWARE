@@ -27,6 +27,7 @@ class Cloud {
     [LEASE_DOMAIN.PARTIES, { holder: "dev-pc1", epoch: 2 }],
     [LEASE_DOMAIN.ORDERS, { holder: "dev-pc3", epoch: 5 }],
     [LEASE_DOMAIN.PICTURES, { holder: "dev-pc1", epoch: 1 }],
+    [LEASE_DOMAIN.SALARIES, { holder: "dev-pc1", epoch: 1 }],
   ]);
 
   private accept(envelope: SyncEnvelope, device: string): SyncAck {

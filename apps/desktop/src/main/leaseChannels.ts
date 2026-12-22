@@ -27,6 +27,8 @@ const MASTER: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA];
 const PARTIES: readonly LeaseDomain[] = [LEASE_DOMAIN.PARTIES];
 /** The Pictures page, on a computer of its own (21 Dec 2026, cloud 066). */
 const PICTURES: readonly LeaseDomain[] = [LEASE_DOMAIN.PICTURES];
+/** The Salaries page, on a computer of its own (22 Dec 2026, cloud 067). */
+const SALARIES: readonly LeaseDomain[] = [LEASE_DOMAIN.SALARIES];
 const BOTH: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.RAW_MATERIAL_STORE];
 const CARTONS: readonly LeaseDomain[] = [LEASE_DOMAIN.CARTON_STOCK];
 const SALES: readonly LeaseDomain[] = [LEASE_DOMAIN.SALES_DISPATCH];
@@ -142,9 +144,9 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.renameArticleColor]: MASTER,
   // Asked for from Enter Orders on the orders computer, added by the Product Master computer by itself (27 Nov 2026).
   [IPC.requestArticleColor]: ORDERS,
-  // An employee and their salary: accounts work, written where cash vouchers are (27 Nov 2026).
-  [IPC.createEmployee]: ACCOUNTS,
-  [IPC.incrementEmployeeSalary]: ACCOUNTS,
+  // An employee and their salary: under their own lease since 22 Dec 2026 (cloud 067), no longer where cash vouchers are.
+  [IPC.createEmployee]: SALARIES,
+  [IPC.incrementEmployeeSalary]: SALARIES,
   [IPC.createGatepass]: CARTONS_AND_SALES,
   [IPC.cancelGatepass]: CARTONS_AND_SALES,
   // An edit puts back and takes cartons and changes the bill; a delete changes only the gatepass record.

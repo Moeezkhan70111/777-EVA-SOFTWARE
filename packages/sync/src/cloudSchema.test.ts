@@ -1556,12 +1556,12 @@ const declarationOf = (sql: string, name: string): string => {
 };
 
 test("011: the cloud's lease domains are exactly this computer's", () => {
-  // 011 seeds the first six; 026 adds CARTON_STOCK, 035 PARTIES, 042 ORDERS and 066 PICTURES, each read from its lease_domains insert alone.
+  // 011 seeds the first six; 026 adds CARTON_STOCK, 035 PARTIES, 042 ORDERS, 066 PICTURES and 067 SALARIES, each read from its lease_domains insert alone.
   const insertOf = (sql: string): string => {
     const from = sql.slice(sql.indexOf("insert into public.lease_domains"));
     return from.slice(0, from.indexOf(";"));
   };
-  const seeded = [LEASES, insertOf(CARTON_STOCK_EVENTS), insertOf(PARTIES_LEASE), insertOf(ORDERS_LEASE), insertOf(PICTURES_LEASE)].flatMap((sql) =>
+  const seeded = [LEASES, insertOf(CARTON_STOCK_EVENTS), insertOf(PARTIES_LEASE), insertOf(ORDERS_LEASE), insertOf(PICTURES_LEASE), insertOf(SALARIES_LEASE)].flatMap((sql) =>
     [...sql.matchAll(/^\s+\('([A-Z_]+)', '/gm)].map((match) => match[1])
   );
   assert.deepEqual([...seeded].sort(), Object.values(LEASE_DOMAIN).sort());
@@ -1768,6 +1768,8 @@ const PARTIES_LEASE_DOWN = read("migrations/supabase/035_parties_lease.down.sql"
 const ORDERS_LEASE = read("migrations/supabase/042_orders_lease.up.sql");
 const PICTURES_LEASE = read("migrations/supabase/066_pictures_lease.up.sql");
 const PICTURES_LEASE_DOWN = read("migrations/supabase/066_pictures_lease.down.sql");
+const SALARIES_LEASE = read("migrations/supabase/067_salaries_lease.up.sql");
+const SALARIES_LEASE_DOWN = read("migrations/supabase/067_salaries_lease.down.sql");
 const CUSTOMER_ORDERS = read("migrations/supabase/036_customer_order_records.up.sql");
 const COLOUR_REQUESTS = read("migrations/supabase/043_article_color_request_records.up.sql");
 const EMPLOYEES = read("migrations/supabase/044_employee_records.up.sql");
@@ -1785,8 +1787,8 @@ const leasedRecordTypes = (): Map<string, string> => {
     }
   }
   // 031 moves the raw-material taxonomy to the store's lease, 035 parties to their own, 042 customer orders to theirs,
-  // 066 pictures to theirs: applied as the cloud applies them, in order, after the inserts.
-  for (const [name, migration] of [["031", RAW_MATERIAL_MASTER], ["035", PARTIES_LEASE], ["042", ORDERS_LEASE], ["066", PICTURES_LEASE]] as const) {
+  // 066 pictures to theirs, 067 employees to theirs: applied as the cloud applies them, in order, after the inserts.
+  for (const [name, migration] of [["031", RAW_MATERIAL_MASTER], ["035", PARTIES_LEASE], ["042", ORDERS_LEASE], ["066", PICTURES_LEASE], ["067", SALARIES_LEASE]] as const) {
     const moved = /set lease_domain = '([A-Z_]+)'\s+where aggregate_type in \(([^)]*)\)/.exec(migration);
     assert.ok(moved, `${name} says which types move, and to which lease`);
     for (const type of [...(moved[2] ?? "").matchAll(/'([A-Z_]+)'/g)].map((match) => match[1] ?? "")) {
@@ -2145,6 +2147,27 @@ test("066: pictures move to their own lease, granted to nobody; the bucket's wri
   assert.match(down, /set lease_domain = 'MASTER_DATA'\s+where aggregate_type in \('PICTURE'\)/);
   assert.equal([...down.matchAll(/l\.domain = 'MASTER_DATA'/g)].length, 2);
   assert.match(down, /delete from public\.lease_domains where domain = 'PICTURES'/);
+});
+
+test("067: employees move to their own lease, granted to nobody; ACCOUNTS keeps the rest", () => {
+  const sql = sqlOnly(SALARIES_LEASE);
+  const types = leasedRecordTypes();
+  assert.equal(types.get("EMPLOYEE"), LEASE_DOMAIN.SALARIES);
+  for (const stays of ["CASH_VOUCHER", "PARTY_CLAIM", "PURCHASE_VOUCHER"]) {
+    if (types.has(stays)) assert.equal(types.get(stays), LEASE_DOMAIN.ACCOUNTS, `${stays} stays under ACCOUNTS`);
+  }
+  // This computer pushes employees under the same lease the cloud now checks.
+  assert.equal(LEASED_AGGREGATE_DOMAIN.EMPLOYEE, LEASE_DOMAIN.SALARIES);
+  // Held by nobody, made once, its barrier at the last employee already in the log.
+  assert.doesNotMatch(sql, /grant_domain_lease|release_domain_lease|domain_lease_events|holder_device_id = '/);
+  assert.match(sql, /insert into public\.domain_leases \(domain, barrier_seq\)/);
+  assert.match(sql, /coalesce\(max\(l\.seq\), 0\)\s+from public\.sync_event_log l\s+where l\.aggregate_type = 'EMPLOYEE'/);
+  assert.match(sql, /on conflict \(domain\) do nothing;\s*update public\.leased_record_types/);
+  assert.doesNotMatch(sql, /revoke\s|grant\s+execute|create\s+(table|function|policy)/i);
+  // The way back returns employees to ACCOUNTS and removes the unheld domain.
+  const down = sqlOnly(SALARIES_LEASE_DOWN);
+  assert.match(down, /set lease_domain = 'ACCOUNTS'\s+where aggregate_type in \('EMPLOYEE'\)/);
+  assert.match(down, /delete from public\.lease_domains where domain = 'SALARIES'/);
 });
 
 test("035: parties move to their own lease, granted to nobody, with every other lease untouched", () => {

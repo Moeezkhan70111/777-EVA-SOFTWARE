@@ -11,7 +11,7 @@ import { SyncPull } from "./pull.js";
 import type { SyncAck, SyncChange, SyncPullTransport, SyncTransport } from "./transport.js";
 
 // EMPLOYEES AND THEIR SALARY HISTORY (owner, 27 Nov 2026: the Salaries card, the employee's card and Increment). PC1
-// holds ACCOUNTS: an employee added and raised there reaches PC2 and PC3 with every line of the history. The cloud is
+// holds SALARIES (cloud 067; ACCOUNTS is on another computer): an employee added and raised there reaches PC2 and PC3 with every line of the history. The cloud is
 // the stand-in of discountRulesSync.test.ts.
 
 const SCHEMA = path.resolve(import.meta.dirname, "../../data/src/local-schema.sql");
@@ -24,7 +24,9 @@ class Cloud {
   readonly leases = new Map<LeaseDomain, { holder: string; epoch: number }>([
     [LEASE_DOMAIN.MASTER_DATA, { holder: "dev-pc1", epoch: 4 }],
     [LEASE_DOMAIN.PARTIES, { holder: "dev-pc1", epoch: 2 }],
-    [LEASE_DOMAIN.ACCOUNTS, { holder: "dev-pc1", epoch: 3 }],
+    [LEASE_DOMAIN.ACCOUNTS, { holder: "dev-pc4", epoch: 3 }],
+    // Salaries under their own lease since 22 Dec 2026 (cloud 067): PC1 writes them while another computer holds ACCOUNTS.
+    [LEASE_DOMAIN.SALARIES, { holder: "dev-pc1", epoch: 1 }],
   ]);
 
   private accept(envelope: SyncEnvelope, device: string): SyncAck {
