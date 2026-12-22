@@ -12236,6 +12236,34 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-field { display: grid; gap: var(--space-2); min-width: 0; }
 .pic-fieldset { margin: 0; padding: 0; border: 0; }
 .pic-label { padding: 0; font-size: 0.85rem; font-weight: 700; color: var(--sp-navy); }
+/* Required, said in words for a screen reader and by a red * for the eye. */
+.pic-required { color: var(--sp-red); }
+.pic-hint--needed { color: var(--sp-field-label); font-weight: 600; }
+.pic-field .pv-item-combobox .form-input { min-height: 44px; }
+
+/* ── A DROPDOWN IN MENU MODE (SearchableCombobox menu; Pictures' article, owner 22 Dec 2026) ──
+   Room to breathe: 6px around the rows, 12px between icon and text. Nested corners: the menu is 14px round, its rows
+   14 − 6 = 8px, so the hover sits inside the menu with an even ring around it. Rows are 44px, tall enough to tap. One
+   highlight (the keys and the mouse share it); the mouse moves it only when it moves. Each row: its icon (one family,
+   Lucide) and its name. The menu grows out of the point
+   that was clicked (transform-origin set from the click). It has no submenus, so no safe triangle is needed for one;
+   the pointer crossing the gap from the field never closes it (only a press outside does). */
+.combobox-menu { --menu-pad: 6px; --menu-radius: 14px; padding: var(--menu-pad); border: 1px solid var(--sp-line); border-radius: var(--menu-radius);
+  background: var(--white); box-shadow: 0 14px 34px rgba(12, 27, 56, 0.16), 0 2px 6px rgba(12, 27, 56, 0.08);
+  animation: combobox-menu-grow 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes combobox-menu-grow { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+.combobox-menu .city-option { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px 8px 10px;
+  border-radius: calc(var(--menu-radius) - var(--menu-pad)); color: var(--sp-navy); font-size: 0.92rem; }
+.combobox-menu .city-option + .city-option { margin-top: 2px; }
+.combobox-menu .city-option:hover { background: transparent; color: var(--sp-navy); }
+.combobox-menu .city-option.highlighted { background: var(--sp-blue-soft); color: var(--sp-navy); }
+.combobox-menu .city-option[aria-selected="true"] .city-option-label { color: var(--sp-blue); }
+.combobox-menu-icon { display: inline-flex; flex: 0 0 auto; color: var(--sp-muted); }
+.combobox-menu-icon svg { width: 18px; height: 18px; }
+.combobox-menu .city-option.highlighted .combobox-menu-icon { color: var(--sp-blue); }
+.combobox-menu-text { flex: 1 1 auto; min-width: 0; }
+.combobox-menu .city-options-empty { padding: 12px; color: var(--sp-muted); }
+@media (prefers-reduced-motion: reduce) { .combobox-menu { animation: none; } }
 .pic-hint { color: var(--sp-muted); font-size: 0.8rem; line-height: 1.4; }
 .pic-fieldset .pic-filters { justify-self: start; }
 .pic-filter:has(input:focus-visible) { outline: 2px solid var(--sp-navy); outline-offset: 1px; }

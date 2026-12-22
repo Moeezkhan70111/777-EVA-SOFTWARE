@@ -166,7 +166,7 @@ export const PicturesPage: React.FC = () => {
         }} />
       ) : null}
       {uploading ? (
-        <UploadPictureDialog initialKind={filter === "ALL" ? PICTURE_KIND.WITHOUT_RATE : filter} onClose={() => setUploading(false)}
+        <UploadPictureDialog articles={articles} initialKind={filter === "ALL" ? PICTURE_KIND.WITHOUT_RATE : filter} onClose={() => setUploading(false)}
           onUploaded={(picture, rateCopy) => {
             setUploading(false);
             actions.push("success", words.uploadedTitle(picture.name), words.uploadedBody);

@@ -9,7 +9,7 @@ import { EditField } from "./InlineEdit";
 import { PICTURE_ICONS } from "./PictureIcons";
 import type { ArticleInfo } from "./useArticleInfo";
 import { PICTURE_ARTICLES_LIST_ID } from "./usePictureArticles";
-import { ColourSwatches, KindTabs } from "./ViewerFilterControls";
+import { KindTabs } from "./ViewerFilterControls";
 import { ViewerGallery, type GalleryLayout } from "./ViewerGallery";
 import type { ViewerFilter } from "./viewerFilters";
 
@@ -19,7 +19,6 @@ import type { ViewerFilter } from "./viewerFilters";
 //   HUGO                                         the article (or the picture's name), an accent line under it
 //   Price by size  1/3 Rs 420 · 7/10 Rs 580 …   every size and its Product List price (16 Dec 2026: no range)
 //   ( All 12 | With rate 4 | Colors 5 | Posters 3 )   All and each kind the article has, with their counts
-//   Available colours  (All colours) (● BLACK) …  Product Master's colours of the article, named
 //   Gallery (12)                       ▦ ☰       larger tiles, each with its kind; scrolls inside the panel
 // Full screen is the ⛶ button on the picture.
 
@@ -122,7 +121,7 @@ export const ViewerPanel: React.FC<ViewerPanelProps> = (props) => {
           onSave={(value) => (editing === "name" ? props.onRename(picture, value) : props.onSetArticle(picture, value))} onCancel={() => setEditing(null)} />
       ) : null}
       <KindTabs gallery={gallery} filter={filter} onFilter={onFilter} />
-      <ColourSwatches gallery={gallery} filter={filter} colours={info.colours} onFilter={onFilter} />
+      {/* No Available colours here (owner, 22 Dec 2026: users do not want to see them). */}
       <ViewerGallery pictures={shown} currentId={picture.id} layout={layout} onLayout={setLayout} onOpen={onOpen} />
     </aside>
   );

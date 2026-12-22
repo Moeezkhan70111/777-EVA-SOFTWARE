@@ -43,6 +43,12 @@ const show = (writes = true, rows: Picture[] = ROWS) => {
 
 beforeEach(() => vi.clearAllMocks());
 
+/** Opens the upload dialog's article menu and picks one. */
+const pickArticle = (article: string) => {
+  fireEvent.focus(screen.getByRole("combobox", { name: words.article }));
+  fireEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: article }));
+};
+
 describe("Pictures", () => {
   // Owner's square card brief, 2 Dec 2026: one card per article, its count every picture of the article.
   it("shows one card per article with its count, counts each kind on its filter, and filters and searches", async () => {
@@ -68,10 +74,8 @@ describe("Pictures", () => {
     const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
     expect(api.getPictureArticleInfo).toHaveBeenCalledWith("HUGO");
     expect(await within(viewer).findByText("EVA SLIPPERS")).toBeInTheDocument();
-    // Product Master's colours, each named; none is in these pictures' names, so none can be chosen.
-    const colours = within(viewer).getByRole("radiogroup", { name: words.colours });
-    expect(within(colours).getByRole("radio", { name: words.colourNone("BLACK") })).toBeDisabled();
-    expect(within(colours).getByRole("radio", { name: words.colourNone("BROWN") })).toBeDisabled();
+    // No Available colours in the viewer (owner, 22 Dec 2026).
+    expect(within(viewer).queryByRole("radiogroup", { name: words.colours })).toBeNull();
     const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
     expect(within(gallery).getAllByRole("button", { name: /^Open / }).map((b) => b.getAttribute("aria-label"))).toEqual([words.open("HUGO SIDE"), words.open("HUGO FRONT")]);
     fireEvent.click(within(gallery).getByRole("button", { name: words.open("HUGO SIDE") }));
@@ -87,28 +91,6 @@ describe("Pictures", () => {
     expect(within(screen.getByRole("region", { name: words.gallery(1) })).getAllByRole("button")).toHaveLength(1);
   });
 
-  // Owner's gallery brief, 2 Dec 2026: a colour narrows the gallery to the pictures named with it; ‹ › go through those only.
-  it("narrows the gallery by a colour written in the pictures' names, and All colours brings every picture back", async () => {
-    const rows = [picture("1", "HUGO BLACK FRONT", "WITH_RATE", "HUGO"), picture("2", "HUGO BROWN", "WITH_RATE", "HUGO"),
-      picture("3", "HUGO BLACK SIDE", "POSTER", "HUGO"), picture("4", "HUGO TOP", "WITH_RATE", "HUGO")];
-    show(true, rows);
-    fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 4) }));
-    const viewer = await screen.findByRole("dialog");
-    const colours = await within(viewer).findByRole("radiogroup", { name: words.colours });
-    expect(within(colours).getByRole("radio", { name: words.allColours })).toBeChecked();
-    fireEvent.click(within(colours).getByRole("radio", { name: words.colourOption("BLACK", 2) }));
-    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO BLACK FRONT") })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: words.gallery(2) })).getAllByRole("button").map((b) => b.getAttribute("aria-label")))
-      .toEqual([words.open("HUGO BLACK FRONT"), words.open("HUGO BLACK SIDE")]);
-    fireEvent.click(screen.getByRole("button", { name: words.next }));
-    expect(await screen.findByRole("dialog", { name: words.viewer("HUGO BLACK SIDE") })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: words.next })).toBeNull();
-    // The tab counts follow the colour.
-    expect(within(within(screen.getByRole("dialog")).getByRole("radiogroup", { name: words.filters })).getAllByRole("radio").map((tab) => tab.textContent)).toEqual(["All 2", "Posters 1"]);
-    fireEvent.click(within(colours).getByRole("radio", { name: words.allColours }));
-    expect(screen.getByRole("region", { name: words.gallery(4) })).toBeInTheDocument();
-  });
-
   // Owner, 14 Dec 2026: the price from the Product List, colours by name, each gallery tile's kind, no second full-screen button.
   it("shows the article's price for each size, its colours by name, and each gallery picture's kind", async () => {
     show();
@@ -118,7 +100,6 @@ describe("Pictures", () => {
     const prices = await within(viewer).findByRole("region", { name: words.priceBySize });
     expect(within(prices).getAllByRole("definition").map((price) => price.textContent)).toEqual(["Rs 620", "Rs 650"]);
     expect(within(prices).getAllByRole("term").map((size) => size.textContent)).toEqual(["6-10", "11-13"]);
-    expect(within(within(viewer).getByRole("radiogroup", { name: words.colours })).getByText("BLACK")).toBeInTheDocument();
     const gallery = within(viewer).getByRole("region", { name: words.gallery(2) });
     expect(within(gallery).getByText(words.kind1.POSTER)).toBeInTheDocument();
     expect(within(gallery).getByText(words.kind1.WITH_RATE)).toBeInTheDocument();
@@ -178,12 +159,30 @@ describe("Pictures", () => {
     await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
     expect(screen.queryByLabelText(words.name)).toBeNull();
     expect(screen.queryByRole("radio", { name: words.kind1.WITH_RATE })).toBeNull();
-    fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "hugo" } });
+    pickArticle("HUGO");
     fireEvent.click(screen.getByRole("radio", { name: words.kind1.POSTER }));
     expect(screen.getByText(words.savedAs("HUGO_POSTER"))).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.save })); });
-    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "HUGO_POSTER_2", kind: "POSTER", article: "hugo", mimeType: "image/png", width: 800, height: 600 }));
+    expect(api.addPicture).toHaveBeenCalledWith(expect.objectContaining({ name: "HUGO_POSTER_2", kind: "POSTER", article: "HUGO", mimeType: "image/png", width: 800, height: 600 }));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // Owner, 22 Dec 2026: the article is required, and chosen from a menu.
+  it("waits for the article before Upload, and picks one from the menu", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: words.uploadLabel }));
+    const file = new File([new Uint8Array([1])], "x.png", { type: "image/png" });
+    await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
+    expect(screen.getByRole("button", { name: words.save })).toBeDisabled();
+    expect(screen.getByText(words.articleNeeded)).toBeInTheDocument();
+    const field = await screen.findByRole("combobox", { name: words.article });
+    expect(field).toHaveAttribute("aria-required", "true");
+    fireEvent.focus(field);
+    const menu = await screen.findByRole("listbox");
+    fireEvent.click(within(menu).getByRole("option", { name: "SK6" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("button", { name: words.save })).toBeEnabled();
+    expect(screen.getByText(words.savedAs("SK6_COLORS"))).toBeInTheDocument();
   });
 
   it("shows pictures where they are not written, with no upload and no rename or remove", async () => {
@@ -260,7 +259,7 @@ describe("Pictures", () => {
     const file = new File([new Uint8Array([1])], "hugo.png", { type: "image/png" });
     await act(async () => { fireEvent.change(document.getElementById("picture-file") as HTMLInputElement, { target: { files: [file] } }); });
     expect(screen.getByRole("checkbox", { name: words.useAsThumbnail })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(words.articleOptional), { target: { value: "HUGO" } });
+    pickArticle("HUGO");
     expect(screen.getByRole("group", { name: words.kind })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: words.useAsThumbnail }));
     // A thumbnail is not asked what it is (owner, 14 Dec 2026): it is kept as a colours picture, with no priced copy.
