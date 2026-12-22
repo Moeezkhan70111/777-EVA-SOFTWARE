@@ -17,7 +17,6 @@ import type { ViewerFilter } from "./viewerFilters";
 //
 //   [ EVA SLIPPERS ]                  ⋯  ×      the article's group; Rename / Article / Remove in one menu
 //   HUGO                                         the article (or the picture's name), an accent line under it
-//   hugo · Colors                                the open picture's name and kind
 //   Price by size  1/3 Rs 420 · 7/10 Rs 580 …   every size and its Product List price (16 Dec 2026: no range)
 //   ( All 12 | With rate 4 | Colors 5 | Posters 3 )   All and each kind the article has, with their counts
 //   Available colours  (All colours) (● BLACK) …  Product Master's colours of the article, named
@@ -103,7 +102,6 @@ const PanelHead: React.FC<{ props: ViewerPanelProps; onEdit: (editing: Editing) 
         </div>
       </div>
       <h2 className="pv-title">{picture.article ?? picture.name}</h2>
-      <p className="pv-caption">{picture.article ? `${picture.name} · ${words.kind1[picture.kind]}` : words.kind1[picture.kind]}</p>
       <PriceBySize lines={picture.article ? sizePriceLines(pricesOf(info)) : []} />
     </header>
   );
