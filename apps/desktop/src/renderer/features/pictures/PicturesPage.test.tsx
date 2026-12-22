@@ -129,7 +129,7 @@ describe("Pictures", () => {
   it("offers only All and Posters, and a page filtered to Posters opens the article's posters", async () => {
     show(true, [{ ...picture("9", "HUGO COVER", "WITHOUT_RATE", "HUGO"), isThumbnail: true }, ...ROWS]);
     const filters = within(await screen.findByRole("radiogroup", { name: words.filters }));
-    expect(filters.getAllByRole("radio").map((radio) => radio.textContent?.replace(/\d+/g, "").trim())).toEqual([words.kinds.ALL, words.kinds.POSTER]);
+    expect(filters.getAllByRole("radio").map((radio) => radio.textContent?.replace(/\d+ pictures?/g, "").trim())).toEqual([words.kinds.ALL, words.kinds.POSTER]);
     fireEvent.click(filters.getByRole("radio", { name: /Posters/ }));
     fireEvent.click(await screen.findByRole("button", { name: words.openArticle("HUGO", 2) }));
     const viewer = await screen.findByRole("dialog", { name: words.viewer("HUGO FRONT") });
@@ -188,7 +188,8 @@ describe("Pictures", () => {
 
   it("shows pictures where they are not written, with no upload and no rename or remove", async () => {
     show(false);
-    expect(await screen.findByRole("button", { name: words.uploadLabel })).toBeDisabled();
+    await screen.findByRole("radiogroup", { name: words.filters });
+    expect(screen.queryByRole("button", { name: words.uploadLabel })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: words.openArticle("EID POSTER", 1) }));
     const viewer = await screen.findByRole("dialog");
     expect(within(viewer).queryByRole("button", { name: words.moreActions })).toBeNull();
