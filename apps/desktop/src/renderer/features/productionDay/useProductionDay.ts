@@ -17,18 +17,24 @@ const POLL_MS = 30_000;
 const CHANGES = [DATA_KIND.CARTONS] as const;
 const text = copy.productionDay;
 
-/** Whether today is marked complete: Carton Stock's status box, the Manual Production page's strip. */
-export const useTodayMark = (): PolledRead<{ date: string; mark: ProductionDayMark | null }> => {
+/**
+ * Whether a day is marked complete: the Manual Production page's strip, for the day it shows (owner, 23 Dec 2026:
+ * an earlier day can be completed too). `null` is today, read from the clock on each read.
+ */
+export const useDayMark = (day: string | null): PolledRead<{ date: string; mark: ProductionDayMark | null }> => {
   const api = useDesktopApi();
   const read = useCallback(async () => {
-    const date = toIsoDate();
+    const date = day ?? toIsoDate();
     const parsed = parseMarkReply(await api.getProductionDayMark({ date }), text.unknown);
     return parsed.ok ? { accepted: true as const, value: { date, mark: parsed.value } } : { accepted: false as const, reason: parsed.reason };
-  }, [api]);
+  }, [api, day]);
   const polled = usePolledRead(read, { intervalMs: POLL_MS, failed: text.unknown });
   useDataChanged(CHANGES, () => void polled.reload());
   return polled;
 };
+
+/** Whether today is marked complete: Carton Stock's status box. */
+export const useTodayMark = (): PolledRead<{ date: string; mark: ProductionDayMark | null }> => useDayMark(null);
 
 /** One day's production, per machine and together: the Daily Production page. */
 export const useProductionDay = (): PolledRead<ProductionDayView> & { date: string; setDate: (date: string) => void } => {

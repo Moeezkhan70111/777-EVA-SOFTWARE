@@ -1,6 +1,6 @@
 // A day of production, and the mark that says it is all entered (local migration 109, docs/48).
 //
-//   WRITE  completeProductionDay   "Complete today's production": one row for today, written once
+//   WRITE  completeProductionDay   "Complete today's production": one row for the day, written once
 //   READ   productionDayMark       is this day marked complete (Carton Stock's status box)
 //   READ   productionDayView       the day's live Manual Production, per machine and together (Daily Production)
 //
@@ -8,8 +8,11 @@
 // says the day's figures are in. It is written on the computer that records production (the carton lease; the IPC
 // write path checks it), and reaches the others as the PRODUCTION_DAY leased record (masterCapture.ts).
 //
-// TODAY ONLY, decided here from the clock (businessToday), never from the screen. A day with no live entry cannot
-// be marked: "Production added" must never be said of a day nothing was added to. Marking twice returns the first.
+// TODAY, OR AN EARLIER DAY THE PAGE SHOWS (owner, 23 Dec 2026: "go back to 22 or 21 and complete that day too"). The
+// day the screen asks for is checked here by manualProductionMoment, the rule a Save for an earlier day already
+// follows: not in the future, at most MANUAL_PRODUCTION_MOST_DAYS_BACK days back; no day asked is today, from the
+// clock. A day with no live entry cannot be marked: "Production added" must never be said of a day nothing was added
+// to. Marking twice returns the first.
 // Entries made or voided after the mark are not written back to it: the day is always read from the entries.
 //
 // These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
@@ -18,6 +21,7 @@ import {
   buildProductionDay,
   businessDayStartIso,
   businessToday,
+  manualProductionMoment,
   productionDayId,
   type ProductionDayLine,
   type ProductionDayMark,
@@ -52,11 +56,14 @@ export interface CompleteProductionDayResult {
 }
 
 export const productionDayMethods = {
-  /** Marks TODAY's production complete. Throws a readable reason when it is refused. */
-  completeProductionDay(this: SqliteDatabase, input: { completedBy: string | null }): CompleteProductionDayResult {
+  /** Marks a day's production complete: today, or the earlier `date` asked. Throws a readable reason when refused. */
+  completeProductionDay(this: SqliteDatabase, input: { completedBy: string | null; date?: string | null }): CompleteProductionDayResult {
     const completedBy = text(input.completedBy).trim();
     if (!completedBy) throw new Error("Sign in again before completing the day's production.");
-    const date = businessToday();
+    const moment = manualProductionMoment(text(input.date), new Date().toISOString());
+    if (!moment.ok) throw new Error(moment.reason);
+    const date = moment.date;
+    const isToday = date === businessToday();
     const window = dayWindow(date);
     if (!window) throw new Error("Today's date could not be read. Check this computer's clock.");
 
@@ -74,7 +81,11 @@ export const productionDayMethods = {
         )
         .get(window.fromIso, window.toIso) as Row;
       const entries = Number(totals.entries ?? 0);
-      if (entries === 0) throw new Error("No production has been saved today. Save the production first, then complete the day.");
+      if (entries === 0) {
+        throw new Error(isToday
+          ? "No production has been saved today. Save the production first, then complete the day."
+          : "No production has been saved on this day. Save the production first, then complete the day.");
+      }
       const nowIso = new Date().toISOString();
       this.db
         .prepare(

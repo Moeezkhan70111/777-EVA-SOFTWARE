@@ -7,7 +7,7 @@ import { NotificationsProvider } from "../../state/NotificationsContext";
 import { NotificationCenter } from "../../components/layout/NotificationCenter";
 import { copy } from "../../config/copy";
 import type { MachineRecord, ManualProductionEntry, ManualProductionPage as DayPage } from "../../types/desktopApi";
-import { formatDate, isoDateDaysAgo, toIsoDate } from "../../utils/dates";
+import { formatDate, formatDayMonth, isoDateDaysAgo, toIsoDate } from "../../utils/dates";
 import { buildProductionDay } from "@erp/domain";
 import { ManualProductionPage } from "./ManualProductionPage";
 import { SessionProvider } from "../auth/SessionContext";
@@ -276,9 +276,58 @@ describe("Manual Production page", () => {
     const dialog = await screen.findByRole("dialog", { name: text.completeTitle });
     await userEvent.click(within(dialog).getByRole("button", { name: text.completeButton }));
     expect(api.completeProductionDay).toHaveBeenCalledTimes(1);
+    expect(api.completeProductionDay).toHaveBeenCalledWith({ date: toIsoDate() });
     expect(await screen.findByText(dayText.added)).toBeInTheDocument();
     expect(screen.getByText(dayText.addedBy("6:05 PM", "aslam"))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: `✓ ${text.completeButton}` })).not.toBeInTheDocument();
+  });
+
+  // Owner, 23 Dec 2026: "go back to 22 or 21 and complete that day's production too".
+  it("completes an earlier day the page shows: its own button, that day's figures, and that day sent", async () => {
+    const earlier = isoDateDaysAgo(2);
+    const label = formatDayMonth(earlier);
+    const marks = new Map<string, typeof MARK | null>();
+    const api = baseApi({
+      // Only the earlier day has production saved.
+      listManualProduction: vi.fn(async (query: { date: string }) => ({ accepted: true, page: day(query.date === earlier ? [entry()] : []) })),
+      getProductionDayMark: vi.fn(async (query: { date: string }) => ({ accepted: true, mark: marks.get(query.date) ?? null })),
+    });
+    await openPage(api);
+    expect(await screen.findByRole("button", { name: `✓ ${text.completeButton}` })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(text.dateLabel), { target: { value: earlier } });
+    const complete = await screen.findByRole("button", { name: `✓ ${text.earlierDay.completeButton(label)}` });
+    await waitFor(() => expect(complete).toBeEnabled());
+    expect(screen.getByText(text.earlierDay.savedLabel(label))).toBeInTheDocument();
+    expect(api.getProductionDayMark).toHaveBeenCalledWith({ date: earlier });
+
+    marks.set(earlier, { ...MARK, date: earlier });
+    await userEvent.click(complete);
+    const dialog = await screen.findByRole("dialog", { name: text.earlierDay.completeTitle(label) });
+    expect(within(dialog).getByText(text.earlierDay.completeExplain(label))).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: text.earlierDay.completeButton(label) }));
+    expect(api.completeProductionDay).toHaveBeenCalledTimes(1);
+    expect(api.completeProductionDay).toHaveBeenCalledWith({ date: earlier });
+    expect(await screen.findByText(dayText.added)).toBeInTheDocument();
+    expect(screen.getByText(text.earlierDay.statusLabel(label))).toBeInTheDocument();
+
+    // Back on today: today is not marked by it, and keeps its own Complete.
+    fireEvent.change(screen.getByLabelText(text.dateLabel), { target: { value: toIsoDate() } });
+    expect(await screen.findByRole("button", { name: `✓ ${text.completeButton}` })).toBeInTheDocument();
+    expect(screen.queryByText(dayText.added)).toBeNull();
+  });
+
+  it("an earlier day already completed shows Production added for that day, with no button", async () => {
+    const earlier = isoDateDaysAgo(1);
+    const api = baseApi({
+      listManualProduction: vi.fn().mockResolvedValue({ accepted: true, page: day([entry()]) }),
+      getProductionDayMark: vi.fn(async (query: { date: string }) => ({ accepted: true, mark: query.date === earlier ? { ...MARK, date: earlier } : null })),
+    });
+    await openPage(api);
+    fireEvent.change(screen.getByLabelText(text.dateLabel), { target: { value: earlier } });
+    expect(await screen.findByText(dayText.added)).toBeInTheDocument();
+    expect(screen.getByText(text.earlierDay.statusLabel(formatDayMonth(earlier)))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: `✓ ${text.earlierDay.completeButton(formatDayMonth(earlier))}` })).toBeNull();
   });
 
   it("a day with nothing saved cannot be completed, and says why", async () => {

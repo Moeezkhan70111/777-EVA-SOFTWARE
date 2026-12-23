@@ -22,11 +22,33 @@ import { dozensText } from "./manualProductionDraft";
 // Completing asks first, and is refused here while lines are still waiting in the list: they would be left out of a
 // day that says it is all in. The main process refuses a day with nothing saved, and decides which day "today" is.
 // The button keeps its id, so the list below can bring the operator back to it once every machine is in.
+//
+// AN EARLIER DAY (owner, 23 Dec 2026: "go back to 22 or 21 and complete that day too"): when the page shows an earlier
+// production date, the strip is that day's -- its saved total, its machines, and "Complete production for 21 Dec".
+// The main process checks the day, as it checks a Save for one.
 
 const text = copy.manualProductionPage;
+const earlier = text.earlierDay;
+
+/** The strip's words, for today or for the earlier day shown. */
+export const stripWords = (isToday: boolean, day: string) => ({
+  savedLabel: isToday ? text.savedTodayLabel(day) : earlier.savedLabel(day),
+  progressLabel: isToday ? text.progressLabel : earlier.progressLabel,
+  completeButton: isToday ? text.completeButton : earlier.completeButton(day),
+  completeTitle: isToday ? text.completeTitle : earlier.completeTitle(day),
+  completeExplain: isToday ? text.completeExplain : earlier.completeExplain(day),
+  completeWarning: isToday ? text.completeWarning : earlier.completeWarning,
+  factSaved: isToday ? text.factSavedToday : earlier.factSaved,
+  statusLabel: isToday ? undefined : earlier.statusLabel(day),
+});
 
 interface TodayStripProps {
+  /** The mark of the day the page shows: today, or the earlier production date chosen. */
   today: PolledRead<{ date: string; mark: ProductionDayMark | null }>;
+  /** The day the page shows (`YYYY-MM-DD`): what Complete marks, never read from the mark. */
+  date: string;
+  /** Whether the day shown is today. */
+  isToday: boolean;
   savedCartons: number | null;
   savedEntries: number;
   unsavedLines: number;
@@ -51,15 +73,15 @@ const whyNotYet = (unsavedLines: number, savedCartons: number | null): string | 
   return null;
 };
 
-const MachinesTile: React.FC<{ progress: DayProgress | null }> = ({ progress }) => {
+const MachinesTile: React.FC<{ progress: DayProgress | null; label: string }> = ({ progress, label }) => {
   const total = progress ? progress.done.length + progress.missing.length : 0;
   const done = progress?.done.length ?? 0;
   const figure = text.progressFigure(done, total);
   return (
     <div className="mnp-tile mnp-machines-tile">
-      <span className="mnp-tile-label">{text.progressLabel}</span>
+      <span className="mnp-tile-label">{label}</span>
       <strong className="mnp-tile-value">{done} / {total}</strong>
-      <div className="mnp-progress-meter" role="meter" aria-label={text.progressLabel} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-valuetext={figure}>
+      <div className="mnp-progress-meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-valuetext={figure}>
         <span style={{ inlineSize: `${String(total ? Math.round((done / total) * 100) : 0)}%` }} />
       </div>
       {progress && total > 0 ? (
@@ -71,16 +93,16 @@ const MachinesTile: React.FC<{ progress: DayProgress | null }> = ({ progress }) 
   );
 };
 
-export const TodayStrip: React.FC<TodayStripProps> = ({ today, savedCartons, savedEntries, unsavedLines, onOpenDaily, progress }) => {
+export const TodayStrip: React.FC<TodayStripProps> = ({ today, date, isToday, savedCartons, savedEntries, unsavedLines, onOpenDaily, progress }) => {
   const api = useDesktopApi();
   const [confirming, setConfirming] = useState(false);
   const mark = today.value?.mark ?? null;
-  const date = today.value?.date ?? "";
   const blocked = whyNotYet(unsavedLines, savedCartons);
+  const words = stripWords(isToday, date ? formatDayMonth(date) : "");
 
   const complete = async (): Promise<string | null> => {
     try {
-      const parsed = parseCompleteReply(await api.completeProductionDay(), text.completeUnreachable);
+      const parsed = parseCompleteReply(await api.completeProductionDay({ date }), text.completeUnreachable);
       if (!parsed.ok) return parsed.reason;
       await today.reload();
       return null;
@@ -91,15 +113,15 @@ export const TodayStrip: React.FC<TodayStripProps> = ({ today, savedCartons, sav
 
   return (
     <section className="mnp-overview" aria-label={text.todayLabel}>
-      <KpiCard className="cs-summary cs-summary--hero" label={text.savedTodayLabel(date ? formatDayMonth(date) : "")}
+      <KpiCard className="cs-summary cs-summary--hero" label={words.savedLabel}
         value={savedCartons === null ? copy.common.none : text.savedTodayValue(dozensText(savedCartons))} sub={text.savedTodayEntries(savedEntries)} />
-      <MachinesTile progress={progress} />
+      <MachinesTile progress={progress} label={words.progressLabel} />
       <div className="mnp-tile mnp-complete-tile">
-        {mark ? <ProductionStatusBox variant="card" mark={mark} loading={today.loading} error={today.error} /> : (
+        {mark ? <ProductionStatusBox variant="card" mark={mark} loading={today.loading} error={today.error} cardLabel={words.statusLabel} /> : (
           <>
             <button type="button" id={COMPLETE_BUTTON_ID} className="btn btn-success mnp-complete-btn" disabled={blocked !== null || today.loading} onClick={() => setConfirming(true)}
               aria-describedby={blocked ? "mnp-complete-why" : undefined}>
-              ✓ {text.completeButton}
+              ✓ {words.completeButton}
             </button>
             {blocked ? <span id="mnp-complete-why" className="mnp-note">{blocked}</span> : null}
           </>
@@ -114,14 +136,14 @@ export const TodayStrip: React.FC<TodayStripProps> = ({ today, savedCartons, sav
       </div>
       {confirming ? (
         <ConfirmDialog
-          title={text.completeTitle}
+          title={words.completeTitle}
           facts={[
             { label: text.factDate, value: formatLongDate(date) },
-            { label: text.factSavedToday, value: text.todaySaved(dozensText(savedCartons ?? 0), savedEntries) },
+            { label: words.factSaved, value: text.todaySaved(dozensText(savedCartons ?? 0), savedEntries) },
           ]}
-          explain={text.completeExplain}
-          warning={text.completeWarning}
-          confirmLabel={text.completeButton}
+          explain={words.completeExplain}
+          warning={words.completeWarning}
+          confirmLabel={words.completeButton}
           busyLabel={text.completing}
           tone="primary"
           onConfirm={complete}

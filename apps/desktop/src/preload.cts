@@ -308,7 +308,7 @@ contextBridge.exposeInMainWorld("desktop", {
     listManualProduction: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.listManualProduction, query),
     voidManualProduction: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.voidManualProduction, input),
     saveManualProduction: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.saveManualProduction, input),
-    completeProductionDay: () => ipcRenderer.invoke(IPC.completeProductionDay),
+    completeProductionDay: (input?: Record<string, unknown>) => ipcRenderer.invoke(IPC.completeProductionDay, input),
     getProductionDay: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getProductionDay, query),
     getProductionDayMark: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getProductionDayMark, query),
     getManualProductionArticle: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getManualProductionArticle, query),

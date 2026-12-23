@@ -2693,7 +2693,8 @@ export interface DesktopApi {
   /** The Manual Production page's Save: every line recorded, or none (docs/48). Checked by the page. */
   saveManualProduction(input: { date?: string; lines: ReadonlyArray<{ requestId: string; machineId: string; articleSizeId: string; color: string; dozens: string }> }): Promise<unknown>;
   /** Marks today's production complete, once. Checked by the page. */
-  completeProductionDay(): Promise<unknown>;
+  /** Marks the day complete: today, or the earlier `date` the page shows. */
+  completeProductionDay(input?: { date?: string }): Promise<unknown>;
   /** One business day's production (YYYY-MM-DD), per machine and together. Checked by the page. */
   getProductionDay(query: { date: string }): Promise<unknown>;
   /** Whether a business day (YYYY-MM-DD) is marked complete. Checked by the page. */

@@ -2,7 +2,7 @@
 // database/productionDays.ts).
 //
 //   saveManualProduction    the page's Save: several lines, for one machine or several, all recorded or none
-//   completeProductionDay   "Complete today's production": marks today, once
+//   completeProductionDay   "Complete today's production": marks the day the page shows (today or earlier), once
 //   getProductionDay        one day's production, per machine and together (Daily Production)
 //   getProductionDayMark    whether a day is marked complete (Carton Stock's status box)
 //   getManualProductionArticle  one article on one machine today: what the edit grid starts from
@@ -150,11 +150,12 @@ export function registerProductionDayHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle(IPC.completeProductionDay, (event) => {
+  ipcMain.handle(IPC.completeProductionDay, (event, input?: unknown) => {
     const who = operator(event);
     if (!who.ok) return { accepted: false, reason: who.reason };
     try {
-      const result = db.completeProductionDay({ completedBy: who.user.username });
+      // The day the page shows (owner, 23 Dec 2026): today, or an earlier one; the data layer checks it.
+      const result = db.completeProductionDay({ completedBy: who.user.username, date: asString(asRecord(input).date) });
       log("INFO", "complete", JSON.stringify({ date: result.mark.date, cartons: result.mark.cartons, duplicate: result.duplicate }), who.user.id);
       return { accepted: true, mark: result.mark, duplicate: result.duplicate };
     } catch (error) {

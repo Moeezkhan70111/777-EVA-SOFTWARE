@@ -25,6 +25,8 @@ interface ProductionStatusBoxProps {
   eyebrow?: string;
   /** "pill" (default): small, opens on hover. "card": a steady card beside Carton Stock's total. */
   variant?: "pill" | "card";
+  /** The card's label, for a day that is not today ("Production · 21 Dec"); today's by default. */
+  cardLabel?: string;
 }
 
 const stateOf = (added: boolean, unknown: boolean): string => {
@@ -38,7 +40,7 @@ const titleOf = (added: boolean, loading: boolean, error: string | null): string
   return error ? text.unknown : text.notAdded;
 };
 
-export const ProductionStatusBox: React.FC<ProductionStatusBoxProps> = ({ mark, loading, error, eyebrow, variant = "pill" }) => {
+export const ProductionStatusBox: React.FC<ProductionStatusBoxProps> = ({ mark, loading, error, eyebrow, variant = "pill", cardLabel }) => {
   const added = mark !== null;
   const unknown = !added && (loading || error !== null);
   const state = stateOf(added, unknown);
@@ -51,7 +53,7 @@ export const ProductionStatusBox: React.FC<ProductionStatusBoxProps> = ({ mark, 
       <div className={`pd-status pd-status--card ${state}`} role="status" aria-live="polite">
         <span className="pd-status-mark" aria-hidden="true">{added ? "✓" : "○"}</span>
         <span className="pd-status-text">
-          <span className="pd-status-eyebrow">{text.statusCardLabel}</span>
+          <span className="pd-status-eyebrow">{cardLabel ?? text.statusCardLabel}</span>
           <strong className="pd-status-title">{title}</strong>
           {/* Only when added: when and by whom. Not added says nothing more (owner, 16 Nov 2026). */}
           {added && note ? <span className="pd-status-note">{note}</span> : null}

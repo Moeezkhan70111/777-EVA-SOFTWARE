@@ -2878,6 +2878,20 @@ export const copy = {
     factDate: "Day",
     factSavedToday: "Saved today",
     completeUnreachable: "The day could not be completed: the connection failed. Try again.",
+    // Completing an earlier day the page shows (owner, 23 Dec 2026). `date` is the day as written on screen ("21 Dec").
+    earlierDay: {
+      completeButton: (date: string) => `Complete production for ${date}`,
+      completeTitle: (date: string) => `Complete production for ${date}?`,
+      completeExplain: (date: string) =>
+        `Carton Stock will show Production added for ${date} on every computer. Do this when every machine's production for that day is saved.`,
+      completeWarning: "It cannot be undone. Production saved for that day later still counts, but the day stays marked complete.",
+      factSaved: "Saved that day",
+      savedLabel: (date: string) => `Saved · ${date}`,
+      progressLabel: "Machines in that day",
+      statusLabel: (date: string) => `Production · ${date}`,
+      allInNext: (date: string) => `Every machine is in for ${date}. Complete that day's production when it is all entered.`,
+      goToComplete: (date: string) => `Go to Complete production for ${date}`,
+    },
     // Today's strip
     todayLabel: "Today",
     // The tile row (owner, 25 Nov 2026: in the Dashboard cards' look, as Carton Stock)

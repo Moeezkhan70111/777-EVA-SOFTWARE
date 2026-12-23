@@ -7,7 +7,7 @@ import { MachinePicker } from "../machineProgram/MachinePicker";
 import { useCanChangeContractors } from "../machineProgram/useCanChangeContractors";
 import { useNotifications } from "../../state/NotificationsContext";
 import { useMachines } from "../machineProgram/useCartonProgram";
-import { useProductionDay, useTodayMark } from "../productionDay/useProductionDay";
+import { useDayMark, useProductionDay } from "../productionDay/useProductionDay";
 import { CartonCloudOffNotice } from "../sync/CartonCloudOffNotice";
 import { ArticleEntryCard, savedKey } from "./ArticleEntryCard";
 import { dayProgress } from "./dayProgress";
@@ -71,7 +71,8 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
   const production = useProductionDay();
   const setProductionDate = production.setDate;
   useEffect(() => setProductionDate(date), [date, setProductionDate]);
-  const today = useTodayMark();
+  // The day shown is the day the strip completes: today, or the earlier date chosen (owner, 23 Dec 2026).
+  const dayMark = useDayMark(isToday ? null : date);
   const reloadDay = day.reload;
   const reloadProduction = production.reload;
   const onSaved = useCallback(() => {
@@ -100,7 +101,7 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
     // Only the machines that are in say so; the tile at the top names the ones still to add (no repeating).
     return new Map([...progress.cartonsByMachine].map(([id, cartons]) => [id, copy.manualProductionPage.machineSaved(dozensText(cartons))] as const));
   }, [machines.rows, progress]);
-  const allIn = isToday && progress !== null && progress.missing.length === 0 && progress.done.length > 0 && today.value?.mark == null;
+  const allIn = progress !== null && progress.missing.length === 0 && progress.done.length > 0 && dayMark.value?.mark == null;
 
   const productsBody = () => {
     if (products.loading && products.value.length === 0) return <StateView kind="loading" compact message={text.productsLoading} />;
@@ -112,8 +113,8 @@ export const ManualProductionPage: React.FC<ManualProductionPageProps> = ({ onOp
   return (
     <div className="page-stack mnp-page">
       <CartonCloudOffNotice />
-      <TodayStrip today={today} savedCartons={isToday ? day.page?.totalCartons ?? null : null} savedEntries={isToday ? day.page?.totalEntries ?? 0 : 0}
-        unsavedLines={list.lines.length} onOpenDaily={onOpenDaily} progress={isToday ? progress : null} />
+      <TodayStrip today={dayMark} date={date} isToday={isToday} savedCartons={day.page?.totalCartons ?? null} savedEntries={day.page?.totalEntries ?? 0}
+        unsavedLines={list.lines.length} onOpenDaily={onOpenDaily} progress={progress} />
       <ProductionDateField date={date} disabled={list.saving} onDate={setDate} />
       <div className="mnp-step">
         <MachinePicker machines={machines} selectedId={machine?.id ?? null} onSelect={setMachine} onSetUpMachines={onSetUpMachines} step={1} notes={machineNotes} showHint={false}

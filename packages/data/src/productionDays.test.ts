@@ -189,3 +189,41 @@ test("a Save for an earlier day is filed on that day and its machine program; st
     assert.equal(f.count("manual_production_entries"), 1);
   });
 });
+
+// Owner, 23 Dec 2026: "go back to 22 or 21 and complete that day's production too".
+const daysAgo = (days: number) => businessDateOf(new Date(Date.now() - days * 86_400_000).toISOString());
+
+test("an earlier day with production can be completed: that day is marked, once, and today is not", async () => {
+  await withFixture(async (f) => {
+    const m1 = await f.machine("Machine 1");
+    const sk6 = f.product("SK6", "7/10", ["RED"]);
+    const day = daysAgo(2);
+    f.db.recordManualProductionBatch({ lines: [line(m1, sk6, "RED", "5")], date: day, storeLocationId: STORE, createdBy: "admin" });
+
+    const { mark, duplicate } = f.db.completeProductionDay({ completedBy: "aslam", date: day });
+    assert.equal(duplicate, false);
+    assert.deepEqual([mark.date, mark.completedBy, mark.cartons, mark.entries], [day, "aslam", 10, 1]);
+    assert.equal((f.raw.prepare("SELECT id FROM production_days").get() as { id: string }).id, productionDayId(day));
+    assert.equal(f.db.productionDayMark(today()), null, "today is not marked by completing an earlier day");
+    assert.equal(f.db.completeProductionDay({ completedBy: "babar", date: day }).duplicate, true);
+    assert.equal(f.count("production_days"), 1);
+    assert.equal(f.storeStock("SK6", "RED"), 10, "the mark moves no stock");
+    const dirty = f.raw.prepare("SELECT record_id FROM sync_dirty_records WHERE aggregate_type = 'PRODUCTION_DAY'").all() as Array<{ record_id: string }>;
+    assert.deepEqual(dirty.map((row) => row.record_id), [productionDayId(day)], "it travels like today's mark");
+  });
+});
+
+test("an earlier day is refused when nothing was saved on it, in the future, or too far back", async () => {
+  await withFixture(async (f) => {
+    const m1 = await f.machine("Machine 1");
+    const sk6 = f.product("SK6", "7/10", ["RED"]);
+    f.db.recordManualProductionBatch({ lines: [line(m1, sk6, "RED", "5")], storeLocationId: STORE, createdBy: "admin" });
+
+    assert.throws(() => f.db.completeProductionDay({ completedBy: "aslam", date: daysAgo(1) }), /No production has been saved on this day/);
+    assert.throws(() => f.db.completeProductionDay({ completedBy: "aslam", date: daysAgo(-2) }), /future/);
+    assert.throws(() => f.db.completeProductionDay({ completedBy: "aslam", date: daysAgo(40) }), /at most 31 days back/);
+    assert.throws(() => f.db.completeProductionDay({ completedBy: "aslam", date: "2026-02-31" }), /valid production date/);
+    assert.equal(f.count("production_days"), 0, "nothing was marked");
+    assert.equal(f.db.completeProductionDay({ completedBy: "aslam", date: today() }).mark.date, today());
+  });
+});
