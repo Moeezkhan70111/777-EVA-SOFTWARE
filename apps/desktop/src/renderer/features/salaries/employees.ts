@@ -11,6 +11,8 @@ export interface Employee {
   readonly phone: string | null;
   readonly monthlySalaryPaisa: number;
   readonly joinedOn: string | null;
+  /** The day the salary counts from (owner, 23 Dec 2026). Null where it is not known. */
+  readonly salaryFrom: string | null;
   readonly status: EmployeeStatus;
 }
 
@@ -43,10 +45,13 @@ export function employeeOf(value: unknown): Employee | null {
   const work = textOrNull(value.work);
   const phone = textOrNull(value.phone);
   const joinedOn = textOrNull(value.joinedOn);
+  // Missing on a reply from before the salary date: read as not known.
+  const salaryFrom = value.salaryFrom === undefined ? null : textOrNull(value.salaryFrom);
+  if (salaryFrom === undefined) return null;
   if (typeof id !== "string" || typeof name !== "string" || work === undefined || phone === undefined || joinedOn === undefined) return null;
   if (typeof monthlySalaryPaisa !== "number" || !Number.isInteger(monthlySalaryPaisa) || monthlySalaryPaisa < 0) return null;
   if (status !== EMPLOYEE_STATUS.ACTIVE && status !== EMPLOYEE_STATUS.LEFT) return null;
-  return { id, name, work, phone, monthlySalaryPaisa, joinedOn, status };
+  return { id, name, work, phone, monthlySalaryPaisa, joinedOn, salaryFrom, status };
 }
 
 const KINDS: ReadonlySet<string> = new Set(Object.values(SALARY_CHANGE_KIND));
@@ -91,6 +96,13 @@ export function parseEmployeeDetailReply(reply: unknown, failed: string): Reply<
   const employee = employeeDetailOf(reply.employee);
   return employee ? { ok: true, value: employee } : { ok: false, reason: failed };
 }
+
+/** Up to two letters for a person's round face: "ALI RAZA" is "AR", "BILAL" is "BI". */
+export const initialsOf = (name: string): string => {
+  const words = name.trim().split(/\s+/).filter((word) => /^[A-Za-z0-9]/.test(word));
+  if (words.length === 0) return "?";
+  return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[1][0]).toUpperCase();
+};
 
 /** A percentage kept in hundredths, on screen: 1000 is "10", 750 is "7.5". */
 export const percentText = (hundredths: number): string => String(hundredths / 100);

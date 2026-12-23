@@ -501,6 +501,7 @@ contextBridge.exposeInMainWorld("desktop", {
     createEmployee: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.createEmployee, input),
     getEmployee: (employeeId: string) => ipcRenderer.invoke(IPC.getEmployee, employeeId),
     incrementEmployeeSalary: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.incrementEmployeeSalary, input),
+    fireEmployee: (employeeId: string) => ipcRenderer.invoke(IPC.fireEmployee, employeeId),
     getSalariesAccess: () => ipcRenderer.invoke(IPC.getSalariesAccess),
     unlockSalaries: (password: string) => ipcRenderer.invoke(IPC.unlockSalaries, password),
     lockSalaries: () => ipcRenderer.invoke(IPC.lockSalaries),

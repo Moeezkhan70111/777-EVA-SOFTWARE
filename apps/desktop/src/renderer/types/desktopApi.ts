@@ -2970,7 +2970,9 @@ export interface DesktopApi {
   /** Every employee with their monthly salary (Salaries page). Checked by the page. */
   listEmployees(): Promise<unknown>;
   /** Adds an employee (ACCOUNTS lease). The draft as typed; the main process checks it. Checked by the page. */
-  createEmployee(input: { name: string; work: string; phone: string; monthlySalary: string; joinedOn: string }): Promise<unknown>;
+  createEmployee(input: { name: string; work: string; phone: string; monthlySalary: string; joinedOn: string; salaryFrom?: string }): Promise<unknown>;
+  /** Marks a working employee as fired (SALARIES lease): kept with their history, no longer working. Checked by the page. */
+  fireEmployee(employeeId: string): Promise<unknown>;
   /** One employee with their salary history (the card opened from a row). Checked by the page. */
   getEmployee(employeeId: string): Promise<unknown>;
   /** Raises a salary by a percentage or a fixed amount, on the salary seen (ACCOUNTS lease). Checked by the page. */

@@ -6,6 +6,7 @@ import { FloatingProfileMenu } from "../../features/auth/FloatingProfileMenu";
 import type { SavedProfile } from "../../features/auth/session";
 import type { UserNotification } from "../../features/users/types";
 import { NotificationBell, UserNotificationList, unreadCount } from "./NotificationBell";
+import { ReadOnlyBadge } from "./ReadOnlyBadge";
 
 // THE TOP RIGHT OF EVERY SCREEN: the bell and the profile, drawn the way the Store page header
 // drew them first (0.4.1) — the bell in the header's blue, the profile as the header design's
@@ -31,6 +32,7 @@ interface HeaderActionsProps {
 
 export const HeaderActions: React.FC<HeaderActionsProps> = ({ user, notifications, onNotificationClick, requests, ...profile }) => (
   <div className="header-actions" role="group" aria-label={copy.appHeader.label}>
+    <ReadOnlyBadge />
     <NotificationBell label={copy.appHeader.notifications} count={unreadCount(notifications) + (requests?.count ?? 0)}>
       <div className="notification-panel-title">{copy.appHeader.notifications}</div>
       {notifications.length === 0 ? (

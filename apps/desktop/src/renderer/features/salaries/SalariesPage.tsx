@@ -8,15 +8,17 @@ import { useWriteLease } from "../sync/useWriteLease";
 import { AddEmployeeDialog } from "./AddEmployeeDialog";
 import { EmployeeCard } from "./EmployeeCard";
 import { EmployeeTable, EmployeeTableSkeleton } from "./EmployeeTable";
+import { SalarySummary } from "./SalarySummary";
 import { salaryText } from "./employees";
 import { useEmployees } from "./useEmployees";
 
 // SALARIES (owner, 27 Nov 2026: "add a new card on dashboard named as Salaries. in this page put an add Employee
 // Button"):
 //
-//   Salaries                                                [ + Add Employee ]
-//   ┌ Employees  12 ┐  ┌ Salaries a month  Rs 3,40,000 ┐
-//   Employee (work) | Phone | Joined | Monthly salary           a row opens the employee's card, with Increment
+//   Salaries
+//   ┌ Salaries a month  Rs 3,40,000 ┐ ┌ Employees  12 working ┐ ┌ (+) Add Employee ┐   one row, no empty side
+//   Employee (work) | Phone | Joining date | Salary date | Monthly salary   working first, then the fired
+//   (owner, 23 Dec 2026: the figures, the Add button and the table remade; SalarySummary.tsx, EmployeeTable.tsx)
 //
 // Employees are written where the accounts are (ACCOUNTS, PC1): anywhere else the page reads and says why it cannot
 // add (ReadOnlyNotice). The month's total is the domain's (monthlySalaryTotal), in paisa, working employees only.
@@ -31,7 +33,8 @@ export const SalariesPage: React.FC = () => {
   /** The employee whose card is open. */
   const [openId, setOpenId] = useState<string | null>(null);
   const rows = employees.rows;
-  const working = useMemo(() => (rows ?? []).filter((employee) => employee.status === EMPLOYEE_STATUS.ACTIVE).length, [rows]);
+  const working = useMemo(() => (rows === null ? null : rows.filter((employee) => employee.status === EMPLOYEE_STATUS.ACTIVE)), [rows]);
+  const firedCount = rows === null || working === null ? 0 : rows.length - working.length;
   const total = useMemo(() => monthlySalaryTotal(rows ?? []), [rows]);
   /** Work already given to someone, offered when adding the next (recognition over recall). */
   const works = useMemo(() => [...new Set((rows ?? []).map((employee) => employee.work).filter((work): work is string => Boolean(work)))].sort(), [rows]);
@@ -46,21 +49,11 @@ export const SalariesPage: React.FC = () => {
 
   return (
     <div className="page doc-themed cl-page sal-page">
-      <header className="cl-head">
+      <header className="cl-head sal-head">
         <div className="cl-head-title"><h1>{text.title}</h1></div>
-        <div className="cl-head-actions">
-          <button type="button" className="btn btn-primary" aria-label={text.addEmployeeLabel} disabled={!lease.canWrite} onClick={() => setAdding(true)}>
-            {text.addEmployee}
-          </button>
-        </div>
       </header>
       <ReadOnlyNotice status={lease.status} />
-      {rows !== null && rows.length > 0 ? (
-        <dl className="sal-figures">
-          <div className="card"><dt>{text.employeesLabel}</dt><dd>{text.employeeCount(working)}</dd></div>
-          <div className="card sal-figure-main"><dt>{text.monthlyLabel}</dt><dd>Rs {salaryText(total)}</dd></div>
-        </dl>
-      ) : null}
+      <SalarySummary working={working} firedCount={firedCount} totalPaisa={total} canAdd={lease.canWrite} onAdd={() => setAdding(true)} />
       {employees.error && rows !== null ? <StateView kind="error" compact message={text.failed} onRetry={employees.reload} /> : null}
       {body()}
       {openId ? (
@@ -70,6 +63,10 @@ export const SalariesPage: React.FC = () => {
           onClose={() => setOpenId(null)}
           onRaised={(employee) => {
             push("success", text.raisedTitle(employee.name), text.raisedBody(salaryText(employee.monthlySalaryPaisa)));
+            employees.reload();
+          }}
+          onFired={(employee) => {
+            push("success", text.firedTitle(employee.name), text.firedBody);
             employees.reload();
           }}
         />

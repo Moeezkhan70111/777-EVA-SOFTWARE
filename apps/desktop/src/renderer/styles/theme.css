@@ -1009,6 +1009,7 @@ html, body { margin: 0; height: 100%; overflow-x: hidden; background: var(--bg);
 .member-permission-toggle input:focus-visible + .member-toggle-track { outline: 2px solid var(--primary-blue-light); outline-offset: 2px; }
 .member-modal-actions { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
 .member-modal-actions > span { flex: 1; }
+.member-modal-actions > .modal-footer-start { display: flex; flex: 1; gap: 8px; }
 
 @media (max-width: 700px) {
 }
@@ -9711,6 +9712,32 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .read-only-notice-title { font-weight: 800; font-size: 0.9rem; }
 .read-only-notice-body { font-size: 0.85rem; color: var(--text-2); }
 
+/* ── The read-only badge beside the bell (owner, 23 Dec 2026: a badge, not a bar; ReadOnlyBadge.tsx). A 44 px target
+   around a small amber pill with a lock and words (never colour alone, R18); hover, focus or a tap shows why. ── */
+.ro-badge { position: relative; display: inline-flex; }
+.ro-badge-trigger { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ro-badge-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px;
+  border: 1px solid var(--warning-line); border-radius: 999px; background: var(--warning-soft);
+  color: var(--warning-strong); font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.ro-badge-trigger:hover .ro-badge-pill, .ro-badge-trigger[aria-expanded="true"] .ro-badge-pill { background: var(--warning-tint); border-color: var(--warn); }
+.ro-badge-trigger:focus-visible { outline: none; }
+.ro-badge-trigger:focus-visible .ro-badge-pill { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+.ro-badge-icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.ro-badge-tip {
+  position: absolute; top: calc(100% + 2px); right: 0; z-index: 60; width: max-content; max-width: min(340px, calc(100vw - 24px));
+  padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 12px; background: var(--white);
+  box-shadow: var(--shadow-md), 0 12px 32px oklch(0.2 0.03 260 / 0.14); color: var(--sp-navy);
+  transform-origin: top right; animation: ro-badge-in .16s ease-out;
+}
+.ro-badge-tip-title { display: block; margin-bottom: 6px; color: var(--warning-strong); font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; }
+.ro-badge-tip ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ro-badge-tip li { font-size: 13.5px; line-height: 1.45; text-wrap: pretty; }
+@keyframes ro-badge-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ro-badge-tip { animation: none; } }
+
 /* ── Waiting on this computer (features/sync): a record sent here that has not arrived ── */
 .sync-notice {
   display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start;
@@ -11933,18 +11960,64 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 
 /* ─── Salaries (27 Nov 2026): employees and their monthly salaries. The Customer Balance page's look (cl-page,
    doc-table), every value from the theme's tokens (R3). Mobile first: the figures stack, then sit side by side. ─── */
-.sal-figures { display: grid; grid-template-columns: 1fr; gap: var(--space-3); margin: 0; }
-.sal-figures > div { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); box-shadow: var(--sp-card-shadow); }
-.sal-figures dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.sal-figures dd { margin: 0; color: var(--sp-navy); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.sal-figures .sal-figure-main dd { color: var(--sp-navy-2); font-size: 1.5rem; }
-@media (min-width: 768px) { .sal-figures { grid-template-columns: repeat(2, minmax(0, 320px)); } }
 .sal-row { cursor: pointer; }
 .sal-row .sal-name { min-height: 32px; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-weight: 700; color: var(--sp-navy); cursor: pointer; }
 .sal-row:hover .sal-name { text-decoration: underline; }
 .sal-row .sal-name:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; border-radius: 4px; }
-.sal-status { margin-top: 2px; }
-.sal-left .sal-name, .sal-left strong { color: var(--sp-muted); }
+
+/* The page's figures and Add tile in one row (owner, 23 Dec 2026; SalarySummary.tsx): the month's total the one blue
+   answer, the people beside it, the Add tile filling the rest, so no side of the page is left empty. */
+.sal-page { display: grid; gap: 18px; align-content: start; }
+.sal-head { padding-bottom: 0; border-bottom: 0; }
+.sal-summary { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 768px) { .sal-summary { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.9fr); } }
+.sal-sum-card { display: grid; align-content: space-between; gap: 6px; min-height: 118px; padding: 18px 20px; border: 1px solid var(--sp-line);
+  border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--sp-card-shadow); }
+.sal-sum-label { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.sal-sum-figure { display: block; color: var(--sp-navy); font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sal-sum-figure small { color: var(--sp-muted); font-size: 0.55em; font-weight: 700; letter-spacing: 0; }
+.sal-sum-hint { color: var(--sp-muted); font-size: 0.82rem; font-weight: 600; }
+.sal-sum-bone { display: inline-block; width: 140px; height: 28px; vertical-align: middle; }
+.sal-sum-hero { border: 0; color: var(--white); background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow); }
+.sal-sum-hero .sal-sum-label, .sal-sum-hero .sal-sum-hint, .sal-sum-hero .sal-sum-figure small { color: oklch(1 0 0 / 0.82); }
+.sal-sum-hero .sal-sum-figure { color: var(--white); font-size: 2.25rem; }
+.sal-sum-people { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sal-faces { display: inline-flex; flex: none; }
+.sal-face { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--white); border-radius: 50%;
+  background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.02em; }
+.sal-faces .sal-face + .sal-face { margin-left: -9px; }
+.sal-face--more { background: var(--sp-ground); color: var(--sp-muted); }
+.sal-add-tile { display: flex; align-items: center; gap: 14px; min-height: 118px; padding: 18px 20px; border: 1.5px dashed var(--sp-blue-line);
+  border-radius: var(--dash-card-radius); background: var(--sp-blue-wash); color: var(--sp-navy); text-align: left; font: inherit; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
+.sal-add-tile:hover:not(:disabled) { border-color: var(--sp-mode-on-start); background: var(--sp-blue-soft); }
+.sal-add-tile:active:not(:disabled) { transform: scale(.985); }
+.sal-add-tile:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+.sal-add-tile:disabled { cursor: not-allowed; opacity: .55; }
+.sal-add-plus { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%; color: var(--white); font-size: 1.6rem; font-weight: 700; line-height: 1;
+  background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow); }
+.sal-add-words { display: grid; gap: 2px; }
+.sal-add-words strong { font-size: 1.05rem; font-weight: 800; }
+.sal-add-words small { color: var(--sp-muted); font-size: 0.82rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .sal-add-tile { transition: none; } }
+
+/* The table (EmployeeTable.tsx): the person leads, the salary closes the row, the rest steps back. */
+.sal-table .doc-table td { vertical-align: middle; }
+.sal-row:hover td { background: var(--sp-blue-wash); }
+.sal-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sal-face--row { flex: none; width: 38px; height: 38px; border: 0; font-size: 0.78rem; }
+.sal-who-words { display: grid; gap: 1px; min-width: 0; }
+.sal-who-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sal-work { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; }
+.sal-quiet { color: var(--sp-muted); font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-pay { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sal-pay small { color: var(--sp-muted); font-size: 0.78rem; font-weight: 700; }
+.sal-pay strong { color: var(--sp-navy); font-size: 1.08rem; font-weight: 800; }
+.sal-group-row th { padding: 10px 16px; border-top: 1px solid var(--sp-line); background: var(--sp-ground); color: var(--sp-muted);
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.07em; text-align: left; text-transform: uppercase; }
+.sal-left .sal-name, .sal-left .sal-pay strong { color: var(--sp-muted); }
+.sal-left .sal-face--row { background: var(--sp-ground); color: var(--sp-muted); }
+.sal-status { font-size: 0.68rem; }
 
 /* ─── THE THEMED POP-UP (Modal themed, 27 Nov 2026: "the ui ux of pop is not according to theme"). The dialog is
    portalled out of the page, so the card pages' look is put on the dialog itself: a white card with the dashboard's
@@ -11985,12 +12058,22 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .rm-modal.doc-themed .sal-input-wrap .form-input { border: 0; border-radius: 0; box-shadow: none; }
 .sal-unit { display: grid; place-items: center; min-width: 48px; padding: 0 12px; background: var(--sp-ground); color: var(--sp-field-label); font-weight: 700; }
 .rm-modal.doc-themed .sal-figure-input { text-align: right; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.sal-optional { display: grid; gap: 12px; margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--sp-line); }
-.sal-optional legend { float: left; width: 100%; margin-bottom: 4px; color: var(--sp-navy); font-size: 0.9rem; font-weight: 800; }
-.sal-optional-hint { margin-left: 6px; color: var(--sp-muted); font-size: 0.78rem; font-weight: 600; }
 .sal-problem { margin: 6px 0 0; color: var(--danger-strong); font-size: 0.82rem; font-weight: 600; }
 .sal-refusal { padding: 10px 12px; border-radius: var(--sp-radius-control); background: var(--err-bg); }
 .sal-hint { margin: -6px 0 0; color: var(--sp-muted); font-size: 0.82rem; }
+/* Add Employee in two halves (owner, 23 Dec 2026): who they are on the left, their salary in its own tinted panel. */
+.sal-add { grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 768px) { .sal-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; } }
+.sal-add-half { display: grid; gap: 14px; min-width: 0; }
+.sal-add-pay { padding: 16px 18px 18px; border: 1px solid var(--sp-blue-line); border-radius: 14px; background: var(--sp-blue-wash); }
+.sal-add-title { margin: 0; color: var(--sp-navy); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
+.sal-add-dates { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 560px) { .sal-add-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sal-add .sal-refusal { grid-column: 1 / -1; }
+.sal-date-field .gp-field > label { color: var(--sp-field-label); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.sal-date-field .dp-trigger { min-height: 44px; background: var(--white); }
+.sal-field-hint { margin: 6px 0 0; color: var(--sp-muted); font-size: 0.78rem; line-height: 1.4; }
+.sal-fire { min-height: 40px; }
 /* The Salaries lock on PC1 (8 Dec 2026): one narrow card, the password and Open Salaries. */
 .sal-lock { width: 100%; max-width: 420px; padding: var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); box-shadow: var(--sp-card-shadow); }
 .sal-lock-title { margin: 0; color: var(--sp-navy); font-size: 1.15rem; font-weight: 800; }

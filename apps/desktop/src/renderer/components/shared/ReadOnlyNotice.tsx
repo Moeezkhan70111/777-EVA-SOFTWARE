@@ -1,10 +1,12 @@
-import React from "react";
+import React, { useEffect, useId } from "react";
 import { copy } from "../../config/copy";
+import { useReadOnlyReporter } from "../../state/ReadOnlyContext";
 import type { WriteLeaseStatus } from "../../types/desktopApi";
 
 // The one way a screen says "this domain is written on another computer" (docs/37 section W).
-// Shown above a leased screen on a reader; renders nothing where this computer may write. Says it
-// in words with a lock, never by colour alone (R18).
+// Inside the app it draws nothing on the page: it hands its sentence to the read-only badge beside the bell
+// (owner, 23 Dec 2026: the bar was "too annoying"; ../layout/ReadOnlyBadge.tsx). A screen shown on its own, outside the
+// app (a test), still says it in a bar with a lock, in words, never by colour alone (R18).
 
 /** The sentence for a refusal, or null when this computer may write. */
 export const readOnlyReason = (status: WriteLeaseStatus): string | null => {
@@ -26,7 +28,14 @@ export const readOnlyReason = (status: WriteLeaseStatus): string | null => {
 
 export const ReadOnlyNotice: React.FC<{ status: WriteLeaseStatus | null }> = ({ status }) => {
   const reason = status === null ? null : readOnlyReason(status);
-  if (reason === null) return null;
+  const reporter = useReadOnlyReporter();
+  const id = useId();
+  useEffect(() => {
+    if (reporter === null) return undefined;
+    reporter.report(id, reason);
+    return () => reporter.report(id, null);
+  }, [reporter, id, reason]);
+  if (reason === null || reporter !== null) return null;
   return (
     <div className="read-only-notice" role="status" data-testid="read-only-notice">
       <span className="read-only-notice-icon" aria-hidden="true">🔒</span>

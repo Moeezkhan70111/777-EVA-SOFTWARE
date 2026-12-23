@@ -27,6 +27,11 @@ export interface EmployeeDraft {
   readonly monthlySalary: string;
   /** YYYY-MM-DD, or empty when not known. */
   readonly joinedOn: string;
+  /**
+   * YYYY-MM-DD: the day the salary counts from (owner, 23 Dec 2026: "two separate fields, joining date and salary date").
+   * Empty or left out, the joining day (or today when that is not known either).
+   */
+  readonly salaryFrom?: string;
 }
 
 export type EmployeeField = keyof EmployeeDraft;
@@ -38,6 +43,8 @@ export interface EmployeeInput {
   readonly phone: string | null;
   readonly monthlySalaryPaisa: number;
   readonly joinedOn: string | null;
+  /** The day the salary counts from, when one was given. */
+  readonly salaryFrom: string | null;
 }
 
 const PHONE = /^[0-9+\-\s()]+$/;
@@ -62,7 +69,11 @@ export function employeeProblems(draft: EmployeeDraft): Partial<Record<EmployeeF
   if (phone && (!PHONE.test(phone) || phone.length > EMPLOYEE_PHONE_MAX)) problems.phone = "Type the phone number with digits only, like 0300-1234567.";
   const salary = salaryProblem(draft.monthlySalary);
   if (salary) problems.monthlySalary = salary;
-  if (draft.joinedOn.trim() && !isBusinessDate(draft.joinedOn.trim())) problems.joinedOn = "Pick the day they joined from the calendar.";
+  const joinedOn = draft.joinedOn.trim();
+  const salaryFrom = (draft.salaryFrom ?? "").trim();
+  if (joinedOn && !isBusinessDate(joinedOn)) problems.joinedOn = "Pick the day they joined from the calendar.";
+  if (salaryFrom && !isBusinessDate(salaryFrom)) problems.salaryFrom = "Pick the day the salary counts from on the calendar.";
+  else if (salaryFrom && isBusinessDate(joinedOn) && salaryFrom < joinedOn) problems.salaryFrom = "The salary cannot start before the day they joined.";
   return problems;
 }
 
@@ -76,6 +87,7 @@ export function employeeInput(draft: EmployeeDraft): EmployeeInput | null {
     phone: optional(draft.phone),
     monthlySalaryPaisa: typedRupeesToPaisa(draft.monthlySalary.replace(/,/g, "")) ?? 0,
     joinedOn: optional(draft.joinedOn),
+    salaryFrom: optional(draft.salaryFrom ?? ""),
   };
 }
 

@@ -1,9 +1,11 @@
 import React from "react";
 import type { LeaseDomain } from "@erp/domain";
-import { ReadOnlyNotice } from "../../components/shared/ReadOnlyNotice";
+import { ReadOnlyNotice, readOnlyReason } from "../../components/shared/ReadOnlyNotice";
+import { copy } from "../../config/copy";
 import { StateView } from "../../components/shared/StateView";
 import type { WriteLeaseStatus } from "../../types/desktopApi";
 import { useWriteLease } from "../sync/useWriteLease";
+import { useReadOnlyReporter } from "../../state/ReadOnlyContext";
 
 // A station that WRITES a leased domain, shown only where this computer may write it
 // (docs/37 section W). On a reader it is replaced by the read-only notice and, when given, a
@@ -23,5 +25,20 @@ export const LeasedStation: React.FC<LeasedStationProps> = ({ domain, reader, ch
   const lease = useWriteLease(domain);
   if (lease.loading) return <StateView kind="loading" compact />;
   if (lease.canWrite) return <>{children}</>;
-  return reader === undefined ? <ReadOnlyNotice status={lease.status} /> : <>{reader(lease.status)}</>;
+  if (reader !== undefined) return <>{reader(lease.status)}</>;
+  // The station is all the screen has: the badge beside the bell says why, and the space says it too, calmly.
+  return (
+    <>
+      <ReadOnlyNotice status={lease.status} />
+      <ReaderSpace status={lease.status} />
+    </>
+  );
+};
+
+/** Where a station would be: what this computer cannot do here, in the empty state's words (inside the app only). */
+const ReaderSpace: React.FC<{ status: WriteLeaseStatus | null }> = ({ status }) => {
+  const reporter = useReadOnlyReporter();
+  if (reporter === null) return null;
+  const reason = status === null ? copy.writeLease.notReady : readOnlyReason(status) ?? copy.writeLease.notReady;
+  return <StateView kind="empty" title={copy.writeLease.readOnlyTitle} hint={reason} />;
 };

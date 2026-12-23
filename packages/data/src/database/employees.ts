@@ -3,6 +3,9 @@
 //   createEmployee   checked again by the domain's rules (employeeInput), then written once. A second working
 //                    employee with the same name is refused in words, never added twice.
 //   listEmployees    everyone, working first, then by name.
+//   fireEmployee     a working employee marked as no longer working here (owner, 23 Dec 2026: "a fired button so the
+//                    employee stops working"). Kept, with their salary and its history: their salary leaves the month's
+//                    total and can no longer be raised. Travels as the EMPLOYEE record, as an increment does.
 //   getEmployee      one employee with their salary history (local 126), oldest change first.
 //   incrementEmployeeSalary   the salary up by a percentage or a fixed amount (owner, 27 Nov 2026), worked out by the
 //                    domain (incrementOf) on the salary as it is NOW, refused if that is not the salary the person saw
@@ -33,6 +36,8 @@ export interface EmployeeRecord {
   readonly phone: string | null;
   readonly monthlySalaryPaisa: number;
   readonly joinedOn: string | null;
+  /** The day the salary counts from: the first line of the salary history (owner, 23 Dec 2026). */
+  readonly salaryFrom: string | null;
   readonly status: EmployeeStatus;
   readonly createdAt: string;
 }
@@ -65,11 +70,14 @@ const recordOf = (row: Record<string, unknown>): EmployeeRecord => ({
   phone: row.phone == null ? null : String(row.phone),
   monthlySalaryPaisa: Number(row.monthly_salary_paisa),
   joinedOn: row.joined_on == null ? null : String(row.joined_on),
+  salaryFrom: row.salary_from == null ? null : String(row.salary_from),
   status: row.status === EMPLOYEE_STATUS.LEFT ? EMPLOYEE_STATUS.LEFT : EMPLOYEE_STATUS.ACTIVE,
   createdAt: String(row.created_at),
 });
 
-const SELECT = "SELECT id, name, work, phone, monthly_salary_paisa, joined_on, status, created_at FROM employees";
+const SELECT = `SELECT id, name, work, phone, monthly_salary_paisa, joined_on, status, created_at,
+  (SELECT c.effective_on FROM employee_salary_changes c WHERE c.employee_id = employees.id AND c.kind = 'START' ORDER BY c.created_at LIMIT 1) AS salary_from
+  FROM employees`;
 
 const KINDS: ReadonlySet<string> = new Set(Object.values(SALARY_CHANGE_KIND));
 const nullableNumber = (value: unknown): number | null => (value == null ? null : Number(value));
@@ -126,7 +134,7 @@ export const employeeMethods = {
       // The history starts with the salary they were added with.
       insertChange(this, {
         employeeId: id, kind: SALARY_CHANGE_KIND.START, amount: null, fromPaisa: null, toPaisa: input.monthlySalaryPaisa,
-        effectiveOn: input.joinedOn ?? now.slice(0, 10), note: null, createdBy: actor ?? null,
+        effectiveOn: input.salaryFrom ?? input.joinedOn ?? now.slice(0, 10), note: null, createdBy: actor ?? null,
       }, now);
     });
     return recordOf(this.db.prepare(`${SELECT} WHERE id = ?`).get(id) as Record<string, unknown>);
@@ -162,6 +170,18 @@ export const employeeMethods = {
         employeeId: employee.id, kind: input.draft.kind, amount: increment.amount, fromPaisa: employee.monthlySalaryPaisa,
         toPaisa: increment.newSalaryPaisa, effectiveOn: input.draft.effectiveOn.trim(), note: input.draft.note.trim() || null, createdBy: actor ?? null,
       }, now);
+      return this.getEmployee(employee.id) as EmployeeWithHistory;
+    });
+  },
+
+  fireEmployee(this: SqliteDatabase, employeeId: string): EmployeeWithHistory {
+    return inTransaction(this, () => {
+      const row = this.db.prepare(`${SELECT} WHERE id = ?`).get(employeeId) as Record<string, unknown> | undefined;
+      if (!row) throw new EmployeeRefused("That employee is not on this computer.");
+      const employee = recordOf(row);
+      if (employee.status !== EMPLOYEE_STATUS.ACTIVE) throw new EmployeeRefused(`${employee.name} is already marked as no longer working here.`);
+      this.db.prepare("UPDATE employees SET status = ?, updated_at = ? WHERE id = ? AND status = ?")
+        .run(EMPLOYEE_STATUS.LEFT, new Date().toISOString(), employee.id, EMPLOYEE_STATUS.ACTIVE);
       return this.getEmployee(employee.id) as EmployeeWithHistory;
     });
   },

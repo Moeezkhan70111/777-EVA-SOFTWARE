@@ -19,6 +19,8 @@ interface ModalProps {
   onClose: () => void;
   /** Rendered on the right of the footer, after Cancel. */
   footer?: React.ReactNode;
+  /** Rendered on the left of the footer, apart from the main actions: a rare or destructive one (docs/56, Fitts). */
+  footerStart?: React.ReactNode;
   /** Wider shell for content that is a table or a multi-column form; "xl" for side-by-side panels. */
   wide?: boolean | "xl";
   /** Extra class on the dialog, so a page can match its own dialogs (e.g. the narrower product ones). */
@@ -56,7 +58,7 @@ function keepTabInside(event: React.KeyboardEvent<HTMLElement>): void {
   }
 }
 
-export const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, footer, wide = false, className, headerAction, themed = false, dismissLabel, onDismiss, children }) => {
+export const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, footer, footerStart, wide = false, className, headerAction, themed = false, dismissLabel, onDismiss, children }) => {
   const titleId = useId();
   const dialogRef = useRef<HTMLElement | null>(null);
 
@@ -113,7 +115,7 @@ export const Modal: React.FC<ModalProps> = ({ title, subtitle, onClose, footer, 
         <div className="rm-modal-body">{children}</div>
 
         <div className="member-modal-actions">
-          <span />
+          {footerStart ? <div className="modal-footer-start">{footerStart}</div> : <span />}
           <button type="button" className="btn btn-secondary" onClick={onDismiss ?? onClose}>
             {dismissLabel ?? copy.common.cancel}
           </button>

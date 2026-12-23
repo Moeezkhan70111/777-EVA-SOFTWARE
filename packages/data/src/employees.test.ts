@@ -74,3 +74,32 @@ test("an increment on a salary that changed meanwhile, or a bad one, is refused 
     assert.equal(db.getEmployee(ali.id)?.monthlySalaryPaisa, 2_750_000);
   });
 });
+
+test("the salary date is kept apart from the joining day, and starts the salary history (owner, 23 Dec 2026)", () => {
+  withDb((db) => {
+    const late = db.createEmployee({ ...draft, salaryFrom: "2026-11-15" }, "owner");
+    assert.deepEqual([late.joinedOn, late.salaryFrom], ["2026-11-01", "2026-11-15"]);
+    assert.equal(db.getEmployee(late.id)?.history[0]?.effectiveOn, "2026-11-15");
+    const plain = db.createEmployee({ ...draft, name: "Babar" }, "owner");
+    assert.equal(plain.salaryFrom, "2026-11-01", "no salary date: it counts from the joining day, as before");
+    assert.throws(() => db.createEmployee({ ...draft, name: "Kamran", salaryFrom: "2026-10-01" }), (error: unknown) => error instanceof EmployeeRefused && /before the day they joined/.test(error.message));
+  });
+});
+
+test("a fired employee stops working: kept with their history, out of the month's salaries, sent to the other computers", () => {
+  withDb((db) => {
+    const ali = db.createEmployee(draft, "owner");
+    db.db.prepare("DELETE FROM sync_dirty_records").run();
+    const fired = db.fireEmployee(ali.id);
+    assert.equal(fired.status, "LEFT");
+    assert.equal(fired.history.length, 1, "the salary history is kept");
+    assert.equal(db.listEmployees()[0]?.status, "LEFT");
+    const marked = db.db.prepare("SELECT COUNT(*) AS n FROM sync_dirty_records WHERE aggregate_type = 'EMPLOYEE' AND record_id = ?").get(ali.id) as { n: number };
+    assert.equal(Number(marked.n), 1, "the change travels as the EMPLOYEE record");
+    assert.throws(() => db.fireEmployee(ali.id), (error: unknown) => error instanceof EmployeeRefused && /already marked/.test(error.message));
+    assert.throws(() => db.incrementEmployeeSalary({ employeeId: ali.id, draft: { kind: "FIXED", value: "100", effectiveOn: "2026-12-01", note: "" }, expectedSalaryPaisa: 2_500_000 }), /no longer works here/);
+    assert.throws(() => db.fireEmployee("nobody"), /not on this computer/);
+    // The name is free again for someone new.
+    assert.equal(db.createEmployee(draft, "owner").status, "ACTIVE");
+  });
+});

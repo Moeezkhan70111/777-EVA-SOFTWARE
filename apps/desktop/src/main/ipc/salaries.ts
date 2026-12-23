@@ -6,6 +6,7 @@
 //   getEmployee      one employee and their salary history: the card opened from a row.
 //   incrementEmployeeSalary   the same permission and lease: the salary up by a percentage or a fixed amount, on the
 //                    salary the person saw (expectedSalaryPaisa), kept as a line of the history.
+//   fireEmployee     the same permission and lease: a working employee marked as no longer working (owner, 23 Dec 2026).
 //
 // Who added it is read here, never from the screen.
 //
@@ -30,6 +31,7 @@ export const SALARY_MESSAGES = {
   NOT_LOADED: "The employees could not be loaded. Try again.",
   NOT_FOUND: "That employee is not on this computer.",
   NOT_RAISED: "The salary could not be changed. Nothing was changed.",
+  NOT_FIRED: "The employee could not be marked as fired. Nothing was changed.",
   NOT_ALLOWED: "Your account does not have access to Salaries.",
 } as const;
 
@@ -115,13 +117,28 @@ export function registerSalaryHandlers(ctx: SalaryContext): void {
     }
   });
 
+  ipcMain.handle(IPC.fireEmployee, (event, employeeId?: unknown, opts?: unknown) => {
+    const who = allowed(event, opts);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    try {
+      const employee = db.fireEmployee(asString(employeeId));
+      logger.log({ module: "salaries", severity: "WARNING", operation: "fire-employee", deviceId, userId: who.user.id, message: `${employee.name} marked as fired by ${who.user.username}` });
+      announce([DATA_KIND.SALARIES]);
+      return { accepted: true, employee };
+    } catch (error) {
+      const reason = error instanceof EmployeeRefused ? error.message : refusalReason(error, SALARY_MESSAGES.BUSY, SALARY_MESSAGES.NOT_FIRED);
+      logger.log({ module: "salaries", severity: "WARNING", operation: "fire-employee-refused", deviceId, userId: who.user.id, message: reason });
+      return { accepted: false, reason };
+    }
+  });
+
   ipcMain.handle(IPC.createEmployee, (event, input?: unknown, opts?: unknown) => {
     const who = allowed(event, opts);
     if (!who.ok) return { accepted: false, reason: who.reason };
     const fields = asRecord(input);
     const draft = {
       name: asString(fields.name), work: asString(fields.work), phone: asString(fields.phone),
-      monthlySalary: asString(fields.monthlySalary), joinedOn: asString(fields.joinedOn),
+      monthlySalary: asString(fields.monthlySalary), joinedOn: asString(fields.joinedOn), salaryFrom: asString(fields.salaryFrom),
     };
     try {
       const employee = db.createEmployee(draft, who.user.username);

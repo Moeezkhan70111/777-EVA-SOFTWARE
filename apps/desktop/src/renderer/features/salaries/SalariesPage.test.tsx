@@ -50,13 +50,13 @@ describe("Salaries", () => {
     type(/^Monthly salary/, "30000.50");
     api.listEmployees!.mockResolvedValue({ accepted: true, employees: [added] });
     await userEvent.click(within(dialog).getByRole("button", { name: "Add employee" }));
-    expect(api.createEmployee).toHaveBeenCalledWith({ name: "Synthetic Babar", work: "", phone: "", monthlySalary: "30000.50", joinedOn: "" });
+    expect(api.createEmployee).toHaveBeenCalledWith({ name: "Synthetic Babar", work: "", phone: "", monthlySalary: "30000.50", joinedOn: "", salaryFrom: "" });
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(within(screen.getByRole("list", { name: "notices" })).getByText("SYNTHETIC BABAR added")).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "Employees and their monthly salaries" });
     expect(within(table).getByText("SYNTHETIC BABAR")).toBeInTheDocument();
-    expect(within(table).getByText("Rs 30,000.50")).toBeInTheDocument();
+    expect(table).toHaveTextContent("Rs 30,000.50");
   });
 
   it("lists employees with what they do and the month's total of those still working", async () => {
@@ -67,9 +67,32 @@ describe("Salaries", () => {
     show();
     const table = await screen.findByRole("table", { name: "Employees and their monthly salaries" });
     expect(within(table).getAllByText("CUTTING")).toHaveLength(3);
-    expect(within(table).getByText("Left")).toBeInTheDocument();
-    expect(screen.getByText("2 employees")).toBeInTheDocument();
-    expect(screen.getByText("Rs 55,000")).toBeInTheDocument();
+    expect(within(table).getByText("Fired")).toBeInTheDocument();
+    // The fired are grouped under their own heading, after the working.
+    expect(within(table).getByRole("columnheader", { name: "Fired · 1" })).toBeInTheDocument();
+    const figures = screen.getByRole("region", { name: "Salaries" });
+    expect(figures).toHaveTextContent("2 working");
+    expect(figures).toHaveTextContent("1 fired");
+    expect(figures).toHaveTextContent("Rs 55,000");
+  });
+
+  it("asks for the joining date and the salary date as two separate fields (owner, 23 Dec 2026)", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Add an employee" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Joining date" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Salary date" })).toBeInTheDocument();
+    expect(within(dialog).getByText("The day the salary counts from. Left empty, the joining date.")).toBeInTheDocument();
+  });
+
+  it("shows each employee's joining date and salary date in the table", async () => {
+    api.listEmployees!.mockResolvedValue({ accepted: true, employees: [employee({ salaryFrom: "2026-11-15" })] });
+    show();
+    const table = await screen.findByRole("table", { name: "Employees and their monthly salaries" });
+    expect(within(table).getByRole("columnheader", { name: "Joining date" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Salary date" })).toBeInTheDocument();
+    expect(within(table).getByText("01 Nov 2026")).toBeInTheDocument();
+    expect(within(table).getByText("15 Nov 2026")).toBeInTheDocument();
   });
 
   it("suggests the work already given to someone when adding the next", async () => {
@@ -188,6 +211,41 @@ describe("An employee's card", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "SYNTHETIC ALI's salary history" })).toBeInTheDocument();
+  });
+
+  it("marks a working employee as fired after asking once more (owner, 23 Dec 2026)", async () => {
+    api.fireEmployee = vi.fn().mockResolvedValue({ accepted: true, employee: detail({ status: "LEFT" }) });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Mark SYNTHETIC ALI as fired" }));
+    const confirm = await screen.findByRole("dialog", { name: "Mark SYNTHETIC ALI as fired?" });
+    expect(confirm).toHaveTextContent("Rs 25,000");
+    expect(api.fireEmployee).not.toHaveBeenCalled();
+    api.listEmployees!.mockResolvedValue({ accepted: true, employees: [employee({ status: "LEFT" })] });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Mark as fired" }));
+    expect(api.fireEmployee).toHaveBeenCalledWith("e1");
+    expect(await within(screen.getByRole("list", { name: "notices" })).findByText("SYNTHETIC ALI marked as fired")).toBeInTheDocument();
+    // The card now says Fired, and neither Fired nor Increment is offered again.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Mark SYNTHETIC ALI as fired" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Increment SYNTHETIC ALI's salary" })).toBeDisabled();
+  });
+
+  it("says the refusal in the confirmation and changes nothing", async () => {
+    api.fireEmployee = vi.fn().mockResolvedValue({ accepted: false, reason: "SYNTHETIC ALI is already marked as no longer working here." });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Mark SYNTHETIC ALI as fired" }));
+    const confirm = await screen.findByRole("dialog", { name: "Mark SYNTHETIC ALI as fired?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Mark as fired" }));
+    expect(await within(confirm).findByText(/already marked as no longer working/)).toBeInTheDocument();
+  });
+
+  it("offers Fired only where salaries are written", async () => {
+    api.getWriteLeases!.mockResolvedValue(ACCOUNTS_ELSEWHERE);
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Increment SYNTHETIC ALI's salary" })).toBeDisabled());
+    expect(screen.queryByRole("button", { name: "Mark SYNTHETIC ALI as fired" })).toBeNull();
   });
 
   it("offers Increment only where the accounts are written", async () => {

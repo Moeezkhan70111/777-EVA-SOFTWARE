@@ -147,6 +147,7 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   // An employee and their salary: under their own lease since 22 Dec 2026 (cloud 067), no longer where cash vouchers are.
   [IPC.createEmployee]: SALARIES,
   [IPC.incrementEmployeeSalary]: SALARIES,
+  [IPC.fireEmployee]: SALARIES,
   [IPC.createGatepass]: CARTONS_AND_SALES,
   [IPC.cancelGatepass]: CARTONS_AND_SALES,
   // An edit puts back and takes cartons and changes the bill; a delete changes only the gatepass record.

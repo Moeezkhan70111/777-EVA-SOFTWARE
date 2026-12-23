@@ -438,6 +438,7 @@ export const IPC = {
   createEmployee: "erp:create-employee",
   getEmployee: "erp:get-employee",
   incrementEmployeeSalary: "erp:increment-employee-salary",
+  fireEmployee: "erp:fire-employee",
   // Which computers show Salaries, and PC1's Salaries password (8 Dec 2026, main/salariesAccess.ts).
   getSalariesAccess: "erp:get-salaries-access",
   unlockSalaries: "erp:unlock-salaries",

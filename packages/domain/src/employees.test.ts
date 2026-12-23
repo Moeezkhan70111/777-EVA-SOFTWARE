@@ -8,8 +8,8 @@ const draft = (over: Partial<EmployeeDraft> = {}): EmployeeDraft => ({ name: " a
 
 test("a complete draft is saved trimmed, upper-case, the salary in paisa", () => {
   assert.deepEqual(employeeProblems(draft()), {});
-  assert.deepEqual(employeeInput(draft()), { name: "ALI RAZA", work: "CUTTING", phone: "0300-1234567", monthlySalaryPaisa: 2_500_000, joinedOn: "2026-11-01" });
-  assert.deepEqual(employeeInput(draft({ work: " ", phone: "", joinedOn: "" })), { name: "ALI RAZA", work: null, phone: null, monthlySalaryPaisa: 2_500_000, joinedOn: null });
+  assert.deepEqual(employeeInput(draft()), { name: "ALI RAZA", work: "CUTTING", phone: "0300-1234567", monthlySalaryPaisa: 2_500_000, joinedOn: "2026-11-01", salaryFrom: null });
+  assert.deepEqual(employeeInput(draft({ work: " ", phone: "", joinedOn: "" })), { name: "ALI RAZA", work: null, phone: null, monthlySalaryPaisa: 2_500_000, joinedOn: null, salaryFrom: null });
   assert.equal(employeeInput(draft({ monthlySalary: "25000.5" }))?.monthlySalaryPaisa, 2_500_050);
 });
 
@@ -54,4 +54,13 @@ test("a slip is refused in words, on its own field", () => {
   assert.match(incrementProblems(2_500_000, raise({ kind: SALARY_CHANGE_KIND.FIXED, value: "99999999" })).value ?? "", /over Rs 10,00,000/);
   assert.match(incrementProblems(2_500_000, raise({ effectiveOn: "" })).effectiveOn ?? "", /Pick the day/);
   assert.equal(incrementOf(2_500_000, raise({ value: "abc" })), null);
+});
+
+test("the salary date is its own field: kept as given, never before the joining day (owner, 23 Dec 2026)", () => {
+  assert.equal(employeeInput(draft({ salaryFrom: "2026-11-15" }))?.salaryFrom, "2026-11-15");
+  assert.equal(employeeInput(draft({ salaryFrom: " " }))?.salaryFrom, null);
+  assert.match(employeeProblems(draft({ salaryFrom: "2026-10-31" })).salaryFrom ?? "", /cannot start before the day they joined/);
+  assert.match(employeeProblems(draft({ salaryFrom: "15/11/26" })).salaryFrom ?? "", /Pick the day the salary counts from/);
+  // Without a joining day, any real day will do.
+  assert.deepEqual(employeeProblems(draft({ joinedOn: "", salaryFrom: "2020-01-01" })), {});
 });
