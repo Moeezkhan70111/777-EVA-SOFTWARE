@@ -776,7 +776,7 @@ export const salesMethods = {
          JOIN product_variants pv ON pv.id = svli.product_variant_id
          LEFT JOIN product_groups pg ON pg.id = pv.product_group_id
          WHERE svli.voucher_id = ? AND svli.deleted_at IS NULL
-         ORDER BY svli.created_at ASC`
+         ORDER BY svli.created_at ASC, svli.rowid ASC`
       )
       .all(voucherId) as Array<Record<string, unknown>>;
 
@@ -1431,7 +1431,7 @@ export const salesMethods = {
              JOIN product_variants pv ON pv.id = svli.product_variant_id
              LEFT JOIN product_groups pg ON pg.id = pv.product_group_id
              WHERE svli.voucher_id = ? AND svli.deleted_at IS NULL
-             ORDER BY svli.created_at ASC`
+             ORDER BY svli.created_at ASC, svli.rowid ASC`
           )
           .all(String(row.id ?? "")) as Array<Record<string, unknown>>,
       });

@@ -89,7 +89,7 @@ export interface GatepassDraft {
   colourCount: number;
   total: number;
   errorCount: number;
-  /** What is sent to the backend, in document order: article, size, then colour. */
+  /** What is sent to the backend, in document order: articles as they were entered, then size, then colour. */
   lines: GatepassLineInput[];
 }
 
@@ -123,6 +123,17 @@ const buildArticle = (row: StockGridRow, inputs: Record<string, string>): DraftA
   };
 };
 
+/**
+ * Article + size entries with the articles in the order they were entered and each article's sizes in size order
+ * (owner, 23 Dec 2026: HR1, HR4, HR5, HR2 entered is HR1, HR4, HR5, HR2 on the gatepass and on its bill, never A to Z).
+ */
+export const inEnteredOrder = <T extends { article: string; size: string }>(entries: readonly T[]): T[] => {
+  const firstSeen = new Map<string, number>();
+  entries.forEach((entry, index) => { if (!firstSeen.has(entry.article)) firstSeen.set(entry.article, index); });
+  const place = (entry: T): number => firstSeen.get(entry.article) ?? 0;
+  return [...entries].sort((a, b) => place(a) - place(b) || compareNatural(a.size, b.size));
+};
+
 export const buildDraft = (grid: StockGrid, addedKeys: string[], inputs: Record<string, string>): GatepassDraft => {
   const rowsByKey = new Map(grid.rows.map((row) => [row.key, row]));
   const articles: DraftArticle[] = [];
@@ -133,8 +144,7 @@ export const buildDraft = (grid: StockGrid, addedKeys: string[], inputs: Record<
     if (row) articles.push(buildArticle(row, inputs));
   }
 
-  const lines: GatepassLineInput[] = [...articles]
-    .sort((a, b) => compareNatural(a.article, b.article) || compareNatural(a.size, b.size))
+  const lines: GatepassLineInput[] = inEnteredOrder(articles)
     .flatMap((article) =>
       article.colours
         .filter((c) => (c.check.value ?? 0) > 0)
@@ -179,7 +189,7 @@ export const buildDraftFromDocument = (document: Pick<Gatepass, "lines">): Gatep
       progress: { dispatchedFromStore: line.dispatchedFromStoreQuantity, issuedDirectly: line.issuedDirectlyQuantity, outstanding: line.outstandingQuantity },
     });
   }
-  const articles = Array.from(byKey.values()).sort((a, b) => compareNatural(a.article, b.article) || compareNatural(a.size, b.size));
+  const articles = inEnteredOrder(Array.from(byKey.values()));
   for (const article of articles) {
     article.colours.sort((a, b) => compareNatural(a.colour, b.colour));
     article.selectedCount = article.colours.filter((c) => (c.check.value ?? 0) > 0).length;

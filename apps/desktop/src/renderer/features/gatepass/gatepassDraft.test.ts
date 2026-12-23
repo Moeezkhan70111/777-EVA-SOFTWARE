@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cartonsToDozens } from "@erp/domain";
 import { buildStockGrid, rowKeyOf } from "../../utils/gatepassGrid";
 import type { GatepassStockRow } from "../../types/desktopApi";
-import { articleRowKeys, buildDraft, buildDraftFromDocument, checkQuantity, createBlocker, dozensText, groupArticles, listArticleOptions } from "./gatepassDraft";
+import { articleRowKeys, buildDraft, buildDraftFromDocument, checkQuantity, createBlocker, dozensText, groupArticles, inEnteredOrder, listArticleOptions } from "./gatepassDraft";
 
 // SK6 in two sizes and three colours, SK12 in one size, one colour — out of order on
 // purpose, so the draft's own ordering is what is asserted. RED 7/10 carries a reservation
@@ -116,11 +116,11 @@ describe("buildDraft", () => {
     expect(draft.colourCount).toBe(3);
     expect(draft.total).toBe(75);
     expect(draft.errorCount).toBe(0);
-    // Article, size, then colour — the way the book (and the print-out) reads.
+    // Articles as they were entered (SK12 before SK6, owner 23 Dec 2026), then size, then colour.
     expect(draft.lines).toEqual([
+      { productVariantId: "v-sk12-black-46", quantity: 5, reflectedStockSeen: 40 },
       { productVariantId: "v-sk6-blue-710", quantity: 20, reflectedStockSeen: 80 },
       { productVariantId: "v-sk6-red-710", quantity: 50, reflectedStockSeen: 100 },
-      { productVariantId: "v-sk12-black-46", quantity: 5, reflectedStockSeen: 40 },
     ]);
   });
 
@@ -199,11 +199,12 @@ describe("buildDraftFromDocument", () => {
         { id: "l3", lineNo: 3, productVariantId: "v-sk6-blue-710", groupName: null, article: "SK6", color: "BLUE", size: "7/10", quantity: 20, storeQuantityAtCreation: 80, dispatchedFromStoreQuantity: 5, issuedDirectlyQuantity: 0, outstandingQuantity: 15 },
       ],
     });
+    // In the stored line order (SK12 was entered first), never A to Z.
     expect(draft.articles.map((a) => [a.key, a.total, a.selectedCount])).toEqual([
-      [SK6_710, 70, 2],
       [SK12_46, 30, 1],
+      [SK6_710, 70, 2],
     ]);
-    expect(draft.articles[0].colours.map((c) => [c.colour, c.currentStock, c.text, c.check, c.progress])).toEqual([
+    expect(draft.articles[1].colours.map((c) => [c.colour, c.currentStock, c.text, c.check, c.progress])).toEqual([
       // The stored 20 cartons read as the 10 dozen they are.
       ["BLUE", 80, "10", { value: 20, error: null }, { dispatchedFromStore: 5, issuedDirectly: 0, outstanding: 15 }],
       ["RED", 120, "25", { value: 50, error: null }, { dispatchedFromStore: 50, issuedDirectly: 0, outstanding: 0 }],
@@ -212,5 +213,18 @@ describe("buildDraftFromDocument", () => {
     expect(draft.articleCount).toBe(2);
     expect(draft.colourCount).toBe(3);
     expect(draft.errorCount).toBe(0);
+  });
+});
+
+describe("inEnteredOrder (owner, 23 Dec 2026: the bill follows the order the articles were entered)", () => {
+  it("keeps HR1, HR4, HR5, HR2 as entered, with each article's sizes in size order", () => {
+    const entries = [
+      { article: "HR1", size: "7/10" }, { article: "HR1", size: "4/6" },
+      { article: "HR4", size: "4/6" }, { article: "HR5", size: "4/6" },
+      { article: "HR2", size: "7/10" }, { article: "HR2", size: "4/6" },
+    ];
+    expect(inEnteredOrder(entries).map((e) => `${e.article} ${e.size}`)).toEqual([
+      "HR1 4/6", "HR1 7/10", "HR4 4/6", "HR5 4/6", "HR2 4/6", "HR2 7/10",
+    ]);
   });
 });

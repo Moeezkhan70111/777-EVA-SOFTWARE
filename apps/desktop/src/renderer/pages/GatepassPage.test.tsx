@@ -490,10 +490,11 @@ describe("GatepassPage", () => {
       // One press of Create, one request id (migration 105).
       requestId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
       partyId: "p-abc",
+      // In the order the articles were entered: SK12, then SK6 (owner, 23 Dec 2026).
       lines: [
+        { productVariantId: "v-sk12-black-46", quantity: 30, reflectedStockSeen: 40 },
         { productVariantId: "v-sk6-blue-710", quantity: 20, reflectedStockSeen: 80 },
         { productVariantId: "v-sk6-red-710", quantity: 50, reflectedStockSeen: 120 },
-        { productVariantId: "v-sk12-black-46", quantity: 30, reflectedStockSeen: 40 },
       ],
       biltyNumber: "B-4471",
       transportVia: "Daewoo Cargo",
@@ -513,14 +514,13 @@ describe("GatepassPage", () => {
     expect(facts).toHaveTextContent("B-4471");
     expect(facts).toHaveTextContent("Daewoo Cargo");
     expect(facts).toHaveTextContent("Vehicle LEA-1234");
-    // Cards in document order, the first open with its quantities and no way to change them.
-    expect(screen.getAllByTestId(/^gatepass-article-SK/).map((el) => el.getAttribute("data-testid"))).toEqual(["gatepass-article-SK6-7/10", "gatepass-article-SK12-4/6"]);
-    expect(screen.getByTestId("qty-SK6-BLUE-7/10")).toHaveTextContent("10");
-    expect(screen.getByTestId("qty-SK6-RED-7/10")).toHaveTextContent("25");
-    expect(screen.getByTestId("available-SK6-RED-7/10")).toHaveTextContent("60");
+    // Cards in document order (as entered: SK12, then SK6), the first open with its quantities and no way to change them.
+    expect(screen.getAllByTestId(/^gatepass-article-SK/).map((el) => el.getAttribute("data-testid"))).toEqual(["gatepass-article-SK12-4/6", "gatepass-article-SK6-7/10"]);
+    expect(screen.getByTestId("qty-SK12-BLACK-4/6")).toHaveTextContent("15");
+    expect(screen.getByTestId("available-SK12-BLACK-4/6")).toHaveTextContent("20");
     expect(screen.queryByLabelText(/^Quantity for/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Remove/)).not.toBeInTheDocument();
-    expect(screen.getByTestId("gatepass-article-meta-SK12-4/6")).toHaveTextContent("1 color selected · Total Qty: 15 DZN");
+    expect(screen.getByTestId("gatepass-article-meta-SK6-7/10")).toHaveTextContent("2 colors selected · Total Qty: 35 DZN");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("50");
     expect(screen.getByTestId("gatepass-summary-counts")).toHaveTextContent("2 Articles · 3 Colors");
     expect(screen.getByTestId("gatepass-summary-party")).toHaveTextContent("ABC TRADERS · Lahore");
