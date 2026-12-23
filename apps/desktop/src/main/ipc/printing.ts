@@ -13,12 +13,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { IPC } from "../../shared/ipcChannels";
 import { PRINTER_ROLE } from "../../shared/printerRole";
-import { findSlipPrinter, slipPageSize } from "../slipPrinter";
+import { createSlipPrinterLookup, slipPageSize, type SlipPrinterLookup } from "../slipPrinter";
 import { safePdfName, saveHtmlAsPdf, type SavePdfResult } from "../pdfFile";
 import { giveTypingBack } from "../typingFocus";
 import type { IpcContext } from "./context";
 
 const MICRONS_PER_INCH = 25400;
+/** A slip slower than this, from the press reaching here to the printer taking it, is written to app.log with its steps. */
+const SLOW_SLIP_MS = 1000;
 /** Sanity bounds for a page edge: smaller than a sticker or larger than A3 is a mistake. */
 const MIN_PAGE_EDGE_IN = 0.5;
 const MAX_PAGE_EDGE_IN = 17;
@@ -59,9 +61,9 @@ const printSilently = (window: BrowserWindow, { pageSize, deviceName }: PrintTar
     );
   });
 
-/** Where a slip goes and how long its page is, or why it cannot be printed here. */
-const slipTarget = async (window: BrowserWindow): Promise<PrintTarget | { refused: string }> => {
-  const deviceName = findSlipPrinter(await window.webContents.getPrintersAsync());
+/** Where a slip goes and how long its page is, or why it cannot be printed here. The printer is looked up once (slipPrinter.ts). */
+const slipTarget = async (window: BrowserWindow, printers: SlipPrinterLookup): Promise<PrintTarget | { refused: string }> => {
+  const deviceName = await printers.find(() => window.webContents.getPrintersAsync());
   if (!deviceName) return { refused: "The slip printer (Star TSP800II) is not installed on this computer" };
   const height = (await window.webContents.executeJavaScript("document.body.getBoundingClientRect().height")) as number;
   return { deviceName, pageSize: slipPageSize(height) };
@@ -69,6 +71,8 @@ const slipTarget = async (window: BrowserWindow): Promise<PrintTarget | { refuse
 
 export function registerPrintingHandlers(ctx: IpcContext): void {
   const { logger, authorizer, deviceId, paths } = ctx;
+  // The slip printer, found once for the life of the app; a failed slip print forgets it (owner, 23 Dec 2026: slow slips).
+  const slipPrinters = createSlipPrinterLookup();
 
   ipcMain.handle(IPC.printDocument, async (event, payload?: { html?: unknown; pageSize?: unknown; printer?: unknown }): Promise<PrintDocumentResult> => {
     authorizer.requireUser(event);
@@ -78,18 +82,31 @@ export function registerPrintingHandlers(ctx: IpcContext): void {
 
     // Chromium rejects large data URLs, so the document goes through a temporary local file.
     const tempHtmlPath = path.join(paths.scratchDir, `print-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
+    const isSlip = payload.printer === PRINTER_ROLE.SLIP;
+    const started = Date.now();
     const printWindow = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
     try {
       fs.writeFileSync(tempHtmlPath, payload.html, "utf8");
       await printWindow.loadFile(tempHtmlPath);
-      const target = payload.printer === PRINTER_ROLE.SLIP ? await slipTarget(printWindow) : { pageSize: pageSizeMicrons(payload.pageSize) };
+      const loaded = Date.now();
+      const target = isSlip ? await slipTarget(printWindow, slipPrinters) : { pageSize: pageSizeMicrons(payload.pageSize) };
       if ("refused" in target) return { accepted: false, reason: target.refused };
+      const targeted = Date.now();
       const result = await printSilently(printWindow, target);
       if (!result.accepted) {
+        if (isSlip) slipPrinters.forget();
         logger.log({ module: "printing", severity: "WARNING", operation: "print-document", deviceId, message: `Print failed: ${result.reason}` });
+      }
+      const done = Date.now();
+      if (isSlip && done - started >= SLOW_SLIP_MS) {
+        logger.log({
+          module: "printing", severity: "INFO", operation: "slip-timing", deviceId,
+          message: `Slip took ${String(done - started)} ms: window and page ${String(loaded - started)} ms, printer and length ${String(targeted - loaded)} ms, printer took it after ${String(done - targeted)} ms.`,
+        });
       }
       return result;
     } catch (error) {
+      if (isSlip) slipPrinters.forget();
       const reason = error instanceof Error ? error.message : "Could not print";
       logger.log({ module: "printing", severity: "ERROR", operation: "print-document", deviceId, message: `Print failed: ${reason}` });
       return { accepted: false, reason };

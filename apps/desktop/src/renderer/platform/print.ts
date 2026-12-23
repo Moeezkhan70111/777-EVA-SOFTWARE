@@ -99,6 +99,54 @@ export const loadLogoDataUrl = async (): Promise<string> => {
   }
 };
 
+/** How tall the logo is printed on a store slip, in CSS pixels (storeVoucher.ts, .doc-head-logo img). */
+export const SLIP_LOGO_HEIGHT_PX = 40;
+/** Drawn at three times that: more dots than the 203-dpi roll prints, so it is as sharp on paper as before. */
+const SLIP_LOGO_SCALE = 3;
+/** A logo that will not draw within this long goes on the slip as it is: never a slip held up by its logo. */
+const SLIP_LOGO_WAIT_MS = 1500;
+let slipLogo: Promise<string> | null = null;
+
+const drawImage = (dataUrl: string): Promise<HTMLImageElement | null> =>
+  new Promise((resolve) => {
+    const image = new Image();
+    const timer = window.setTimeout(() => resolve(null), SLIP_LOGO_WAIT_MS);
+    image.onload = () => { window.clearTimeout(timer); resolve(image); };
+    image.onerror = () => { window.clearTimeout(timer); resolve(null); };
+    image.src = dataUrl;
+  });
+
+/** The logo redrawn at the height a slip needs; the full logo when it cannot be redrawn here. */
+const shrinkLogo = async (): Promise<string> => {
+  const full = await loadLogoDataUrl();
+  if (!full) return "";
+  const canvas = document.createElement("canvas");
+  const context = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+  if (!context) return full;
+  const image = await drawImage(full);
+  if (!image || image.naturalHeight === 0) return full;
+  canvas.height = SLIP_LOGO_HEIGHT_PX * SLIP_LOGO_SCALE;
+  canvas.width = Math.round((image.naturalWidth * canvas.height) / image.naturalHeight);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const small = canvas.toDataURL("image/png");
+  return small.startsWith("data:image/png") ? small : full;
+};
+
+/**
+ * The letterhead logo for a store slip, made once per session (owner, 23 Dec 2026: a slip came 4-5 s after the press).
+ * The logo is 2089 x 753 and about 660 KB as text, and a slip prints it 40 px tall: every slip carried all of it into the
+ * print window and on to the printer's driver. Redrawn at 3x the printed height it is a few KB and looks the same.
+ */
+export const loadSlipLogoDataUrl = (): Promise<string> => {
+  if (slipLogo === null) {
+    slipLogo = shrinkLogo().then((logo) => {
+      if (!logo) slipLogo = null; // Not read this time: tried again at the next slip.
+      return logo;
+    });
+  }
+  return slipLogo;
+};
+
 /** The family the app's Urdu is set in (theme.css --font-urdu, bundled from @fontsource). */
 const URDU_FONT_FAMILY = "Noto Nastaliq Urdu";
 

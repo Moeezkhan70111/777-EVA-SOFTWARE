@@ -25,3 +25,28 @@ export const slipPageSize = (contentHeightPx: number): { width: number; height: 
   const lengthMm = Math.min(MAX_LENGTH_MM, Math.max(MIN_LENGTH_MM, contentMm + FEED_AFTER_MM));
   return { width: ROLL_WIDTH_MM * MICRONS_PER_MM, height: Math.ceil(lengthMm) * MICRONS_PER_MM };
 };
+
+/**
+ * The slip printer's name, looked up once and then remembered (owner, 23 Dec 2026: a slip came 4-5 s after the press).
+ * Asking Windows for every printer can take seconds, and it was asked on every slip. A print that fails forgets the
+ * name, so the next press looks again: a printer renamed, removed or added again is found without a restart.
+ */
+export interface SlipPrinterLookup {
+  /** The remembered name, or a lookup through `listPrinters` when none is remembered. Null when there is no slip printer. */
+  find(listPrinters: () => Promise<ReadonlyArray<{ name: string }>>): Promise<string | null>;
+  /** Forgets the name, so the next find() asks Windows again. */
+  forget(): void;
+}
+
+export const createSlipPrinterLookup = (): SlipPrinterLookup => {
+  let known: string | null = null;
+  return {
+    async find(listPrinters) {
+      if (known === null) known = findSlipPrinter(await listPrinters());
+      return known;
+    },
+    forget() {
+      known = null;
+    },
+  };
+};
