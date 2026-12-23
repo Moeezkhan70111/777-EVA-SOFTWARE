@@ -1,4 +1,5 @@
 import React from "react";
+import { PRINTER_ROLE } from "../../../shared/printerRole";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +82,7 @@ function installApi() {
       })
     ),
     printDocument: vi.fn(
-      async (_payload: { html: string; pageSize?: { widthIn: number; heightIn: number } }): Promise<{ accepted: boolean; reason?: string }> => ({
+      async (_payload: { html: string; pageSize?: { widthIn: number; heightIn: number }; printer?: string }): Promise<{ accepted: boolean; reason?: string }> => ({
         accepted: true,
       })
     ),
@@ -284,7 +285,7 @@ describe("LabelsTab — what one packet holds", () => {
   });
 });
 
-// One Print button, one confirmation, then straight to the default printer at sticker size.
+// One Print button, one confirmation, then straight to the label printer (TTP-244, else the default) at sticker size.
 describe("LabelsTab — printing", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -296,7 +297,7 @@ describe("LabelsTab — printing", () => {
     await userEvent.click(printButton());
   }
 
-  it("registers and prints the run on the default printer after one confirmation", async () => {
+  it("registers and prints the run on the label printer after one confirmation", async () => {
     const api = installApi();
     await fillAndPress(api);
     expect(await screen.findByRole("dialog", { name: "Print 2 labels for 1 material?" })).toBeInTheDocument();
@@ -306,6 +307,7 @@ describe("LabelsTab — printing", () => {
     await waitFor(() => expect(api.printDocument).toHaveBeenCalledTimes(1));
     const payload = api.printDocument.mock.calls[0][0];
     expect(payload.pageSize).toEqual({ widthIn: 3, heightIn: 2 });
+    expect(payload.printer).toBe(PRINTER_ROLE.LABEL);
     expect(payload.html).toContain(CODES_1[0].id);
     expect(payload.html).toContain(CODES_1[1].id);
     expect(await screen.findByText(/Sent to the printer/)).toBeInTheDocument();

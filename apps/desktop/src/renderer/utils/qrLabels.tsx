@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import qrcode from "qrcode-generator";
 import { escapeHtml } from "./html";
+import { PRINTER_ROLE } from "../../shared/printerRole";
 import { openPrintDocument, printDocumentDirect, type PrintDirectResult } from "../platform/print";
 import { colorValueInUrdu } from "./urdu";
 import { copy } from "../config/copy";
@@ -535,21 +536,21 @@ export const renderRawMaterialLabelRunsHtml = (opts: {
 </html>`;
 };
 
-/** Sends several materials' labels to the default printer as one job. */
+/** Sends several materials' labels to the label printer (TTP-244; else the default) as one job. */
 export const printRawMaterialLabelRuns = (opts: {
   title: string;
   heading: string;
   subheading: string;
   runs: RawMaterialLabelRun[];
 }): Promise<PrintDirectResult> =>
-  printDocumentDirect(renderRawMaterialLabelRunsHtml(opts), { widthIn: LABEL_WIDTH_IN, heightIn: LABEL_HEIGHT_IN });
+  printDocumentDirect(renderRawMaterialLabelRunsHtml(opts), { widthIn: LABEL_WIDTH_IN, heightIn: LABEL_HEIGHT_IN }, PRINTER_ROLE.LABEL);
 
 /**
- * Prints raw material labels straight on the default printer, one sticker per page — no
+ * Prints raw material labels straight on the label printer (TTP-244; else the default), one sticker per page — no
  * preview window. The caller confirms with the operator first.
  */
 export const printRawMaterialLabels = (sheet: RawMaterialLabelSheet): Promise<PrintDirectResult> =>
-  printDocumentDirect(renderRawMaterialLabelSheetHtml(sheet), { widthIn: LABEL_WIDTH_IN, heightIn: LABEL_HEIGHT_IN });
+  printDocumentDirect(renderRawMaterialLabelSheetHtml(sheet), { widthIn: LABEL_WIDTH_IN, heightIn: LABEL_HEIGHT_IN }, PRINTER_ROLE.LABEL);
 
 // ─── The carton label ─────────────────────────────────────────────────────────
 // A carton sticker says three things and says them as large as the stock allows: the QR
