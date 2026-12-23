@@ -2170,6 +2170,38 @@ test("067: employees move to their own lease, granted to nobody; ACCOUNTS keeps 
   assert.match(down, /delete from public\.lease_domains where domain = 'SALARIES'/);
 });
 
+test("068: PC1 moves a lease only off a holder that proved it has nothing left to send, unless forced; the report is 061's plus the count", () => {
+  const up = read("migrations/supabase/068_move_domain_lease.up.sql").replace(/\r\n/g, "\n");
+  const down = read("migrations/supabase/068_move_domain_lease.down.sql").replace(/\r\n/g, "\n");
+  const report061 = read("migrations/supabase/061_device_signed_in.up.sql").replace(/\r\n/g, "\n");
+  const fnOf = (text: string): string => {
+    const start = text.indexOf("create or replace function public.report_sync_health");
+    return text.slice(start, text.indexOf("$$;", start) + 3);
+  };
+  // The report is 061's, line for line, with only the outbox count added; the way back is 061's exactly.
+  const added = fnOf(up).split("\n").filter((line) => !fnOf(report061).split("\n").includes(line));
+  assert.ok(added.every((line) => /outbox/i.test(line) || /^\s*(end if;|return jsonb_build_object\('accepted', false, 'reason', 'REPORT_UNREADABLE'\);|-- .*)$/.test(line)), added.join("\n"));
+  assert.equal(fnOf(down), fnOf(report061));
+  assert.match(sqlOnly(down), /drop function if exists public\.move_domain_lease\(bigint, uuid, text, text, text, boolean\)/);
+
+  const move = sqlOnly(up.slice(up.indexOf("create or replace function public.move_domain_lease")));
+  // Proves the caller (claim), then that it is the factory's controller (062's table), before anything else.
+  assert.ok(move.indexOf("claim_is_current") < move.indexOf("screen_policy_controllers"));
+  assert.ok(move.indexOf("NOT_CONTROLLER") < move.indexOf("for update"));
+  // The target is an active, bound computer of the same factory.
+  assert.match(move, /d\.factory_id = account\.factory_id\s+and d\.is_active and d\.revoked_at is null and d\.workstation_id is not null/);
+  // A held lease moves only after a fresh report of nothing to send, unless forced; a released one moves with no check.
+  assert.match(move, /if lease\.holder_device_id is not null and p_force is not true then/);
+  assert.match(move, /health\.outbox_pending is null or health\.reported_at < now\(\) - interval '20 minutes'/);
+  assert.match(move, /if health\.outbox_pending > 0 then/);
+  // The barrier and the log are grant_domain_lease's own.
+  assert.match(move, /else public\.last_seq_written_by\(lease\.holder_device_id\)/);
+  assert.match(move, /insert into public\.domain_lease_events/);
+  // Granted to signed-in computers; grant_domain_lease stays owner-only.
+  assert.match(up, /grant execute on function public\.move_domain_lease\(bigint, uuid, text, text, text, boolean\) to authenticated;/);
+  assert.doesNotMatch(sqlOnly(up), /grant execute on function public\.grant_domain_lease/);
+});
+
 test("035: parties move to their own lease, granted to nobody, with every other lease untouched", () => {
   const sql = sqlOnly(PARTIES_LEASE);
   // Exactly the two party types move, to PARTIES. Products, sizes, machines and colours stay MASTER_DATA.

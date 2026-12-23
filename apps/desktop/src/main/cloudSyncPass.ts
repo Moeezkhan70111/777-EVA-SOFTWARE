@@ -169,6 +169,25 @@ export async function writeHiddenScreens(
 }
 
 /**
+ * Moves one lease to one computer, from the controller (PC1, cloud 068), then reads who holds what again so
+ * the Computers tab shows the move at once instead of at the next pass. Null before the first pass.
+ */
+export async function moveLease(
+  db: Pick<SqliteDatabase, "db">,
+  move: { domain: string; deviceId: string; by: string; force: boolean }
+): Promise<import("@erp/sync").LeaseMoveAnswer | null> {
+  const held = cachedTransport;
+  if (held === null) return null;
+  const answer = await held.transport.moveDomainLease(move.domain, move.deviceId, move.by, move.force);
+  if (answer.accepted) {
+    const sync = await import("@erp/sync");
+    const fetched = await held.transport.fetchLeases();
+    if (fetched.ok) sync.replaceLeaseCache(db.db, held.url, fetched.leases, new Date().toISOString());
+  }
+  return answer;
+}
+
+/**
  * Keeps this computer's own hidden screens (cloud 062) and tells the windows when they change, so a
  * page hidden from PC1 leaves this sidebar within a pass. Kept locally, so it holds offline too. A
  * project without 062 hides nothing. Never throws: a pass reports, it does not crash.
@@ -368,7 +387,8 @@ async function reportSyncHealth(
       sync.waitingSummary(db.db, nowMs),
       sync.outboxCounts(db.db).DEAD_LETTER,
       sync.unsentMarkCount(db.db),
-      readSignedInAccounts()
+      readSignedInAccounts(),
+      sync.outboxPendingCount(db.db, sync.SUPABASE_PUSHABLE_AGGREGATES, new Date(nowMs).toISOString())
     );
     if (!sync.shouldReport(state.last, report, nowMs)) return;
     const sent = await transport.reportSyncHealth(report);

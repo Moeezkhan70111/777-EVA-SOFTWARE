@@ -8,20 +8,27 @@ import { copy } from "../../config/copy";
 import { NotificationsProvider } from "../../state/NotificationsContext";
 
 const text = copy.connectedComputers;
-const api = { getConnectedComputers: vi.fn(), setComputerHiddenScreens: vi.fn() };
+const api = { getConnectedComputers: vi.fn(), setComputerHiddenScreens: vi.fn(), moveComputerLease: vi.fn() };
 
 const COMPUTERS = [
   {
     deviceId: "pc1", label: "PC1", lastSeenAt: new Date().toISOString(), thisComputer: true, domains: ["ACCOUNTS", "PARTIES"],
     signedIn: [{ username: "Owner", active: true, screens: ["dashboard", "salaries", "some-new-page"] }, { username: "Clerk", active: false }],
     hiddenScreens: [],
+    outboxPending: 2,
   },
-  { deviceId: "pc5", label: "PC5", lastSeenAt: null, thisComputer: false, domains: [], signedIn: [], hiddenScreens: ["pictures"] },
+  { deviceId: "pc5", label: "PC5", lastSeenAt: null, thisComputer: false, domains: [], signedIn: [], hiddenScreens: ["pictures"], outboxPending: 0 },
 ];
-const ANSWER = { computers: COMPUTERS, canHideScreens: true };
+const LEASES = [
+  { domain: "ACCOUNTS", holderDeviceId: "pc1", holderLabel: "PC1" },
+  { domain: "PARTIES", holderDeviceId: "pc1", holderLabel: "PC1" },
+  { domain: "SALARIES", holderDeviceId: null, holderLabel: null },
+];
+const ANSWER = { computers: COMPUTERS, canHideScreens: true, canMoveLeases: true, leases: LEASES };
 
 beforeEach(() => {
   api.getConnectedComputers.mockReset();
+  api.moveComputerLease.mockReset();
   (window as unknown as { desktop: { api: typeof api } }).desktop = { api };
 });
 
@@ -88,6 +95,43 @@ describe("connected computers on the Profile page", () => {
     await userEvent.click(await screen.findByRole("button", { name: text.openComputer("PC5") }));
     expect(screen.getByText(text.hideOnlyPc1)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: new RegExp(text.editHiddenButton) })).not.toBeInTheDocument();
+  });
+
+  it("moves write rights to a computer from PC1, and moves anyway only after the cloud said why not", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: ANSWER });
+    api.moveComputerLease.mockImplementation(({ domain, force }: { domain: string; force: boolean }) =>
+      Promise.resolve(domain === "ACCOUNTS" && !force ? { accepted: false, reason: "PC1 still has 2 change(s) to send.", canForce: true } : { accepted: true })
+    );
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: text.openComputer("PC5") }));
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(text.moveButton) }));
+    const dialog = screen.getByRole("dialog");
+    const accounts = within(dialog).getByRole("checkbox", { name: text.moveRightLabel(text.domainTitle.ACCOUNTS) });
+    expect(accounts.closest("label")).toHaveTextContent(text.moveUnsent(2));
+    expect(within(dialog).getByRole("checkbox", { name: text.moveRightLabel(text.domainTitle.SALARIES) }).closest("label")).toHaveTextContent(text.moveNobody);
+    expect(within(dialog).queryByRole("button", { name: text.moveForce })).not.toBeInTheDocument();
+
+    await userEvent.click(accounts);
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: text.moveRightLabel(text.domainTitle.SALARIES) }));
+    await userEvent.click(within(dialog).getByRole("button", { name: text.moveSave }));
+    expect(api.moveComputerLease.mock.calls.map(([move]) => move)).toEqual([
+      { domain: "ACCOUNTS", deviceId: "pc5", force: false },
+      { domain: "SALARIES", deviceId: "pc5", force: false },
+    ]);
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("PC1 still has 2 change(s) to send.");
+    expect(within(dialog).getByText(text.moveForceWarning)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: text.moveForce }));
+    expect(api.moveComputerLease).toHaveBeenLastCalledWith({ domain: "ACCOUNTS", deviceId: "pc5", force: true });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the rights without the move button on a computer that is not PC1", async () => {
+    api.getConnectedComputers.mockResolvedValue({ accepted: true, value: { ...ANSWER, canMoveLeases: false } });
+    render(<NotificationsProvider><ConnectedComputersCard /></NotificationsProvider>);
+    await screen.findByRole("button", { name: text.openComputer("PC1") });
+    expect(screen.getByText(text.moveOnlyPc1)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: new RegExp(text.moveButton) })).not.toBeInTheDocument();
   });
 
   it("says why it could not read them, and tries again on Retry", async () => {

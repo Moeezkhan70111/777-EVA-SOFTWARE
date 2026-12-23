@@ -372,6 +372,7 @@ contextBridge.exposeInMainWorld("desktop", {
     reportVisibleScreens: (screens: string[]) => ipcRenderer.invoke(IPC.reportVisibleScreens, screens),
     getHiddenScreens: () => ipcRenderer.invoke(IPC.getHiddenScreens),
     setComputerHiddenScreens: (deviceId: string, screens: string[]) => ipcRenderer.invoke(IPC.setComputerHiddenScreens, deviceId, screens),
+    moveComputerLease: (move: { domain: string; deviceId: string; force: boolean }) => ipcRenderer.invoke(IPC.moveComputerLease, move),
     sendMasterRecordAgain: (recordKey: string) => ipcRenderer.invoke(IPC.sendMasterRecordAgain, recordKey),
     getBackfillPlan: () => ipcRenderer.invoke(IPC.getBackfillPlan),
     runBackfill: () => ipcRenderer.invoke(IPC.runBackfill),

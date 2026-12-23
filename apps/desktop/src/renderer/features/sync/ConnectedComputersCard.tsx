@@ -13,7 +13,7 @@ import { ComputerDetail } from "./ComputerDetail";
 // two counts -- and one detail card for the chosen tile, which opens on this computer.
 //
 // Read when the tab opens and on Refresh, never polled. A refresh keeps the tiles on screen with a
-// quiet busy state (Layout shift). It shows rights and grants none: the owner moves a lease in the cloud.
+// quiet busy state (Layout shift). On PC1 an administrator moves rights from the detail card (cloud 068); the cloud checks it.
 
 const text = copy.connectedComputers;
 
@@ -97,6 +97,7 @@ const ComputersBody: React.FC<{
         computer={chosen}
         presence={computerPresence(chosen.lastSeenAt, now)}
         canHide={answer.canHideScreens}
+        answer={answer}
         onChanged={onReload}
       />
     </>

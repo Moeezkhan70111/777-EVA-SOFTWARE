@@ -369,6 +369,7 @@ export const IPC = {
   reportVisibleScreens: "erp:report-visible-screens",
   getHiddenScreens: "erp:get-hidden-screens",
   setComputerHiddenScreens: "erp:set-computer-hidden-screens",
+  moveComputerLease: "erp:move-computer-lease",
   sendMasterRecordAgain: "erp:send-master-record-again",
 
   // Main to renderer, not a request: what kind of data a sync just changed (shared/dataChange.ts).

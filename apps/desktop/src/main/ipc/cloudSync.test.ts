@@ -201,6 +201,7 @@ vi.mock("@erp/sync", () => {
     outboxCounts: () => ({ PENDING: 0, IN_FLIGHT: 0, FAILED: 0, DEAD_LETTER: 0, SYNCED: 0 }),
     unsentMarkCount: () => 0,
     buildHealthReport: (summary: Record<string, unknown>, deadLetters: number, unsentMarks: number) => ({ ...summary, deadLetters, unsentMarks }),
+    outboxPendingCount: () => 0,
     shouldReport: (last: unknown, report: unknown) => last === null || JSON.stringify((last as { report: unknown }).report) !== JSON.stringify(report),
     markLeasesUnsupported: (_sql: unknown, projectUrl: string) => {
       leaseCalls.push({ what: "unsupported", projectUrl });

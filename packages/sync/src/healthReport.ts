@@ -8,6 +8,7 @@
 import { describeWaiting, type WaitingSummary } from "./waiting.js";
 import type { SignedInAccount, SyncHealthReport } from "./supabaseTransport.js";
 import { asRow, type SyncSqlHandle } from "./sqlPort.js";
+import { outboxSummary } from "./outboxQueue.js";
 
 export const HEALTH_KEEPALIVE_MS = 15 * 60 * 1000;
 
@@ -23,6 +24,23 @@ export function unsentMarkCount(sql: SyncSqlHandle): number {
   }
 }
 
+/**
+ * Changes this computer still has to send (cloud 068): queued rows a transport can carry, due now or waiting out a
+ * backoff, rows being sent, and marked records not yet built into the queue. Rows no transport can carry yet are
+ * left out: they never go, so they must not keep a lease here forever. The cloud refuses to move a lease off this
+ * computer while this is above zero, because a takeover would park them in the dead letters.
+ */
+export function outboxPendingCount(sql: SyncSqlHandle, pushableTypes: readonly string[], nowIso: string): number {
+  const queue = outboxSummary(sql, { pushableTypes, nowIso });
+  let marked = 0;
+  try {
+    marked = Number(asRow(sql.prepare("SELECT COUNT(*) AS n FROM sync_dirty_records WHERE lease_epoch IS NOT NULL").get())?.n ?? 0);
+  } catch {
+    marked = 0; // before migration 094
+  }
+  return queue.pushableNow + queue.pushableWaiting + queue.counts.IN_FLIGHT + marked;
+}
+
 /** The most accounts a report names; the cloud keeps no more (061). */
 const MOST_SIGNED_IN = 20;
 
@@ -30,11 +48,13 @@ export function buildHealthReport(
   summary: WaitingSummary,
   deadLetters: number,
   unsentMarks: number,
-  signedIn: readonly SignedInAccount[] = []
+  signedIn: readonly SignedInAccount[] = [],
+  outboxPending?: number
 ): SyncHealthReport {
   // Only waits worth reporting go in the sample: an under-an-hour wait is ordinary ordering lag.
   const worth = summary.entries.filter((entry) => entry.tier !== "WAITING");
   return {
+    ...(outboxPending === undefined ? {} : { outboxPending }),
     waiting: summary.waiting,
     stuck: summary.stuck,
     stale: summary.stale,

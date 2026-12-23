@@ -27,7 +27,7 @@ describe("connected computers", () => {
 
   it("still lists a lease holder that has never reported", () => {
     const rows = connectedComputers([], [{ domain: "PARTIES", holderDeviceId: "pc4", holderLabel: "PC4" }], "pc1");
-    expect(rows).toEqual([{ deviceId: "pc4", label: "PC4", lastSeenAt: null, thisComputer: false, domains: ["PARTIES"], signedIn: null, hiddenScreens: null }]);
+    expect(rows).toEqual([{ deviceId: "pc4", label: "PC4", lastSeenAt: null, thisComputer: false, domains: ["PARTIES"], signedIn: null, hiddenScreens: null, outboxPending: null }]);
   });
 
   it("gives each computer its hidden pages when the cloud keeps lists, none listed meaning none hidden", () => {

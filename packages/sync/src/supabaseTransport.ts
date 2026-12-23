@@ -154,6 +154,8 @@ export interface SyncHealthReport {
   readonly unsentMarks: number;
   /** Who is signed in on this computer (cloud 061). A cloud before 061 ignores it. */
   readonly signedIn?: ReadonlyArray<SignedInAccount>;
+  /** Changes this computer still has to send (cloud 068), so a lease is never moved off it before they go. */
+  readonly outboxPending?: number;
 }
 
 /** One account signed in on a computer: its name, and whether it is the one on screen. */
@@ -171,13 +173,33 @@ const SCREEN_ID = /^[a-z0-9-]{1,60}$/;
 export const MOST_SCREENS = 80;
 
 /** One computer's last report, as another computer of the factory reads it. */
-export interface DeviceSyncHealth extends Omit<SyncHealthReport, "signedIn"> {
+export interface DeviceSyncHealth extends Omit<SyncHealthReport, "signedIn" | "outboxPending"> {
   readonly deviceId: string;
   readonly label: string;
   readonly reportedAt: string;
   /** Null when the cloud keeps no list (before cloud 061). */
   readonly signedIn: SignedInAccount[] | null;
+  /** Changes it still had to send at that report; null when not known (cloud before 068, or an older version there). */
+  readonly outboxPending: number | null;
 }
+
+/** Why the cloud refused to move a lease (cloud 068); NOT_SUPPORTED on a project without it. */
+export type LeaseMoveRefusal =
+  | "NOT_CONTROLLER"
+  | "NOT_AN_ACTIVE_DEVICE"
+  | "UNKNOWN_DOMAIN"
+  | "HOLDER_HAS_UNSENT"
+  | "HOLDER_NOT_REPORTED"
+  | "NOT_SUPPORTED"
+  | "REFUSED";
+
+export type LeaseMoveAnswer =
+  | { readonly accepted: true; readonly unchanged: boolean }
+  | { readonly accepted: false; readonly reason: LeaseMoveRefusal; readonly pending?: number };
+
+const LEASE_MOVE_REFUSALS: ReadonlySet<string> = new Set([
+  "NOT_CONTROLLER", "NOT_AN_ACTIVE_DEVICE", "UNKNOWN_DOMAIN", "HOLDER_HAS_UNSENT", "HOLDER_NOT_REPORTED",
+]);
 
 /** What fetchLeases learned. Not knowing is an answer too: the cache then keeps what it had. */
 export type LeaseFetch =
@@ -972,6 +994,36 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
     return answer.accepted === true ? { accepted: true } : { accepted: false, reason: typeof answer.reason === "string" ? answer.reason : "REFUSED" };
   }
 
+  /**
+   * Moves one domain's lease to one computer (cloud 068). Only the factory's controller is accepted, and only
+   * when the current holder has proved it has nothing left to send, unless forced. "NOT_SUPPORTED" without 068.
+   */
+  async moveDomainLease(domain: string, deviceId: string, by: string, force: boolean): Promise<LeaseMoveAnswer> {
+    const held = this.held;
+    if (held === null) throw new SyncTransportError("this computer has not claimed its device identity");
+    let response;
+    try {
+      response = await this.authedRequest((headers) => ({
+        url: `${this.base()}/rest/v1/rpc/move_domain_lease`,
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_epoch: held.epoch, p_holder: held.holder, p_domain: domain, p_device_id: deviceId, p_by: by, p_force: force }),
+        timeoutMs: this.options.timeoutMs,
+      }));
+    } catch (error) {
+      throw asTransportError(error);
+    }
+    if (response.status === 404) return { accepted: false, reason: "NOT_SUPPORTED" };
+    if (response.status < 200 || response.status >= 300) {
+      throw asTransportError(readServiceError(response.status, response.text));
+    }
+    const answer = parseJsonObject(response.text, "the lease move answer was not readable");
+    if (answer.accepted === true) return { accepted: true, unchanged: answer.unchanged === true };
+    const reason = typeof answer.reason === "string" && LEASE_MOVE_REFUSALS.has(answer.reason) ? (answer.reason as LeaseMoveRefusal) : "REFUSED";
+    const pending = wholeCount(answer.pending);
+    return pending === null ? { accepted: false, reason } : { accepted: false, reason, pending };
+  }
+
   /** Every row of a table this computer may read, or null when the project has no such table (404). */
   private async readTable(table: string, select: string): Promise<unknown[] | null> {
     let response;
@@ -1206,6 +1258,7 @@ function readDeviceSyncHealth(value: unknown): DeviceSyncHealth | null {
     oldestWaitingSince: typeof row.oldest_waiting_since === "string" ? row.oldest_waiting_since : null,
     sample,
     signedIn: readSignedIn(row.signed_in),
+    outboxPending: wholeCount(row.outbox_pending),
   };
 }
 

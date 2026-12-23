@@ -12903,3 +12903,13 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .pic-tile-count { color: var(--sp-muted); font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pic-tile[aria-checked="true"] .pic-tile-count { color: rgba(255, 255, 255, 0.9); }
 @media (prefers-reduced-motion: reduce) { .pic-tile { transition: none; } }
+
+/* Moving write rights from PC1 (cloud 068): a right ticked to move here reads as given, one held here as fixed. */
+.prf-move-option { align-items: flex-start; }
+.prf-move-option input { margin-top: 2px; accent-color: var(--success-strong); }
+.prf-move-option.is-given { background: var(--success-tint); border-color: var(--success-line); color: var(--success-deep); }
+.prf-move-option.is-held { cursor: default; background: var(--sp-ground); }
+.prf-move-from { display: block; margin-top: 2px; color: var(--sp-muted); font-size: 12px; font-weight: 600; }
+.prf-move-refused { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warning-line); border-radius: 10px; background: var(--warning-tint); color: var(--warning-deep); font-size: 14px; }
+.prf-move-refused ul { margin: 0; padding-left: 18px; }
+.prf-move-refused p { margin: 0; }

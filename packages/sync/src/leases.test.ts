@@ -20,6 +20,7 @@ import {
   type LeaseDecisionInput,
 } from "./leases.js";
 import { leaseBatch, newestSendableRow, outboxSummary } from "./outboxQueue.js";
+import { outboxPendingCount } from "./healthReport.js";
 import { bindPullCursorToProject, writePullCursor } from "./pullCursor.js";
 import type { SyncSqlHandle } from "./sqlPort.js";
 
@@ -245,6 +246,24 @@ test("a leased row with no epoch is never claimed, never counted as sendable, an
     assert.deepEqual(claimed.map((event) => [event.envelope.aggregateId, event.envelope.leaseEpoch]), [["rmb-stamped", 7]]);
     const status = store.raw.prepare("SELECT status FROM sync_outbox WHERE aggregate_id = 'rmb-unstamped'").get() as { status: string };
     assert.equal(status.status, "PENDING", "left exactly as it was");
+  } finally {
+    store.close();
+  }
+});
+
+test("068: the changes still to send count what will go and what is going, never what no transport can carry", () => {
+  const store = openStore();
+  try {
+    const types = ["QR_MASTER", "RAW_MATERIAL_QR_BATCH"];
+    assert.equal(outboxPendingCount(store.sql, types, NOW), 0, "an empty queue proves nothing is left to send");
+    enqueueRawMaterialQrBatch(store.raw, run("rmb-unstamped"), "o-1");
+    assert.equal(outboxPendingCount(store.sql, types, NOW), 0, "a row that never goes must not hold a lease here forever");
+    replaceLeaseCache(store.sql, TEST_PROJECT, [lease({ epoch: 7 })], NOW);
+    enqueueRawMaterialQrBatch(store.raw, run("rmb-stamped"), "o-2");
+    assert.equal(outboxPendingCount(store.sql, types, NOW), 1);
+    leaseBatch(store.sql, { limit: 10, nowIso: NOW, lockToken: "t-1", deviceId: THIS_PC, aggregateTypes: types });
+    assert.equal(outboxPendingCount(store.sql, types, NOW), 1, "a row being sent is not sent yet");
+    assert.equal(outboxPendingCount(store.sql, [], NOW), 1, "even with no transport, a row in flight still counts");
   } finally {
     store.close();
   }

@@ -252,6 +252,8 @@ export const UNLEASED_WRITE_CHANNELS: Readonly<Record<string, string>> = {
   [IPC.setSalariesPassword]: "PC1's own Salaries password, a hash in this computer's data folder. It does not travel.",
   // Screens hidden from PC1 (cloud 062): a view setting the cloud itself guards, by computer, not by lease.
   [IPC.setComputerHiddenScreens]: "Hides pages on a computer, from PC1: the cloud accepts it from the factory's named controller only (062), and no ERP record changes.",
+  // Moving a lease from PC1 (cloud 068): who may write, guarded by the cloud by computer, not by a lease; no ERP record changes.
+  [IPC.moveComputerLease]: "Moves a write lease to a computer, from PC1: the cloud accepts it from the factory's named controller only (068), refuses it while the holder has changes unsent, and no ERP record changes.",
   [IPC.storeEntryScan]: "Carton QR flow: multi-writer by the owner's decision (docs/37 W.1).",
   [IPC.processScan]: "Carton QR production scan: on the carton QR hold in this release (CARTON_QR_HOLD_CHANNELS); its lease is decided when QR resumes.",
   [IPC.receiveProduction]: "Carton QR receiving: on the carton QR hold in this release; its lease is decided when QR resumes.",
