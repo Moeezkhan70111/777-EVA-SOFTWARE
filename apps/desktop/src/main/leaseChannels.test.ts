@@ -207,7 +207,7 @@ describe("lease classification", () => {
 
   // Owner, 22 Dec 2026 (cloud 067): salaries are written under their own lease, so PC1 writes them while PC4 keeps ACCOUNTS.
   it("employees and salary increments are written under their own lease, apart from the accounts (cloud 067)", () => {
-    for (const channel of [IPC.createEmployee, IPC.incrementEmployeeSalary, IPC.fireEmployee]) {
+    for (const channel of [IPC.createEmployee, IPC.incrementEmployeeSalary, IPC.fireEmployee, IPC.updateEmployee, IPC.deleteEmployee]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SALARIES]);
     }
   });

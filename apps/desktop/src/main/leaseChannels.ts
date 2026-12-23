@@ -148,6 +148,8 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.createEmployee]: SALARIES,
   [IPC.incrementEmployeeSalary]: SALARIES,
   [IPC.fireEmployee]: SALARIES,
+  [IPC.updateEmployee]: SALARIES,
+  [IPC.deleteEmployee]: SALARIES,
   [IPC.createGatepass]: CARTONS_AND_SALES,
   [IPC.cancelGatepass]: CARTONS_AND_SALES,
   // An edit puts back and takes cartons and changes the bill; a delete changes only the gatepass record.

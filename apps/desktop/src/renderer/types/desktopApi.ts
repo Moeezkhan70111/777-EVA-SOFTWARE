@@ -2973,6 +2973,10 @@ export interface DesktopApi {
   createEmployee(input: { name: string; work: string; phone: string; monthlySalary: string; joinedOn: string; salaryFrom?: string }): Promise<unknown>;
   /** Marks a working employee as fired (SALARIES lease): kept with their history, no longer working. Checked by the page. */
   fireEmployee(employeeId: string): Promise<unknown>;
+  /** Puts an employee's details right (SALARIES lease); the salary only while never raised. Checked by the page. */
+  updateEmployee(input: { employeeId: string; name: string; work: string; phone: string; monthlySalary: string; joinedOn: string; salaryFrom: string; expectedSalaryPaisa: number }): Promise<unknown>;
+  /** Deletes an employee and their salary history for good, on every computer (SALARIES lease). Checked by the page. */
+  deleteEmployee(employeeId: string): Promise<unknown>;
   /** One employee with their salary history (the card opened from a row). Checked by the page. */
   getEmployee(employeeId: string): Promise<unknown>;
   /** Raises a salary by a percentage or a fixed amount, on the salary seen (ACCOUNTS lease). Checked by the page. */

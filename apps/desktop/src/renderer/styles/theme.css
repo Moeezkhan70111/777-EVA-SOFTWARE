@@ -12996,3 +12996,6 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .prf-move-refused { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warning-line); border-radius: 10px; background: var(--warning-tint); color: var(--warning-deep); font-size: 14px; }
 .prf-move-refused ul { margin: 0; padding-left: 18px; }
 .prf-move-refused p { margin: 0; }
+/* Delete for good on the employee card (23 Dec 2026): a quiet red word, apart from Fired and the everyday actions. */
+.sal-delete { min-height: 40px; color: var(--err); }
+.sal-delete:hover { color: var(--err); background: var(--err-bg); }

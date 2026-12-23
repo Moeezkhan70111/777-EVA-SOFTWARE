@@ -103,3 +103,38 @@ test("a fired employee stops working: kept with their history, out of the month'
     assert.equal(db.createEmployee(draft, "owner").status, "ACTIVE");
   });
 });
+
+test("an employee's details are put right, the salary only while it was never raised", () => {
+  withDb((db) => {
+    const ali = db.createEmployee(draft, "owner");
+    const edit = { ...draft, name: "Ali Raza Khan", work: "stitching", phone: "", monthlySalary: "26000", joinedOn: "2026-10-01", salaryFrom: "2026-10-15" };
+    const edited = db.updateEmployee({ employeeId: ali.id, draft: edit, expectedSalaryPaisa: 2_500_000 });
+    assert.deepEqual([edited.name, edited.work, edited.phone, edited.joinedOn, edited.salaryFrom, edited.monthlySalaryPaisa], ["ALI RAZA KHAN", "STITCHING", null, "2026-10-01", "2026-10-15", 2_600_000]);
+    assert.deepEqual(edited.history.map((line) => [line.kind, line.toPaisa]), [["START", 2_600_000]], "the starting line follows a salary never raised");
+    assert.throws(() => db.updateEmployee({ employeeId: ali.id, draft: edit, expectedSalaryPaisa: 2_500_000 }), /changed while this was open/);
+    db.incrementEmployeeSalary({ employeeId: ali.id, draft: { kind: "FIXED", value: "1000", effectiveOn: "2026-12-01", note: "" }, expectedSalaryPaisa: 2_600_000 });
+    assert.throws(() => db.updateEmployee({ employeeId: ali.id, draft: { ...edit, monthlySalary: "30000" }, expectedSalaryPaisa: 2_700_000 }), /change it with Increment/);
+    assert.throws(() => db.updateEmployee({ employeeId: ali.id, draft: { ...edit, monthlySalary: "27000", salaryFrom: "2026-12-05" }, expectedSalaryPaisa: 2_700_000 }), /after the first increment/);
+    const renamed = db.updateEmployee({ employeeId: ali.id, draft: { ...edit, monthlySalary: "27,000", phone: "0300-7654321" }, expectedSalaryPaisa: 2_700_000 });
+    assert.deepEqual([renamed.phone, renamed.monthlySalaryPaisa, renamed.history.map((line) => line.toPaisa)], ["0300-7654321", 2_700_000, [2_600_000, 2_700_000]], "the history is never written over");
+    db.createEmployee({ ...draft, name: "Babar" });
+    assert.throws(() => db.updateEmployee({ employeeId: ali.id, draft: { ...edit, name: "babar", monthlySalary: "27000" }, expectedSalaryPaisa: 2_700_000 }), /already an employee/);
+    assert.throws(() => db.updateEmployee({ employeeId: ali.id, draft: { ...edit, name: "" }, expectedSalaryPaisa: 2_700_000 }), /Type the employee's name/);
+  });
+});
+
+test("an employee deleted for good takes their salary history, and the deletion is sent to the other computers", () => {
+  withDb((db) => {
+    const ali = db.createEmployee(draft, "owner");
+    db.incrementEmployeeSalary({ employeeId: ali.id, draft: { kind: "PERCENT", value: "10", effectiveOn: "2026-12-01", note: "" }, expectedSalaryPaisa: 2_500_000 });
+    db.db.prepare("DELETE FROM sync_dirty_records").run();
+    assert.equal(db.deleteEmployee(ali.id).name, "ALI RAZA");
+    assert.equal(db.getEmployee(ali.id), null);
+    assert.equal(db.listEmployees().length, 0);
+    const lines = db.db.prepare("SELECT COUNT(*) AS n FROM employee_salary_changes WHERE employee_id = ?").get(ali.id) as { n: number };
+    assert.equal(Number(lines.n), 0, "no salary history left behind");
+    const marked = db.db.prepare("SELECT COUNT(*) AS n FROM sync_dirty_records WHERE aggregate_type = 'EMPLOYEE' AND record_id = ?").get(ali.id) as { n: number };
+    assert.equal(Number(marked.n), 1, "the removal travels as the EMPLOYEE record");
+    assert.throws(() => db.deleteEmployee(ali.id), /not on this computer/);
+  });
+});

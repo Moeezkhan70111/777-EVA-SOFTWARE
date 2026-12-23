@@ -26,15 +26,20 @@ export interface SalaryFieldProps {
   suggestions?: readonly string[];
   /** A figure: right-aligned, tabular, and given more weight. */
   figure?: boolean;
+  /** Shown but not typed in, with the hint saying why. */
+  disabled?: boolean;
+  /** A quiet line under the field when it has no problem. */
+  hint?: string;
 }
 
 export const SalaryField: React.FC<SalaryFieldProps> = (props) => {
-  const { id, label, value, problem, onChange, required = false, type = "text", inputMode, placeholder, maxLength, autoFocus, prefix, suffix, suggestions, figure = false } = props;
+  const { id, label, value, problem, onChange, required = false, type = "text", inputMode, placeholder, maxLength, autoFocus, prefix, suffix, suggestions, figure = false, disabled = false, hint } = props;
+  const describedBy = problem ? `${id}-problem` : hint ? `${id}-hint` : undefined;
   const listId = suggestions && suggestions.length > 0 ? `${id}-list` : undefined;
   const input = (
     <input id={id} className={figure ? "form-input sal-figure-input" : "form-input"} type={type} inputMode={inputMode} value={value} placeholder={placeholder}
-      maxLength={maxLength} autoFocus={autoFocus} autoComplete="off" required={required} list={listId}
-      aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
+      maxLength={maxLength} autoFocus={autoFocus} autoComplete="off" required={required} list={listId} disabled={disabled}
+      aria-invalid={problem ? true : undefined} aria-describedby={describedBy}
       onChange={(event) => onChange(event.target.value)} />
   );
   return (
@@ -51,6 +56,7 @@ export const SalaryField: React.FC<SalaryFieldProps> = (props) => {
       ) : input}
       {listId && suggestions ? <datalist id={listId}>{suggestions.map((option) => <option key={option} value={option} />)}</datalist> : null}
       {problem ? <p id={`${id}-problem`} className="sal-problem" role="alert">⚠ {problem}</p> : null}
+      {!problem && hint ? <p id={`${id}-hint`} className="sal-field-hint">{hint}</p> : null}
     </div>
   );
 };

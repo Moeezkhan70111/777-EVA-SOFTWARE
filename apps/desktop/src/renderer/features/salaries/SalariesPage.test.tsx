@@ -248,6 +248,67 @@ describe("An employee's card", () => {
     expect(screen.queryByRole("button", { name: "Mark SYNTHETIC ALI as fired" })).toBeNull();
   });
 
+  // Owner, 23 Dec 2026: "make a way to permanently delete the user and edit a user".
+  it("edits the details in the Add Employee form, filled in", async () => {
+    api.updateEmployee = vi.fn().mockResolvedValue({ accepted: true, employee: employee({ name: "SYNTHETIC ALI KHAN", phone: null }) });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit SYNTHETIC ALI's details" }));
+    const form = await screen.findByRole("dialog", { name: /Edit SYNTHETIC ALI/ });
+    expect(within(form).getByLabelText(/^Name/)).toHaveValue("SYNTHETIC ALI");
+    expect(within(form).getByLabelText(/^Monthly salary/)).toHaveValue("25000");
+    expect(within(form).getByLabelText(/^Monthly salary/)).toBeEnabled();
+    fireEvent.change(within(form).getByLabelText(/^Name/), { target: { value: "Synthetic Ali Khan" } });
+    fireEvent.change(within(form).getByLabelText(/^Phone/), { target: { value: "" } });
+    await userEvent.click(within(form).getByRole("button", { name: "Save changes" }));
+    expect(api.updateEmployee).toHaveBeenCalledWith({
+      employeeId: "e1", name: "Synthetic Ali Khan", work: "CUTTING", phone: "", monthlySalary: "25000", joinedOn: "2026-11-01", salaryFrom: "", expectedSalaryPaisa: 2_500_000,
+    });
+    expect(await within(screen.getByRole("list", { name: "notices" })).findByText("SYNTHETIC ALI KHAN saved")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Edit SYNTHETIC ALI/ })).toBeNull());
+    expect(api.getEmployee).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a raised salary for Increment when editing", async () => {
+    api.getEmployee!.mockResolvedValue({ accepted: true, employee: detail({
+      monthlySalaryPaisa: 2_750_050,
+      history: [...detail().history, { id: "h2", kind: "FIXED", amount: 250_050, fromPaisa: 2_500_000, toPaisa: 2_750_050, effectiveOn: "2026-12-01", note: null, createdBy: "owner" }],
+    }) });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit SYNTHETIC ALI's details" }));
+    const salary = within(await screen.findByRole("dialog", { name: /Edit SYNTHETIC ALI/ })).getByLabelText(/^Monthly salary/);
+    expect(salary).toHaveValue("27500.50");
+    expect(salary).toBeDisabled();
+    expect(salary).toHaveAccessibleDescription("Raised since it started, so it changes with Increment.");
+  });
+
+  it("deletes an employee for good only after asking, then closes the card", async () => {
+    api.deleteEmployee = vi.fn().mockResolvedValue({ accepted: true, employee: employee() });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete SYNTHETIC ALI for good" }));
+    const confirm = await screen.findByRole("dialog", { name: "Delete SYNTHETIC ALI for good?" });
+    expect(confirm).toHaveTextContent("1 line");
+    expect(confirm).toHaveTextContent(/cannot be undone/);
+    expect(api.deleteEmployee).not.toHaveBeenCalled();
+    api.listEmployees!.mockResolvedValue({ accepted: true, employees: [] });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Delete for good" }));
+    expect(api.deleteEmployee).toHaveBeenCalledWith("e1");
+    expect(await within(screen.getByRole("list", { name: "notices" })).findByText("SYNTHETIC ALI deleted")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByText("No employees yet")).toBeInTheDocument();
+  });
+
+  it("offers Edit and Delete only where salaries are written", async () => {
+    api.getWriteLeases!.mockResolvedValue(ACCOUNTS_ELSEWHERE);
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Increment SYNTHETIC ALI's salary" })).toBeDisabled());
+    expect(screen.queryByRole("button", { name: "Edit SYNTHETIC ALI's details" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete SYNTHETIC ALI for good" })).toBeNull();
+  });
+
   it("offers Increment only where the accounts are written", async () => {
     api.getWriteLeases!.mockResolvedValue(ACCOUNTS_ELSEWHERE);
     show();

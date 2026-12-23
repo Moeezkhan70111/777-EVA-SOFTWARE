@@ -109,3 +109,13 @@ export const percentText = (hundredths: number): string => String(hundredths / 1
 
 /** A salary on screen: whole rupees, or with its paisa when it has some. */
 export const salaryText = (paisa: number): string => (paisa % 100 === 0 ? formatWholeMoney(fromPaisa(paisa)) : formatMoney(fromPaisa(paisa)));
+
+/** Paisa as the salary box takes it: "25000", or "25000.50" (R15: whole numbers, no float). */
+export const typedSalaryOf = (paisa: number): string => {
+  const rupees = Math.trunc(paisa / 100);
+  const rest = paisa % 100;
+  return rest === 0 ? String(rupees) : `${rupees}.${String(rest).padStart(2, "0")}`;
+};
+
+/** Whether the salary was ever raised: then only Increment changes it. */
+export const wasRaised = (employee: EmployeeDetail): boolean => employee.history.some((line) => line.kind !== SALARY_CHANGE_KIND.START);

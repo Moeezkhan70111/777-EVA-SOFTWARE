@@ -5,7 +5,7 @@ import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
 import { useNotifications } from "../../state/NotificationsContext";
 import { useWriteLease } from "../sync/useWriteLease";
-import { AddEmployeeDialog } from "./AddEmployeeDialog";
+import { EmployeeDialog } from "./EmployeeDialog";
 import { EmployeeCard } from "./EmployeeCard";
 import { EmployeeTable, EmployeeTableSkeleton } from "./EmployeeTable";
 import { SalarySummary } from "./SalarySummary";
@@ -60,7 +60,17 @@ export const SalariesPage: React.FC = () => {
         <EmployeeCard
           employeeId={openId}
           lease={lease}
+          works={works}
           onClose={() => setOpenId(null)}
+          onEdited={(employee) => {
+            push("success", text.editedTitle(employee.name), text.editedBody);
+            employees.reload();
+          }}
+          onDeleted={(employee) => {
+            setOpenId(null);
+            push("success", text.removedTitle(employee.name), text.removedBody);
+            employees.reload();
+          }}
           onRaised={(employee) => {
             push("success", text.raisedTitle(employee.name), text.raisedBody(salaryText(employee.monthlySalaryPaisa)));
             employees.reload();
@@ -72,10 +82,10 @@ export const SalariesPage: React.FC = () => {
         />
       ) : null}
       {adding ? (
-        <AddEmployeeDialog
+        <EmployeeDialog
           works={works}
           onClose={() => setAdding(false)}
-          onAdded={(employee) => {
+          onSaved={(employee) => {
             setAdding(false);
             push("success", text.addedTitle(employee.name), text.addedBody(salaryText(employee.monthlySalaryPaisa)));
             employees.reload();

@@ -5,36 +5,45 @@ import { Modal } from "../../components/shared/Modal";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { leaseRefusalText } from "../../../shared/leaseRefusal";
-import { parseEmployeeReply, type Employee } from "./employees";
+import { parseEmployeeReply, typedSalaryOf, wasRaised, type Employee, type EmployeeDetail } from "./employees";
 import { SalaryField, type SalaryFieldProps } from "./SalaryField";
 
 // ADD EMPLOYEE (owner, 27 Nov 2026; remade 23 Dec 2026: "the popup also needs some makeover ... two separate fields,
-// joining date and salary date"), in the card pages' look (Modal themed, docs/56):
+// joining date and salary date"), and EDIT (owner, 23 Dec 2026: "edit a user"): the one form for both (R1), in the
+// card pages' look (Modal themed, docs/56):
 //
-//   Add Employee                                                                ×
+//   Add Employee  /  Edit ALI RAZA                                              ×
 //   WHO THEY ARE                          ┌ THEIR SALARY ────────────────────────┐
 //   Name *        [ Ali Raza          ]   │ Monthly salary *  [ Rs        25000 ] │
 //   Work          [ Cutting ▾         ]   │ Joining date      [ 01 Nov 2026  📅 ] │
 //   Phone         [ 0300-1234567      ]   │ Salary date       [ 15 Nov 2026  📅 ] │
 //                                         │ Left empty, the joining date.        │
 //                                         └──────────────────────────────────────┘
-//                                                           [Cancel] [Add employee]
+//                                                    [Cancel] [Add employee / Save changes]
 //
 // The person on the left, the money on the right in its own tinted panel (common region), so the two halves read at a
 // glance. Work offers what is already in use (recognition over recall); the dates use the ERP's own calendar. Each
 // problem is said under its field once Save was pressed, by the domain's rules (employees.ts); the main process checks
-// everything again. Enter saves.
+// everything again. Enter saves. Editing someone whose salary was raised shows the salary without letting it be typed
+// in: the history says what it was, so it changes with Increment.
 
 const text = copy.salaries;
 const EMPTY: Required<EmployeeDraft> = { name: "", work: "", phone: "", monthlySalary: "", joinedOn: "", salaryFrom: "" };
 const FORM_ID = "sal-add-form";
 
-interface AddEmployeeDialogProps {
+interface EmployeeDialogProps {
   /** Work already given to someone, offered as suggestions. */
   works: readonly string[];
+  /** The employee being put right; absent when adding someone new. */
+  editing?: EmployeeDetail;
   onClose: () => void;
-  onAdded: (employee: Employee) => void;
+  onSaved: (employee: Employee) => void;
 }
+
+const draftOf = (employee: EmployeeDetail): Required<EmployeeDraft> => ({
+  name: employee.name, work: employee.work ?? "", phone: employee.phone ?? "", monthlySalary: typedSalaryOf(employee.monthlySalaryPaisa),
+  joinedOn: employee.joinedOn ?? "", salaryFrom: employee.salaryFrom ?? "",
+});
 
 /** One field of the form, its id from the draft's own name. */
 const Field: React.FC<Omit<SalaryFieldProps, "id"> & { field: EmployeeField }> = ({ field, ...rest }) => <SalaryField id={`sal-${field}`} {...rest} />;
@@ -47,14 +56,20 @@ const DateField: React.FC<{ field: EmployeeField; label: string; value: string; 
   </div>
 );
 
-export const AddEmployeeDialog: React.FC<AddEmployeeDialogProps> = ({ works, onClose, onAdded }) => {
+export const EmployeeDialog: React.FC<EmployeeDialogProps> = ({ works, editing, onClose, onSaved }) => {
   const api = useDesktopApi();
-  const [draft, setDraft] = useState<Required<EmployeeDraft>>(EMPTY);
+  const [draft, setDraft] = useState<Required<EmployeeDraft>>(() => (editing ? draftOf(editing) : EMPTY));
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const problems = tried ? employeeProblems(draft) : {};
+  const salaryLocked = editing !== undefined && wasRaised(editing);
+  const failed = editing ? text.notEdited : text.notSaved;
   const set = (field: EmployeeField) => (value: string) => setDraft((current) => ({ ...current, [field]: value }));
+
+  const send = (): Promise<unknown> => (editing
+    ? api.updateEmployee({ ...draft, employeeId: editing.id, expectedSalaryPaisa: editing.monthlySalaryPaisa })
+    : api.createEmployee(draft));
 
   const save = async () => {
     setTried(true);
@@ -62,20 +77,21 @@ export const AddEmployeeDialog: React.FC<AddEmployeeDialogProps> = ({ works, onC
     if (Object.keys(employeeProblems(draft)).length > 0) return;
     setSaving(true);
     try {
-      const reply = parseEmployeeReply(await api.createEmployee(draft), text.notSaved);
-      if (reply.ok) onAdded(reply.value);
+      const reply = parseEmployeeReply(await send(), failed);
+      if (reply.ok) onSaved(reply.value);
       else setRefusal(reply.reason);
     } catch (error) {
-      setRefusal(leaseRefusalText(error) ?? text.notSaved);
+      setRefusal(leaseRefusalText(error) ?? failed);
     } finally {
       setSaving(false);
     }
   };
 
-  const footer = <button type="submit" form={FORM_ID} className="btn btn-primary" disabled={saving}>{saving ? text.saving : text.save}</button>;
+  const saveLabel = editing ? (saving ? text.savingEdit : text.saveEdit) : (saving ? text.saving : text.save);
+  const footer = <button type="submit" form={FORM_ID} className="btn btn-primary" disabled={saving}>{saveLabel}</button>;
 
   return (
-    <Modal themed wide title={text.dialogTitle} subtitle={text.dialogSubtitle} onClose={onClose} footer={footer}>
+    <Modal themed wide title={editing ? text.editTitle(editing.name) : text.dialogTitle} subtitle={editing ? text.editSubtitle : text.dialogSubtitle} onClose={onClose} footer={footer}>
       <form id={FORM_ID} className="sal-form sal-add" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <section className="sal-add-half" aria-labelledby="sal-add-person">
           <h3 id="sal-add-person" className="sal-add-title">{text.personTitle}</h3>
@@ -86,7 +102,8 @@ export const AddEmployeeDialog: React.FC<AddEmployeeDialogProps> = ({ works, onC
         <section className="sal-add-half sal-add-pay" aria-labelledby="sal-add-pay">
           <h3 id="sal-add-pay" className="sal-add-title">{text.payTitle}</h3>
           <Field field="monthlySalary" label={text.salaryLabel} value={draft.monthlySalary} problem={problems.monthlySalary} onChange={set("monthlySalary")} required
-            inputMode="decimal" placeholder={text.salaryPlaceholder} maxLength={14} prefix="Rs" figure />
+            inputMode="decimal" placeholder={text.salaryPlaceholder} maxLength={14} prefix="Rs" figure
+            disabled={salaryLocked} hint={salaryLocked ? text.salaryLockedHint : undefined} />
           <div className="sal-add-dates">
             <DateField field="joinedOn" label={text.joinedLabel} value={draft.joinedOn} problem={problems.joinedOn} onChange={set("joinedOn")} />
             <DateField field="salaryFrom" label={text.salaryFromLabel} value={draft.salaryFrom} problem={problems.salaryFrom} hint={text.salaryFromHint} onChange={set("salaryFrom")} />

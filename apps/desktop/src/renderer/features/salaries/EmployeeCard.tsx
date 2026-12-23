@@ -7,7 +7,9 @@ import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { formatDate } from "../../utils/dates";
 import type { WriteLease } from "../sync/useWriteLease";
-import { parseEmployeeDetailReply, percentText, salaryText, type EmployeeDetail, type SalaryChange } from "./employees";
+import { parseEmployeeDetailReply, percentText, salaryText, type Employee, type EmployeeDetail, type SalaryChange } from "./employees";
+import { DeleteConfirm } from "./DeleteConfirm";
+import { EmployeeDialog } from "./EmployeeDialog";
 import { FireConfirm } from "./FireConfirm";
 import { INCREMENT_FORM_ID, IncrementForm } from "./IncrementForm";
 
@@ -28,6 +30,10 @@ import { INCREMENT_FORM_ID, IncrementForm } from "./IncrementForm";
 //
 // FIRED (owner, 23 Dec 2026: "add a fired button so the employee stops working"): small and on the far left of the
 // footer, apart from Increment (Fitts: destructive actions apart), and asked once more before it is saved.
+//
+// EDIT and DELETE (owner, 23 Dec 2026: "a way to permanently delete the user and edit a user"): Edit beside Increment
+// opens the Add Employee form filled in (EmployeeDialog); Delete, a quiet red word at the far left, removes the employee
+// and their history from every computer after DeleteConfirm. Both only where salaries are written (SALARIES lease).
 
 const text = copy.salaries;
 
@@ -38,7 +44,14 @@ interface EmployeeCardProps {
   onClose: () => void;
   onRaised: (employee: EmployeeDetail) => void;
   onFired: (employee: EmployeeDetail) => void;
+  onEdited: (employee: Employee) => void;
+  onDeleted: (employee: EmployeeDetail) => void;
+  /** Work already given to someone, offered when editing. */
+  works: readonly string[];
 }
+
+/** The dialog open over the card, if any. */
+type Step = "fire" | "delete" | "edit" | null;
 
 const stepText = (line: SalaryChange): string => {
   if (line.kind === SALARY_CHANGE_KIND.PERCENT && line.amount !== null) return text.historyPercent(percentText(line.amount));
@@ -106,24 +119,38 @@ const History: React.FC<{ employee: EmployeeDetail }> = ({ employee }) => (
   </section>
 );
 
-/** The card's footer action: Increment while looking, Save while incrementing. */
-const footerOf = (employee: EmployeeDetail | null, incrementing: boolean, saving: boolean, canWrite: boolean, start: () => void): React.ReactNode => {
+/** The card's footer actions: Edit and Increment while looking, Save while incrementing. */
+const footerOf = (employee: EmployeeDetail | null, incrementing: boolean, saving: boolean, canWrite: boolean, start: () => void, edit: () => void): React.ReactNode => {
   if (employee === null) return undefined;
   if (incrementing) {
     return <button type="submit" form={INCREMENT_FORM_ID} className="btn btn-primary" disabled={saving}>{saving ? text.savingIncrement : text.saveIncrement}</button>;
   }
   const allowed = canWrite && employee.status === EMPLOYEE_STATUS.ACTIVE;
-  return <button type="button" className="btn btn-primary" aria-label={text.incrementLabel(employee.name)} disabled={!allowed} onClick={start}>{text.increment}</button>;
+  return (
+    <>
+      {canWrite ? <button type="button" className="btn btn-secondary" aria-label={text.editLabel(employee.name)} onClick={edit}>{text.edit}</button> : null}
+      <button type="button" className="btn btn-primary" aria-label={text.incrementLabel(employee.name)} disabled={!allowed} onClick={start}>{text.increment}</button>
+    </>
+  );
 };
 
-export const EmployeeCard: React.FC<EmployeeCardProps> = ({ employeeId, lease, onClose, onRaised, onFired }) => {
+/** Delete and Fired, at the far left of the footer, apart from the everyday actions. */
+const DangerActions: React.FC<{ employee: EmployeeDetail; onStep: (step: Step) => void }> = ({ employee, onStep }) => (
+  <>
+    <button type="button" className="btn btn-ghost sal-delete" aria-label={text.removeLabel(employee.name)} onClick={() => onStep("delete")}>{text.remove}</button>
+    {employee.status === EMPLOYEE_STATUS.ACTIVE ? (
+      <button type="button" className="btn btn-danger sal-fire" aria-label={text.fireLabel(employee.name)} onClick={() => onStep("fire")}>{text.fire}</button>
+    ) : null}
+  </>
+);
+
+export const EmployeeCard: React.FC<EmployeeCardProps> = ({ employeeId, lease, works, onClose, onRaised, onFired, onEdited, onDeleted }) => {
   const api = useDesktopApi();
   const [employee, setEmployee] = useState<EmployeeDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [incrementing, setIncrementing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmingFire, setConfirmingFire] = useState(false);
-  const mayFire = employee !== null && !incrementing && lease.canWrite && employee.status === EMPLOYEE_STATUS.ACTIVE;
+  const [step, setStep] = useState<Step>(null);
 
   const load = useCallback(() => {
     setError(null);
@@ -158,20 +185,23 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({ employeeId, lease, o
     );
   };
 
-  const fireButton = mayFire && employee !== null ? (
-    <button type="button" className="btn btn-danger sal-fire" aria-label={text.fireLabel(employee.name)} onClick={() => setConfirmingFire(true)}>{text.fire}</button>
-  ) : undefined;
+  const dangerActions = employee !== null && !incrementing && lease.canWrite ? <DangerActions employee={employee} onStep={setStep} /> : undefined;
 
   return (
     <>
       <Modal themed wide title={employee?.name ?? text.cardSubtitle} subtitle={incrementing ? text.incrementTitle : text.cardSubtitle} onClose={onClose}
-        footer={footerOf(employee, incrementing, saving, lease.canWrite, () => setIncrementing(true))} footerStart={fireButton}
+        footer={footerOf(employee, incrementing, saving, lease.canWrite, () => setIncrementing(true), () => setStep("edit"))} footerStart={dangerActions}
         dismissLabel={incrementing ? text.back : text.close} onDismiss={incrementing ? () => setIncrementing(false) : undefined}>
         {body()}
       </Modal>
-      {confirmingFire && employee !== null ? (
-        <FireConfirm employee={employee} onClose={() => setConfirmingFire(false)}
+      {step === "fire" && employee !== null ? (
+        <FireConfirm employee={employee} onClose={() => setStep(null)}
           onFired={(fired) => { setEmployee(fired); onFired(fired); }} />
+      ) : null}
+      {step === "delete" && employee !== null ? <DeleteConfirm employee={employee} onClose={() => setStep(null)} onDeleted={onDeleted} /> : null}
+      {step === "edit" && employee !== null ? (
+        <EmployeeDialog works={works} editing={employee} onClose={() => setStep(null)}
+          onSaved={(saved) => { setStep(null); load(); onEdited(saved); }} />
       ) : null}
     </>
   );
