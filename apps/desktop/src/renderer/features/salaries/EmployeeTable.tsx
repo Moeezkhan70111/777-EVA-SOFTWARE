@@ -2,11 +2,11 @@ import React from "react";
 import { EMPLOYEE_STATUS } from "@erp/domain";
 import { copy } from "../../config/copy";
 import { formatDate } from "../../utils/dates";
-import { initialsOf, salaryText, type Employee } from "./employees";
+import { initialsOf, nextSalaryOf, salaryText, type Employee } from "./employees";
 
 // One row per employee (owner, 23 Dec 2026: "the table can be improved for visual hierarchy"):
 //
-//   EMPLOYEE                     PHONE          JOINING DATE   SALARY DATE        MONTHLY SALARY
+//   EMPLOYEE                     PHONE          JOINING DATE   NEXT SALARY        MONTHLY SALARY
 //   (AR) ALI RAZA                0300-1234567   01 Nov 2026    15 Nov 2026          Rs 25,000
 //        CUTTING
 //   ── Fired · 1 ──────────────────────────────────────────────────────────────────────────────
@@ -17,6 +17,9 @@ import { initialsOf, salaryText, type Employee } from "./employees";
 // under their own heading, faded and saying "Fired" in words (R18). The Customer Balance table's look (doc-table, R1).
 // A row opens the employee's card: the name is the button (keyboard and screen reader), the whole row the target for a
 // mouse or a finger (Fitts).
+//
+// NEXT SALARY (owner, 24 Dec 2026): the salary date set for them, a month on each time it passes (nextSalaryDate), so
+// the page says when each one takes their next salary; "Today" in words on the day. None for the fired.
 
 const text = copy.salaries;
 const SKELETON_ROWS = Array.from({ length: 6 }, (_, index) => index);
@@ -35,6 +38,13 @@ const Head: React.FC = () => (
 );
 
 const dateCell = (date: string | null) => (date ? formatDate(date) : <span className="doc-muted">{text.notGiven}</span>);
+
+const NextSalary: React.FC<{ employee: Employee }> = ({ employee }) => {
+  const next = nextSalaryOf(employee);
+  if (next === null) return <span className="doc-muted">{text.notGiven}</span>;
+  if (next.today) return <span className="badge badge-ok sal-due">{text.salaryToday}</span>;
+  return <>{formatDate(next.date)}</>;
+};
 
 const Row: React.FC<{ employee: Employee; onOpen: (employeeId: string) => void }> = ({ employee, onOpen }) => {
   const fired = employee.status === EMPLOYEE_STATUS.LEFT;
@@ -56,7 +66,7 @@ const Row: React.FC<{ employee: Employee; onOpen: (employeeId: string) => void }
       </td>
       <td className="doc-col-wide sal-quiet">{employee.phone ?? <span className="doc-muted">{text.notGiven}</span>}</td>
       <td className="doc-col-wide doc-num sal-quiet">{dateCell(employee.joinedOn)}</td>
-      <td className="doc-col-wide doc-num sal-quiet">{dateCell(employee.salaryFrom)}</td>
+      <td className="doc-col-wide doc-num sal-quiet"><NextSalary employee={employee} /></td>
       <td className="doc-num sal-pay"><small>Rs</small> <strong>{salaryText(employee.monthlySalaryPaisa)}</strong></td>
     </tr>
   );

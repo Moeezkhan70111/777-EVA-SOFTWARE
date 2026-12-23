@@ -1,4 +1,4 @@
-import { EMPLOYEE_STATUS, SALARY_CHANGE_KIND, fromPaisa, type EmployeeStatus, type SalaryChangeKind } from "@erp/domain";
+import { EMPLOYEE_STATUS, SALARY_CHANGE_KIND, businessToday, fromPaisa, nextSalaryDate, type EmployeeStatus, type SalaryChangeKind } from "@erp/domain";
 import { formatMoney, formatWholeMoney } from "../../app/format";
 
 // The Salaries page's data (owner, 27 Nov 2026): every reply from the main process is checked before it is shown
@@ -11,7 +11,7 @@ export interface Employee {
   readonly phone: string | null;
   readonly monthlySalaryPaisa: number;
   readonly joinedOn: string | null;
-  /** The day the salary counts from (owner, 23 Dec 2026). Null where it is not known. */
+  /** The salary date set for them (owner, 24 Dec 2026): the day they take their salary, every month. Null where not known. */
   readonly salaryFrom: string | null;
   readonly status: EmployeeStatus;
 }
@@ -119,3 +119,10 @@ export const typedSalaryOf = (paisa: number): string => {
 
 /** Whether the salary was ever raised: then only Increment changes it. */
 export const wasRaised = (employee: EmployeeDetail): boolean => employee.history.some((line) => line.kind !== SALARY_CHANGE_KIND.START);
+
+/** When they take their next salary (the domain's nextSalaryDate), with whether it is today. Null for the fired. */
+export function nextSalaryOf(employee: Employee, today: string = businessToday()): { date: string; today: boolean } | null {
+  if (employee.status !== EMPLOYEE_STATUS.ACTIVE) return null;
+  const date = nextSalaryDate(employee.salaryFrom, today);
+  return date === null ? null : { date, today: date === today };
+}

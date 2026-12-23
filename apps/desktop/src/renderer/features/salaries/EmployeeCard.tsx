@@ -7,7 +7,7 @@ import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { formatDate } from "../../utils/dates";
 import type { WriteLease } from "../sync/useWriteLease";
-import { parseEmployeeDetailReply, percentText, salaryText, type Employee, type EmployeeDetail, type SalaryChange } from "./employees";
+import { nextSalaryOf, parseEmployeeDetailReply, percentText, salaryText, type Employee, type EmployeeDetail, type SalaryChange } from "./employees";
 import { DeleteConfirm } from "./DeleteConfirm";
 import { EmployeeDialog } from "./EmployeeDialog";
 import { FireConfirm } from "./FireConfirm";
@@ -71,12 +71,19 @@ const Hero: React.FC<{ employee: EmployeeDetail }> = ({ employee }) => {
   );
 };
 
+/** When they take their next salary: "Today", a date, or none for the fired. */
+const nextSalaryText = (employee: EmployeeDetail): string => {
+  const next = nextSalaryOf(employee);
+  if (next === null) return text.notGiven;
+  return next.today ? text.salaryToday : formatDate(next.date);
+};
+
 const Details: React.FC<{ employee: EmployeeDetail }> = ({ employee }) => (
   <dl className="sal-card-details">
     <div><dt>{text.workLabelCard}</dt><dd>{employee.work ?? text.notGiven}</dd></div>
     <div><dt>{text.phoneLabelCard}</dt><dd>{employee.phone ?? text.notGiven}</dd></div>
     <div><dt>{text.joinedLabelCard}</dt><dd>{employee.joinedOn ? formatDate(employee.joinedOn) : text.notGiven}</dd></div>
-    <div><dt>{text.salaryFromLabelCard}</dt><dd>{employee.salaryFrom ? formatDate(employee.salaryFrom) : text.notGiven}</dd></div>
+    <div><dt>{text.salaryFromLabelCard}</dt><dd>{nextSalaryText(employee)}</dd></div>
     <div>
       <dt>{text.statusLabel}</dt>
       <dd>

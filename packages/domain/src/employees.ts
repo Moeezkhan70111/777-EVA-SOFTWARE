@@ -28,8 +28,9 @@ export interface EmployeeDraft {
   /** YYYY-MM-DD, or empty when not known. */
   readonly joinedOn: string;
   /**
-   * YYYY-MM-DD: the day the salary counts from (owner, 23 Dec 2026: "two separate fields, joining date and salary date").
-   * Empty or left out, the joining day (or today when that is not known either).
+   * YYYY-MM-DD: the day they take their salary (owner, 24 Dec 2026: "salary date is when the employee gonna take
+   * salary"). Needed when adding; left out only by older callers, then the joining day. It comes round every month
+   * (nextSalaryDate).
    */
   readonly salaryFrom?: string;
 }
@@ -43,7 +44,7 @@ export interface EmployeeInput {
   readonly phone: string | null;
   readonly monthlySalaryPaisa: number;
   readonly joinedOn: string | null;
-  /** The day the salary counts from, when one was given. */
+  /** The day they take their salary, when one was given. */
   readonly salaryFrom: string | null;
 }
 
@@ -72,8 +73,9 @@ export function employeeProblems(draft: EmployeeDraft): Partial<Record<EmployeeF
   const joinedOn = draft.joinedOn.trim();
   const salaryFrom = (draft.salaryFrom ?? "").trim();
   if (joinedOn && !isBusinessDate(joinedOn)) problems.joinedOn = "Pick the day they joined from the calendar.";
-  if (salaryFrom && !isBusinessDate(salaryFrom)) problems.salaryFrom = "Pick the day the salary counts from on the calendar.";
-  else if (salaryFrom && isBusinessDate(joinedOn) && salaryFrom < joinedOn) problems.salaryFrom = "The salary cannot start before the day they joined.";
+  if (draft.salaryFrom !== undefined && !salaryFrom) problems.salaryFrom = "Pick the day they take their salary from the calendar.";
+  else if (salaryFrom && !isBusinessDate(salaryFrom)) problems.salaryFrom = "Pick the day they take their salary from the calendar.";
+  else if (salaryFrom && isBusinessDate(joinedOn) && salaryFrom < joinedOn) problems.salaryFrom = "The salary date cannot be before the day they joined.";
   return problems;
 }
 
@@ -166,4 +168,34 @@ export function incrementProblems(currentPaisa: number, draft: IncrementDraft): 
 /** The increment on this salary, or null while the draft has a problem. */
 export function incrementOf(currentPaisa: number, draft: IncrementDraft): Increment | null {
   return Object.keys(incrementProblems(currentPaisa, draft)).length > 0 ? null : workedOut(currentPaisa, draft);
+}
+
+// ─── The next salary (owner, 24 Dec 2026: "if an employee is taking salary at 01-dec-2026, after 01 the salary date
+// automatically changes to 01-jan-2027, so we can see when the employee is going to take his next salary") ──────────
+//
+// The salary date set for an employee comes round every month on the same day. Shown is the first one on or after
+// today: on the day itself it is still that day (due today), the day after it is a month on. A day the month does not
+// have (31 in February) is the month's last day that month, and the 31st again the month after.
+
+const daysIn = (year: number, month: number): number => new Date(Date.UTC(year, month, 0)).getUTCDate();
+const pad = (value: number): string => String(value).padStart(2, "0");
+
+/** The salary date `months` months after `salaryDate` (YYYY-MM-DD), on the same day where the month has it. */
+export function salaryDateAfter(salaryDate: string, months: number): string {
+  const [year, month, day] = salaryDate.split("-").map(Number) as [number, number, number];
+  const index = year * 12 + (month - 1) + months;
+  const nextYear = Math.floor(index / 12);
+  const nextMonth = (index % 12) + 1;
+  return `${nextYear}-${pad(nextMonth)}-${pad(Math.min(day, daysIn(nextYear, nextMonth)))}`;
+}
+
+/** The next time the salary is taken: the salary date itself until it has passed, then a month on each time. Null for no date. */
+export function nextSalaryDate(salaryDate: string | null, today: string): string | null {
+  if (!salaryDate || !isBusinessDate(salaryDate) || !isBusinessDate(today)) return null;
+  if (salaryDate >= today) return salaryDate;
+  const [year, month] = salaryDate.split("-").map(Number) as [number, number];
+  const [thisYear, thisMonth] = today.split("-").map(Number) as [number, number];
+  let months = (thisYear - year) * 12 + (thisMonth - month);
+  while (salaryDateAfter(salaryDate, months) < today) months += 1;
+  return salaryDateAfter(salaryDate, months);
 }

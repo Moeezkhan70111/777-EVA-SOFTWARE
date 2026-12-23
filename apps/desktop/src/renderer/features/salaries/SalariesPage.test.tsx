@@ -1,7 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationsProvider, useNotifications } from "../../state/NotificationsContext";
 import { SalariesPage } from "./SalariesPage";
 
@@ -9,7 +9,7 @@ import { SalariesPage } from "./SalariesPage";
 // Employee Button ... pop up appears to add Employee set its salary"). Asserted in words (R18), synthetic people only.
 
 const employee = (overrides: Record<string, unknown> = {}) => ({
-  id: "e1", name: "SYNTHETIC ALI", work: "CUTTING", phone: "0300-0000001", monthlySalaryPaisa: 2_500_000, joinedOn: "2026-11-01",
+  id: "e1", name: "SYNTHETIC ALI", work: "CUTTING", phone: "0300-0000001", monthlySalaryPaisa: 2_500_000, joinedOn: "2026-11-01", salaryFrom: "2026-11-01",
   status: "ACTIVE", createdAt: "2026-11-27T09:00:00.000Z", ...overrides,
 });
 const ACCOUNTS_HERE = [{ domain: "SALARIES", canWrite: true, reason: null, holderLabel: null }];
@@ -18,6 +18,13 @@ const ACCOUNTS_ELSEWHERE = [{ domain: "SALARIES", canWrite: false, reason: "HELD
 const Notices: React.FC = () => <ul aria-label="notices">{useNotifications().notices.map((notice) => <li key={notice.id}>{notice.title}</li>)}</ul>;
 
 let api: Record<string, ReturnType<typeof vi.fn>>;
+
+// Today is 24 Dec 2026 in Karachi: the next salary is worked out from it. Only Date is held still.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-24T07:00:00.000Z"));
+});
+afterEach(() => vi.useRealTimers());
 
 beforeEach(() => {
   api = {
@@ -30,6 +37,11 @@ beforeEach(() => {
 
 const show = () => render(<NotificationsProvider><SalariesPage /><Notices /></NotificationsProvider>);
 const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Picks a day of December 2026 (the calendar opens on today's month) as the salary date. */
+const pickSalaryDate = (day: number) => {
+  fireEvent.click(screen.getByRole("button", { name: "Salary date" }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`\\b${day} December 2026`) }));
+};
 
 describe("Salaries", () => {
   it("says there are no employees yet, and adds one with a salary through the pop-up", async () => {
@@ -44,13 +56,15 @@ describe("Salaries", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Add employee" }));
     expect(within(dialog).getByText(/Type the employee's name/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Type the monthly salary/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Pick the day they take their salary/)).toBeInTheDocument();
     expect(api.createEmployee).not.toHaveBeenCalled();
 
     type(/^Name/, "Synthetic Babar");
     type(/^Monthly salary/, "30000.50");
+    pickSalaryDate(28);
     api.listEmployees!.mockResolvedValue({ accepted: true, employees: [added] });
     await userEvent.click(within(dialog).getByRole("button", { name: "Add employee" }));
-    expect(api.createEmployee).toHaveBeenCalledWith({ name: "Synthetic Babar", work: "", phone: "", monthlySalary: "30000.50", joinedOn: "", salaryFrom: "" });
+    expect(api.createEmployee).toHaveBeenCalledWith({ name: "Synthetic Babar", work: "", phone: "", monthlySalary: "30000.50", joinedOn: "", salaryFrom: "2026-12-28" });
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(within(screen.getByRole("list", { name: "notices" })).getByText("SYNTHETIC BABAR added")).toBeInTheDocument();
@@ -82,17 +96,26 @@ describe("Salaries", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Joining date" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Salary date" })).toBeInTheDocument();
-    expect(within(dialog).getByText("The day the salary counts from. Left empty, the joining date.")).toBeInTheDocument();
+    expect(within(dialog).getByText("The day they take their salary. Once it passes, it moves on a month by itself.")).toBeInTheDocument();
   });
 
-  it("shows each employee's joining date and salary date in the table", async () => {
-    api.listEmployees!.mockResolvedValue({ accepted: true, employees: [employee({ salaryFrom: "2026-11-15" })] });
+  // Owner, 24 Dec 2026: "after 01 the salary date automatically changes to 01-jan-2027, so we can see when the
+  // employee is going to take his next salary".
+  it("shows when each one takes their next salary, a month on once the salary date has passed", async () => {
+    api.listEmployees!.mockResolvedValue({ accepted: true, employees: [
+      employee({ salaryFrom: "2026-11-15" }),
+      employee({ id: "e2", name: "SYNTHETIC KAMRAN", salaryFrom: "2026-11-24" }),
+      employee({ id: "e3", name: "SYNTHETIC OLD", salaryFrom: "2026-11-10", status: "LEFT" }),
+    ] });
     show();
     const table = await screen.findByRole("table", { name: "Employees and their monthly salaries" });
     expect(within(table).getByRole("columnheader", { name: "Joining date" })).toBeInTheDocument();
-    expect(within(table).getByRole("columnheader", { name: "Salary date" })).toBeInTheDocument();
-    expect(within(table).getByText("01 Nov 2026")).toBeInTheDocument();
-    expect(within(table).getByText("15 Nov 2026")).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Next salary" })).toBeInTheDocument();
+    const row = (name: string) => within(table).getByRole("button", { name: `Open ${name}'s card` }).closest("tr") as HTMLElement;
+    expect(row("SYNTHETIC ALI")).toHaveTextContent("01 Nov 2026");
+    expect(row("SYNTHETIC ALI")).toHaveTextContent("15 Jan 2027");
+    expect(within(row("SYNTHETIC KAMRAN")).getByText("Today")).toBeInTheDocument();
+    expect(row("SYNTHETIC OLD")).not.toHaveTextContent("2027");
   });
 
   it("suggests the work already given to someone when adding the next", async () => {
@@ -110,6 +133,7 @@ describe("Salaries", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Add an employee" }));
     type(/^Name/, "Synthetic Ali");
     type(/^Monthly salary/, "25000");
+    pickSalaryDate(1);
     await userEvent.click(screen.getByRole("button", { name: "Add employee" }));
     expect(await screen.findByText(/already an employee/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Name/)).toHaveValue("Synthetic Ali");
@@ -161,6 +185,7 @@ describe("An employee's card", () => {
     expect(within(card).getByRole("region", { name: "Monthly salary" })).toHaveTextContent("Rs 25,000");
     expect(card.querySelector(".member-modal-actions .btn-secondary")).toHaveTextContent("Close");
     expect(within(card).getByText("0300-0000001")).toBeInTheDocument();
+    expect(within(card).getByText("Next salary").nextElementSibling).toHaveTextContent("01 Jan 2027");
     const history = within(card).getByRole("region", { name: "SYNTHETIC ALI's salary history" });
     expect(within(history).getByText("Started at")).toBeInTheDocument();
     expect(within(history).getByRole("table")).toHaveTextContent("Rs 25,000");
@@ -262,7 +287,7 @@ describe("An employee's card", () => {
     fireEvent.change(within(form).getByLabelText(/^Phone/), { target: { value: "" } });
     await userEvent.click(within(form).getByRole("button", { name: "Save changes" }));
     expect(api.updateEmployee).toHaveBeenCalledWith({
-      employeeId: "e1", name: "Synthetic Ali Khan", work: "CUTTING", phone: "", monthlySalary: "25000", joinedOn: "2026-11-01", salaryFrom: "", expectedSalaryPaisa: 2_500_000,
+      employeeId: "e1", name: "Synthetic Ali Khan", work: "CUTTING", phone: "", monthlySalary: "25000", joinedOn: "2026-11-01", salaryFrom: "2026-11-01", expectedSalaryPaisa: 2_500_000,
     });
     expect(await within(screen.getByRole("list", { name: "notices" })).findByText("SYNTHETIC ALI KHAN saved")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Edit SYNTHETIC ALI/ })).toBeNull());

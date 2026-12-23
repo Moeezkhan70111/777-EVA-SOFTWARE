@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMPLOYEE_STATUS, SALARY_CHANGE_KIND, employeeInput, employeeProblems, incrementOf, incrementProblems, monthlySalaryTotal, type EmployeeDraft, type IncrementDraft } from "./employees.js";
+import { EMPLOYEE_STATUS, SALARY_CHANGE_KIND, employeeInput, employeeProblems, incrementOf, incrementProblems, monthlySalaryTotal, nextSalaryDate, salaryDateAfter, type EmployeeDraft, type IncrementDraft } from "./employees.js";
 
 // Employees and their salaries (owner, 27 Nov 2026): the one set of rules for the dialog and the database.
 
@@ -58,9 +58,27 @@ test("a slip is refused in words, on its own field", () => {
 
 test("the salary date is its own field: kept as given, never before the joining day (owner, 23 Dec 2026)", () => {
   assert.equal(employeeInput(draft({ salaryFrom: "2026-11-15" }))?.salaryFrom, "2026-11-15");
-  assert.equal(employeeInput(draft({ salaryFrom: " " }))?.salaryFrom, null);
-  assert.match(employeeProblems(draft({ salaryFrom: "2026-10-31" })).salaryFrom ?? "", /cannot start before the day they joined/);
-  assert.match(employeeProblems(draft({ salaryFrom: "15/11/26" })).salaryFrom ?? "", /Pick the day the salary counts from/);
+  // Given as a field (the dialog), it is needed (owner, 24 Dec 2026: "it should be set salary date").
+  assert.match(employeeProblems(draft({ salaryFrom: " " })).salaryFrom ?? "", /Pick the day they take their salary/);
+  assert.equal(employeeInput(draft())?.salaryFrom, null, "an older caller without the field still saves");
+  assert.match(employeeProblems(draft({ salaryFrom: "2026-10-31" })).salaryFrom ?? "", /cannot be before the day they joined/);
+  assert.match(employeeProblems(draft({ salaryFrom: "15/11/26" })).salaryFrom ?? "", /Pick the day they take their salary/);
   // Without a joining day, any real day will do.
   assert.deepEqual(employeeProblems(draft({ joinedOn: "", salaryFrom: "2020-01-01" })), {});
+});
+
+test("the salary date comes round every month: the next one is shown (owner, 24 Dec 2026)", () => {
+  // The owner's example: salary on 01-Dec-2026; once the 1st has passed it is 01-Jan-2027.
+  assert.equal(nextSalaryDate("2026-12-01", "2026-11-20"), "2026-12-01", "not yet come: the date itself");
+  assert.equal(nextSalaryDate("2026-12-01", "2026-12-01"), "2026-12-01", "on the day: still due today");
+  assert.equal(nextSalaryDate("2026-12-01", "2026-12-02"), "2027-01-01");
+  assert.equal(nextSalaryDate("2026-12-01", "2027-01-01"), "2027-01-01");
+  assert.equal(nextSalaryDate("2026-12-01", "2027-05-17"), "2027-06-01", "months on, never stuck in the past");
+  // A day the month does not have is its last day, and the same day again after.
+  assert.equal(nextSalaryDate("2027-01-31", "2027-02-01"), "2027-02-28");
+  assert.equal(nextSalaryDate("2027-01-31", "2027-03-01"), "2027-03-31");
+  assert.equal(nextSalaryDate("2027-01-31", "2028-02-15"), "2028-02-29", "a leap year");
+  assert.equal(salaryDateAfter("2026-11-30", 2), "2027-01-30");
+  assert.equal(nextSalaryDate(null, "2026-12-24"), null);
+  assert.equal(nextSalaryDate("not a date", "2026-12-24"), null);
 });
