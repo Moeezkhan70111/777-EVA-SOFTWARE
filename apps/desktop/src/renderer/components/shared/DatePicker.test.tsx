@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { copy } from "../../config/copy";
 import { addMonthsIso, monthGridIso } from "../../utils/calendar";
 import { DatePicker } from "./DatePicker";
@@ -43,5 +43,43 @@ describe("DatePicker", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByTestId("value")).toHaveTextContent("2026-12-19");
     expect(copy.datePicker.today).toBe("Today");
+  });
+
+  // Owner, 24 Dec 2026: "if anyone wants to choose previous years the arrow buttons are too much time taking, make it
+  // something like iOS".
+  it("jumps years away on the month and year wheels from the title, then picks a day there", () => {
+    render(<Harness start="2026-12-19" />);
+    fireEvent.click(screen.getByLabelText("Date"));
+    const title = screen.getByRole("button", { name: "December 2026" });
+    expect(title).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(title);
+    const months = screen.getByRole("listbox", { name: "Month" });
+    const years = screen.getByRole("listbox", { name: "Year" });
+    expect(months).toHaveFocus();
+    expect(within(years).getByRole("option", { selected: true })).toHaveTextContent("2026");
+    expect(within(years).getByRole("option", { name: "1946" })).toBeInTheDocument();
+    fireEvent.click(within(years).getByRole("option", { name: "1998" }));
+    fireEvent.click(within(months).getByRole("option", { name: "March" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("March 1998");
+    // The keys move a wheel: Down a month, Page Up five years.
+    fireEvent.keyDown(months, { key: "ArrowDown" });
+    fireEvent.keyDown(years, { key: "PageUp" });
+    expect(screen.getByRole("dialog")).toHaveTextContent("April 1993");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /19 April 1993/ }));
+    expect(screen.getByTestId("value")).toHaveTextContent("1993-04-19");
+  });
+
+  it("goes back to the days on Escape without closing, and keeps the years inside min and max", () => {
+    render(<Harness start="2026-12-19" max="2026-12-19" />);
+    fireEvent.click(screen.getByLabelText("Date"));
+    fireEvent.click(screen.getByRole("button", { name: "December 2026" }));
+    const years = screen.getByRole("listbox", { name: "Year" });
+    expect(within(years).queryByRole("option", { name: "2027" })).toBeNull();
+    fireEvent.keyDown(years, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { pressed: true })).toHaveFocus();
   });
 });

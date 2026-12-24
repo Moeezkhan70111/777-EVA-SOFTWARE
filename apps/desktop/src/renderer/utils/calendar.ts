@@ -22,6 +22,12 @@ export const addMonthsIso = (iso: string, months: number): string => {
   return fromUtc(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(day, last)));
 };
 
+/** The same day in the given year and month (1-12), held to that month's last day. */
+export const withYearMonthIso = (iso: string, year: number, month: number): string => {
+  const [fromYear, fromMonth] = iso.split("-").map(Number);
+  return addMonthsIso(iso, (year - fromYear) * 12 + (month - fromMonth));
+};
+
 export const sameMonthIso = (a: string, b: string): boolean => a.slice(0, 7) === b.slice(0, 7);
 
 /** Six weeks of days, Monday first, covering the month `iso` falls in. */
