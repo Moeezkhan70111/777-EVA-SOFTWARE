@@ -8282,20 +8282,41 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    names and icons cross-fade between navy and white, so the switch moves rather than blinks. */
 .sp-modes {
   --sp-mode-slide: var(--sp-slide);
-  position: relative; align-self: center; flex-shrink: 0; display: grid; grid-template-columns: repeat(4, 1fr); width: min(100%, 960px);
+  position: relative; align-self: center; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, 1fr); width: min(100%, 760px);
   border-radius: 999px; background: var(--white); box-shadow: var(--sp-mode-shadow);
 }
 .sp-modes::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / 4); border-radius: 999px;
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 50%; border-radius: 999px;
   background: linear-gradient(90deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
   transition: transform var(--sp-mode-slide);
 }
-.sp-modes[data-mode="issuing"]::before { transform: translateX(100%); }
-/* Return Move In, the third (owner, 21 Dec 2026), and Return Move Out, the fourth (22 Dec 2026). */
-.sp-modes[data-mode="returning"]::before { transform: translateX(200%); }
-.sp-modes[data-mode="returningOut"]::before { transform: translateX(300%); }
-/* Room for "Open · 3/50 KG + 1 BUNDLE": wider only while a session is open on any of the four. */
-.sp-modes:has(.sp-mode-chip) { width: min(100%, 1180px); }
+/* Two halves (owner, 24 Dec 2026): the thumb sits behind Move in's side or Move out's, its return included. */
+.sp-modes[data-side="out"]::before { transform: translateX(100%); }
+/* Room for "Open · 3/50 KG + 1 BUNDLE": wider only while a session is open. */
+.sp-modes:has(.sp-mode-chip) { width: min(100%, 980px); }
+.sp-mode-half { position: relative; z-index: 1; display: flex; align-items: center; min-width: 0; padding-right: 9px; color: var(--sp-mode-off-text); }
+.sp-mode-half .sp-mode { flex: 1; min-width: 0; }
+.sp-mode-half[data-on] { color: var(--white); }
+.sp-mode-half[data-on] .sp-mode { color: var(--white); }
+.sp-mode-half[data-on] .sp-mode-icon { color: var(--white); }
+.sp-mode-half[data-on] .sp-mode-chip { background: rgba(255, 255, 255, 0.2); color: var(--white); }
+.sp-mode-half[data-on] .sp-mode:hover { background: transparent; }
+/* The side's return, round on the right of its half. Off the thumb it is a soft sky circle; on it, a glassy white ring;
+   pressed, solid white with the icon in the blue, so its mode being on reads at a glance (and in aria-pressed). */
+.sp-mode-return { position: relative; flex: 0 0 auto; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
+  border-radius: 50%; background: var(--sp-sky-top); color: var(--sp-mode-off-icon); cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 120ms ease; }
+.sp-mode-return svg { width: 22px; height: 22px; }
+.sp-mode-return:hover { background: var(--sp-sky-bottom); color: var(--sp-navy-2); }
+.sp-mode-return:active { transform: scale(.94); }
+.sp-mode-half[data-on] .sp-mode-return { background: rgba(255, 255, 255, 0.18); color: var(--white); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.sp-mode-half[data-on] .sp-mode-return:hover { background: rgba(255, 255, 255, 0.28); }
+.sp-mode-return[aria-pressed="true"], .sp-mode-half[data-on] .sp-mode-return[aria-pressed="true"] { background: var(--white); color: var(--sp-mode-on-start);
+  box-shadow: 0 2px 8px rgba(12, 27, 56, 0.18); }
+.sp-mode-return:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+/* A return session left open: a small amber dot on its icon (said in words for a screen reader). */
+.sp-mode-return-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn);
+  box-shadow: 0 0 0 2px var(--white); }
 .sp-mode {
   position: relative; z-index: 1;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 14px;
@@ -8310,13 +8331,13 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   padding: 3px 9px; border-radius: 999px; background: var(--sp-sky-top); color: var(--sp-mode-off-text);
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.sp-mode:not([aria-pressed="true"]):hover { background: var(--sp-sky-bottom); }
+.sp-mode-half:not([data-on]) .sp-mode:hover { background: var(--sp-sky-bottom); }
 .sp-mode[aria-pressed="true"] { color: var(--white); }
 .sp-mode[aria-pressed="true"] .sp-mode-icon { color: var(--white); }
 .sp-mode[aria-pressed="true"] .sp-mode-chip { background: rgba(255, 255, 255, 0.2); color: var(--white); }
 .sp-mode:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .sp-modes::before, .sp-mode, .sp-mode-icon, .sp-mode-chip { transition: none; }
+  .sp-modes::before, .sp-mode, .sp-mode-icon, .sp-mode-chip, .sp-mode-return { transition: none; }
 }
 /* Four modes on a narrow window: the names get smaller before they wrap, and the icons step aside last. */
 @media (max-width: 1100px) {

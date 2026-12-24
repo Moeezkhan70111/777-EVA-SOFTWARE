@@ -184,6 +184,23 @@ describe("Store page — the two modes", () => {
     expect(api.getOpenRawMaterialReceivingSession.mock.calls.filter(([kind]) => kind !== "RETURN")).toHaveLength(1);
   });
 
+  // Owner, 24 Dec 2026: "keep just two buttons, move in and move out; inside them, on the right side, the Return Move In
+  // icon and the Return Move Out icon respectively".
+  it("has two halves, Move in and Move out, each with its return as a round icon on its right", async () => {
+    installApi();
+    renderPage();
+    const group = screen.getByRole("group", { name: "What the store is doing" });
+    const halves = Array.from(group.querySelectorAll(".sp-mode-half"));
+    expect(halves).toHaveLength(2);
+    const names = (half: Element) => within(half as HTMLElement).getAllByRole("button").map((button) => button.querySelector(".sp-mode-name")?.textContent ?? button.getAttribute("title"));
+    expect(names(halves[0]!)).toEqual(["Move in", "Return Move In"]);
+    expect(names(halves[1]!)).toEqual(["Move out", "Return Move Out"]);
+    fireEvent.click(modeButton(/Return Move Out/));
+    expect(group).toHaveAttribute("data-side", "out");
+    expect(modeButton(/Return Move Out/)).toHaveAttribute("aria-pressed", "true");
+    expect(modeButton(/^Move out/)).toHaveAttribute("aria-pressed", "false");
+  });
+
   // Owner, 21 Dec 2026: Return is the third mode — its own scanner, opened for a contractor, never a supplier.
   it("switches to Return Move In: Scan Return In on the right, contractors only, and Move in's session kept", async () => {
     const api = installApi();
