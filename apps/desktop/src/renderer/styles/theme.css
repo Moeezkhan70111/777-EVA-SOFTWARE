@@ -6052,7 +6052,10 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .gp-summary-article-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .gp-summary-tag { padding: 1px 7px; border-radius: 6px; background: var(--white); border: 1px solid var(--border-soft); color: var(--text-3);
   font-size: .72rem; font-weight: 700; letter-spacing: .02em; line-height: 1.5; white-space: nowrap; }
-.gp-summary-tag--size { font-variant-numeric: tabular-nums; }
+/* The size stands out (owner, 24 Dec 2026: "size should be prominent"): filled, bigger and bold. */
+.gp-summary-article-tags { align-items: center; }
+.gp-summary-tag--size { padding: 2px 10px; border-color: var(--primary); background: var(--primary); color: var(--white);
+  font-size: .9rem; font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .gp-summary-article-total { margin-left: auto; white-space: nowrap; }
 .gp-summary-article-total strong { font-size: 1rem; color: var(--text); font-variant-numeric: tabular-nums; }
 .gp-summary-colours { list-style: none; margin: 8px 0 0; padding: 0 0 0 50px; display: flex; flex-direction: column; gap: 4px; }
@@ -10864,6 +10867,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-summary-article { padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 14px; background: var(--sp-ground); }
 .doc-themed .gp-summary-article-name { color: var(--sp-navy); }
 .doc-themed .gp-summary-tag { border-color: var(--sp-line); color: var(--sp-navy-2); }
+.doc-themed .gp-summary-tag--size { border-color: var(--sp-navy-2); background: var(--sp-navy-2); color: var(--white); }
 .doc-themed .gp-summary-article-total { padding: 2px 10px; border-radius: 8px; background: var(--white); }
 .doc-themed .gp-summary-article-total strong { color: var(--sp-navy-2); }
 .doc-themed .gp-summary-colours li { color: var(--sp-navy); }
