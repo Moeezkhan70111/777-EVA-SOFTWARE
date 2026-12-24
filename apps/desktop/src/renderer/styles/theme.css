@@ -6048,6 +6048,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .gp-summary-article { padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: var(--surface-1); }
 .gp-summary-article-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
 .gp-summary-article-head .gp-summary-article-tags { grid-column: 1 / -1; }
+.gp-summary-article-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .gp-summary-article-name { overflow-wrap: anywhere; font-size: 1rem; font-weight: 800; line-height: 1.2; color: var(--text); }
 .gp-summary-article-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .gp-summary-tag { padding: 1px 7px; border-radius: 6px; background: var(--white); border: 1px solid var(--border-soft); color: var(--text-3);
