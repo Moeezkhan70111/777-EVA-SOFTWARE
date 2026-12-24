@@ -58,7 +58,7 @@ describe("Salaries lock", () => {
     api.unlockSalaries!.mockResolvedValueOnce({ accepted: false, reason: "That password is not right." })
       .mockResolvedValueOnce({ accepted: true, access: "PASSWORD", passwordSet: true, unlocked: true });
     show();
-    expect(await screen.findByText("🔒 Salaries are locked")).toBeInTheDocument();
+    expect(await screen.findByText("Salaries are locked")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change password" })).toBeNull();
     expect(api.listEmployees).not.toHaveBeenCalled();
 
@@ -86,7 +86,7 @@ describe("Salaries lock", () => {
     fireEvent.change(screen.getByLabelText(/^Type it again/), { target: { value: "secret1" } });
     await userEvent.click(screen.getByRole("button", { name: "Save password" }));
     expect(api.setSalariesPassword).toHaveBeenCalledWith({ current: "", next: "secret1" });
-    expect(await screen.findByText("🔒 Salaries are locked")).toBeInTheDocument();
+    expect(await screen.findByText("Salaries are locked")).toBeInTheDocument();
   });
 
   it("tells anyone else that an administrator sets the first password, and locks again on leaving", async () => {

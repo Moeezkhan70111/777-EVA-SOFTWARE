@@ -737,7 +737,7 @@ export const copy = {
     checkFailed: "Whether Salaries can open here could not be read.",
     hiddenTitle: "Salaries are not available on this computer",
     hiddenHint: "Salaries open only on the accounts computer and the owner's computer.",
-    lockedTitle: "🔒 Salaries are locked",
+    lockedTitle: "Salaries are locked",
     lockedHint: "Enter the Salaries password to see employees and their salaries.",
     passwordLabel: "Salaries password",
     open: "Open Salaries",

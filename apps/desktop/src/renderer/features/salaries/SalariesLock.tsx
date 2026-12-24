@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { useNotifications } from "../../state/NotificationsContext";
 import { SALARIES_PASSWORD_MIN_LENGTH } from "../../../shared/salariesAccess";
 import { salariesRefusalOf, salariesStatusOf, type SalariesStatus } from "./salariesAccess";
 import { SalaryField } from "./SalaryField";
+import { SALARY_ICONS } from "./SalaryIcons";
 
 // THE SALARIES LOCK on PC1 (owner, 8 Dec 2026: "PC1 requires a password to open salaries card"):
 //
@@ -16,6 +16,11 @@ import { SalaryField } from "./SalaryField";
 // The first time, an administrator sets the password here (twice, so a typo does not lock everyone out); anyone else is
 // told an administrator must. One field and one action (Hick); the password is checked by the main process, which also
 // refuses every salary read until it is (main/salariesAccess.ts).
+//
+// THE LOOK (owner, 24 Dec 2026: "redesign the password page in the salary theme, centred, an appropriate size"): one
+// card of the Salaries width-family, centred in the page under the Salaries title. Its head is the blue band of the
+// Salaries summary's first card, with the lock in a round white tile; under it the field, one full-width Open Salaries,
+// and Change password as a quiet link beneath (administrators only).
 
 const text = copy.salariesLock;
 
@@ -28,7 +33,7 @@ interface SalariesLockProps {
 export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onStatus }) => {
   const [changing, setChanging] = useState(false);
   let body: React.ReactNode;
-  if (!status.passwordSet && !isAdmin) body = <StateView kind="empty" title={text.notSetTitle} hint={text.notSetHint} />;
+  if (!status.passwordSet && !isAdmin) body = <LockCard icon="lock" title={text.notSetTitle} hint={text.notSetHint} />;
   else if (!status.passwordSet) body = <PasswordForm title={text.firstTitle} hint={text.firstHint} askCurrent={false} onDone={onStatus} />;
   else if (changing) body = <PasswordForm title={text.changeLabel} askCurrent onDone={(next) => { setChanging(false); onStatus(next); }} onCancel={() => setChanging(false)} />;
   else body = <UnlockForm onUnlocked={onStatus} onChange={isAdmin ? () => setChanging(true) : undefined} />;
@@ -36,10 +41,22 @@ export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onS
   return (
     <div className="page doc-themed cl-page sal-page">
       <header className="cl-head"><div className="cl-head-title"><h1>{copy.salaries.title}</h1></div></header>
-      <section className="card sal-lock">{body}</section>
+      <div className="sal-lock-stage">{body}</div>
     </div>
   );
 };
+
+/** The Salaries lock's card: the blue head with its picture, title and one line, then whatever is asked. */
+const LockCard: React.FC<{ icon: "lock" | "key"; title: string; hint?: string; children?: React.ReactNode }> = ({ icon, title, hint, children }) => (
+  <section className="sal-lock" aria-labelledby="sal-lock-title">
+    <div className="sal-lock-head">
+      <span className="sal-lock-badge">{SALARY_ICONS[icon]}</span>
+      <h2 id="sal-lock-title" className="sal-lock-title">{title}</h2>
+      {hint ? <p className="sal-lock-hint">{hint}</p> : null}
+    </div>
+    {children ? <div className="sal-lock-body">{children}</div> : null}
+  </section>
+);
 
 const UnlockForm: React.FC<{ onUnlocked: (status: SalariesStatus) => void; onChange?: () => void }> = ({ onUnlocked, onChange }) => {
   const api = useDesktopApi();
@@ -64,15 +81,15 @@ const UnlockForm: React.FC<{ onUnlocked: (status: SalariesStatus) => void; onCha
   };
 
   return (
+    <LockCard icon="lock" title={text.lockedTitle} hint={text.lockedHint}>
     <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void open(); }}>
-      <h2 className="sal-lock-title">{text.lockedTitle}</h2>
-      <p className="sal-hint">{text.lockedHint}</p>
       <SalaryField id="sal-lock-password" label={text.passwordLabel} type="password" value={password} problem={problem} onChange={setPassword} required autoFocus maxLength={100} />
       <div className="sal-lock-actions">
-        {onChange ? <button type="button" className="btn btn-secondary" onClick={onChange}>{text.change}</button> : null}
-        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? text.opening : text.open}</button>
+        <button type="submit" className="btn btn-primary sal-lock-go" disabled={busy}>{busy ? text.opening : text.open}</button>
+        {onChange ? <button type="button" className="sal-lock-link" onClick={onChange}>{text.change}</button> : null}
       </div>
     </form>
+    </LockCard>
   );
 };
 
@@ -123,17 +140,17 @@ const PasswordForm: React.FC<PasswordFormProps> = ({ title, hint, askCurrent, on
   };
 
   return (
+    <LockCard icon="key" title={title} hint={hint}>
     <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <h2 className="sal-lock-title">{title}</h2>
-      {hint ? <p className="sal-hint">{hint}</p> : null}
       {askCurrent ? <SalaryField id="sal-lock-current" label={text.currentLabel} type="password" value={values.current} problem={problems.current} onChange={set("current")} required autoFocus maxLength={100} /> : null}
       <SalaryField id="sal-lock-next" label={text.newLabel} type="password" value={values.next} problem={problems.next} onChange={set("next")} required autoFocus={!askCurrent} maxLength={100} />
       <SalaryField id="sal-lock-again" label={text.confirmLabel} type="password" value={values.again} problem={problems.again} onChange={set("again")} required maxLength={100} />
       {refusal ? <p className="sal-problem sal-refusal" role="alert">⚠ {refusal}</p> : null}
       <div className="sal-lock-actions">
-        {onCancel ? <button type="button" className="btn btn-secondary" onClick={onCancel}>{text.cancel}</button> : null}
-        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? text.saving : text.save}</button>
+        <button type="submit" className="btn btn-primary sal-lock-go" disabled={busy}>{busy ? text.saving : text.save}</button>
+        {onCancel ? <button type="button" className="sal-lock-link" onClick={onCancel}>{text.cancel}</button> : null}
       </div>
     </form>
+    </LockCard>
   );
 };
