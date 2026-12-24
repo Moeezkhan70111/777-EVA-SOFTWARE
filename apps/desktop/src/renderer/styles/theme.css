@@ -12122,8 +12122,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-fire { min-height: 40px; }
 /* The Salaries lock on PC1 (8 Dec 2026; redesigned 24 Dec): one card centred under the Salaries title, its head the
    blue band of the summary's first card with the lock in a round white tile, then the field and one wide Open. */
-.sal-lock-stage { display: grid; place-items: center; min-height: calc(100vh - 220px); padding: 12px 0 48px; }
-.sal-lock { position: relative; width: min(100%, 540px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
+/* Close under the title, not floating in an empty page (owner, 24 Dec 2026: "too much empty space"). */
+.sal-lock-stage { display: grid; justify-items: center; align-content: start; padding: 24px 0 40px; }
+.sal-lock { position: relative; width: min(100%, 600px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
   background: var(--white); box-shadow: 0 14px 40px rgba(9, 59, 32, 0.12); }
 .sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 40px 88px 34px; text-align: center; color: var(--white);
   background: var(--us-band-navy); } /* the deep green: white on it reads at 7:1 or more, end to end */
