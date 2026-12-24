@@ -12113,20 +12113,20 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-lock { position: relative; width: min(100%, 540px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
   background: var(--white); box-shadow: 0 14px 40px rgba(9, 59, 32, 0.12); }
 .sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 40px 88px 34px; text-align: center; color: var(--white);
-  background: var(--us-band-blue); }
+  background: var(--us-band-navy); } /* the deep green: white on it reads at 7:1 or more, end to end */
 /* The key hangs on its cord from the card's top right corner and sways a little; still with reduced motion. */
 .sal-lock-key { position: absolute; z-index: 1; top: 0; right: 34px; width: 30px; height: 84px; color: var(--white);
   filter: drop-shadow(0 4px 6px rgba(9, 59, 32, 0.35)); transform-origin: 50% 0; animation: sal-key-sway 3.2s ease-in-out infinite; }
 @keyframes sal-key-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 @media (prefers-reduced-motion: reduce) { .sal-lock-key { animation: none; } }
-.sal-lock-title { margin: 0; color: var(--white); font-size: 1.35rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+.sal-lock-title { margin: 0; color: var(--white); font-size: 1.45rem; font-weight: 800; letter-spacing: 0; line-height: 1.25; }
 .sal-lock-hint { max-width: 40ch; margin: 0; color: oklch(1 0 0 / 0.9); font-size: 0.92rem; font-weight: 500; line-height: 1.5; }
 .sal-lock-body { padding: 28px 36px 30px; }
 .sal-lock .sal-form { gap: 14px; }
 .sal-lock-actions { display: grid; justify-items: center; gap: 8px; margin-top: 6px; }
 .sal-lock .sal-lock-go { width: 100%; min-height: 52px; justify-content: center; border: 0; font-size: 1rem; font-weight: 700; letter-spacing: 0;
-  background: var(--us-band-blue); box-shadow: 0 6px 16px rgba(18, 138, 75, 0.28); }
-.sal-lock .sal-lock-go:hover:not(:disabled) { background: var(--us-band-navy); }
+  background: var(--us-band-navy); box-shadow: 0 6px 16px rgba(9, 59, 32, 0.28); }
+.sal-lock .sal-lock-go:hover:not(:disabled) { background: var(--sp-navy-2); }
 .sal-lock-link { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--sp-radius-control); background: none;
   color: var(--sp-navy-2); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
 .sal-lock-link:hover { background: var(--sp-blue-soft); }
