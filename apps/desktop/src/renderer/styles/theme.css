@@ -12123,7 +12123,22 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* The Salaries lock on PC1 (8 Dec 2026; redesigned 24 Dec): one card centred under the Salaries title, its head the
    blue band of the summary's first card with the lock in a round white tile, then the field and one wide Open. */
 /* Close under the title, not floating in an empty page (owner, 24 Dec 2026: "too much empty space"). */
-.sal-lock-stage { display: grid; justify-items: center; align-content: start; padding: 24px 0 40px; }
+.sal-lock-stage { position: relative; min-height: calc(100vh - 210px); }
+.sal-lock-front { position: relative; z-index: 1; display: grid; justify-items: center; padding: 56px 16px 40px; }
+/* The page's shape behind the card, blurred and faded: the figures, then the employee rows. */
+.sal-lock-ghost { position: absolute; inset: 0; display: grid; align-content: start; gap: 18px; overflow: hidden; pointer-events: none; user-select: none;
+  filter: blur(6px); opacity: .7;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+.sal-ghost-cards { display: grid; grid-template-columns: 1.35fr 1fr .9fr; gap: 14px; }
+.sal-ghost-card { height: 118px; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: var(--white); }
+.sal-ghost-card--hero { border: 0; background: var(--us-band-blue); }
+.sal-ghost-table { display: grid; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); background: var(--white); }
+.sal-ghost-row { display: grid; grid-template-columns: 38px 2fr 1fr 1fr 1fr; align-items: center; gap: 24px; padding: 18px 20px; border-top: 1px solid var(--sp-line); }
+.sal-ghost-row:first-child { border-top: 0; }
+.sal-ghost-face { width: 38px; height: 38px; border-radius: 50%; background: var(--sp-blue-soft); }
+.sal-ghost-bar { height: 12px; border-radius: 6px; background: var(--sp-ground); }
+.sal-ghost-bar--name { width: 70%; background: var(--sp-blue-line); }
+.sal-ghost-bar--pay { width: 60%; justify-self: end; background: var(--sp-blue-line); }
 .sal-lock { position: relative; width: min(100%, 600px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
   background: var(--white); box-shadow: 0 14px 40px rgba(9, 59, 32, 0.12); }
 .sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 40px 88px 34px; text-align: center; color: var(--white);
