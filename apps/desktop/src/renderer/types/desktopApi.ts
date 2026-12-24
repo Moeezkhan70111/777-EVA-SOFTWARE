@@ -2981,7 +2981,7 @@ export interface DesktopApi {
   getEmployee(employeeId: string): Promise<unknown>;
   /** Raises a salary by a percentage or a fixed amount, on the salary seen (ACCOUNTS lease). Checked by the page. */
   incrementEmployeeSalary(input: { employeeId: string; kind: "PERCENT" | "FIXED"; value: string; effectiveOn: string; note: string; expectedSalaryPaisa: number }): Promise<unknown>;
-  /** Whether Salaries show on this computer (OPEN, PASSWORD on PC1, HIDDEN elsewhere), and whether it is unlocked. Checked by the page. */
+  /** Whether Salaries show on this computer (PASSWORD on every PC since 24 Dec 2026), and whether it is unlocked. Checked by the page. */
   getSalariesAccess(): Promise<unknown>;
   /** Unlocks Salaries on PC1 with the Salaries password. Checked by the page. */
   unlockSalaries(password: string): Promise<unknown>;
