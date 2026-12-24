@@ -6,7 +6,7 @@ import { useNotifications } from "../../state/NotificationsContext";
 import { SALARIES_PASSWORD_MIN_LENGTH } from "../../../shared/salariesAccess";
 import { salariesRefusalOf, salariesStatusOf, type SalariesStatus } from "./salariesAccess";
 import { SalaryField } from "./SalaryField";
-import { HangingKey } from "./SalaryIcons";
+import { HangingKey, LockMark } from "./SalaryIcons";
 
 // THE SALARIES LOCK on PC1 (owner, 8 Dec 2026: "PC1 requires a password to open salaries card"):
 //
@@ -48,6 +48,7 @@ export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onS
       <div className="sal-lock-stage">
         {/* The page around the card (owner, 24 Dec 2026: a soft green panel, a large faint key drawn in it). */}
         <HangingKey className="sal-lock-watermark" />
+        <LockMark className="sal-lock-watermark sal-lock-watermark--lock" />
         <div className="sal-lock-front">{body}</div>
       </div>
     </div>

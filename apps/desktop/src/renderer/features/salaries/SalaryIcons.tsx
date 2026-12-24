@@ -28,3 +28,13 @@ export const HangingKey: React.FC<{ className?: string }> = ({ className = "sal-
     <path d="M24 119h7" />
   </svg>
 );
+
+/** A padlock in the same line as HangingKey, for the password page's bottom right corner (owner, 24 Dec 2026). Decorative only. */
+export const LockMark: React.FC<{ className?: string }> = ({ className }) => (
+  <svg className={className} viewBox="0 0 80 100" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M22 44V30a18 18 0 0 1 36 0v14" />
+    <rect x="10" y="44" width="60" height="50" rx="9" />
+    <circle cx="40" cy="64" r="6" />
+    <path d="M40 70v10" />
+  </svg>
+);
