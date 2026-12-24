@@ -6,7 +6,7 @@ import { StateView } from "../../../components/shared/StateView";
 import { ReadOnlyNotice } from "../../../components/shared/ReadOnlyNotice";
 import { copy } from "../../../config/copy";
 import { useNotifications } from "../../../state/NotificationsContext";
-import { announceVoucherPrint } from "../../rawMaterial/storeVoucher";
+import { printAndAnnounce } from "../../rawMaterial/storeVoucher";
 import { LeasedStation } from "../LeasedStation";
 import { printHandSlip } from "./handSlip";
 import { useVoucherChoices } from "./useVoucherChoices";
@@ -88,9 +88,8 @@ const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, usern
     return null;
   };
 
-  const print = async () => {
-    if (voucher) announceVoucherPrint(await printHandSlip(voucher, username ?? null, purpose), push);
-  };
+  /** Prints the voucher's slip; true once it reached the slip printer (its Print button's states wait on it). */
+  const print = (): Promise<boolean> => printAndAnnounce(async () => (voucher ? printHandSlip(voucher, username ?? null, purpose) : null), push);
 
   const body = (() => {
     if (state.loading || choices.loading) return <StateView kind="loading" compact />;
@@ -120,7 +119,7 @@ const VoucherPanel: React.FC<HandVoucherPanelProps> = ({ direction, token, usern
       <VoucherDetails
         voucher={readOnly ? { ...voucher, editable: false } : voucher}
         busy={busy}
-        onPrint={() => void print()}
+        onPrint={print}
         onEdit={state.startEdit}
         onDelete={() => setConfirmingDelete(true)}
       />

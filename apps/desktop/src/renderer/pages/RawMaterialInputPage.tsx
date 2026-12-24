@@ -15,7 +15,8 @@ import { playScanSound } from "../utils/playScanSound";
 import { copy } from "../config/copy";
 import { formatDateTime } from "../utils/dates";
 import { printReceivingReceipt } from "../features/rawMaterial/receivingReceipt";
-import { announceVoucherPrint, quantityFigure } from "../features/rawMaterial/storeVoucher";
+import { printAndAnnounce, quantityFigure } from "../features/rawMaterial/storeVoucher";
+import { StorePrintButton } from "../features/store/StorePrintButton";
 import { isCompleteQr, sanitizeScanInput } from "../utils/qr";
 import { LEASE_DOMAIN, RECEIVING_SESSION_KIND, isRawMaterialReceiptPartyType, isRawMaterialReturnPartyType, isValidRawMaterialQrId, type ReceivingSessionKind } from "@erp/domain";
 import { LeasedStation } from "../features/store/LeasedStation";
@@ -153,7 +154,7 @@ interface RawMaterialInputPageProps {
    * Given where the screen around the station shows Print receipt (the Store page's rail head): the
    * station hands it the print action while a session is open, and leaves its own button out.
    */
-  onPrintReceipt?: (print: (() => void) | null) => void;
+  onPrintReceipt?: (print: (() => Promise<boolean>) | null) => void;
   /** A supplier's DELIVERY (Move In, the default) or a contractor's RETURN (owner, 21 Dec 2026). */
   kind?: ReceivingSessionKind;
 }
@@ -359,10 +360,11 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
     }
   }, [inputVal, submitScan]);
 
-  const print = useCallback(() => {
-    if (!summary) return;
-    void printReceivingReceipt(summary, username).then((outcome) => announceVoucherPrint(outcome, push));
-  }, [summary, username, push]);
+  /** Prints the receipt; true once it reached the slip printer (the Print button's three states wait on it). */
+  const print = useCallback(
+    () => printAndAnnounce(async () => (summary ? printReceivingReceipt(summary, username) : null), push),
+    [summary, username, push]
+  );
 
   // Print receipt in the screen around the station, for as long as there is a session to print.
   useEffect(() => {
@@ -418,9 +420,7 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
               </div>
               <PartyTypeBadge partyType={suppliers.find((party) => party.id === partyId)?.partyType} />
               {summary && summary.totalPackets > 0 ? (
-                <button type="button" className="ssn-btn ssn-btn--ghost" onClick={print}>
-                  Print last receipt
-                </button>
+                <StorePrintButton className="ssn-btn ssn-btn--ghost" onPrint={print} label="Print last receipt" />
               ) : null}
             </>
           )
@@ -433,9 +433,7 @@ const RawMaterialInputStation: React.FC<RawMaterialInputPageProps> = ({ token, u
             <button type="button" className="ssn-btn" onClick={() => void endSession()} disabled={busy || !open}>
               End session
             </button>
-            <button type="button" className="ssn-btn" onClick={print} disabled={!summary || summary.totalPackets === 0}>
-              Print slip
-            </button>
+            <StorePrintButton className="ssn-btn" onPrint={print} disabled={!summary || summary.totalPackets === 0} label="Print slip" />
           </>
         )}
         {onNavigate ? (

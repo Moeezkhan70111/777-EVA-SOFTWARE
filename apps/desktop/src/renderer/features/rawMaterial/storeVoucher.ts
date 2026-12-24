@@ -277,3 +277,22 @@ export const announceVoucherPrint = (
   if (outcome.kind === "window") push("warning", copy.storeVoucherPrint.notSentTitle, copy.storeVoucherPrint.windowBody(outcome.reason));
   if (outcome.kind === "blocked") push("error", copy.storeVoucherPrint.notSentTitle, copy.storeVoucherPrint.blockedBody(outcome.reason));
 };
+
+/**
+ * Prints, tells the operator what became of it, and says whether it reached the slip printer: what a Print button's
+ * three states wait on (StorePrintButton). A print that throws is a print that did not happen.
+ */
+export const printAndAnnounce = async (
+  printing: () => Promise<VoucherPrintOutcome | null>,
+  push: (kind: "success" | "warning" | "error", title: string, message?: string) => void
+): Promise<boolean> => {
+  try {
+    const outcome = await printing();
+    if (outcome === null) return false;
+    announceVoucherPrint(outcome, push);
+    return outcome.kind === "printed";
+  } catch {
+    push("error", copy.storeVoucherPrint.notSentTitle, copy.storeVoucherPrint.failedBody);
+    return false;
+  }
+};

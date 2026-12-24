@@ -3,6 +3,7 @@ import { STORE_HAND_VOUCHER_STATUS } from "@erp/domain";
 import { copy } from "../../../config/copy";
 import type { HandVoucher } from "../../../types/desktopApi";
 import { formatDateTime } from "../../../utils/dates";
+import { StorePrintButton } from "../StorePrintButton";
 import { formatQuantity } from "../../rawMaterial/rawMaterial";
 
 // A stored store hand voucher (Move In or Move Out), read-only:
@@ -17,7 +18,8 @@ import { formatQuantity } from "../../rawMaterial/rawMaterial";
 interface VoucherDetailsProps {
   voucher: HandVoucher;
   busy: boolean;
-  onPrint: () => void;
+  /** Resolves true once the slip reached the printer: the Print button's three states wait on it. */
+  onPrint: () => Promise<boolean>;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -50,9 +52,7 @@ export const VoucherDetails: React.FC<VoucherDetailsProps> = ({ voucher, busy, o
           <StatusBadge voucher={voucher} />
         </div>
         <div className="siv-actions">
-          <button type="button" className="btn btn-secondary" disabled={busy || deleted} onClick={onPrint}>
-            {words.print}
-          </button>
+          <StorePrintButton className="btn btn-secondary" disabled={busy || deleted} onPrint={onPrint} label={words.print} />
           {voucher.editable ? (
             <>
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={onEdit}>

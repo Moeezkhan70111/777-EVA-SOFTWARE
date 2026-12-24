@@ -6,7 +6,8 @@ import { formatTime, toIsoDate } from "../../../utils/dates";
 import type { RawMaterialIssueSessionRow } from "../../../types/desktopApi";
 import { useNotifications } from "../../../state/NotificationsContext";
 import { printIssueSlip } from "../../rawMaterial/issueSlip";
-import { announceVoucherPrint } from "../../rawMaterial/storeVoucher";
+import { printAndAnnounce } from "../../rawMaterial/storeVoucher";
+import { StorePrintButton } from "../StorePrintButton";
 import { STORE_DIRECTION } from "@erp/domain";
 import { ScanSessionActions } from "../scanReversal/ScanSessionActions";
 
@@ -28,10 +29,11 @@ const useReprint = (username?: string) => {
   const api = useDesktopApi();
   const { push } = useNotifications();
   return useCallback(
-    async (sessionId: string) => {
-      const summary = await api.getRawMaterialIssueSessionSummary(sessionId);
-      if (summary) announceVoucherPrint(await printIssueSlip(summary, username), push);
-    },
+    (sessionId: string): Promise<boolean> =>
+      printAndAnnounce(async () => {
+        const summary = await api.getRawMaterialIssueSessionSummary(sessionId);
+        return summary ? printIssueSlip(summary, username) : null;
+      }, push),
     [api, push, username]
   );
 };
@@ -58,7 +60,7 @@ const useIssuedOn = (day: string, refreshKey: string) => {
   return { rows, loading, error, reload };
 };
 
-const IssuedRow: React.FC<{ row: RawMaterialIssueSessionRow; onReprint: (sessionId: string) => void; onChanged: () => void }> = ({ row, onReprint, onChanged }) => (
+const IssuedRow: React.FC<{ row: RawMaterialIssueSessionRow; onReprint: (sessionId: string) => Promise<boolean>; onChanged: () => void }> = ({ row, onReprint, onChanged }) => (
   <li className="sp-issued-row">
     <span className="sp-issued-code">{row.session.code}</span>
     <span>{row.partyName ?? text.noParty}</span>
@@ -66,15 +68,8 @@ const IssuedRow: React.FC<{ row: RawMaterialIssueSessionRow; onReprint: (session
     <span>
       {row.session.status === "OPEN" ? text.open : text.closed} · {formatTime(row.session.startedAt)}
     </span>
-    <button
-      type="button"
-      className="btn btn-secondary btn-sm"
-      aria-label={text.reprintFor(row.session.code)}
-      disabled={row.packets === 0}
-      onClick={() => onReprint(row.session.id)}
-    >
-      {copy.storeStation.reprintSlip}
-    </button>
+    <StorePrintButton className="btn btn-secondary btn-sm" aria-label={text.reprintFor(row.session.code)} disabled={row.packets === 0}
+      onPrint={() => onReprint(row.session.id)} label={copy.storeStation.reprintSlip} />
     <span className="sp-issued-actions">
       <ScanSessionActions
         session={{ direction: STORE_DIRECTION.OUT, sessionId: row.session.id, code: row.session.code, partyName: row.partyName, startedAt: row.session.startedAt }}
@@ -89,7 +84,7 @@ export const IssuedToday: React.FC<IssuedTodayProps> = ({ refreshKey, username }
   const [day, setDay] = useState(() => toIsoDate());
   const { rows, loading, error, reload } = useIssuedOn(day, refreshKey);
   const reprint = useReprint(username);
-  const onReprint = (sessionId: string) => void reprint(sessionId);
+  const onReprint = (sessionId: string) => reprint(sessionId);
   return (
     <section aria-labelledby="sp-issued-title">
       <h2 id="sp-issued-title" className="section-label">

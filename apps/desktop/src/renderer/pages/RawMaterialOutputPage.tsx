@@ -12,7 +12,8 @@ import { useNotifications } from "../state/NotificationsContext";
 import { playScanSound } from "../utils/playScanSound";
 import { copy } from "../config/copy";
 import { printIssueSlip } from "../features/rawMaterial/issueSlip";
-import { announceVoucherPrint } from "../features/rawMaterial/storeVoucher";
+import { printAndAnnounce } from "../features/rawMaterial/storeVoucher";
+import { StorePrintButton } from "../features/store/StorePrintButton";
 import { formatDateTime } from "../utils/dates";
 import { isCompleteQr, sanitizeScanInput } from "../utils/qr";
 import { ISSUE_SESSION_KIND, LEASE_DOMAIN, isMachineProgramCodeScan, isValidRawMaterialQrId, issueSessionPartyTypes, type IssueSessionKind } from "@erp/domain";
@@ -235,7 +236,7 @@ interface RawMaterialOutputPageProps {
    * Given where the screen around the station shows Print slip (the Store page's rail head): the
    * station hands it the print action while there is a slip to print, and leaves its own button out.
    */
-  onPrintSlip?: (print: (() => void) | null) => void;
+  onPrintSlip?: (print: (() => Promise<boolean>) | null) => void;
   /** Move Out to a contractor (the default), or Return Move Out to a supplier (owner, 22 Dec 2026): the same station. */
   kind?: IssueSessionKind;
 }
@@ -480,10 +481,11 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
     push("success", "Session closed", `${summary?.totalPackets ?? 0} packet(s) issued`);
   };
 
-  const print = useCallback(() => {
-    if (!summary) return;
-    void printIssueSlip(summary, username).then((outcome) => announceVoucherPrint(outcome, push));
-  }, [summary, username, push]);
+  /** Prints the slip; true once it reached the slip printer (the Print button's three states wait on it). */
+  const print = useCallback(
+    () => printAndAnnounce(async () => (summary ? printIssueSlip(summary, username) : null), push),
+    [summary, username, push]
+  );
 
   // The full-screen station prints a slip once there is a packet on it. On the Store page, Print
   // Receipt is in the rail's head as on Move in: from the moment a session opens, and after it ends
@@ -558,9 +560,7 @@ const RawMaterialOutputStation: React.FC<RawMaterialOutputPageProps> = ({
             <button type="button" className="ssn-btn" onClick={() => void endSession()} disabled={!locked}>
               End session
             </button>
-            <button type="button" className="ssn-btn" onClick={print} disabled={!hasSlip}>
-              Print slip
-            </button>
+            <StorePrintButton className="ssn-btn" onPrint={print} disabled={!hasSlip} label="Print slip" />
           </>
         )}
         {onNavigate ? (

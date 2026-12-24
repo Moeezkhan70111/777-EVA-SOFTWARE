@@ -3708,6 +3708,10 @@ export const copy = {
     notSentTitle: "Not sent to the slip printer",
     windowBody: (reason: string) => `${reason}. The slip is open in a window, to print from there.`,
     blockedBody: (reason: string) => `${reason}. Allow popups to print the slip from a window instead.`,
+    failedBody: "The slip could not be made. Try again.",
+    // Every Print button in the Store (owner, 24 Dec 2026: "three states: pressed, process, success/completed").
+    printing: "Printing…",
+    printed: "Printed",
   },
 
   // The Stock tab's category buttons (1 Nov 2026).

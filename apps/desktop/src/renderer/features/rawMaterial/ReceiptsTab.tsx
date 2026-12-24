@@ -10,7 +10,8 @@ import { copy } from "../../config/copy";
 import { formatDate, formatDateTime, isoDateDaysAgo, toIsoDate } from "../../utils/dates";
 import { formatWholeMoney } from "../../app/format";
 import { printReceivingReceipt } from "./receivingReceipt";
-import { announceVoucherPrint } from "./storeVoucher";
+import { printAndAnnounce } from "./storeVoucher";
+import { StorePrintButton } from "../store/StorePrintButton";
 import { downloadCsv, exportFileName } from "../../utils/exportFile";
 import { buildPurchaseLinesSheet } from "./rawMaterialExports";
 import { formatQuantity } from "./rawMaterial";
@@ -188,17 +189,21 @@ export const ReceiptsTab: React.FC<ReceiptsTabProps> = ({ username, onNavigate }
       return next;
     });
 
-  const printSession = async (session: RawMaterialReceivingSession) => {
+  /** Prints a delivery's receipt again; true once it reached the slip printer (its Print button's states wait on it). */
+  const printSession = async (session: RawMaterialReceivingSession): Promise<boolean> => {
+    let summary: Awaited<ReturnType<typeof api.getRawMaterialReceivingSessionSummary>>;
     try {
-      const summary = await api.getRawMaterialReceivingSessionSummary(session.id);
-      if (!summary) {
-        push("error", copy.toast.notFound, "That delivery could not be read.");
-        return;
-      }
-      announceVoucherPrint(await printReceivingReceipt(summary, username), push);
+      summary = await api.getRawMaterialReceivingSessionSummary(session.id);
     } catch {
       push("error", copy.toast.failed, "That delivery could not be read.");
+      return false;
     }
+    if (!summary) {
+      push("error", copy.toast.notFound, "That delivery could not be read.");
+      return false;
+    }
+    const found = summary;
+    return printAndAnnounce(() => printReceivingReceipt(found, username), push);
   };
 
   // Raw Material Input auto-resumes whatever session is open on this terminal, so
@@ -521,9 +526,7 @@ export const ReceiptsTab: React.FC<ReceiptsTabProps> = ({ username, onNavigate }
                             Continue
                           </button>
                         ) : null}
-                        <button type="button" className="btn btn-sm btn-secondary" onClick={() => void printSession(session)}>
-                          🖨 Receipt
-                        </button>
+                        <StorePrintButton className="btn btn-sm btn-secondary" onPrint={() => printSession(session)} label="🖨 Receipt" />
                         <ScanSessionActions
                           session={{ direction: STORE_DIRECTION.IN, sessionId: session.id, code: session.code, partyName: session.partyName, startedAt: session.startedAt }}
                           onChanged={() => void loadSessions()}
