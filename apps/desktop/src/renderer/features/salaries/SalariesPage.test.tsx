@@ -250,8 +250,8 @@ describe("An employee's card", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "Open SYNTHETIC ALI's card" }));
     await userEvent.click(await screen.findByRole("button", { name: "Increment SYNTHETIC ALI's salary" }));
-    await userEvent.click(screen.getByRole("button", { name: "Fixed amount (Rs)" }));
-    expect(screen.getByRole("button", { name: "Fixed amount (Rs)" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Fixed amount" }));
+    expect(screen.getByRole("button", { name: "Fixed amount" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Save increment" }));
     expect(screen.getByText(/Type the increment in rupees/)).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: /^Amount/ }), { target: { value: "1500" } });

@@ -13045,3 +13045,17 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .sal-step.is-now .sal-step-dot { width: 18px; height: 18px; margin-left: 5px; border-color: var(--sp-mode-on-start); background: var(--sp-mode-on-start);
   box-shadow: 0 0 0 4px var(--sp-blue-soft); }
 .sal-step.is-now .sal-step-pay { font-size: 1.15rem; }
+/* Increment by: Percentage | Fixed amount (owner, 24 Dec 2026: "improve these buttons, perfect formatting"). The
+   Pictures segmented control's tray (.pic-filters), across the form, each half the same width: its unit in a round
+   badge, then its name. The chosen half lifts out white, its badge in the Store blue. */
+.sal-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 4px; border-radius: var(--sp-radius-control); background: var(--sp-line); }
+.sal-kind { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 var(--space-4); border: 0;
+  border-radius: calc(var(--sp-radius-control) - 3px); background: transparent; color: var(--sp-muted); font: inherit; font-size: 0.95rem; font-weight: 600;
+  cursor: pointer; transition: background-color 140ms ease, color 140ms ease, box-shadow 160ms ease; }
+.sal-kind:hover:not(.is-on) { color: var(--sp-navy); background: color-mix(in oklch, var(--white) 45%, transparent); }
+.sal-kind.is-on { background: var(--white); color: var(--sp-navy); font-weight: 800; box-shadow: var(--shadow-sm); }
+.sal-kind:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: 1px; }
+.sal-kind-glyph { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: var(--white);
+  color: var(--sp-muted); font-size: 0.8rem; font-weight: 800; font-variant-numeric: tabular-nums; transition: background-color 140ms ease, color 140ms ease; }
+.sal-kind.is-on .sal-kind-glyph { background: var(--sp-mode-on-start); color: var(--white); }
+@media (prefers-reduced-motion: reduce) { .sal-kind, .sal-kind-glyph { transition: none; } }
