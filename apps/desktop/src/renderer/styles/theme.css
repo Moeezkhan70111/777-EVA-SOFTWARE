@@ -12129,6 +12129,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-lock .sal-lock-go { width: 100%; min-height: 52px; justify-content: center; border: 0; font-size: 1rem; font-weight: 700; letter-spacing: 0;
   background: var(--us-band-navy); box-shadow: 0 6px 16px rgba(9, 59, 32, 0.28); }
 .sal-lock .sal-lock-go:hover:not(:disabled) { background: var(--sp-navy-2); }
+/* Its three states (ProgressButton): working stays on the deep green with the ring, done is the app's green with the tick. */
+.sal-lock .sal-lock-go.pb.pb--busy:disabled { background: var(--us-band-navy); color: var(--white); box-shadow: none; }
+.sal-lock .sal-lock-go.pb.pb--done:disabled { background: var(--success-strong); color: var(--white); box-shadow: none; }
 .sal-lock-link { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--sp-radius-control); background: none;
   color: var(--sp-navy-2); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
 .sal-lock-link:hover { background: var(--sp-blue-soft); }

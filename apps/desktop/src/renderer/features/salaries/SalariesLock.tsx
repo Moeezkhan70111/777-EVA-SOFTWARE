@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { ProgressButton, useProgress } from "../../components/shared/ProgressButton";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { useNotifications } from "../../state/NotificationsContext";
@@ -22,7 +23,8 @@ import { HangingKey } from "./SalaryIcons";
 // summary's first card, a key hanging on its cord from the top right corner; under it the field, one full-width Open Salaries,
 // and Change password as a quiet link beneath (administrators only). Green (owner, 24 Dec 2026: "make the theme of it
 // green, increase the width"): the Dana page's green tone, and the showroom bill's boxes, the label sitting inside the box
-// until it is typed in (placeholder " " is what lets the CSS tell an empty box).
+// until it is typed in (placeholder " " is what lets the CSS tell an empty box). Open Salaries and Save password are the
+// shared three-state button (pressed, working, done), and the page moves on only after the done state has shown.
 
 const text = copy.salariesLock;
 
@@ -63,31 +65,35 @@ const LockCard: React.FC<{ title: string; hint?: string; children?: React.ReactN
 const UnlockForm: React.FC<{ onUnlocked: (status: SalariesStatus) => void; onChange?: () => void }> = ({ onUnlocked, onChange }) => {
   const api = useDesktopApi();
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
+  const { state, run } = useProgress();
+  const opened = useRef<SalariesStatus | null>(null);
 
-  const open = async () => {
-    if (!password) { setProblem(text.required); return; }
-    setBusy(true);
-    setProblem(undefined);
+  /** Resolves true only when the password opened Salaries; the page moves on after the done state. */
+  const open = async (): Promise<boolean> => {
     try {
       const reply: unknown = await api.unlockSalaries(password);
       const next = salariesStatusOf(reply);
-      if (next?.unlocked) onUnlocked(next);
-      else { setProblem(salariesRefusalOf(reply, text.failed)); setPassword(""); }
+      if (next?.unlocked) { opened.current = next; return true; }
+      setProblem(salariesRefusalOf(reply, text.failed));
+      setPassword("");
     } catch {
       setProblem(text.failed);
-    } finally {
-      setBusy(false);
     }
+    return false;
+  };
+  const submit = () => {
+    if (!password) { setProblem(text.required); return; }
+    setProblem(undefined);
+    void run(open, () => { if (opened.current) onUnlocked(opened.current); });
   };
 
   return (
     <LockCard title={text.lockedTitle} hint={text.lockedHint}>
-    <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void open(); }}>
+    <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <SalaryField id="sal-lock-password" label={text.passwordLabel} type="password" value={password} problem={problem} onChange={setPassword} required autoFocus maxLength={100} placeholder=" " />
       <div className="sal-lock-actions">
-        <button type="submit" className="btn btn-primary sal-lock-go" disabled={busy}>{busy ? text.opening : text.open}</button>
+        <ProgressButton type="submit" className="btn btn-primary sal-lock-go" state={state} idleLabel={text.open} busyLabel={text.opening} doneLabel={text.opened} />
         {onChange ? <button type="button" className="sal-lock-link" onClick={onChange}>{text.change}</button> : null}
       </div>
     </form>
@@ -119,37 +125,40 @@ const PasswordForm: React.FC<PasswordFormProps> = ({ title, hint, askCurrent, on
   const { push } = useNotifications();
   const [values, setValues] = useState<Record<PasswordField, string>>({ current: "", next: "", again: "" });
   const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const { state, run } = useProgress();
+  const saved = useRef<SalariesStatus | null>(null);
   const problems = tried ? passwordProblems(values, askCurrent) : {};
   const set = (field: PasswordField) => (value: string) => setValues((current) => ({ ...current, [field]: value }));
 
-  const save = async () => {
-    setTried(true);
-    setRefusal(null);
-    if (Object.keys(passwordProblems(values, askCurrent)).length > 0) return;
-    setBusy(true);
+  /** Resolves true only when the password was saved; the card moves on after the done state. */
+  const save = async (): Promise<boolean> => {
     try {
       const reply: unknown = await api.setSalariesPassword({ current: values.current, next: values.next });
       const next = salariesStatusOf(reply);
-      if (next) { push("success", text.savedTitle, text.savedBody); onDone(next); }
-      else setRefusal(salariesRefusalOf(reply, text.failed));
+      if (next) { saved.current = next; push("success", text.savedTitle, text.savedBody); return true; }
+      setRefusal(salariesRefusalOf(reply, text.failed));
     } catch {
       setRefusal(text.failed);
-    } finally {
-      setBusy(false);
     }
+    return false;
+  };
+  const submit = () => {
+    setTried(true);
+    setRefusal(null);
+    if (Object.keys(passwordProblems(values, askCurrent)).length > 0) return;
+    void run(save, () => { if (saved.current) onDone(saved.current); });
   };
 
   return (
     <LockCard title={title} hint={hint}>
-    <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
       {askCurrent ? <SalaryField id="sal-lock-current" label={text.currentLabel} type="password" value={values.current} problem={problems.current} onChange={set("current")} required autoFocus maxLength={100} placeholder=" " /> : null}
       <SalaryField id="sal-lock-next" label={text.newLabel} type="password" value={values.next} problem={problems.next} onChange={set("next")} required autoFocus={!askCurrent} maxLength={100} placeholder=" " />
       <SalaryField id="sal-lock-again" label={text.confirmLabel} type="password" value={values.again} problem={problems.again} onChange={set("again")} required maxLength={100} placeholder=" " />
       {refusal ? <p className="sal-problem sal-refusal" role="alert">⚠ {refusal}</p> : null}
       <div className="sal-lock-actions">
-        <button type="submit" className="btn btn-primary sal-lock-go" disabled={busy}>{busy ? text.saving : text.save}</button>
+        <ProgressButton type="submit" className="btn btn-primary sal-lock-go" state={state} idleLabel={text.save} busyLabel={text.saving} doneLabel={text.saved} />
         {onCancel ? <button type="button" className="sal-lock-link" onClick={onCancel}>{text.cancel}</button> : null}
       </div>
     </form>
