@@ -12124,9 +12124,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    blue band of the summary's first card with the lock in a round white tile, then the field and one wide Open. */
 /* Close under the title, not floating in an empty page (owner, 24 Dec 2026: "too much empty space"). */
 /* The page keeps its own background (owner, 24 Dec 2026: "don't change the background colour"), with a light green
-   rising from the bottom and fading to nothing ("a gradient, light green from bottom to transparent"), and the faint key. */
+   at the top fading to nothing towards the bottom ("make it top to bottom"), and the faint key. */
 .sal-lock-stage { position: relative; display: grid; place-items: center; min-height: calc(100vh - 210px); overflow: hidden;
-  background: linear-gradient(0deg, color-mix(in srgb, var(--sp-mode-on-start) 16%, transparent), transparent 75%); }
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sp-mode-on-start) 16%, transparent), transparent 75%); }
 .sal-lock-front { position: relative; z-index: 1; display: grid; justify-items: center; width: 100%; padding: 40px 16px; }
 /* The large faint key in the panel, tilted, off to the left. */
 .sal-lock-watermark { position: absolute; left: 6%; top: -4%; height: 92%; width: auto; color: var(--sp-mode-on-start); opacity: .1;
