@@ -46,11 +46,11 @@ export const DatePicker: React.FC<DatePickerProps> = ({ id, label, value, onChan
   const trigger = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const place = usePopoverPlace(open, trigger);
+  const pop = useRef<HTMLDivElement>(null);
+  const place = usePopoverPlace(open, trigger, undefined, pop);
   const close = React.useCallback(() => setOpen(false), []);
   useDismiss(open, root, close);
 
-  const pop = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open && choosing) pop.current?.querySelector<HTMLElement>(".dp-wheel")?.focus();
     else if (open) grid.current?.querySelector<HTMLButtonElement>(`[data-day="${focused}"]`)?.focus();
