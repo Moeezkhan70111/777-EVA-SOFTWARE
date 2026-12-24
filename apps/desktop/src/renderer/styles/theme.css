@@ -8318,6 +8318,12 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sp-mode-return[aria-pressed="true"], .sp-mode-half[data-on] .sp-mode-return[aria-pressed="true"] { background: var(--white); color: var(--sp-mode-on-start);
   box-shadow: 0 2px 8px rgba(12, 27, 56, 0.18); }
 .sp-mode-return:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+/* A return that is on opens into a named white pill, and the Move in / Move out beside it fades back (ModeSwitch). */
+.sp-mode-return[aria-pressed="true"] { display: inline-flex; gap: 8px; width: auto; padding: 0 18px 0 13px; border-radius: 999px; }
+.sp-mode-return-name { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+.sp-mode-half[data-on] .sp-mode[aria-pressed="false"] { opacity: .55; }
+.sp-mode-half[data-on] .sp-mode[aria-pressed="false"]:hover { opacity: .85; }
+.sp-mode-name { overflow: hidden; text-overflow: ellipsis; }
 /* A return session left open: a small amber dot on its icon (said in words for a screen reader). */
 .sp-mode-return-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn);
   box-shadow: 0 0 0 2px var(--white); }

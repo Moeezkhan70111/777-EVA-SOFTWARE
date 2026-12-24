@@ -15,6 +15,10 @@ import type { StoreMode } from "./storeTabs";
 // inside the half (a button never holds another). The return's icon turns white-on-blue while its mode is on. A
 // session open anywhere still shows: as the "Open · packets/quantity" chip on a half, as a dot on a return icon, and in
 // words for a screen reader. Which one is on is said by aria-pressed, never by colour alone. Keys 1 to 4 still pick.
+//
+// WHICH OF THE FOUR IS OPEN (owner, 24 Dec 2026: "difficult to distinguish which tab is open"): when a return is on, its
+// icon opens into a white pill that names it ("↩ Return Move In") and the Move in / Move out beside it fades back, so
+// the open one is the only one that reads as on.
 
 /** One mode's session, as the switch shows it. */
 export interface ModeSession {
@@ -38,6 +42,7 @@ const Half: React.FC<HalfProps> = ({ side, mode, main, back, onSelect }) => {
   const MainIcon = main.icon;
   const BackIcon = back.icon;
   const onSide = mode === main.mode || mode === back.mode;
+  const backOn = mode === back.mode;
   return (
     <div className={`sp-mode-half sp-mode-half--${side}`} data-on={onSide || undefined}>
       <button type="button" className={`sp-mode sp-mode--${main.mode}`} aria-pressed={mode === main.mode} onClick={() => onSelect(main.mode)}>
@@ -46,8 +51,9 @@ const Half: React.FC<HalfProps> = ({ side, mode, main, back, onSelect }) => {
         {main.session.open ? <span className="sp-mode-chip" aria-hidden="true">{copy.storePage.modeOpen(main.session.packets, main.session.quantity)}</span> : null}
         <span className="sr-only">{stateLine(main.session)}</span>
       </button>
-      <button type="button" className={`sp-mode-return sp-mode--${back.mode}`} aria-pressed={mode === back.mode} title={back.label} onClick={() => onSelect(back.mode)}>
+      <button type="button" className={`sp-mode-return sp-mode--${back.mode}`} aria-pressed={backOn} title={back.label} onClick={() => onSelect(back.mode)}>
         <BackIcon />
+        {backOn ? <span className="sp-mode-return-name" aria-hidden="true">{back.label}</span> : null}
         {back.session.open ? <span className="sp-mode-return-dot" aria-hidden="true" /> : null}
         <span className="sr-only">{back.label}. {stateLine(back.session)}</span>
       </button>
