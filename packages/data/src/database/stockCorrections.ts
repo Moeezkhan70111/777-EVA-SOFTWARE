@@ -11,6 +11,11 @@
 // exactly one implementation of what a correction does to stock — this module does not
 // calculate a balance of its own.
 //
+// DIRECT, SINCE 24 DEC 2026 (owner: "in Store -> Stock don't make it ask for approval, make it a direct change; keep the
+// reason mandatory"): applyStockCorrection is what the Store's Stock tab calls. The same record (SCR-n, marked approved
+// by the person who made it, at once) and the same stock path, in ONE transaction; the administrator is told it was
+// done. Requests already waiting are still decided by an administrator, as before.
+//
 // These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
 
 import { NOTIFICATION_KIND, STOCK_CORRECTION_MIN_REASON, STOCK_CORRECTION_STATUS } from "@erp/domain";
@@ -52,6 +57,48 @@ const toRow = (row: Record<string, unknown>): StockCorrectionRequestRow => ({
 const describeChange = (quantity: number, unitCode: string | null): string =>
   `${quantity > 0 ? "+" : ""}${Number(quantity.toFixed(3))}${unitCode ? ` ${unitCode}` : ""}`;
 
+interface CorrectionTarget {
+  quantity: number;
+  reason: string;
+  item: { id: string; item_code: string; display_name: string; unit_id: string | null };
+}
+
+/** What a correction is checked for before anything is written: an amount, a reason, a live material, none waiting. */
+function correctionTarget(database: SqliteDatabase, input: { itemId: string; quantity: number; reason: string }): CorrectionTarget {
+  const quantity = Number(input.quantity);
+  if (!Number.isFinite(quantity) || quantity === 0) {
+    throw new Error("Enter how much the count is out by — a positive or negative number.");
+  }
+  const reason = String(input.reason ?? "").trim();
+  if (reason.length < STOCK_CORRECTION_MIN_REASON) {
+    throw new Error("Say why the count is wrong — the reason is kept with the change.");
+  }
+  const item = database.db
+    .prepare(
+      `SELECT ii.id, ii.item_code, ii.display_name,
+              COALESCE(isb.unit_id, ii.default_unit_id) AS unit_id
+       FROM inventory_items ii
+       LEFT JOIN inventory_stock_balances isb ON isb.item_id = ii.id
+       WHERE ii.id = ? AND ii.status = 'ACTIVE' LIMIT 1`
+    )
+    .get(input.itemId) as CorrectionTarget["item"] | undefined;
+  if (!item) throw new Error("Raw material not found");
+  const open = database.db
+    .prepare(
+      `SELECT r.request_code, u.username FROM stock_correction_requests r
+       LEFT JOIN app_users u ON u.id = r.requested_by
+       WHERE r.item_id = ? AND r.status = 'PENDING' LIMIT 1`
+    )
+    .get(input.itemId) as { request_code: string; username: string | null } | undefined;
+  if (open) {
+    throw new Error(`${open.username ?? "Someone"} already has a correction waiting for approval on this material (${open.request_code}).`);
+  }
+  return { quantity, reason, item };
+}
+
+const unitCodeOf = (database: SqliteDatabase, unitId: string | null): string | null =>
+  unitId ? ((database.db.prepare("SELECT code FROM inventory_units WHERE id = ?").get(unitId) as { code?: string } | undefined)?.code ?? null) : null;
+
 export const stockCorrectionsMethods = {
   /**
    * Records a correction awaiting approval, and tells the administrator about it.
@@ -63,39 +110,7 @@ export const stockCorrectionsMethods = {
     this: SqliteDatabase,
     input: { itemId: string; quantity: number; reason: string; requestedBy: string }
   ): StockCorrectionRequestRow {
-    const quantity = Number(input.quantity);
-    if (!Number.isFinite(quantity) || quantity === 0) {
-      throw new Error("Enter how much the count is out by — a positive or negative number.");
-    }
-
-    const reason = String(input.reason ?? "").trim();
-    if (reason.length < STOCK_CORRECTION_MIN_REASON) {
-      throw new Error("Say why the count is wrong — the administrator has to judge it.");
-    }
-
-    const item = this.db
-      .prepare(
-        `SELECT ii.id, ii.item_code, ii.display_name,
-                COALESCE(isb.unit_id, ii.default_unit_id) AS unit_id
-         FROM inventory_items ii
-         LEFT JOIN inventory_stock_balances isb ON isb.item_id = ii.id
-         WHERE ii.id = ? AND ii.status = 'ACTIVE' LIMIT 1`
-      )
-      .get(input.itemId) as { id: string; item_code: string; display_name: string; unit_id: string | null } | undefined;
-    if (!item) throw new Error("Raw material not found");
-
-    const open = this.db
-      .prepare(
-        `SELECT r.request_code, u.username FROM stock_correction_requests r
-         LEFT JOIN app_users u ON u.id = r.requested_by
-         WHERE r.item_id = ? AND r.status = 'PENDING' LIMIT 1`
-      )
-      .get(input.itemId) as { request_code: string; username: string | null } | undefined;
-    if (open) {
-      throw new Error(
-        `${open.username ?? "Someone"} already has a correction waiting for approval on this material (${open.request_code}).`
-      );
-    }
+    const { quantity, reason, item } = correctionTarget(this, input);
 
     const now = new Date().toISOString();
     const id = crypto.randomUUID();
@@ -250,6 +265,56 @@ export const stockCorrectionsMethods = {
    * nobody to wait for — but it goes through the same record and the same stock path, so
    * every correction has one audit trail and one implementation.
    */
+  /**
+   * A correction made directly where the store is kept (owner, 24 Dec 2026): checked as a request is, recorded as one
+   * approved by the person who made it, and applied, all in one transaction. The administrator is told, so a change to
+   * the count is never silent.
+   */
+  applyStockCorrection(
+    this: SqliteDatabase,
+    input: { itemId: string; quantity: number; reason: string; actorId: string }
+  ): StockCorrectionRequestRow {
+    const { quantity, reason, item } = correctionTarget(this, input);
+    const actor = this.db.prepare("SELECT username FROM app_users WHERE id = ?").get(input.actorId) as { username?: string } | undefined;
+    const who = actor?.username ?? "store";
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    this.db.exec("BEGIN IMMEDIATE TRANSACTION");
+    try {
+      const requestCode = `SCR-${String(allocateNumberInRange(this, "stockCorrection")).padStart(6, "0")}`;
+      this.db
+        .prepare(
+          `INSERT INTO stock_correction_requests
+             (id, request_code, item_id, item_display_name, item_code, quantity, unit_id, reason, status, requested_by, requested_at, reviewed_by, reviewed_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(id, requestCode, item.id, item.display_name, item.item_code, quantity, item.unit_id, reason, STOCK_CORRECTION_STATUS.APPROVED, input.actorId, now, input.actorId, now);
+      this.applyInventoryStockChange({
+        itemId: item.id,
+        quantity,
+        eventType: "ADJUST",
+        unitId: item.unit_id ?? undefined,
+        note: `${reason} (${requestCode}, by ${who})`,
+        createdBy: actor?.username ?? undefined,
+      });
+      const adminId = this.getAdministratorId();
+      if (adminId && adminId !== input.actorId) {
+        this.db
+          .prepare("INSERT INTO user_notifications (id, user_id, title, message, created_at, kind, entity_id, severity) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(
+            crypto.randomUUID(), adminId, "Stock corrected",
+            `${who} changed ${item.display_name} by ${describeChange(quantity, unitCodeOf(this, item.unit_id))} — "${reason}" (${requestCode})`,
+            now, NOTIFICATION_KIND.STOCK_CORRECTION_APPROVED, item.id, "INFO"
+          );
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+    return this.getStockCorrectionRequest(id)!;
+  },
+
   applyAdminStockCorrection(
     this: SqliteDatabase,
     input: { itemId: string; quantity: number; reason: string; adminId: string }
