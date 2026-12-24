@@ -46,29 +46,13 @@ export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onS
     <div className="page doc-themed cl-page sal-page">
       <header className="cl-head"><div className="cl-head-title"><h1>{copy.salaries.title}</h1></div></header>
       <div className="sal-lock-stage">
-        <LockedPageGhost />
+        {/* The page around the card (owner, 24 Dec 2026: a soft green panel, a large faint key drawn in it). */}
+        <HangingKey className="sal-lock-watermark" />
         <div className="sal-lock-front">{body}</div>
       </div>
     </div>
   );
 };
-
-const GHOST_ROWS = [0, 1, 2, 3, 4, 5, 6];
-
-/**
- * Behind the card, the Salaries page's shape blurred and faded: the three figures and the employee rows, with nothing in
- * them (owner, 24 Dec 2026: "look how empty the background is"). Pictures only: hidden from a screen reader, no data.
- */
-const LockedPageGhost: React.FC = () => (
-  <div className="sal-lock-ghost" aria-hidden="true">
-    <div className="sal-ghost-cards"><span className="sal-ghost-card sal-ghost-card--hero" /><span className="sal-ghost-card" /><span className="sal-ghost-card" /></div>
-    <div className="sal-ghost-table">
-      {GHOST_ROWS.map((row) => (
-        <div key={row} className="sal-ghost-row"><span className="sal-ghost-face" /><span className="sal-ghost-bar sal-ghost-bar--name" /><span className="sal-ghost-bar" /><span className="sal-ghost-bar" /><span className="sal-ghost-bar sal-ghost-bar--pay" /></div>
-      ))}
-    </div>
-  </div>
-);
 
 /** The Salaries lock's card: the blue head with its picture, title and one line, then whatever is asked. */
 const LockCard: React.FC<{ title: string; hint?: string; children?: React.ReactNode }> = ({ title, hint, children }) => (

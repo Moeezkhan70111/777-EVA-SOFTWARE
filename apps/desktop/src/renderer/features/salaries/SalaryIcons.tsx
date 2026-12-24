@@ -17,8 +17,8 @@ export const SALARY_ICONS = {
 } as const;
 
 /** The key hanging from the Salaries lock card's top right corner, on its cord (owner, 24 Dec 2026). Decorative only. */
-export const HangingKey: React.FC = () => (
-  <svg className="sal-lock-key" viewBox="0 0 48 132" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+export const HangingKey: React.FC<{ className?: string }> = ({ className = "sal-lock-key" }) => (
+  <svg className={className} viewBox="0 0 48 132" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M24 0v30" strokeWidth="2" />
     <circle cx="24" cy="40" r="10" />
     <circle cx="24" cy="68" r="14" />
