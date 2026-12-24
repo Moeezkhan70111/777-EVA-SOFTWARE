@@ -42,16 +42,15 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
           <ul className="gp-summary-list">
             {articles.map((article) => (
               <li key={article.key} className="gp-summary-article" data-testid={`gatepass-summary-${articleSlug(article)}`}>
+                {/* Two rows on one grid: the article and its total, then its group and size, all from the same left edge. */}
                 <div className="gp-summary-article-head">
-                  <span className="gp-summary-article-words">
-                    <span className="gp-summary-article-name">{article.article}</span>
-                    <span className="gp-summary-article-tags">
-                      {article.groupName?.trim() ? <span className="gp-summary-tag">{article.groupName.trim()}</span> : null}
-                      <span className="gp-summary-tag gp-summary-tag--size">{article.size}</span>
-                    </span>
-                  </span>
+                  <span className="gp-summary-article-name">{article.article}</span>
                   <span className="gp-summary-article-total">
                     <span className="gp-party-meta">{copy.columns.total}</span> <strong>{dozensText(article.total)}</strong>
+                  </span>
+                  <span className="gp-summary-article-tags">
+                    {article.groupName?.trim() ? <span className="gp-summary-tag">{article.groupName.trim()}</span> : null}
+                    <span className="gp-summary-tag gp-summary-tag--size">{article.size}</span>
                   </span>
                 </div>
                 <ul className="gp-summary-colours">
