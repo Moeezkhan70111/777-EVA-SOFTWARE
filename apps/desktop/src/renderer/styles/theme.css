@@ -333,8 +333,10 @@
   --sp-blue-soft:          #EAF3FF;      /* icon tiles */
   --sp-blue-wash:          #F3F8FF;      /* the scan panel's ground */
   --sp-blue-line:          #C9DDFB;      /* the scan panel's and icon tiles' outline */
-  --sp-print-busy:         #FACC15;      /* a print button while it prints (yellow) */
-  --sp-print-busy-ink:     var(--sp-navy); /* its words and running bar: 12:1 on the yellow */
+  --sp-print-busy:         #FFF4D6;      /* a print button while it prints: soft amber ground */
+  --sp-print-busy-edge:    #F3D27A;      /* its outline */
+  --sp-print-busy-ink:     #8A4B08;      /* its words: 6.6:1 on the ground */
+  --sp-print-busy-bar:     #E8A317;      /* the bar running along its foot */
   /* The logo's blues, as the printed sheets have them (config/branding.ts BRAND_PRINT_COLOURS): the Dana Stock Sheet on
      screen matches its paper. White on --sheet-blue is 3:1, so only large bold text goes on it; on --sheet-deep, 5.2:1. */
   --sheet-blue:            #0098FB;
@@ -13095,10 +13097,10 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .spb.spb.pb--idle { background: var(--sp-blue); border-color: var(--sp-blue); color: var(--white); box-shadow: var(--sp-mode-on-shadow); }
 .spb.spb.pb--idle:hover:not(:disabled) { background: var(--sp-navy-2); border-color: var(--sp-navy-2); color: var(--white); }
 .spb.spb.pb--idle:disabled { background: var(--sp-line); border-color: var(--sp-line); color: var(--sp-muted); box-shadow: none; }
-.spb.spb.pb--busy, .spb.spb.pb--busy:disabled { background: var(--sp-print-busy); border-color: var(--sp-print-busy); color: var(--sp-print-busy-ink);
-  box-shadow: none; overflow: hidden; }
+.spb.spb.pb--busy, .spb.spb.pb--busy:disabled { background: var(--sp-print-busy); border-color: var(--sp-print-busy-edge); color: var(--sp-print-busy-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sp-print-busy-bar) 14%, transparent); overflow: hidden; }
 .spb.pb--busy .pb-mark { width: 0; }
-.spb.pb--busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: 38%; border-radius: 2px;
-  background: var(--sp-print-busy-ink); animation: spb-run 1s ease-in-out infinite; }
+.spb.pb--busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 38%; border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--sp-print-busy-bar) 30%, var(--sp-print-busy-bar) 70%, transparent); animation: spb-run 1s ease-in-out infinite; }
 @keyframes spb-run { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
 @media (prefers-reduced-motion: reduce) { .spb.pb--busy::after { animation: none; width: 100%; opacity: .5; } }
