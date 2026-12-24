@@ -743,7 +743,6 @@ export const copy = {
     open: "Open Salaries",
     opening: "Opening…",
     firstTitle: "Set the Salaries password",
-    firstHint: "This computer will ask for it every time Salaries are opened. Keep it somewhere safe.",
     notSetTitle: "No Salaries password yet",
     notSetHint: "An administrator sets it the first time Salaries are opened on this computer.",
     newLabel: "New password",

@@ -20,7 +20,9 @@ import { SALARY_ICONS } from "./SalaryIcons";
 // THE LOOK (owner, 24 Dec 2026: "redesign the password page in the salary theme, centred, an appropriate size"): one
 // card of the Salaries width-family, centred in the page under the Salaries title. Its head is the blue band of the
 // Salaries summary's first card, with the lock in a round white tile; under it the field, one full-width Open Salaries,
-// and Change password as a quiet link beneath (administrators only).
+// and Change password as a quiet link beneath (administrators only). Green (owner, 24 Dec 2026: "make the theme of it
+// green, increase the width"): the Dana page's green tone, and the showroom bill's boxes, the label sitting inside the box
+// until it is typed in (placeholder " " is what lets the CSS tell an empty box).
 
 const text = copy.salariesLock;
 
@@ -34,7 +36,7 @@ export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onS
   const [changing, setChanging] = useState(false);
   let body: React.ReactNode;
   if (!status.passwordSet && !isAdmin) body = <LockCard icon="lock" title={text.notSetTitle} hint={text.notSetHint} />;
-  else if (!status.passwordSet) body = <PasswordForm title={text.firstTitle} hint={text.firstHint} askCurrent={false} onDone={onStatus} />;
+  else if (!status.passwordSet) body = <PasswordForm title={text.firstTitle} askCurrent={false} onDone={onStatus} />;
   else if (changing) body = <PasswordForm title={text.changeLabel} askCurrent onDone={(next) => { setChanging(false); onStatus(next); }} onCancel={() => setChanging(false)} />;
   else body = <UnlockForm onUnlocked={onStatus} onChange={isAdmin ? () => setChanging(true) : undefined} />;
 
@@ -83,7 +85,7 @@ const UnlockForm: React.FC<{ onUnlocked: (status: SalariesStatus) => void; onCha
   return (
     <LockCard icon="lock" title={text.lockedTitle} hint={text.lockedHint}>
     <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void open(); }}>
-      <SalaryField id="sal-lock-password" label={text.passwordLabel} type="password" value={password} problem={problem} onChange={setPassword} required autoFocus maxLength={100} />
+      <SalaryField id="sal-lock-password" label={text.passwordLabel} type="password" value={password} problem={problem} onChange={setPassword} required autoFocus maxLength={100} placeholder=" " />
       <div className="sal-lock-actions">
         <button type="submit" className="btn btn-primary sal-lock-go" disabled={busy}>{busy ? text.opening : text.open}</button>
         {onChange ? <button type="button" className="sal-lock-link" onClick={onChange}>{text.change}</button> : null}
@@ -142,9 +144,9 @@ const PasswordForm: React.FC<PasswordFormProps> = ({ title, hint, askCurrent, on
   return (
     <LockCard icon="key" title={title} hint={hint}>
     <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      {askCurrent ? <SalaryField id="sal-lock-current" label={text.currentLabel} type="password" value={values.current} problem={problems.current} onChange={set("current")} required autoFocus maxLength={100} /> : null}
-      <SalaryField id="sal-lock-next" label={text.newLabel} type="password" value={values.next} problem={problems.next} onChange={set("next")} required autoFocus={!askCurrent} maxLength={100} />
-      <SalaryField id="sal-lock-again" label={text.confirmLabel} type="password" value={values.again} problem={problems.again} onChange={set("again")} required maxLength={100} />
+      {askCurrent ? <SalaryField id="sal-lock-current" label={text.currentLabel} type="password" value={values.current} problem={problems.current} onChange={set("current")} required autoFocus maxLength={100} placeholder=" " /> : null}
+      <SalaryField id="sal-lock-next" label={text.newLabel} type="password" value={values.next} problem={problems.next} onChange={set("next")} required autoFocus={!askCurrent} maxLength={100} placeholder=" " />
+      <SalaryField id="sal-lock-again" label={text.confirmLabel} type="password" value={values.again} problem={problems.again} onChange={set("again")} required maxLength={100} placeholder=" " />
       {refusal ? <p className="sal-problem sal-refusal" role="alert">⚠ {refusal}</p> : null}
       <div className="sal-lock-actions">
         <button type="submit" className="btn btn-primary sal-lock-go" disabled={busy}>{busy ? text.saving : text.save}</button>

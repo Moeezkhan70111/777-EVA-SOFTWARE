@@ -10406,7 +10406,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   --us-band-blue:      linear-gradient(100deg, #5B2DB4 0%, #6D3DCC 60%, #7E50DC 100%);
 }
 
-.app-main[data-page-tone="dana"] {
+.app-main[data-page-tone="dana"], .sal-lock-stage {
   --sp-title-top:      #0E8A47;
   --sp-title-bottom:   #075A2D;
   --sp-title-rule:     #6FDCA5;
@@ -12110,22 +12110,40 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* The Salaries lock on PC1 (8 Dec 2026; redesigned 24 Dec): one card centred under the Salaries title, its head the
    blue band of the summary's first card with the lock in a round white tile, then the field and one wide Open. */
 .sal-lock-stage { display: grid; place-items: center; min-height: calc(100vh - 220px); padding: 12px 0 48px; }
-.sal-lock { width: min(100%, 440px); overflow: hidden; border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius);
-  background: var(--white); box-shadow: var(--sp-card-shadow); }
-.sal-lock-head { display: grid; justify-items: center; gap: 8px; padding: 30px 28px 26px; text-align: center; color: var(--white);
-  background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); }
-.sal-lock-badge { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 6px; border-radius: 50%;
-  background: var(--white); color: var(--sp-mode-on-start); box-shadow: 0 6px 18px rgba(12, 27, 56, 0.22); }
+.sal-lock { width: min(100%, 540px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
+  background: var(--white); box-shadow: 0 14px 40px rgba(9, 59, 32, 0.12); }
+.sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 34px 36px 30px; text-align: center; color: var(--white);
+  background: var(--us-band-blue); }
+.sal-lock-badge { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 10px; border-radius: 50%;
+  background: var(--white); color: var(--sp-mode-on-start); box-shadow: 0 8px 20px rgba(9, 59, 32, 0.25); }
 .sal-lock-badge svg { width: 28px; height: 28px; }
-.sal-lock-title { margin: 0; color: var(--white); font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; }
-.sal-lock-hint { max-width: 32ch; margin: 0; color: oklch(1 0 0 / 0.86); font-size: 0.88rem; font-weight: 600; line-height: 1.45; }
-.sal-lock-body { padding: 24px 28px 26px; }
-.sal-lock-actions { display: grid; justify-items: center; gap: 10px; margin-top: 4px; }
-.sal-lock-go { width: 100%; min-height: 48px; justify-content: center; font-size: 1rem; font-weight: 800; }
-.sal-lock-link { min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--sp-radius-control); background: none;
-  color: var(--sp-mode-on-start); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
-.sal-lock-link:hover { background: var(--sp-blue-soft); color: var(--sp-navy-2); }
+.sal-lock-title { margin: 0; color: var(--white); font-size: 1.35rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+.sal-lock-hint { max-width: 40ch; margin: 0; color: oklch(1 0 0 / 0.9); font-size: 0.92rem; font-weight: 500; line-height: 1.5; }
+.sal-lock-body { padding: 28px 36px 30px; }
+.sal-lock .sal-form { gap: 14px; }
+.sal-lock-actions { display: grid; justify-items: center; gap: 8px; margin-top: 6px; }
+.sal-lock .sal-lock-go { width: 100%; min-height: 52px; justify-content: center; border: 0; font-size: 1rem; font-weight: 700; letter-spacing: 0;
+  background: var(--us-band-blue); box-shadow: 0 6px 16px rgba(18, 138, 75, 0.28); }
+.sal-lock .sal-lock-go:hover:not(:disabled) { background: var(--us-band-navy); }
+.sal-lock-link { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--sp-radius-control); background: none;
+  color: var(--sp-navy-2); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.sal-lock-link:hover { background: var(--sp-blue-soft); }
 .sal-lock-link:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+/* The lock's boxes are the showroom bill's (19 Dec 2026): the label sits in the empty box and moves up small once the box
+   is in use or holds something; its problem stays written under it. */
+.sal-lock .sal-field { position: relative; gap: 0; margin: 0; }
+.sal-lock .sal-field > .input-label { position: absolute; z-index: 1; left: 15px; top: 8px; max-width: calc(100% - 30px); margin: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; line-height: 1.1; text-transform: none;
+  font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em; color: var(--sp-navy-2); transition: top .15s ease, font-size .15s ease, color .15s ease; }
+.sal-lock .sal-field:has(> .form-input:placeholder-shown):not(:focus-within) > .input-label {
+  top: 19px; font-size: 0.98rem; font-weight: 500; letter-spacing: 0; color: var(--sp-muted); }
+.sal-lock .sal-field:focus-within > .input-label { color: var(--sp-mode-on-start); }
+.sal-lock .sal-field > .form-input { height: 56px; padding: 23px 14px 7px; border: 1px solid var(--sp-field-edge); border-radius: var(--sp-radius-control);
+  color: var(--sp-navy); font-size: 1rem; font-weight: 600; letter-spacing: 0.08em; }
+.sal-lock .sal-field > .form-input:focus { outline: none; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.sal-lock .sal-field > .form-input[aria-invalid="true"] { border-color: var(--danger-strong); }
+.sal-lock .sal-problem { margin: 6px 2px 0; }
+@media (prefers-reduced-motion: reduce) { .sal-lock .sal-field > .input-label { transition: none; } }
 
 /* The employee's card: the salary in the Store blue (the Customer Ledger's hero), the rest as labelled pairs. */
 .sal-card { display: grid; gap: 18px; }
