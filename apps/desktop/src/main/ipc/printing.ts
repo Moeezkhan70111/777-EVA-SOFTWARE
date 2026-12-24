@@ -16,11 +16,14 @@ import { PRINTER_ROLE } from "../../shared/printerRole";
 import { createLabelPrinterLookup, createSlipPrinterLookup, slipPageSize, type PrinterLookup } from "../slipPrinter";
 import { safePdfName, saveHtmlAsPdf, type SavePdfResult } from "../pdfFile";
 import { giveTypingBack } from "../typingFocus";
+import { createPrintWindowPool } from "../printWindow";
 import type { IpcContext } from "./context";
 
 const MICRONS_PER_INCH = 25400;
 /** A slip slower than this, from the press reaching here to the printer taking it, is written to app.log with its steps. */
 const SLOW_SLIP_MS = 1000;
+/** How long after start-up the print window is made: after the app's own window has opened, never in its way. */
+const WARM_AFTER_MS = 4000;
 /** Sanity bounds for a page edge: smaller than a sticker or larger than A3 is a mistake. */
 const MIN_PAGE_EDGE_IN = 0.5;
 const MAX_PAGE_EDGE_IN = 17;
@@ -80,6 +83,9 @@ export function registerPrintingHandlers(ctx: IpcContext): void {
   // The slip printer, found once for the life of the app; a failed slip print forgets it (owner, 23 Dec 2026: slow slips).
   const slipPrinters = createSlipPrinterLookup();
   const labelPrinters = createLabelPrinterLookup();
+  // One hidden window for every print, made shortly after start-up and kept (printWindow.ts, owner 24 Dec 2026).
+  const printWindows = createPrintWindowPool();
+  setTimeout(() => printWindows.warm(), WARM_AFTER_MS).unref?.();
 
   ipcMain.handle(IPC.printDocument, async (event, payload?: { html?: unknown; pageSize?: unknown; printer?: unknown }): Promise<PrintDocumentResult> => {
     authorizer.requireUser(event);
@@ -88,43 +94,46 @@ export function registerPrintingHandlers(ctx: IpcContext): void {
     }
 
     // Chromium rejects large data URLs, so the document goes through a temporary local file.
+    const html = payload.html;
     const tempHtmlPath = path.join(paths.scratchDir, `print-${Date.now()}-${Math.random().toString(36).slice(2)}.html`);
     const isSlip = payload.printer === PRINTER_ROLE.SLIP;
     const isLabel = payload.printer === PRINTER_ROLE.LABEL;
     const started = Date.now();
-    const printWindow = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
     try {
-      fs.writeFileSync(tempHtmlPath, payload.html, "utf8");
-      await printWindow.loadFile(tempHtmlPath);
-      const loaded = Date.now();
-      const pageSize = pageSizeMicrons(payload.pageSize);
-      let target: PrintTarget | { refused: string } = { pageSize };
-      if (isSlip) target = await slipTarget(printWindow, slipPrinters);
-      if (isLabel) target = await labelTarget(printWindow, labelPrinters, pageSize);
-      if ("refused" in target) return { accepted: false, reason: target.refused };
-      const targeted = Date.now();
-      const result = await printSilently(printWindow, target);
-      if (!result.accepted) {
-        if (isSlip) slipPrinters.forget();
-        if (isLabel) labelPrinters.forget();
-        logger.log({ module: "printing", severity: "WARNING", operation: "print-document", deviceId, message: `Print failed: ${result.reason}` });
-      }
-      const done = Date.now();
-      if (isSlip && done - started >= SLOW_SLIP_MS) {
-        logger.log({
-          module: "printing", severity: "INFO", operation: "slip-timing", deviceId,
-          message: `Slip took ${String(done - started)} ms: window and page ${String(loaded - started)} ms, printer and length ${String(targeted - loaded)} ms, printer took it after ${String(done - targeted)} ms.`,
-        });
-      }
-      return result;
+      return await printWindows.use(async (printWindow) => {
+        const begun = Date.now();
+        fs.writeFileSync(tempHtmlPath, html, "utf8");
+        await printWindow.loadFile(tempHtmlPath);
+        const loaded = Date.now();
+        const pageSize = pageSizeMicrons(payload.pageSize);
+        let target: PrintTarget | { refused: string } = { pageSize };
+        if (isSlip) target = await slipTarget(printWindow, slipPrinters);
+        if (isLabel) target = await labelTarget(printWindow, labelPrinters, pageSize);
+        if ("refused" in target) return { accepted: false, reason: target.refused };
+        const targeted = Date.now();
+        const result = await printSilently(printWindow, target);
+        if (!result.accepted) {
+          if (isSlip) slipPrinters.forget();
+          if (isLabel) labelPrinters.forget();
+          logger.log({ module: "printing", severity: "WARNING", operation: "print-document", deviceId, message: `Print failed: ${result.reason}` });
+        }
+        const done = Date.now();
+        if (isSlip && done - started >= SLOW_SLIP_MS) {
+          logger.log({
+            module: "printing", severity: "INFO", operation: "slip-timing", deviceId,
+            message: `Slip took ${String(done - started)} ms: waited for the print before it ${String(begun - started)} ms, page ${String(loaded - begun)} ms, printer and length ${String(targeted - loaded)} ms, printer took it after ${String(done - targeted)} ms.`,
+          });
+        }
+        return result;
+      });
     } catch (error) {
+      printWindows.discard();
       if (isSlip) slipPrinters.forget();
       if (isLabel) labelPrinters.forget();
       const reason = error instanceof Error ? error.message : "Could not print";
       logger.log({ module: "printing", severity: "ERROR", operation: "print-document", deviceId, message: `Print failed: ${reason}` });
       return { accepted: false, reason };
     } finally {
-      if (!printWindow.isDestroyed()) printWindow.destroy();
       try { fs.unlinkSync(tempHtmlPath); } catch { /* already removed */ }
       giveTypingBack(BrowserWindow.fromWebContents(event.sender));
     }

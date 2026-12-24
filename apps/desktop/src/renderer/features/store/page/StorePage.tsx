@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { AppRoute } from "../../../app/routes";
 import { copy } from "../../../config/copy";
 import { PageHeader } from "../../../components/layout/PageHeader";
@@ -6,6 +6,7 @@ import { HOME_ROUTE } from "../../auth/session";
 import { SplitHandle, splitWidth, useSplitFraction } from "../../../components/shared/SplitHandle";
 import { useRawMaterialLookups } from "../../rawMaterial/useRawMaterialLookups";
 import { SCAN_STATION_CSS } from "../../scanStation/scanStation";
+import { loadSlipLogoDataUrl } from "../../../platform/print";
 import { IssuingWorkArea } from "./IssuingWorkArea";
 import { MachineProgramsDialog } from "./MachineProgramsDialog";
 import { ModeSwitch } from "./ModeSwitch";
@@ -69,6 +70,9 @@ interface StorePageProps {
 
 export const StorePage: React.FC<StorePageProps> = (props) => {
   const { mode, token, username, isAdmin, access, onModeChange, onNavigate } = props;
+  // The slip's logo is drawn once and kept (platform/print.ts): drawn as the page opens, the first Print does not wait for
+  // it (owner, 24 Dec 2026: "prints are taking too long").
+  useEffect(() => { void loadSlipLogoDataUrl(); }, []);
   // Each panel reports where its session stands; the switch shows both, and program batches ride
   // Issuing's open session onto its slip.
   const [receivingStatus, setReceivingStatus] = useState<StationStatus>(NO_SESSION);
