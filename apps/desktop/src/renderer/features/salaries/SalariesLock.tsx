@@ -5,7 +5,7 @@ import { useNotifications } from "../../state/NotificationsContext";
 import { SALARIES_PASSWORD_MIN_LENGTH } from "../../../shared/salariesAccess";
 import { salariesRefusalOf, salariesStatusOf, type SalariesStatus } from "./salariesAccess";
 import { SalaryField } from "./SalaryField";
-import { SALARY_ICONS } from "./SalaryIcons";
+import { HangingKey } from "./SalaryIcons";
 
 // THE SALARIES LOCK on PC1 (owner, 8 Dec 2026: "PC1 requires a password to open salaries card"):
 //
@@ -18,8 +18,8 @@ import { SALARY_ICONS } from "./SalaryIcons";
 // refuses every salary read until it is (main/salariesAccess.ts).
 //
 // THE LOOK (owner, 24 Dec 2026: "redesign the password page in the salary theme, centred, an appropriate size"): one
-// card of the Salaries width-family, centred in the page under the Salaries title. Its head is the blue band of the
-// Salaries summary's first card, with the lock in a round white tile; under it the field, one full-width Open Salaries,
+// card of the Salaries width-family, centred in the page under the Salaries title. Its head is the band of the Salaries
+// summary's first card, a key hanging on its cord from the top right corner; under it the field, one full-width Open Salaries,
 // and Change password as a quiet link beneath (administrators only). Green (owner, 24 Dec 2026: "make the theme of it
 // green, increase the width"): the Dana page's green tone, and the showroom bill's boxes, the label sitting inside the box
 // until it is typed in (placeholder " " is what lets the CSS tell an empty box).
@@ -35,7 +35,7 @@ interface SalariesLockProps {
 export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onStatus }) => {
   const [changing, setChanging] = useState(false);
   let body: React.ReactNode;
-  if (!status.passwordSet && !isAdmin) body = <LockCard icon="lock" title={text.notSetTitle} hint={text.notSetHint} />;
+  if (!status.passwordSet && !isAdmin) body = <LockCard title={text.notSetTitle} hint={text.notSetHint} />;
   else if (!status.passwordSet) body = <PasswordForm title={text.firstTitle} askCurrent={false} onDone={onStatus} />;
   else if (changing) body = <PasswordForm title={text.changeLabel} askCurrent onDone={(next) => { setChanging(false); onStatus(next); }} onCancel={() => setChanging(false)} />;
   else body = <UnlockForm onUnlocked={onStatus} onChange={isAdmin ? () => setChanging(true) : undefined} />;
@@ -49,10 +49,10 @@ export const SalariesLock: React.FC<SalariesLockProps> = ({ status, isAdmin, onS
 };
 
 /** The Salaries lock's card: the blue head with its picture, title and one line, then whatever is asked. */
-const LockCard: React.FC<{ icon: "lock" | "key"; title: string; hint?: string; children?: React.ReactNode }> = ({ icon, title, hint, children }) => (
+const LockCard: React.FC<{ title: string; hint?: string; children?: React.ReactNode }> = ({ title, hint, children }) => (
   <section className="sal-lock" aria-labelledby="sal-lock-title">
+    <HangingKey />
     <div className="sal-lock-head">
-      <span className="sal-lock-badge">{SALARY_ICONS[icon]}</span>
       <h2 id="sal-lock-title" className="sal-lock-title">{title}</h2>
       {hint ? <p className="sal-lock-hint">{hint}</p> : null}
     </div>
@@ -83,7 +83,7 @@ const UnlockForm: React.FC<{ onUnlocked: (status: SalariesStatus) => void; onCha
   };
 
   return (
-    <LockCard icon="lock" title={text.lockedTitle} hint={text.lockedHint}>
+    <LockCard title={text.lockedTitle} hint={text.lockedHint}>
     <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void open(); }}>
       <SalaryField id="sal-lock-password" label={text.passwordLabel} type="password" value={password} problem={problem} onChange={setPassword} required autoFocus maxLength={100} placeholder=" " />
       <div className="sal-lock-actions">
@@ -142,7 +142,7 @@ const PasswordForm: React.FC<PasswordFormProps> = ({ title, hint, askCurrent, on
   };
 
   return (
-    <LockCard icon="key" title={title} hint={hint}>
+    <LockCard title={title} hint={hint}>
     <form className="sal-form" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {askCurrent ? <SalaryField id="sal-lock-current" label={text.currentLabel} type="password" value={values.current} problem={problems.current} onChange={set("current")} required autoFocus maxLength={100} placeholder=" " /> : null}
       <SalaryField id="sal-lock-next" label={text.newLabel} type="password" value={values.next} problem={problems.next} onChange={set("next")} required autoFocus={!askCurrent} maxLength={100} placeholder=" " />

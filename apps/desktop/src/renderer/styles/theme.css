@@ -12110,13 +12110,15 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* The Salaries lock on PC1 (8 Dec 2026; redesigned 24 Dec): one card centred under the Salaries title, its head the
    blue band of the summary's first card with the lock in a round white tile, then the field and one wide Open. */
 .sal-lock-stage { display: grid; place-items: center; min-height: calc(100vh - 220px); padding: 12px 0 48px; }
-.sal-lock { width: min(100%, 540px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
+.sal-lock { position: relative; width: min(100%, 540px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
   background: var(--white); box-shadow: 0 14px 40px rgba(9, 59, 32, 0.12); }
-.sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 34px 36px 30px; text-align: center; color: var(--white);
+.sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 40px 88px 34px; text-align: center; color: var(--white);
   background: var(--us-band-blue); }
-.sal-lock-badge { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 10px; border-radius: 50%;
-  background: var(--white); color: var(--sp-mode-on-start); box-shadow: 0 8px 20px rgba(9, 59, 32, 0.25); }
-.sal-lock-badge svg { width: 28px; height: 28px; }
+/* The key hangs on its cord from the card's top right corner and sways a little; still with reduced motion. */
+.sal-lock-key { position: absolute; z-index: 1; top: 0; right: 34px; width: 30px; height: 84px; color: var(--white);
+  filter: drop-shadow(0 4px 6px rgba(9, 59, 32, 0.35)); transform-origin: 50% 0; animation: sal-key-sway 3.2s ease-in-out infinite; }
+@keyframes sal-key-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .sal-lock-key { animation: none; } }
 .sal-lock-title { margin: 0; color: var(--white); font-size: 1.35rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
 .sal-lock-hint { max-width: 40ch; margin: 0; color: oklch(1 0 0 / 0.9); font-size: 0.92rem; font-weight: 500; line-height: 1.5; }
 .sal-lock-body { padding: 28px 36px 30px; }
