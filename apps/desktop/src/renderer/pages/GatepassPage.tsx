@@ -382,7 +382,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
 
       <div className="gp-workspace">
         {viewing && documentDraft ? <GatepassDocumentView document={viewing} draft={documentDraft} balance={documentBalance} images={images} /> : renderDraft()}
-        <GatepassSummaryPanel party={summaryParty} draft={shownDraft} images={images} blocker={viewing ? null : blocker} />
+        <GatepassSummaryPanel party={summaryParty} draft={shownDraft} blocker={viewing ? null : blocker} />
       </div>
     </div>
   );

@@ -2,9 +2,7 @@ import React from "react";
 import { ColorSwatch } from "../../components/shared/ColorSwatch";
 import { copy } from "../../config/copy";
 import { partyLine, type PartyFacts } from "../parties/PartyCard";
-import { ProductThumb } from "./ProductThumb";
 import { dozensText } from "./gatepassDraft";
-import type { ArticleImageMap } from "./useArticleImages";
 import { articleSlug, type GatepassDraft } from "./gatepassDraft";
 
 // The right-hand panel: the Gatepass as it will be created — party, every article with a
@@ -13,16 +11,16 @@ import { articleSlug, type GatepassDraft } from "./gatepassDraft";
 //
 // THE ARTICLE IN TWO LINES (owner, 24 Dec 2026: "the article name got hidden, it turns into an ellipsis"): the article
 // itself big on the first line, never cut; its group and size as two small tags under it, so the panel stays narrow.
+// No picture here (owner, 24 Dec 2026): the cards on the left already show it.
 
 interface GatepassSummaryPanelProps {
   party: PartyFacts | null;
   draft: GatepassDraft;
-  images: ArticleImageMap;
   /** Why Create is disabled, shown under the totals; null when the document is ready. */
   blocker: string | null;
 }
 
-export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ party, draft, images, blocker }) => {
+export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ party, draft, blocker }) => {
   const articles = draft.articles.filter((article) => article.total > 0);
 
   return (
@@ -45,7 +43,6 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
             {articles.map((article) => (
               <li key={article.key} className="gp-summary-article" data-testid={`gatepass-summary-${articleSlug(article)}`}>
                 <div className="gp-summary-article-head">
-                  <ProductThumb article={article.article} src={images[article.article]} small />
                   <span className="gp-summary-article-words">
                     <span className="gp-summary-article-name">{article.article}</span>
                     <span className="gp-summary-article-tags">
