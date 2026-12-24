@@ -130,8 +130,13 @@ export const SearchableCombobox: React.FC<{
   menu?: boolean;
   /** The field must be answered (aria-required), for a form that says so beside its label. */
   required?: boolean;
+  /**
+   * Lets the person type a value that is not in the list (Salaries' Work, 24 Dec 2026): what was typed is offered as the
+   * first row, with this line under it (and icon), whenever no option is already called that. Picking it gives the typed words.
+   */
+  allowNew?: { detail: string; icon?: React.ReactNode };
   id?: string;
-}> = ({ value, options, placeholder, emptyLabel = "No results found", ariaLabel, onChange, onEnter, dropdown = false, icon, searchPlaceholder, autoFocus = false, onOpenChange, menu = false, required = false, id }) => {
+}> = ({ value, options, placeholder, emptyLabel = "No results found", ariaLabel, onChange, onEnter, dropdown = false, icon, searchPlaceholder, autoFocus = false, onOpenChange, menu = false, required = false, allowNew, id }) => {
   const panel = searchPlaceholder !== undefined;
   const isDropdown = dropdown || panel;
   const listId = useId();
@@ -152,7 +157,10 @@ export const SearchableCombobox: React.FC<{
   const displayValue = panel ? (selected?.label ?? "") : selected && !open ? selected.label : query;
   // While an option is picked the input shows its label; that is not a search, so list everything.
   const searching = !(selected && query === selected.label);
-  const filtered = searching ? options.filter((o) => matchesSearch(o, query)) : options;
+  const matching = searching ? options.filter((o) => matchesSearch(o, query)) : options;
+  const typed = query.trim();
+  const offerNew = allowNew !== undefined && searching && typed !== "" && !options.some((o) => o.label.toLowerCase() === typed.toLowerCase());
+  const filtered = offerNew ? [{ value: typed, label: typed, detail: allowNew.detail, icon: allowNew.icon }, ...matching] : matching;
   // An open dropdown starts with an empty filter; the current pick shows faintly behind it.
   const shownPlaceholder = isDropdown && selected ? selected.label : placeholder;
 

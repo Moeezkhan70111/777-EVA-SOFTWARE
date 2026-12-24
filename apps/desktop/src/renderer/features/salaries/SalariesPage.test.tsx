@@ -123,8 +123,31 @@ describe("Salaries", () => {
     show();
     await screen.findByText("SYNTHETIC KAMRAN");
     await userEvent.click(screen.getByRole("button", { name: "Add an employee" }));
-    const options = Array.from(document.querySelectorAll("#sal-work-list option")).map((option) => option.getAttribute("value"));
-    expect(options).toEqual(["CUTTING", "PACKING"]);
+    // The Pictures article menu (owner, 24 Dec 2026): every work in use, searched as it is typed.
+    const work = screen.getByRole("combobox", { name: "Work" });
+    await userEvent.click(work);
+    const menu = screen.getByRole("listbox");
+    expect(within(menu).getAllByRole("option").map((option) => option.textContent)).toEqual(["CUTTING", "PACKING"]);
+    await userEvent.click(within(menu).getByRole("option", { name: /PACKING/ }));
+    expect(work).toHaveValue("PACKING");
+  });
+
+  it("adds a new work typed into the menu, offered as its first row", async () => {
+    api.listEmployees!.mockResolvedValue({ accepted: true, employees: [employee()] });
+    show();
+    await screen.findByText("SYNTHETIC ALI");
+    await userEvent.click(screen.getByRole("button", { name: "Add an employee" }));
+    const work = screen.getByRole("combobox", { name: "Work" });
+    await userEvent.type(work, "Driver");
+    const rows = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(rows[0]).toHaveTextContent("DriverNew work");
+    await userEvent.keyboard("{Enter}");
+    expect(work).toHaveValue("Driver");
+    // A work already in use is picked, not offered again as new.
+    await userEvent.clear(work);
+    await userEvent.type(work, "cutting");
+    expect(within(screen.getByRole("listbox")).queryByText("New work")).toBeNull();
+    expect(screen.queryByText(/Name, monthly salary and salary date are needed/)).toBeNull();
   });
 
   it("shows the main process's refusal in the pop-up and keeps what was typed", async () => {

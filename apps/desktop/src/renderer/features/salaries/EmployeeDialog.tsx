@@ -2,11 +2,13 @@ import React, { useState } from "react";
 import { employeeProblems, type EmployeeDraft, type EmployeeField } from "@erp/domain";
 import { DatePicker } from "../../components/shared/DatePicker";
 import { Modal } from "../../components/shared/Modal";
+import { SearchableCombobox, type SearchableComboboxOption } from "../../components/shared/SearchableCombobox";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { leaseRefusalText } from "../../../shared/leaseRefusal";
 import { parseEmployeeReply, typedSalaryOf, wasRaised, type Employee, type EmployeeDetail } from "./employees";
 import { SalaryField, type SalaryFieldProps } from "./SalaryField";
+import { SALARY_ICONS } from "./SalaryIcons";
 
 // ADD EMPLOYEE (owner, 27 Nov 2026; remade 23 Dec 2026: "the popup also needs some makeover ... two separate fields,
 // joining date and salary date"), and EDIT (owner, 23 Dec 2026: "edit a user"): the one form for both (R1), in the
@@ -22,7 +24,8 @@ import { SalaryField, type SalaryFieldProps } from "./SalaryField";
 //                                                    [Cancel] [Add employee / Save changes]
 //
 // The person on the left, the money on the right in its own tinted panel (common region), so the two halves read at a
-// glance. Work offers what is already in use (recognition over recall); the dates use the ERP's own calendar. Each
+// glance. Work is the Pictures article menu (SearchableCombobox, menu): the work already given to someone, searched as
+// it is typed, and a new one offered as the first row (recognition over recall); the dates use the ERP's own calendar. Each
 // problem is said under its field once Save was pressed, by the domain's rules (employees.ts); the main process checks
 // everything again. Enter saves. Editing someone whose salary was raised shows the salary without letting it be typed
 // in: the history says what it was, so it changes with Increment.
@@ -47,6 +50,19 @@ const draftOf = (employee: EmployeeDetail): Required<EmployeeDraft> => ({
 
 /** One field of the form, its id from the draft's own name. */
 const Field: React.FC<Omit<SalaryFieldProps, "id"> & { field: EmployeeField }> = ({ field, ...rest }) => <SalaryField id={`sal-${field}`} {...rest} />;
+
+/** The work menu's rows: every work in use, and the one picked now, each with the briefcase. */
+const workOptions = (works: readonly string[], current: string): SearchableComboboxOption[] =>
+  [...new Set([...works, current.trim()].filter(Boolean))].sort().map((work) => ({ value: work, label: work, icon: SALARY_ICONS.work }));
+
+const WorkField: React.FC<{ works: readonly string[]; value: string; problem?: string; onChange: (value: string) => void }> = ({ works, value, problem, onChange }) => (
+  <div className="form-group sal-field sal-work-field">
+    <label className="input-label" htmlFor="sal-work">{text.workLabel}</label>
+    <SearchableCombobox id="sal-work" value={value} options={workOptions(works, value)} placeholder={text.workPlaceholder} dropdown menu
+      ariaLabel={text.workLabel} emptyLabel={text.noWorks} allowNew={{ detail: text.newWork, icon: SALARY_ICONS.newWork }} onChange={onChange} />
+    {problem ? <p className="sal-problem" role="alert">⚠ {problem}</p> : null}
+  </div>
+);
 
 /** A date from the ERP's calendar, with its problem (or a hint) under it. */
 const DateField: React.FC<{ field: EmployeeField; label: string; value: string; problem?: string; hint?: string; onChange: (value: string) => void }> = ({ field, label, value, problem, hint, onChange }) => (
@@ -91,12 +107,12 @@ export const EmployeeDialog: React.FC<EmployeeDialogProps> = ({ works, editing, 
   const footer = <button type="submit" form={FORM_ID} className="btn btn-primary" disabled={saving}>{saveLabel}</button>;
 
   return (
-    <Modal themed wide title={editing ? text.editTitle(editing.name) : text.dialogTitle} subtitle={editing ? text.editSubtitle : text.dialogSubtitle} onClose={onClose} footer={footer}>
+    <Modal themed wide title={editing ? text.editTitle(editing.name) : text.dialogTitle} subtitle={editing ? text.editSubtitle : undefined} onClose={onClose} footer={footer}>
       <form id={FORM_ID} className="sal-form sal-add" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <section className="sal-add-half" aria-labelledby="sal-add-person">
           <h3 id="sal-add-person" className="sal-add-title">{text.personTitle}</h3>
           <Field field="name" label={text.nameLabel} value={draft.name} problem={problems.name} onChange={set("name")} required placeholder={text.namePlaceholder} maxLength={60} autoFocus />
-          <Field field="work" label={text.workLabel} value={draft.work} problem={problems.work} onChange={set("work")} placeholder={text.workPlaceholder} maxLength={60} suggestions={works} />
+          <WorkField works={works} value={draft.work} problem={problems.work} onChange={set("work")} />
           <Field field="phone" label={text.phoneLabel} value={draft.phone} problem={problems.phone} onChange={set("phone")} type="tel" inputMode="tel" placeholder={text.phonePlaceholder} maxLength={20} />
         </section>
         <section className="sal-add-half sal-add-pay" aria-labelledby="sal-add-pay">

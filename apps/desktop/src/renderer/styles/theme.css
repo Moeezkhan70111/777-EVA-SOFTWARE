@@ -12074,6 +12074,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-date-field .gp-field > label { color: var(--sp-field-label); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .sal-date-field .dp-trigger { min-height: 44px; background: var(--white); }
 .sal-field-hint { margin: 6px 0 0; color: var(--sp-muted); font-size: 0.78rem; line-height: 1.4; }
+.sal-work-field .pv-item-combobox .form-input { min-height: 44px; }
 .sal-fire { min-height: 40px; }
 /* The Salaries lock on PC1 (8 Dec 2026): one narrow card, the password and Open Salaries. */
 .sal-lock { width: 100%; max-width: 420px; padding: var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); box-shadow: var(--sp-card-shadow); }
