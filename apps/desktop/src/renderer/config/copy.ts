@@ -742,7 +742,7 @@ export const copy = {
     passwordLabel: "Salaries password",
     open: "Open Salaries",
     opening: "Opening…",
-    firstTitle: "Set the Salaries password",
+    firstTitle: "Set a password",
     notSetTitle: "No Salaries password yet",
     notSetHint: "An administrator sets it the first time Salaries are opened on this computer.",
     newLabel: "New password",

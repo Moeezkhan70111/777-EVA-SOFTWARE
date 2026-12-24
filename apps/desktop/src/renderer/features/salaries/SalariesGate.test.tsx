@@ -76,7 +76,7 @@ describe("Salaries lock", () => {
     api.getSalariesAccess!.mockResolvedValue({ accepted: true, access: "PASSWORD", passwordSet: false, unlocked: false });
     api.setSalariesPassword!.mockResolvedValue({ accepted: true, access: "PASSWORD", passwordSet: true, unlocked: false });
     show("ADMIN");
-    expect(await screen.findByText("Set the Salaries password")).toBeInTheDocument();
+    expect(await screen.findByText("Set a password")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^New password/), { target: { value: "secret1" } });
     fireEvent.change(screen.getByLabelText(/^Type it again/), { target: { value: "secret2" } });
     await userEvent.click(screen.getByRole("button", { name: "Save password" }));
