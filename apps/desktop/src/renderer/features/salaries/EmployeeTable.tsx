@@ -19,7 +19,7 @@ import { initialsOf, nextSalaryOf, salaryText, type Employee } from "./employees
 // mouse or a finger (Fitts).
 //
 // NEXT SALARY (owner, 24 Dec 2026): the salary date set for them, a month on each time it passes (nextSalaryDate), so
-// the page says when each one takes their next salary; "Today" in words on the day. None for the fired.
+// the page says when each one takes their next salary, in bold (owner, 24 Dec 2026); "Today" in words on the day.
 
 const text = copy.salaries;
 const SKELETON_ROWS = Array.from({ length: 6 }, (_, index) => index);
@@ -66,7 +66,7 @@ const Row: React.FC<{ employee: Employee; onOpen: (employeeId: string) => void }
       </td>
       <td className="doc-col-wide sal-quiet">{employee.phone ?? <span className="doc-muted">{text.notGiven}</span>}</td>
       <td className="doc-col-wide doc-num sal-quiet">{dateCell(employee.joinedOn)}</td>
-      <td className="doc-col-wide doc-num sal-quiet"><NextSalary employee={employee} /></td>
+      <td className="doc-col-wide doc-num sal-next"><NextSalary employee={employee} /></td>
       <td className="doc-num sal-pay"><small>Rs</small> <strong>{salaryText(employee.monthlySalaryPaisa)}</strong></td>
     </tr>
   );

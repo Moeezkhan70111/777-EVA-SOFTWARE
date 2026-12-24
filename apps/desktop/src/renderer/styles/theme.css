@@ -12010,6 +12010,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-who-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sal-work { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; }
 .sal-quiet { color: var(--sp-muted); font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-next { color: var(--sp-navy); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sal-pay { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sal-pay small { color: var(--sp-muted); font-size: 0.78rem; font-weight: 700; }
 .sal-pay strong { color: var(--sp-navy); font-size: 1.08rem; font-weight: 800; }
