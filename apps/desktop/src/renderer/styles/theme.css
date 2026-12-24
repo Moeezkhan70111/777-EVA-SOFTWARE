@@ -12092,7 +12092,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-card-details dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .sal-card-details dd { margin: 0; overflow-wrap: anywhere; color: var(--sp-navy); font-weight: 700; }
 .sal-section-title { margin: 0 0 10px; color: var(--sp-navy); font-size: 0.95rem; font-weight: 800; }
-.sal-history .doc-table-wrap { max-height: 280px; }
+.sal-history .sal-journey { max-height: 300px; overflow-y: auto; }
 .sal-history-date { color: var(--sp-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sal-history-step { display: block; font-weight: 700; color: var(--sp-navy); }
 
@@ -13001,3 +13001,47 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 /* Delete for good on the employee card (23 Dec 2026): a quiet red word, apart from Fired and the everyday actions. */
 .sal-delete { min-height: 40px; color: var(--err); }
 .sal-delete:hover { color: var(--err); background: var(--err-bg); }
+/* The date picker's month and year wheels (owner, 24 Dec 2026: "make it something like iOS"; DateWheels.tsx). The
+   title is a button with a chevron that turns down while the wheels show; the arrows sit together on the right, as on
+   iOS. Each wheel snaps a row (36px, kept with ROW in DateWheels.tsx) into the band across the middle; the rows above
+   and below fade out. */
+.dp-title-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 8px 0 4px; border: 0; border-radius: 10px;
+  background: none; color: var(--sp-navy); font: inherit; font-size: 0.98rem; font-weight: 800; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.dp-title-btn:hover { background: var(--sp-ground); }
+.dp-title-btn.is-open { color: var(--sp-mode-on-start); }
+.dp-title-btn:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.dp-title-chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  color: var(--sp-mode-on-start); transition: transform .18s ease; }
+.dp-title-btn.is-open .dp-title-chev { transform: rotate(90deg); }
+.dp-navs { display: inline-flex; gap: 6px; }
+.dp-wheels { position: relative; display: grid; grid-template-columns: 1.4fr 1fr; gap: 4px; height: 180px; margin: 4px 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); animation: dp-month .14s ease-out; }
+.dp-wheel-band { position: absolute; inset: 72px 0 auto; height: 36px; border-radius: 10px; background: var(--sp-ground); pointer-events: none; }
+.dp-wheel { position: relative; overflow-y: auto; padding: 72px 0; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; border-radius: 10px; }
+.dp-wheel::-webkit-scrollbar { display: none; }
+.dp-wheel:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: -2px; }
+.dp-wheel-row { height: 36px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; color: var(--sp-muted);
+  font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; transition: color .12s ease; }
+.dp-wheel-row.is-chosen { color: var(--sp-navy); font-size: 1.08rem; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .dp-wheels, .dp-title-chev { animation: none; transition: none; } }
+/* The salary journey (owner, 24 Dec 2026: "make this like a journey ... avoid heavy sub texts"; SalaryJourney.tsx). A
+   line down the left joins the steps; each step is one row: dot, salary, the step as a chip, the day. The last step is
+   Now: its dot filled in the Store blue, its salary the strongest figure. */
+.sal-journey { display: grid; margin: 0; padding: 4px 4px 4px 0; list-style: none; }
+.sal-step { position: relative; display: grid; grid-template-columns: 28px minmax(0, auto) auto 1fr auto; align-items: center; gap: 12px;
+  min-height: 48px; padding: 4px 0; }
+.sal-step + .sal-step::before { content: ""; position: absolute; left: 13px; top: -20px; height: 40px; width: 2px; border-radius: 2px; background: var(--sp-line); }
+.sal-step-dot { position: relative; z-index: 1; width: 14px; height: 14px; margin-left: 7px; border: 2px solid var(--sp-field-edge); border-radius: 50%; background: var(--white); }
+.sal-step-pay { color: var(--sp-navy); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-step-pay small { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; }
+.sal-step-chip { justify-self: start; padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 0.8rem; font-weight: 800;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-step-chip.is-start { background: var(--sp-ground); color: var(--sp-muted); }
+.sal-step-date { grid-column: 4; justify-self: end; color: var(--sp-muted); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-step-now { grid-column: 5; padding: 3px 10px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-mode-on-start); font-size: 0.75rem; font-weight: 800;
+  letter-spacing: 0.04em; text-transform: uppercase; }
+.sal-step:not(.is-now) .sal-step-date { grid-column: 4 / 6; }
+.sal-step.is-now .sal-step-dot { width: 18px; height: 18px; margin-left: 5px; border-color: var(--sp-mode-on-start); background: var(--sp-mode-on-start);
+  box-shadow: 0 0 0 4px var(--sp-blue-soft); }
+.sal-step.is-now .sal-step-pay { font-size: 1.15rem; }

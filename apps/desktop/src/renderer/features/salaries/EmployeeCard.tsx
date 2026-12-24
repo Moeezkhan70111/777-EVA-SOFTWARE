@@ -11,6 +11,7 @@ import { nextSalaryOf, parseEmployeeDetailReply, percentText, salaryText, type E
 import { DeleteConfirm } from "./DeleteConfirm";
 import { EmployeeDialog } from "./EmployeeDialog";
 import { FireConfirm } from "./FireConfirm";
+import { SalaryJourney } from "./SalaryJourney";
 import { INCREMENT_FORM_ID, IncrementForm } from "./IncrementForm";
 
 // AN EMPLOYEE'S CARD, opened from their row (owner, 27 Nov 2026), in the card pages' look (Modal themed, docs/56):
@@ -19,7 +20,7 @@ import { INCREMENT_FORM_ID, IncrementForm } from "./IncrementForm";
 //   ┌ MONTHLY SALARY ─────────┐   WORK  CUTTING    PHONE  0300…
 //   │ Rs 27,500                │   JOINED 1 Nov 2026  STATUS ✓ Working
 //   └ +10% from 1 Dec 2026 ────┘
-//   Salary history: From | Change | Monthly salary               the pages' table (doc-table), newest first
+//   Salary history: the journey, oldest first, the last step Now    (SalaryJourney.tsx, owner 24 Dec 2026)
 //                                                       [Close] [Increment]
 //
 // The salary is the one figure in the Store blue (Von Restorff), the same hero as the Customer Ledger's balance (R1).
@@ -95,37 +96,6 @@ const Details: React.FC<{ employee: EmployeeDetail }> = ({ employee }) => (
   </dl>
 );
 
-const History: React.FC<{ employee: EmployeeDetail }> = ({ employee }) => (
-  <section className="sal-history" aria-label={text.historyLabel(employee.name)}>
-    <h3 className="sal-section-title">{text.historyTitle}</h3>
-    <div className="doc-table-wrap card">
-      <table className="data-table doc-table">
-        <thead>
-          <tr>
-            <th scope="col">{text.historyColumns.from}</th>
-            <th scope="col">{text.historyColumns.change}</th>
-            <th scope="col" className="doc-num">{text.historyColumns.salary}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...employee.history].reverse().map((line) => (
-            <tr key={line.id}>
-              <td className="sal-history-date">{formatDate(line.effectiveOn)}</td>
-              <td>
-                <span className="sal-history-step">{stepText(line)}</span>
-                {line.note || line.createdBy ? (
-                  <span className="cb-city">{[line.note, line.createdBy ? text.historyBy(line.createdBy) : null].filter(Boolean).join(" · ")}</span>
-                ) : null}
-              </td>
-              <td className="doc-num"><strong>Rs {salaryText(line.toPaisa)}</strong></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </section>
-);
-
 /** The card's footer actions: Edit and Increment while looking, Save while incrementing. */
 const footerOf = (employee: EmployeeDetail | null, incrementing: boolean, saving: boolean, canWrite: boolean, start: () => void, edit: () => void): React.ReactNode => {
   if (employee === null) return undefined;
@@ -187,7 +157,7 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({ employeeId, lease, w
           <Details employee={employee} />
         </div>
         <ReadOnlyNotice status={lease.status} />
-        <History employee={employee} />
+        <SalaryJourney employee={employee} />
       </div>
     );
   };

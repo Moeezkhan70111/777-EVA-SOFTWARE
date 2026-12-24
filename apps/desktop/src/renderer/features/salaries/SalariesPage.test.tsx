@@ -210,8 +210,12 @@ describe("An employee's card", () => {
     expect(within(card).getByText("0300-0000001")).toBeInTheDocument();
     expect(within(card).getByText("Next salary").nextElementSibling).toHaveTextContent("01 Jan 2027");
     const history = within(card).getByRole("region", { name: "SYNTHETIC ALI's salary history" });
-    expect(within(history).getByText("Started at")).toBeInTheDocument();
-    expect(within(history).getByRole("table")).toHaveTextContent("Rs 25,000");
+    // A journey, oldest first; the last step is where the salary stands now (owner, 24 Dec 2026).
+    const steps = within(history).getAllByRole("listitem");
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toHaveTextContent("Rs 25,000Started01 Nov 2026Now");
+    expect(steps[0]).toHaveAttribute("aria-current", "step");
+    expect(history).not.toHaveTextContent("by owner");
   });
 
   it("raises the salary by a percentage, showing the new figure before it is saved", async () => {
@@ -236,6 +240,9 @@ describe("An employee's card", () => {
     expect(api.incrementEmployeeSalary).toHaveBeenCalledWith({ employeeId: "e1", kind: "PERCENT", value: "10", effectiveOn: "2026-12-01", note: "Yearly", expectedSalaryPaisa: 2_500_000 });
     const history = await screen.findByRole("region", { name: "SYNTHETIC ALI's salary history" });
     expect(within(history).getByText("+10%")).toBeInTheDocument();
+    const steps = within(history).getAllByRole("listitem");
+    expect(steps.map((step) => step.getAttribute("aria-current"))).toEqual([null, "step"]);
+    expect(steps[1]).toHaveTextContent("Rs 27,500+10%01 Dec 2026Now");
     expect(within(screen.getByRole("list", { name: "notices" })).getByText("SYNTHETIC ALI's salary raised")).toBeInTheDocument();
   });
 

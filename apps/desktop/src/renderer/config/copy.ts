@@ -29,6 +29,12 @@ export const copy = {
     today: "Today",
     weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] as const,
     todayMark: "today",
+    // The month and year wheels (owner, 24 Dec 2026: "make it something like iOS").
+    chooseMonth: "Choose the month and year",
+    monthWheel: "Month",
+    yearWheel: "Year",
+    done: "Done",
+    months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const,
   },
   // One saved sale bill, read only (features/billing/SavedBillDialog.tsx).
   savedBill: {
@@ -829,11 +835,12 @@ export const copy = {
     factJoined: "Joining date",
     historyTitle: "Salary history",
     historyLabel: (name: string) => `${name}'s salary history`,
-    historyStart: "Started at",
+    historyStart: "Started",
     historyPercent: (percent: string) => `+${percent}%`,
     historyFixed: (rupees: string) => `+Rs ${rupees}`,
     historyFrom: (date: string) => `from ${date}`,
     historyBy: (who: string) => `by ${who}`,
+    historyNow: "Now",
     cardLoading: "Reading the employee…",
     cardFailed: "The employee could not be read.",
     close: "Close",
