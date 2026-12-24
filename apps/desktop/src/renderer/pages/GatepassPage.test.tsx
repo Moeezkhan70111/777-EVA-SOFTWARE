@@ -280,7 +280,9 @@ describe("GatepassPage", () => {
     expect(screen.getByTestId("gatepass-article-meta-SK6")).toHaveTextContent("2 colors selected · Total Qty: 70");
     const summary = screen.getByTestId("gatepass-summary");
     const sk6Summary = within(summary).getByTestId("gatepass-summary-SK6-7/10");
-    expect(sk6Summary).toHaveTextContent("SK6 EVR GENTS · 7/10");
+    expect(within(sk6Summary).getByText("SK6")).toBeInTheDocument();
+    expect(within(sk6Summary).getByText("EVR GENTS")).toBeInTheDocument();
+    expect(within(sk6Summary).getByText("7/10")).toBeInTheDocument();
     expect(sk6Summary).toHaveTextContent("Total 70");
     expect(within(sk6Summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["BLUE20", "RED50"]);
     expect(within(summary).getByTestId("gatepass-summary-SK12-4/6")).toHaveTextContent("Total 5");

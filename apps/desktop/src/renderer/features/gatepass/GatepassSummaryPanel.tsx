@@ -5,11 +5,14 @@ import { partyLine, type PartyFacts } from "../parties/PartyCard";
 import { ProductThumb } from "./ProductThumb";
 import { dozensText } from "./gatepassDraft";
 import type { ArticleImageMap } from "./useArticleImages";
-import { articleLabel, articleSlug, type GatepassDraft } from "./gatepassDraft";
+import { articleSlug, type GatepassDraft } from "./gatepassDraft";
 
 // The right-hand panel: the Gatepass as it will be created — party, every article with a
 // quantity, the colours on it, article totals and the grand total. Reads the same draft as
 // the cards, so it can never show a different number.
+//
+// THE ARTICLE IN TWO LINES (owner, 24 Dec 2026: "the article name got hidden, it turns into an ellipsis"): the article
+// itself big on the first line, never cut; its group and size as two small tags under it, so the panel stays narrow.
 
 interface GatepassSummaryPanelProps {
   party: PartyFacts | null;
@@ -43,7 +46,13 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
               <li key={article.key} className="gp-summary-article" data-testid={`gatepass-summary-${articleSlug(article)}`}>
                 <div className="gp-summary-article-head">
                   <ProductThumb article={article.article} src={images[article.article]} small />
-                  <span className="gp-summary-article-name">{articleLabel(article)}</span>
+                  <span className="gp-summary-article-words">
+                    <span className="gp-summary-article-name">{article.article}</span>
+                    <span className="gp-summary-article-tags">
+                      {article.groupName?.trim() ? <span className="gp-summary-tag">{article.groupName.trim()}</span> : null}
+                      <span className="gp-summary-tag gp-summary-tag--size">{article.size}</span>
+                    </span>
+                  </span>
                   <span className="gp-summary-article-total">
                     <span className="gp-party-meta">{copy.columns.total}</span> <strong>{dozensText(article.total)}</strong>
                   </span>
