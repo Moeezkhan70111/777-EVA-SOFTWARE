@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { EMPLOYEE_STATUS, LEASE_DOMAIN, monthlySalaryTotal } from "@erp/domain";
+import { SearchField } from "../../components/shared/SearchField";
 import { ReadOnlyNotice } from "../../components/shared/ReadOnlyNotice";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
@@ -9,7 +10,7 @@ import { EmployeeDialog } from "./EmployeeDialog";
 import { EmployeeCard } from "./EmployeeCard";
 import { EmployeeTable, EmployeeTableSkeleton } from "./EmployeeTable";
 import { SalarySummary } from "./SalarySummary";
-import { salaryText } from "./employees";
+import { employeeMatches, salaryText } from "./employees";
 import { useEmployees } from "./useEmployees";
 
 // SALARIES (owner, 27 Nov 2026: "add a new card on dashboard named as Salaries. in this page put an add Employee
@@ -22,6 +23,7 @@ import { useEmployees } from "./useEmployees";
 //
 // Employees are written where the accounts are (ACCOUNTS, PC1): anywhere else the page reads and says why it cannot
 // add (ReadOnlyNotice). The month's total is the domain's (monthlySalaryTotal), in paisa, working employees only.
+// The search (owner, 24 Dec 2026) narrows the table only: by name, work or phone; the figures above stay everyone's.
 
 const text = copy.salaries;
 
@@ -39,12 +41,16 @@ export const SalariesPage: React.FC = () => {
   /** Work already given to someone, offered when adding the next (recognition over recall). */
   const works = useMemo(() => [...new Set((rows ?? []).map((employee) => employee.work).filter((work): work is string => Boolean(work)))].sort(), [rows]);
   const refreshing = employees.loading && rows !== null;
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const shown = useMemo(() => (rows === null ? null : rows.filter((employee) => employeeMatches(employee, search))), [rows, search]);
 
   const body = () => {
     if (employees.error && rows === null) return <StateView kind="error" title={text.failed} onRetry={employees.reload} />;
     if (rows === null) return <EmployeeTableSkeleton />;
     if (rows.length === 0) return <StateView kind="empty" title={text.emptyTitle} hint={text.emptyHint} />;
-    return <EmployeeTable rows={rows} refreshing={refreshing} onOpen={setOpenId} />;
+    if (shown === null || shown.length === 0) return <StateView kind="empty" title={text.noMatchTitle(search.trim())} hint={text.noMatchHint} />;
+    return <EmployeeTable rows={shown} refreshing={refreshing} onOpen={setOpenId} />;
   };
 
   return (
@@ -55,6 +61,12 @@ export const SalariesPage: React.FC = () => {
       <ReadOnlyNotice status={lease.status} />
       <SalarySummary working={working} firedCount={firedCount} totalPaisa={total} canAdd={lease.canWrite} onAdd={() => setAdding(true)} />
       {employees.error && rows !== null ? <StateView kind="error" compact message={text.failed} onRetry={employees.reload} /> : null}
+      {rows !== null && rows.length > 0 ? (
+        <div className="sal-toolbar">
+          <SearchField value={search} onChange={setSearch} label={text.searchLabel} placeholder={text.searchPlaceholder} clearLabel={text.searchClear}
+            shortcutHint={text.searchShortcut} inputRef={searchRef} />
+        </div>
+      ) : null}
       {body()}
       {openId ? (
         <EmployeeCard

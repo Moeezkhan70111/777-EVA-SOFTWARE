@@ -126,3 +126,12 @@ export function nextSalaryOf(employee: Employee, today: string = businessToday()
   const date = nextSalaryDate(employee.salaryFrom, today);
   return date === null ? null : { date, today: date === today };
 }
+
+/** Whether an employee matches what was typed in the Salaries search: name, work or phone, any case; digits only for the phone. */
+export const employeeMatches = (employee: Pick<Employee, "name" | "work" | "phone">, search: string): boolean => {
+  const wanted = search.trim().toLowerCase();
+  if (!wanted) return true;
+  if (employee.name.toLowerCase().includes(wanted) || (employee.work ?? "").toLowerCase().includes(wanted)) return true;
+  const digits = wanted.replace(/\D/g, "");
+  return digits.length > 0 && (employee.phone ?? "").replace(/\D/g, "").includes(digits);
+};

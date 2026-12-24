@@ -766,6 +766,12 @@ export const copy = {
   // Employees and their monthly salaries (owner, 27 Nov 2026).
   salaries: {
     title: "Salaries",
+    searchLabel: "Search employees",
+    searchPlaceholder: "Search by name, work or phone…",
+    searchClear: "Clear the search",
+    searchShortcut: "Press / or Ctrl+F to search",
+    noMatchTitle: (search: string) => `No employee matches “${search}”`,
+    noMatchHint: "Check the spelling, or clear the search to see everyone.",
     addEmployee: "+ Add Employee",
     addEmployeeLabel: "Add an employee",
     employeesLabel: "Employees",
