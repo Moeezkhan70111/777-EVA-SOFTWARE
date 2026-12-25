@@ -13,6 +13,7 @@ export const UPPER_CATEGORY_TABS: ReadonlyArray<{ id: UpperStockCategory; label:
   { id: UPPER_STOCK_CATEGORY.RAGZINE, label: copy.upperStock.categories.ragzine, icon: "ragzine" },
   { id: UPPER_STOCK_CATEGORY.PVC, label: copy.upperStock.categories.pvc, icon: "pvc" },
   { id: UPPER_STOCK_CATEGORY.PASTING, label: copy.upperStock.categories.pasting, icon: "pasting" },
+  { id: UPPER_STOCK_CATEGORY.NOT_READY, label: copy.upperStock.categories.notReady, icon: "pending" },
 ];
 
 export const UPPER_SORT_OPTIONS: ReadonlyArray<{ id: UpperStockSort; label: string }> = [

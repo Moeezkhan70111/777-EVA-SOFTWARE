@@ -21,7 +21,7 @@ import type { MutableTransactionContext } from "./shared.js";
 import { EFFECTIVE_PACK_NAME_SQL } from "./shared.js";
 import { ARTICLE_SQL, COLOUR_SQL, KIND_JOINS, KIND_SQL, SIZE_SQL, TYPE_SQL } from "./machineProgramSql.js";
 import type { UpperIssuePage, UpperIssueRow, UpperIssueSummary, UpperIssueTotals, UpperQuantity, UpperStockRow } from "./types.js";
-import { RAW_MATERIAL_KIND, RAW_MATERIAL_QR_STATUS, buildUpperStockMatrix, businessDayStartIso, roundQuantity } from "@erp/domain";
+import { NOT_READY_UPPER_KIND, RAW_MATERIAL_KIND, RAW_MATERIAL_QR_STATUS, buildUpperStockMatrix, businessDayStartIso, roundQuantity } from "@erp/domain";
 import type { UpperStockMatrix, UpperStockQuery } from "@erp/domain";
 
 type Row = Record<string, unknown>;
@@ -186,14 +186,19 @@ export const upperMoveOutMethods = {
    * per article (@erp/domain, buildUpperStockMatrix). No figure of its own.
    */
   listUpperStockMatrix(this: SqliteDatabase, query: UpperStockQuery = {}): UpperStockMatrix {
-    return buildUpperStockMatrix(this.listUpperStock(), query);
+    return buildUpperStockMatrix(this.listUpperStock({ withNotReady: true }), query);
   },
 
   /**
    * Every upper material with stock in the store, by article, size and colour. `search` matches the
    * material's name and its article, size, colour and type, every word in any order.
    */
-  listUpperStock(this: SqliteDatabase, input: { search?: string } = {}): UpperStockRow[] {
+  /**
+   * `withNotReady` adds the UPPER (NOT READY) category: only the Upper Stock page asks for it (owner, 25 Dec 2026).
+   * Upper Move Out and the machine programs never do, so an unfinished upper is never issued or programmed.
+   */
+  listUpperStock(this: SqliteDatabase, input: { search?: string; withNotReady?: boolean } = {}): UpperStockRow[] {
+    const kinds: string[] = input.withNotReady ? [RAW_MATERIAL_KIND.UPPER, NOT_READY_UPPER_KIND] : [RAW_MATERIAL_KIND.UPPER];
     const words = text(input.search).trim().toUpperCase().split(/\s+/).filter(Boolean);
     const haystack = `UPPER(COALESCE(ii.display_name, '') || ' ' || COALESCE(${ARTICLE_SQL}, '') || ' ' || COALESCE(${SIZE_SQL}, '') || ' ' || COALESCE(${COLOUR_SQL}, '') || ' ' || COALESCE(${TYPE_SQL}, ''))`;
     const searchSql = words.map(() => `AND ${haystack} LIKE ?`).join(" ");
@@ -201,7 +206,7 @@ export const upperMoveOutMethods = {
     const rows = this.db
       .prepare(
         `SELECT * FROM (
-           SELECT ii.id, ii.item_code, ii.display_name, kind_cat.name AS category_name,
+           SELECT ii.id, ii.item_code, ii.display_name, kind_cat.name AS category_name, ${KIND_SQL} AS kind,
                   ${ARTICLE_SQL} AS article, ${SIZE_SQL} AS size, ${COLOUR_SQL} AS colour, ${TYPE_SQL} AS type,
                   COALESCE(isb.quantity_on_hand, 0) AS on_hand, su.code AS unit_code, ${EFFECTIVE_PACK_NAME_SQL} AS pack_name,
                   (SELECT COUNT(*) FROM raw_material_qrs q WHERE q.item_id = ii.id AND q.current_status = ? AND q.status <> 'VOID') AS packets
@@ -209,11 +214,11 @@ export const upperMoveOutMethods = {
            ${KIND_JOINS}
            LEFT JOIN inventory_stock_balances isb ON isb.item_id = ii.id
            LEFT JOIN inventory_units su ON su.id = COALESCE(isb.unit_id, ii.default_unit_id)
-           WHERE ${KIND_SQL} = ? ${searchSql}
+           WHERE ${KIND_SQL} IN (${kinds.map(() => "?").join(", ")}) ${searchSql}
          ) WHERE on_hand > 0 OR packets > 0
          ORDER BY UPPER(COALESCE(article, display_name)), UPPER(COALESCE(size, '')), UPPER(COALESCE(colour, ''))`
       )
-      .all(RAW_MATERIAL_QR_STATUS.IN_STORE, RAW_MATERIAL_KIND.UPPER, ...words.map((word) => `%${word}%`)) as Row[];
+      .all(RAW_MATERIAL_QR_STATUS.IN_STORE, ...kinds, ...words.map((word) => `%${word}%`)) as Row[];
 
     return rows.map((row) => ({
       itemId: text(row.id),
@@ -228,6 +233,7 @@ export const upperMoveOutMethods = {
       unitCode: text(row.unit_code),
       packetsInStore: Number(row.packets ?? 0),
       packName: textOrNull(row.pack_name),
+      ready: text(row.kind) === RAW_MATERIAL_KIND.UPPER,
     }));
   },
 };

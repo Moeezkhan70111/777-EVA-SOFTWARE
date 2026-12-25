@@ -116,6 +116,9 @@ export const RAW_MATERIAL_KIND = {
   UPPER: "UPPER",
 } as const;
 
+/** The store's top-level category for uppers not finished yet. Only Upper Stock shows them; nothing programs or issues them. */
+export const NOT_READY_UPPER_KIND = "UPPER (NOT READY)";
+
 /** The attribute keys (inventory_category_fields.field_key) the program matches on. */
 export const RAW_MATERIAL_ATTRIBUTE = {
   ARTICLE: "article",

@@ -5054,6 +5054,7 @@ export const copy = {
       ragzine: "Ragzine Upper",
       pvc: "PVC Upper",
       pasting: "Pasting Upper",
+      notReady: "Not Ready",
     },
     searchLabel: "Search uppers",
     searchPlaceholder: "Search upper (e.g. SK6, Slide, Velcro...)",

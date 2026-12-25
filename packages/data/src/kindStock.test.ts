@@ -165,6 +165,32 @@ test("the upper matrix reads the same balances as Upper Move Out, per sub-catego
   }
 });
 
+test("Upper Stock shows the not-ready uppers too, but Upper Move Out's list never does", () => {
+  const { db, dozen, category, cleanup } = createFixture();
+  try {
+    const rubber = category("RUBBER UPPER", category("UPPER"));
+    const unfinished = category("RUBBER UPPER (NOT READY)", category("UPPER (NOT READY)"));
+    for (const id of [rubber, unfinished]) {
+      for (const fieldKey of ["article", "size", "color"]) {
+        db.addInventoryCategoryField({ categoryId: id, fieldKey, label: fieldKey, fieldType: "TEXT", required: false });
+      }
+    }
+    const upperOf = (categoryId: string, article: string, stockQuantity: number) =>
+      db.createInventoryItem({ categoryId, values: { name: `${article} 7/10 BLACK`, article, size: "7/10", color: "BLACK" }, unitId: dozen, stockQuantity, createdBy: "test" });
+    upperOf(rubber, "SK6", 10);
+    upperOf(unfinished, "SK6", 4);
+
+    const totals = (query: Parameters<typeof db.listUpperStockMatrix>[0]) =>
+      db.listUpperStockMatrix(query).articles.map((article) => [article.categoryName, article.total]);
+    assert.deepEqual(totals({}), [["RUBBER UPPER", 10], ["RUBBER UPPER (NOT READY)", 4]]);
+    assert.deepEqual(totals({ category: "NOT READY" }), [["RUBBER UPPER (NOT READY)", 4]]);
+    assert.deepEqual(totals({ category: "RUBBER UPPER" }), [["RUBBER UPPER", 10]]);
+    assert.deepEqual(db.listUpperStock().map((row) => [row.categoryName, row.onHand, row.ready]), [["RUBBER UPPER", 10, true]]);
+  } finally {
+    cleanup();
+  }
+});
+
 test("the stock sheet holds every material with its categories under the top, its colour and its size", () => {
   const { db, kg, cleanup } = createFixture();
   try {

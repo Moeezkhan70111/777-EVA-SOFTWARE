@@ -1381,6 +1381,8 @@ export interface UpperStockRow {
   /** Labelled packets of it in the store now. */
   packetsInStore: number;
   packName: string | null;
+  /** False for an upper under UPPER (NOT READY); only listUpperStock({ withNotReady }) returns those. */
+  ready: boolean;
 }
 
 /** A machine program that can be reconciled: one machine on one business day. */
