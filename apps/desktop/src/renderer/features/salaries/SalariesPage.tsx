@@ -10,7 +10,7 @@ import { EmployeeDialog } from "./EmployeeDialog";
 import { EmployeeCard } from "./EmployeeCard";
 import { EmployeeTable, EmployeeTableSkeleton } from "./EmployeeTable";
 import { SalarySummary } from "./SalarySummary";
-import { employeeMatches, salaryText } from "./employees";
+import { bySalaryHighestFirst, employeeMatches, salaryText } from "./employees";
 import { useEmployees } from "./useEmployees";
 
 // SALARIES (owner, 27 Nov 2026: "add a new card on dashboard named as Salaries. in this page put an add Employee
@@ -43,7 +43,7 @@ export const SalariesPage: React.FC = () => {
   const refreshing = employees.loading && rows !== null;
   const [search, setSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const shown = useMemo(() => (rows === null ? null : rows.filter((employee) => employeeMatches(employee, search))), [rows, search]);
+  const shown = useMemo(() => (rows === null ? null : bySalaryHighestFirst(rows.filter((employee) => employeeMatches(employee, search)))), [rows, search]);
 
   const body = () => {
     if (employees.error && rows === null) return <StateView kind="error" title={text.failed} onRetry={employees.reload} />;

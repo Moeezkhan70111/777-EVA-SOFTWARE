@@ -135,3 +135,12 @@ export const employeeMatches = (employee: Pick<Employee, "name" | "work" | "phon
   const digits = wanted.replace(/\D/g, "");
   return digits.length > 0 && (employee.phone ?? "").replace(/\D/g, "").includes(digits);
 };
+
+/**
+ * The Salaries table's order (owner, 25 Dec 2026: "sort salaries from highest to lowest"): working staff before the
+ * fired, as before, and within each the highest monthly salary first; equal salaries by name.
+ */
+export function bySalaryHighestFirst(rows: readonly Employee[]): Employee[] {
+  const rank = (employee: Employee): number => (employee.status === EMPLOYEE_STATUS.ACTIVE ? 0 : 1);
+  return [...rows].sort((a, b) => rank(a) - rank(b) || b.monthlySalaryPaisa - a.monthlySalaryPaisa || a.name.localeCompare(b.name));
+}
