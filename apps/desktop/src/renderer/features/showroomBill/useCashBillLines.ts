@@ -49,15 +49,19 @@ interface LineChoice {
 
 const NORMAL_CHOICE: LineChoice = { priceType: "NORMAL", pairRate: null, pairDisc: null };
 
-/** The Product List's rate per pair for an article and size (any of its colours), in rupees; null when it has none. */
-const productListRate = async (api: DesktopApi, productVariantId: string): Promise<number | null> => {
+/**
+ * The Product List's rate per pair for an article and size (any of its colours), in rupees, and its B price as the data
+ * layer works it out within the article's set (owner, 25 Dec 2026: the set's 7/10 sets the deduction); null when none.
+ */
+const productListRate = async (api: DesktopApi, productVariantId: string): Promise<{ normal: number | null; bType: number | null }> => {
   const variant = await api.getSaleableVariant(productVariantId).catch(() => null);
-  return variant?.sellingPrice && variant.sellingPrice > 0 ? variant.sellingPrice : null;
+  const normal = variant?.sellingPrice && variant.sellingPrice > 0 ? variant.sellingPrice : null;
+  return { normal, bType: normal === null ? null : variant?.bTypePrice ?? null };
 };
 
 /** One article and size as a bill line. */
-const lineFor = (entry: BillSize, normalRate: number | null, choice: LineChoice, defaultLess: number): BillLine => {
-  const typeRate = rateForPriceType(choice.priceType, normalRate);
+const lineFor = (entry: BillSize, normalRate: number | null, bTypeRate: number | null, choice: LineChoice, defaultLess: number): BillLine => {
+  const typeRate = rateForPriceType(choice.priceType, normalRate, bTypeRate);
   return withFigures({
     clientId: entry.key,
     productVariantId: entry.productVariantId,
@@ -76,15 +80,19 @@ const lineFor = (entry: BillSize, normalRate: number | null, choice: LineChoice,
 const useProductListRates = (sizes: readonly BillSize[]) => {
   const api = useDesktopApi();
   const [rates, setRates] = useState<Record<string, number | null>>({});
+  const [bRates, setBRates] = useState<Record<string, number | null>>({});
   const asked = useRef(new Set<string>());
   useEffect(() => {
     for (const entry of sizes) {
       if (!entry.productVariantId || asked.current.has(entry.key)) continue;
       asked.current.add(entry.key);
-      void productListRate(api, entry.productVariantId).then((rate) => setRates((prev) => ({ ...prev, [entry.key]: rate })));
+      void productListRate(api, entry.productVariantId).then((rate) => {
+        setBRates((prev) => ({ ...prev, [entry.key]: rate.bType }));
+        setRates((prev) => ({ ...prev, [entry.key]: rate.normal }));
+      });
     }
   }, [api, sizes]);
-  return rates;
+  return { rates, bRates };
 };
 
 /**
@@ -108,14 +116,14 @@ const usePartyRuleLess = (partyId: string, sizes: readonly BillSize[], rates: Re
 };
 
 export const useCashBillLines = (sizes: readonly BillSize[], partyId = "") => {
-  const rates = useProductListRates(sizes);
+  const { rates, bRates } = useProductListRates(sizes);
   const ruleLess = usePartyRuleLess(partyId, sizes, rates);
   const [choices, setChoices] = useState<Record<string, LineChoice>>({});
   const [billLess, setBillLessValue] = useState(0);
 
   const lines = useMemo(
-    () => sizes.map((entry) => lineFor(entry, rates[entry.key] ?? null, choices[entry.key] ?? NORMAL_CHOICE, partyId ? ruleLess[entry.key] ?? 0 : billLess)),
-    [sizes, rates, choices, billLess, partyId, ruleLess]
+    () => sizes.map((entry) => lineFor(entry, rates[entry.key] ?? null, bRates[entry.key] ?? null, choices[entry.key] ?? NORMAL_CHOICE, partyId ? ruleLess[entry.key] ?? 0 : billLess)),
+    [sizes, rates, bRates, choices, billLess, partyId, ruleLess]
   );
   const totals = useMemo(() => billTotals(lines), [lines]);
   /** Lines still waiting for their rate, and those the Product List has none for. */
@@ -133,10 +141,10 @@ export const useCashBillLines = (sizes: readonly BillSize[], partyId = "") => {
     if (field === "pairDisc") choose(index, { pairDisc: value });
   };
 
-  /** NORMAL takes the Product List's rate again, B-TYPE the rate derived from it; false when B-TYPE cannot be had. */
+  /** NORMAL takes the Product List's rate again, B-TYPE the set's B price; false when B-TYPE cannot be had. */
   const changePriceType = (index: number, priceType: PriceType): boolean => {
     const line = lines[index];
-    if (!line || !rateForPriceType(priceType, line.normalRate).ok) return false;
+    if (!line || !rateForPriceType(priceType, line.normalRate, bRates[line.clientId ?? ""] ?? null).ok) return false;
     choose(index, { priceType, pairRate: null });
     return true;
   };
