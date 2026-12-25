@@ -7,6 +7,8 @@ import type { SqliteDatabase } from "../sqliteDatabase.js";
 import type { InventoryRow, PagedResult, ProductListEntry, ProductListKind, ProductListQuery, ProductVariantRecord, SaleableVariant } from "./types.js";
 import {
   areValidPackingRateItems,
+  bTypeBasePaisa,
+  computeBTypePricePaisa,
   fromPaisa,
   fromPaisaOrNull,
   multiplyMoney,
@@ -18,6 +20,33 @@ import {
 } from "@erp/domain";
 import { deriveProductVariantId } from "./productIdentity.js";
 import { IN_STORE_STOCK_SQL } from "./shared.js";
+
+/**
+ * Every active size's B price (rupees, null when none can be made), by article size id: the domain's rule over each
+ * article's whole set (owner, 25 Dec 2026: 7/10, 6/9 or 7/11 sets the deduction; else the highest price). A set is one
+ * article in one product group. Read fresh each time, so a changed NORMAL price moves every B price of its set at once.
+ */
+function bTypePriceIndex(db: SqliteDatabase): Map<string, number | null> {
+  const rows = db.db
+    .prepare(`SELECT id, article, product_group_id, size, selling_price_paisa FROM article_sizes WHERE deleted_at IS NULL AND status = 'ACTIVE'`)
+    .all() as Array<{ id: string; article: string; product_group_id: string | null; size: string; selling_price_paisa: number | null }>;
+  const sets = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = `${row.article}\u0000${row.product_group_id ?? ""}`;
+    const set = sets.get(key) ?? [];
+    set.push(row);
+    sets.set(key, set);
+  }
+  const prices = new Map<string, number | null>();
+  for (const set of sets.values()) {
+    const base = bTypeBasePaisa(set.map((row) => ({ size: row.size, pricePaisa: row.selling_price_paisa })));
+    for (const row of set) {
+      const result = computeBTypePricePaisa(row.selling_price_paisa, base);
+      prices.set(row.id, result.ok ? fromPaisa(result.price) : null);
+    }
+  }
+  return prices;
+}
 
 /** One packing attribute as a caller sends it: a name and a price in rupees per DOZEN. */
 export interface PackingRateItemInput {
@@ -291,6 +320,7 @@ export const productsMethods = {
       )
       .all(...values, pageSize, offset) as Array<Record<string, unknown>>;
 
+    const bPrices = bTypePriceIndex(this);
     return {
       rows: rows.map((row) => ({
         id: String(row.article_size_id ?? ""),
@@ -303,6 +333,7 @@ export const productsMethods = {
         description: row.description ? String(row.description) : null,
         costPrice: fromPaisaOrNull(row.cost_price_paisa == null ? null : Number(row.cost_price_paisa)),
         sellingPrice: fromPaisaOrNull(row.selling_price_paisa == null ? null : Number(row.selling_price_paisa)),
+        bTypePrice: bPrices.get(String(row.article_size_id ?? "")) ?? null,
         mainGroupId: row.main_group_id ? String(row.main_group_id) : null,
         groupId: row.product_group_id ? String(row.product_group_id) : null,
         articleSeriesId: row.article_series_id ? String(row.article_series_id) : null,
@@ -369,6 +400,7 @@ export const productsMethods = {
       description: row.description ? String(row.description) : null,
       costPrice: fromPaisaOrNull(row.cost_price_paisa == null ? null : Number(row.cost_price_paisa)),
       sellingPrice: fromPaisaOrNull(row.selling_price_paisa == null ? null : Number(row.selling_price_paisa)),
+      bTypePrice: bTypePriceIndex(this).get(String(row.article_size_id ?? "")) ?? null,
       // The product's STANDARD contractor rates, per DOZEN, in paisa. Null is "not set", which
       // every reader keeps apart from a rate of 0 (that job is not paid for this article).
       machineRatePaisa: row.machine_rate_paisa == null ? null : Number(row.machine_rate_paisa),
@@ -420,6 +452,7 @@ export const productsMethods = {
       size: String(row.size ?? ""),
       color: String(row.color ?? ""),
       sellingPrice: fromPaisaOrNull(row.selling_price_paisa == null ? null : Number(row.selling_price_paisa)),
+      bTypePrice: row.article_size_id ? bTypePriceIndex(this).get(String(row.article_size_id)) ?? null : null,
       stockQuantity: Number(row.stock_quantity ?? 0),
       articleSeriesId: row.article_series_id ? String(row.article_series_id) : null,
       productGroupId: row.product_group_id ? String(row.product_group_id) : null,

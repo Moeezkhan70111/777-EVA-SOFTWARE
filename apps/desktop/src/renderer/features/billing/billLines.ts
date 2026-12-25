@@ -1,4 +1,4 @@
-import { calculateSaleLine, computeBTypePrice, discountPerPairFromTotal, dozensToPairs, multiplyMoney, toPaisa } from "@erp/domain";
+import { calculateSaleLine, discountPerPairFromTotal, dozensToPairs, multiplyMoney, toPaisa } from "@erp/domain";
 import type { SaleVoucher } from "../../types/desktopApi";
 import type { VoucherLineFromGatepass } from "./gatepassToVoucher";
 
@@ -124,13 +124,12 @@ export const lineFromSavedItem = (item: SavedLineItem): BillLine =>
   });
 
 /**
- * The rate a line takes when its price type changes: NORMAL restores the article's price,
- * B-TYPE derives from it (never invented when the NORMAL price is missing — the line keeps
- * its rate and the caller says so).
+ * The rate a line takes when its price type changes: NORMAL restores the article's price, B-TYPE takes the B price the
+ * data layer worked out for the size within its article's set (owner, 25 Dec 2026: the set's 7/10 sets the deduction).
+ * Never invented when either is missing: the line keeps its rate and the caller says so.
  */
-export const rateForPriceType = (priceType: PriceType, normalRate: number | null): { ok: true; rate: number } | { ok: false } => {
+export const rateForPriceType = (priceType: PriceType, normalRate: number | null, bTypeRate: number | null): { ok: true; rate: number } | { ok: false } => {
   if (normalRate === null || normalRate <= 0) return { ok: false };
   if (priceType === "NORMAL") return { ok: true, rate: normalRate };
-  const bType = computeBTypePrice(normalRate);
-  return bType.ok ? { ok: true, rate: bType.price } : { ok: false };
+  return bTypeRate !== null && bTypeRate > 0 ? { ok: true, rate: bTypeRate } : { ok: false };
 };

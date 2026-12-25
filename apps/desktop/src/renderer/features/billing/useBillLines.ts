@@ -99,11 +99,13 @@ export const useBillLines = (partyId: string) => {
       const current = lines[index];
       if (!current || current.priceType === priceType) return true;
       let normalRate = current.normalRate;
-      if (normalRate === null) {
+      let bTypeRate: number | null = null;
+      if (normalRate === null || priceType === "B_TYPE") {
         const variant = await api.getSaleableVariant(current.productVariantId).catch(() => null);
-        normalRate = variant?.sellingPrice && variant.sellingPrice > 0 ? variant.sellingPrice : null;
+        if (normalRate === null) normalRate = variant?.sellingPrice && variant.sellingPrice > 0 ? variant.sellingPrice : null;
+        bTypeRate = variant?.bTypePrice ?? null;
       }
-      const rate = rateForPriceType(priceType, normalRate);
+      const rate = rateForPriceType(priceType, normalRate, bTypeRate);
       const next = withFigures({ ...current, priceType, normalRate, pairRate: rate.ok ? rate.rate : current.pairRate, pairDisc: 0, discSource: "" });
       replaceLine(index, next);
       void refreshDiscount(index, next);

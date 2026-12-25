@@ -305,6 +305,8 @@ export interface SaleableVariant {
   size: string;
   color: string;
   sellingPrice: number | null;
+  /** The B-TYPE price (rupees) the domain's rule gives this size within its article's set; null when none can be made. */
+  bTypePrice: number | null;
   /** Current Stock: cartons In Store right now (Store Move In / Store Move Out). */
   stockQuantity: number;
   articleSeriesId: string | null;
@@ -346,6 +348,8 @@ export interface ProductRow {
   description: string | null;
   costPrice: number | null;
   sellingPrice: number | null;
+  /** The B-TYPE price (rupees) the domain's rule gives this size within its article's set (25 Dec 2026); null when none can be made. */
+  bTypePrice?: number | null;
   /**
    * The product's STANDARD contractor rates, per DOZEN, in integer paisa (migration 064): what
    * machine, packing and printing work on it is normally paid. A machine program starts from

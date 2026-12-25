@@ -16,7 +16,7 @@ function setupDesktop(api: Record<string, unknown>) {
 describe("ProductListPage — NORMAL/B-TYPE selling type rows", () => {
   const sk6Product = {
     id: "prod-sk6", article: "SK6", color: "Blue", size: "7/10",
-    description: null, costPrice: 300, sellingPrice: 550,
+    description: null, costPrice: 300, sellingPrice: 550, bTypePrice: 380,
     mainGroupId: null, groupId: "group-1", groupName: "EVR GENTS",
     status: "ACTIVE", createdAt: "2024-01-01", updatedAt: "2024-01-01",
   };
@@ -75,7 +75,7 @@ describe("ProductListPage — NORMAL/B-TYPE selling type rows", () => {
   });
 
   it("does not show a B-TYPE row when NORMAL price is missing/invalid — never invents a price", async () => {
-    const noPriceProduct = { ...sk6Product, id: "prod-nop", sellingPrice: null };
+    const noPriceProduct = { ...sk6Product, id: "prod-nop", sellingPrice: null, bTypePrice: null };
     setupDesktop({
       listMainGroups: vi.fn().mockResolvedValue([]),
       listProductGroups: vi.fn().mockResolvedValue([]),

@@ -1,5 +1,5 @@
 import type { ProductRow } from "../types/desktopApi";
-import { computeBTypePrice } from "@erp/domain";
+import { bTypePricesOfSet } from "@erp/domain";
 import { escapeHtml } from "./html";
 
 export type RateListType = "ALL" | "A_TYPE" | "B_TYPE";
@@ -40,6 +40,23 @@ const compareWithOrder = (left: string, right: string, order: string[], fallback
   return fallback(left, right);
 };
 
+/**
+ * The B prices the last rate list's NORMAL prices gave, each article's set together (the domain's rule: its 7/10, 6/9
+ * or 7/11 sets the deduction, else its highest price). Keyed "article:size".
+ */
+const previousBPrices = (products: ProductRow[], previousRates: Record<string, number | null>): Map<string, number | null> => {
+  const sets = new Map<string, Array<{ size: string; price: number | null }>>();
+  for (const product of products) {
+    if (product.status !== "ACTIVE") continue;
+    const set = sets.get(product.article) ?? [];
+    if (!set.some((entry) => entry.size === product.size)) set.push({ size: product.size, price: previousRates[`A_TYPE:${product.article}:${product.size}`] ?? null });
+    sets.set(product.article, set);
+  }
+  const prices = new Map<string, number | null>();
+  for (const [article, set] of sets) for (const [size, price] of bTypePricesOfSet(set)) prices.set(`${article}:${size}`, price);
+  return prices;
+};
+
 export const buildRateListRows = (
   products: ProductRow[],
   type: RateListType,
@@ -49,11 +66,12 @@ export const buildRateListRows = (
 ): RateListRow[] => {
   const rows: RateListRow[] = [];
   const seen = new Set<string>();
+  const previousB = previousBPrices(products, previousRates);
 
   for (const product of products) {
     if (product.status !== "ACTIVE") continue;
     const aPrice = product.sellingPrice;
-    const bPrice = computeBTypePrice(product.sellingPrice);
+    const bPrice = typeof product.bTypePrice === "number" ? { ok: true as const, price: product.bTypePrice } : { ok: false as const };
     const price = type === "B_TYPE" ? bPrice : { ok: aPrice !== null, price: aPrice };
     if (type === "B_TYPE" && !price.ok) continue;
     const key = `${type}:${product.article}:${product.size}`;
@@ -61,10 +79,7 @@ export const buildRateListRows = (
     seen.add(key);
     const currentRate = price.ok ? price.price : null;
     const historicalRate = type === "B_TYPE"
-      ? previousRates[`${type}:${product.article}:${product.size}`] ?? (() => {
-        const previousBPrice = computeBTypePrice(previousRates[`A_TYPE:${product.article}:${product.size}`] ?? null);
-        return previousBPrice.ok ? previousBPrice.price : null;
-      })()
+      ? previousRates[`${type}:${product.article}:${product.size}`] ?? previousB.get(`${product.article}:${product.size}`) ?? null
       : previousRates[`${type}:${product.article}:${product.size}`] ?? null;
     rows.push({
       article: product.article,

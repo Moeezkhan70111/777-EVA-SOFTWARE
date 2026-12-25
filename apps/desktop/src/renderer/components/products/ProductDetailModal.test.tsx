@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ProductDetailModal } from "./ProductDetailModal";
 import type { InventoryRow, ProductRow } from "../../types/desktopApi";
 
-const size = (id: string, sizeLabel: string, sellingPrice: number | null): ProductRow => ({
+const size = (id: string, sizeLabel: string, sellingPrice: number | null, bTypePrice: number | null): ProductRow => ({
   id,
   productCode: `P-${id}`,
   article: "SK6",
@@ -14,6 +14,7 @@ const size = (id: string, sizeLabel: string, sellingPrice: number | null): Produ
   description: null,
   costPrice: null,
   sellingPrice,
+  bTypePrice,
   mainGroupId: "mg-1",
   groupId: "pg-1",
   mainGroupName: "GENTS",
@@ -29,7 +30,8 @@ const stock = (sizeLabel: string, color: string, quantity: number): InventoryRow
   costPrice: 0, sellingPrice: 0, stockValue: 0, potentialRevenue: 0, profitPotential: 0,
 });
 
-const sizes = [size("1", "4/6", 480), size("2", "7/10", 550), size("3", "11/13", 620)];
+// The B prices the data layer sends: 7/10 at 550 sets − 170 for the whole set (owner, 25 Dec 2026).
+const sizes = [size("1", "4/6", 480, 310), size("2", "7/10", 550, 380), size("3", "11/13", 620, 450)];
 const inventory: Record<string, InventoryRow[]> = {
   "4/6": [stock("4/6", "BLUE", 144), stock("4/6", "RED", 36)],
   "7/10": [stock("7/10", "BLUE", 4)],
@@ -71,7 +73,7 @@ describe("ProductDetailModal", () => {
     expect(within(rows[0]).getByText("RED")).toBeInTheDocument();
     expect(within(rows[0]).getByText("In stock")).toBeInTheDocument();
     expect(within(rows[0]).getByText("480.00")).toBeInTheDocument();
-    expect(within(rows[0]).getByText("330.00")).toBeInTheDocument();
+    expect(within(rows[0]).getByText("310.00")).toBeInTheDocument();
     expect(within(rows[1]).getByText("Low stock")).toBeInTheDocument();
     expect(within(rows[2]).getByText("Out of stock")).toBeInTheDocument();
   });

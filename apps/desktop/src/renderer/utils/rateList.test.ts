@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildRateListHtml, buildRateListRows, groupRateListRows } from "./rateList";
 
 const products = [
-  { id: "a1", article: "SK6", color: "BLUE", size: "7/10", sellingPrice: 550, status: "ACTIVE" },
-  { id: "a2", article: "SK6", color: "BLUE", size: "4/6", sellingPrice: 580, status: "ACTIVE" },
+  // B prices as the data layer sends them: SK6's 7/10 at 550 sets − 170 for the set.
+  { id: "a1", article: "SK6", color: "BLUE", size: "7/10", sellingPrice: 550, bTypePrice: 380, status: "ACTIVE" },
+  { id: "a2", article: "SK6", color: "BLUE", size: "4/6", sellingPrice: 580, bTypePrice: 410, status: "ACTIVE" },
   { id: "disabled", article: "SK7", color: "BLUE", size: "7/10", sellingPrice: 600, status: "DISABLED" },
   { id: "no-price", article: "SK8", color: "BLUE", size: "7/10", sellingPrice: null, status: "ACTIVE" },
 ] as never[];
@@ -24,7 +25,7 @@ describe("rate list generation", () => {
     expect(rows.every((row) => row.oldRate === null)).toBe(true);
   });
 
-  it("derives B-Type from the existing pricing rule and excludes products without a valid rate", () => {
+  it("takes B-Type from the set's rule (as the data layer sends it) and excludes products without a valid rate", () => {
     const rows = buildRateListRows(products, "B_TYPE", {});
 
     expect(rows.map((row) => [row.article, row.size, row.newRate])).toEqual([
@@ -35,7 +36,7 @@ describe("rate list generation", () => {
 
   it("includes both A and B rates when ALL selling types are selected", () => {
     const rows = buildRateListRows([
-      { id: "all-1", article: "SK6", size: "7/10", sellingPrice: 550, status: "ACTIVE" },
+      { id: "all-1", article: "SK6", size: "7/10", sellingPrice: 550, bTypePrice: 380, status: "ACTIVE" },
     ] as never[], "ALL", {});
     const html = buildRateListHtml({ format: "PICTURES", type: "ALL", rows, logo: null, generatedAt: "9/5/2026" });
 
