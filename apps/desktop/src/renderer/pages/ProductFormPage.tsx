@@ -3,9 +3,10 @@ import type { AppRoute } from "../app/routes";
 import { useDesktopApi } from "../hooks/useDesktopApi";
 import type { ProductRow, ProductGroup, MainGroup, ProductTypeRow, ProductSubGroupRow } from "../types/desktopApi";
 import { useNotifications } from "../state/NotificationsContext";
-import { computeBTypePrice, fromPaisa, isValidContractorRatePaisa, toPaisa } from "@erp/domain";
+import { bTypePricesOfSet, fromPaisa, isValidContractorRatePaisa, toPaisa } from "@erp/domain";
 import { copy } from "../config/copy";
 import { PackingItemDialog } from "../features/products/PackingItemDialog";
+import { useSetPrices } from "../features/products/useSetPrices";
 import { PackingRateBreakdown } from "../features/products/PackingRateBreakdown";
 import {
   packingItemsError,
@@ -228,6 +229,20 @@ export const ProductFormPage: React.FC<ProductFormPageProps> = ({ productId, onN
     s.name.toLowerCase().includes(seriesQuery.trim().toLowerCase()),
   );
 
+  // The live B price (owner, 25 Dec 2026): this size's NORMAL price less what its article's set gives (the set's 7/10,
+  // 6/9 or 7/11 sets the deduction, else its highest price), the other sizes read from the products.
+  const setPrices = useSetPrices(formData.article, formData.productGroupId, formData.size);
+  const liveBTypePrice = useCallback((normal: number | null): string => {
+    if (normal === null || Number.isNaN(normal)) return "";
+    const price = bTypePricesOfSet([...setPrices, { size: formData.size, price: normal }]).get(formData.size);
+    return typeof price === "number" ? String(price) : "";
+  }, [setPrices, formData.size]);
+  useEffect(() => {
+    const normal = formData.sellingPrice === "" ? null : Number(formData.sellingPrice);
+    const next = liveBTypePrice(normal);
+    setFormData((prev) => (prev.bTypePrice === next ? prev : { ...prev, bTypePrice: next }));
+  }, [liveBTypePrice, formData.sellingPrice]);
+
   const selectedMainGroupName  = mainGroups.find((g) => g.id === formData.mainGroupId)?.groupName ?? "";
   const selectedProductGroupName = productGroups.find((g) => g.id === formData.productGroupId)?.groupName ?? "";
   const selectedSeriesName     = articleSeries.find((s) => s.id === formData.articleSeriesId)?.name ?? "";
@@ -323,10 +338,7 @@ export const ProductFormPage: React.FC<ProductFormPageProps> = ({ productId, onN
           article: product.article, size: product.size,
           costPrice: product.costPrice?.toString() ?? "",
           sellingPrice: product.sellingPrice?.toString() ?? "",
-          bTypePrice: (() => {
-            const b = computeBTypePrice(product.sellingPrice ?? null);
-            return b.ok ? String(b.price) : "";
-          })(),
+          bTypePrice: typeof product.bTypePrice === "number" ? String(product.bTypePrice) : "",
           productCode: product.productCode ?? "",
           mainGroupId: product.mainGroupId ?? "",
           productGroupId: product.groupId ?? "",
@@ -898,8 +910,7 @@ export const ProductFormPage: React.FC<ProductFormPageProps> = ({ productId, onN
                       numeric !== null && !Number.isNaN(numeric) && numeric >= 50
                         ? String(numeric - 50)
                         : "";
-                    const bResult = computeBTypePrice(numeric);
-                    const newBType = bResult.ok ? String(bResult.price) : "";
+                    const newBType = liveBTypePrice(numeric);
                     setFormData((prev) => ({
                       ...prev,
                       sellingPrice: raw,

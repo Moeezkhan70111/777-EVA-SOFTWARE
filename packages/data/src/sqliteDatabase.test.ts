@@ -887,6 +887,7 @@ test("saleable variant read returns exact variant metadata and projected stock",
       size: "4/6",
       color: "GREEN",
       sellingPrice: 500,
+      bTypePrice: 330,
       stockQuantity: 7,
       articleSeriesId: seriesId,
       productGroupId: groupId,
@@ -3339,6 +3340,26 @@ test("Raw Material Setup can be granted on its own, without Settings", () => {
     const permissions = db.recalculateEffectivePermissions(user.id);
     assert.ok(permissions.includes("raw-material-setup"));
     assert.ok(!permissions.includes("settings"));
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("B price: the article's 7/10 sets the deduction for every size of its set (owner, 25 Dec 2026)", () => {
+  const fixture = createDbFixture();
+  try {
+    const groupId = fixture.db.createProductGroup({ groupName: "GENTS" });
+    const base = fixture.db.createProduct({ article: "SK70", color: "BLACK", size: "7/10", sellingPrice: 660, productGroupId: groupId, status: "ACTIVE" });
+    const small = fixture.db.createProduct({ article: "SK70", color: "BLACK", size: "4/6", sellingPrice: 550, productGroupId: groupId, status: "ACTIVE" });
+    const kids = fixture.db.createProduct({ article: "KD9", color: "RED", size: "1/3", sellingPrice: 450, status: "ACTIVE" });
+    fixture.db.createProduct({ article: "KD9", color: "RED", size: "11/13", sellingPrice: 610, status: "ACTIVE" });
+    assert.equal(fixture.db.getSaleableVariant(base)?.bTypePrice, 460);
+    assert.equal(fixture.db.getSaleableVariant(small)?.bTypePrice, 350);
+    assert.equal(fixture.db.getProduct(small)?.bTypePrice, 350);
+    // No 7/10, 6/9 or 7/11: the highest price (610) is the base, so 1/3 at 450 takes − 200.
+    assert.equal(fixture.db.getSaleableVariant(kids)?.bTypePrice, 250);
+    const listed = fixture.db.listProducts({ pageSize: 50 }).rows.find((row) => row.article === "SK70" && row.size === "4/6");
+    assert.equal(listed?.bTypePrice, 350);
   } finally {
     fixture.cleanup();
   }

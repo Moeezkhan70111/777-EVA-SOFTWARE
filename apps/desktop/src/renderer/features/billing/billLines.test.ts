@@ -46,11 +46,12 @@ describe("bill lines", () => {
   });
 
   it("switches rate with the price type from the NORMAL price, and refuses to invent B-TYPE without one", () => {
-    expect(rateForPriceType("NORMAL", 550)).toEqual({ ok: true, rate: 550 });
-    expect(rateForPriceType("B_TYPE", 550)).toEqual({ ok: true, rate: 380 });
-    expect(rateForPriceType("B_TYPE", 450)).toEqual({ ok: true, rate: 300 });
-    expect(rateForPriceType("B_TYPE", null)).toEqual({ ok: false });
-    expect(rateForPriceType("NORMAL", 0)).toEqual({ ok: false });
+    expect(rateForPriceType("NORMAL", 550, 350)).toEqual({ ok: true, rate: 550 });
+    // B takes the set's B price (7/10 at 660 makes 4/6 at 550 → 350), as the data layer worked it out.
+    expect(rateForPriceType("B_TYPE", 550, 350)).toEqual({ ok: true, rate: 350 });
+    expect(rateForPriceType("B_TYPE", 550, null)).toEqual({ ok: false });
+    expect(rateForPriceType("B_TYPE", null, 350)).toEqual({ ok: false });
+    expect(rateForPriceType("NORMAL", 0, null)).toEqual({ ok: false });
   });
 });
 

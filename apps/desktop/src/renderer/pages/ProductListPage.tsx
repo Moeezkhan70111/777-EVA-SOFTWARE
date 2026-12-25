@@ -9,7 +9,6 @@ import type {
   InventoryRow,
 } from "../types/desktopApi";
 import { useNotifications } from "../state/NotificationsContext";
-import { computeBTypePrice } from "@erp/domain";
 import {
   buildRateListHtml,
   buildRateListRows,
@@ -336,14 +335,14 @@ export const ProductListPage: React.FC<ProductListPageProps> = ({
         label,
         price: product.sellingPrice,
       });
-      const bType = computeBTypePrice(product.sellingPrice);
-      if (bType.ok)
+      // The B price the data layer worked out for this size within its article's set (the domain's rule).
+      if (typeof product.bTypePrice === "number")
         rows.push({
           key: `${product.id}-B_TYPE`,
           type: "B_TYPE",
           product,
           label: `${label} - B`,
-          price: bType.price,
+          price: product.bTypePrice,
         });
     }
     return rows;

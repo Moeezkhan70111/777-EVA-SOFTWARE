@@ -1,5 +1,4 @@
 import React from "react";
-import { computeBTypePrice } from "@erp/domain";
 import type { InventoryRow, ProductRow } from "../../types/desktopApi";
 import { copy } from "../../config/copy";
 import { formatDozens, formatMoney } from "../../app/format";
@@ -21,10 +20,8 @@ const sumCartons = (rows: InventoryRow[]): number =>
 
 const priceCell = (value: number | null): string => (value === null ? "—" : formatMoney(value));
 
-const bTypeCell = (sellingPrice: number | null): string => {
-  const result = computeBTypePrice(sellingPrice);
-  return result.ok ? formatMoney(result.price) : "—";
-};
+/** The size's B price as the data layer worked it out for its article's set (the domain's rule). */
+const bTypeCell = (bTypePrice: number | null | undefined): string => (typeof bTypePrice === "number" ? formatMoney(bTypePrice) : "—");
 
 /** Per-size breakdown inside the product detail popup: colours, stock and A/B prices. */
 export const ProductDetailSizeTable: React.FC<ProductDetailSizeTableProps> = ({ sizes, stockRowsFor }) => {
@@ -70,7 +67,7 @@ export const ProductDetailSizeTable: React.FC<ProductDetailSizeTableProps> = ({ 
                 </span>
               </td>
               <td className="doc-num">{priceCell(sizeProduct.sellingPrice)}</td>
-              <td className="doc-num">{bTypeCell(sizeProduct.sellingPrice)}</td>
+              <td className="doc-num">{bTypeCell(sizeProduct.bTypePrice)}</td>
             </tr>
           );
         })}
