@@ -5,6 +5,7 @@ import { RenameColorControl } from "../../components/shared/RenameColorControl";
 import { MissingSizeCell } from "../../components/shared/MissingSizeCell";
 import { SizeColourGrid } from "../../components/shared/SizeColourGrid";
 import { copy } from "../../config/copy";
+import { ColourName } from "../colorTranslation/ColourName";
 import { articleWithGroup, type StockGrid } from "../../utils/gatepassGrid";
 import { ProductThumb } from "./ProductThumb";
 import { GatepassQtyCell } from "./GatepassQtyCell";
@@ -100,6 +101,8 @@ export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, e
             sizeHeader={words.sizeHeader}
             sizes={group.sizes.map((entry) => ({ id: entry.key, size: entry.size }))}
             colours={group.colours}
+            // Colours in Urdu from the shared colour list, English where it has none (owner, 26 Dec 2026).
+            renderColourName={(colour) => <ColourName colour={colour} />}
             onEnter={() => undefined}
             renderCell={(size, colour, box) => {
               const entry = bySize.get(size.id);

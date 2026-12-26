@@ -246,7 +246,7 @@ describe("GatepassPage", () => {
     expect(isExpanded("SK6")).toBe(true);
     const table = within(sk6).getByRole("table");
     // Every colour of any size across, natural order; every size down, natural order.
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Size", "BLUE", "NAVY", "RED"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Size", "بلو", "نیوی", "لال"] /* colours in Urdu, owner 26 Dec 2026 */);
     expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["7/10", "4/6", "Total"]);
     // A box for every colour the size is made in, with what is In Store in dozens (80 and 120 cartons).
     expect(qty("SK6", "BLUE", "7/10")).toBeInTheDocument();
@@ -297,7 +297,7 @@ describe("GatepassPage", () => {
     expect(within(sk6Summary).getByText("EVR GENTS")).toBeInTheDocument();
     expect(within(sk6Summary).getByText("7/10")).toBeInTheDocument();
     expect(sk6Summary).toHaveTextContent("Total 70");
-    expect(within(sk6Summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["BLUE20", "RED50"]);
+    expect(within(sk6Summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["بلو20", "لال50"]);
     expect(within(summary).getByTestId("gatepass-summary-SK12-4/6")).toHaveTextContent("Total 5");
     expect(screen.getByTestId("gatepass-summary-counts")).toHaveTextContent("2 Articles · 3 Colors");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("75");

@@ -1,6 +1,7 @@
 import React from "react";
 import { ColorSwatch } from "../../components/shared/ColorSwatch";
 import { copy } from "../../config/copy";
+import { ColourName } from "../colorTranslation/ColourName";
 import { dozensText, type DraftArticle, type DraftColour } from "./gatepassDraft";
 
 // One colour of an article + size on a STORED Gatepass, read-only:
@@ -15,7 +16,7 @@ const ColourCell: React.FC<{ colour: string }> = ({ colour }) => (
   <td className="gp-colour-cell">
     <span className="gp-colour-name">
       <ColorSwatch color={colour} />
-      {colour}
+      <ColourName colour={colour} />
     </span>
   </td>
 );
