@@ -358,7 +358,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
               {/* Hick's law (owner, 24 Nov 2026): finding a gatepass is one group, acting on this one another. */}
               <div className="gp-topbar-group">
                 <GatepassNavigator current={viewing?.gatepassNumber ?? null} latest={nav.latest} busy={nav.busy} onGo={(n) => void nav.goTo(n)} onNew={nav.close} onScanGatepass={(id) => void nav.openById(id)} />
-                <button type="button" className="btn btn-secondary" onClick={startNew} data-testid="gatepass-new">
+                <button type="button" className="btn gp-new-btn" onClick={startNew} data-testid="gatepass-new">
                   + {copy.gatepass.newGatepass}
                 </button>
               </div>

@@ -11070,6 +11070,15 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   background: var(--white); color: var(--sp-navy); font-weight: 700;
 }
 
+/* + New Gatepass: the Start blue, white text (owner, 26 Dec 2026). */
+.doc-themed .gp-new-btn {
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--sp-radius-control);
+  background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
+  color: var(--white); font-weight: 700;
+}
+.doc-themed .gp-new-btn:hover:not(:disabled) { filter: brightness(1.06); color: var(--white); }
+.doc-themed .gp-new-btn:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
+
 /* More: the shared ActionMenu in this page's look. */
 .doc-themed .rm-action-menu-panel { width: 220px; border-color: var(--sp-line); border-radius: 14px; box-shadow: var(--sp-card-shadow), 0 18px 40px rgba(12, 27, 56, 0.12); }
 .doc-themed .rm-action-menu-heading { color: var(--sp-muted); }
