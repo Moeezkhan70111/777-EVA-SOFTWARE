@@ -10804,6 +10804,21 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-transport .form-input { height: 44px; border-color: var(--sp-line); border-radius: var(--sp-radius-control); font-size: 0.9rem; }
 .doc-themed .gp-transport .form-input:focus { border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
 .doc-themed .gp-transport-label { color: var(--sp-muted); font-size: 0.78rem; }
+/* THE COMPACT PARTY ROW (owner, 26 Dec 2026: "make it more compact, it's taking too much space"): the search and the
+   three transport boxes in one row, all one height; the chosen party a thin line under the search. Below 900 px the
+   transport boxes go under the party. */
+.gp-party-row { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 10px; align-items: start; }
+.gp-party-field { min-width: 0; }
+.gp-party-row .gp-transport { grid-template-columns: minmax(110px, 1fr) minmax(110px, 1fr) minmax(140px, 1.4fr); margin-top: 0; }
+.doc-themed .gp-party-row .gp-select .form-input, .doc-themed .gp-party-row .gp-transport .form-input { height: 48px; }
+.doc-themed .gp-party-row .gp-select-clear { top: 12px; }
+.doc-themed .gp-party-card--compact { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; padding: 0 4px; border: 0; background: none; }
+.gp-party-card--compact .gp-party-balance { flex-direction: row; align-items: baseline; gap: 6px; }
+.gp-party-card--compact .gp-party-balance strong { font-size: 0.9rem; color: var(--sp-navy); }
+.doc-themed .gp-section:has(.gp-party-row) { padding-block: 14px; }
+@media (max-width: 900px) {
+  .gp-party-row { grid-template-columns: 1fr; }
+}
 .doc-themed .gp-doc-facts dt { color: var(--sp-muted); }
 .doc-themed .gp-doc-facts dd { color: var(--sp-navy); }
 

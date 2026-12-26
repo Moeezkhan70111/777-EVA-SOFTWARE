@@ -34,9 +34,28 @@ interface PartyCardProps {
   balance: PartyBalanceState;
   /** A second row under the name and balance — the bill's credit position, for instance. */
   detail?: React.ReactNode;
+  /**
+   * One thin line under a field that already shows the name (owner, 26 Dec 2026, the Gatepass party: "more compact"):
+   * code · city, then the balance. No icon, no name.
+   */
+  compact?: boolean;
 }
 
-export const PartyCard: React.FC<PartyCardProps> = ({ party, balance, detail }) => (
+const BalanceFigure: React.FC<{ balance: PartyBalanceState }> = ({ balance }) =>
+  // Not shown at all off the Accounts holder: a balance there would be wrong (ledgerVisibility.ts).
+  balance.status === "hidden" ? null : (
+    <div className="gp-party-balance">
+      <span className="gp-party-meta">{copy.parties.currentBalance}</span>
+      <strong data-testid="party-balance">{formatBalance(balance)}</strong>
+    </div>
+  );
+
+export const PartyCard: React.FC<PartyCardProps> = ({ party, balance, detail, compact = false }) => compact ? (
+  <div className="gp-party-card gp-party-card--compact" data-testid="party-card">
+    <span className="gp-party-meta">{[party.partyCode, party.city].filter(Boolean).join(" · ")}</span>
+    <BalanceFigure balance={balance} />
+  </div>
+) : (
   <div className="gp-party-card" data-testid="party-card">
     <span className="gp-party-icon">
       <PartyIcon />
@@ -45,13 +64,7 @@ export const PartyCard: React.FC<PartyCardProps> = ({ party, balance, detail }) 
       <span className="gp-party-name">{party.partyName}</span>
       <span className="gp-party-meta">{[party.partyCode, party.city].filter(Boolean).join(" · ")}</span>
     </div>
-    {/* Not shown at all off the Accounts holder: a balance there would be wrong (ledgerVisibility.ts). */}
-    {balance.status !== "hidden" && (
-      <div className="gp-party-balance">
-        <span className="gp-party-meta">{copy.parties.currentBalance}</span>
-        <strong data-testid="party-balance">{formatBalance(balance)}</strong>
-      </div>
-    )}
+    <BalanceFigure balance={balance} />
     {detail && <div className="gp-party-detail">{detail}</div>}
   </div>
 );

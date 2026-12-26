@@ -1039,6 +1039,8 @@ export const copy = {
     partyNoMatch: "No party matches.",
     partiesLoadFailed: "Parties could not be loaded",
     transportOptional: "Transport (optional)",
+    /** A transport box's placeholder on the compact party row: "Bilty No. (optional)". */
+    optionalField: (field: string) => `${field} (optional)`,
     biltyNumber: "Bilty No.",
     transportVia: "Via",
     articlesSection: "Articles",

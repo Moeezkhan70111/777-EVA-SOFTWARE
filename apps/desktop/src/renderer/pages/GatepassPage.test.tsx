@@ -209,7 +209,8 @@ describe("GatepassPage", () => {
     await chooseParty("abc");
 
     const partyCard = await screen.findByTestId("party-card");
-    expect(partyCard).toHaveTextContent("ABC TRADERS");
+    // The compact line under the search (owner, 26 Dec 2026): the name is in the search box itself, not repeated.
+    expect(screen.getByRole("combobox", { name: copy.gatepass.partyLabel })).toHaveValue("ABC TRADERS");
     expect(partyCard).toHaveTextContent("P-0001 · Lahore");
     expect(partyCard).toHaveTextContent("Current Balance");
     await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 185,000"));
