@@ -79,11 +79,12 @@ export const PartySection: React.FC<PartySectionProps> = ({ parties, loading, pa
           {party ? <p className="gp-party-meta gp-party-line" data-testid="party-card">{[party.partyCode, party.city].filter(Boolean).join(" · ")}</p> : null}
         </div>
         <div className="gp-party-facts">
-          <label className="gp-fact gp-fact--input">
-            <span className="gp-fact-label">{text.bookNumber}</span>
-            <input className="gp-fact-input" type="text" maxLength={40} value={transport.bookNumber}
+          {/* The party search's own look (owner, 26 Dec 2026): its name in the empty box, moving up small once typed in. */}
+          <div className="gp-book">
+            <input id="gp-book" className="form-input" type="text" placeholder=" " maxLength={40} value={transport.bookNumber}
               onChange={(event) => onTransportChange({ bookNumber: event.target.value })} />
-          </label>
+            <label htmlFor="gp-book">{text.bookNumber}</label>
+          </div>
           {/* Not shown at all off the Accounts holder: a balance there would be wrong (ledgerVisibility.ts). */}
           {balance.status === "hidden" ? null : (
             <Fact label={copy.parties.currentBalance} value={party ? formatBalance(balance) : copy.common.none} testId="party-balance" />

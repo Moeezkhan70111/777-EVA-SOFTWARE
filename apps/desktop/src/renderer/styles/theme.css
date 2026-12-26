@@ -10816,9 +10816,22 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 }
 .gp-fact-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); }
 .gp-fact-value { overflow: hidden; color: var(--sp-navy); font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
-.gp-fact--input { background: var(--white); box-shadow: var(--us-field-shadow); cursor: text; }
-.gp-fact--input:focus-within { border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
-.gp-fact-input { width: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--sp-navy); font-size: 1rem; font-weight: 700; }
+/* Book No.: the party search's box (same height, edge and shadow), its name inside while empty, small at the top once
+   it is in use or holds a number (the showroom bill's fields). */
+.gp-book { position: relative; min-width: 0; }
+.gp-book > .form-input {
+  width: 100%; height: 52px; padding: 22px 16px 6px; border: 1px solid var(--us-field-line); border-radius: var(--sp-radius-control);
+  background: var(--white); box-shadow: var(--us-field-shadow); color: var(--sp-navy); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.gp-book > .form-input:focus { outline: none; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.gp-book > label {
+  position: absolute; left: 17px; top: 8px; max-width: calc(100% - 34px); overflow: hidden; pointer-events: none; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--sp-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1;
+  transition: top .15s ease, font-size .15s ease, color .15s ease;
+}
+.gp-book > .form-input:placeholder-shown:not(:focus) + label { top: 17px; font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+.gp-book > .form-input:focus + label { color: var(--sp-mode-on-start); }
+@media (prefers-reduced-motion: reduce) { .gp-book > label { transition: none; } }
 .gp-party-line { margin: 6px 4px 0; }
 .doc-themed .gp-section:has(.gp-party-row) { padding-block: 14px; }
 @media (max-width: 900px) {
