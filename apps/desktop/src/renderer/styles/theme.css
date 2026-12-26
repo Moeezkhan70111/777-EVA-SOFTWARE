@@ -10832,7 +10832,12 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .gp-book > .form-input:placeholder-shown:not(:focus) + label { top: 17px; font-size: 1rem; font-weight: 500; letter-spacing: 0; }
 .gp-book > .form-input:focus + label { color: var(--sp-mode-on-start); }
 @media (prefers-reduced-motion: reduce) { .gp-book > label { transition: none; } }
-.gp-party-line { margin: 6px 4px 0; }
+/* The party's code and city inside the search box, at its right end, before the × (owner, 26 Dec 2026). */
+.gp-select-note {
+  position: absolute; top: 50%; right: 44px; max-width: 45%; overflow: hidden; transform: translateY(-50%); pointer-events: none;
+  white-space: nowrap; text-overflow: ellipsis; color: var(--sp-muted); font-size: 0.8rem; font-weight: 600;
+}
+.gp-select-note.is-locked { right: 16px; }
 .doc-themed .gp-section:has(.gp-party-row) { padding-block: 14px; }
 @media (max-width: 900px) {
   .gp-party-row { grid-template-columns: 1fr; }

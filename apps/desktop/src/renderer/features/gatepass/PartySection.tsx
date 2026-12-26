@@ -8,10 +8,9 @@ import type { PartyBalanceState } from "../parties/usePartyBalance";
 
 // Who the Gatepass is for (بل بنام), in one compact row (owner, 26 Dec 2026): the party search, then the bill-book
 // number the clerk types (kept with the gatepass and written on its bill, local 142), the party's current balance and
-// its balance limit. The chosen party's code and city sit on one thin line under the search.
+// its balance limit. The chosen party's code and city sit inside the search box, at its right end.
 //
-//   [ ASHRAF CHAPPAL HYDERABAD      × ] [ Book No.     ] [ CURRENT BALANCE ] [ LIMIT         ]
-//     PTY-000025 · Hyderabad                              Rs 12,000          Rs 500,000
+//   [ ASHRAF CHAPPAL   PTY-000025 · Hyderabad × ] [ Book No. ] [ CURRENT BALANCE ] [ LIMIT ]
 //
 // Bilty No., Via and Remarks are no longer asked for here. A gatepass that has them keeps them, and an edit sends them
 // back unchanged.
@@ -74,9 +73,10 @@ export const PartySection: React.FC<PartySectionProps> = ({ parties, loading, pa
             disabled={partyLocked}
             emptyText={parties.length === 0 ? text.partyEmpty : text.partyNoMatch}
             autoFocus
+            valueNote={party ? [party.partyCode, party.city].filter(Boolean).join(" · ") : undefined}
+            valueNoteTestId="party-card"
           />
           {partyLocked ? <p className="gp-note" data-testid="gatepass-party-locked">{text.partyLockedNote}</p> : null}
-          {party ? <p className="gp-party-meta gp-party-line" data-testid="party-card">{[party.partyCode, party.city].filter(Boolean).join(" · ")}</p> : null}
         </div>
         <div className="gp-party-facts">
           {/* The party search's own look (owner, 26 Dec 2026): its name in the empty box, moving up small once typed in. */}
