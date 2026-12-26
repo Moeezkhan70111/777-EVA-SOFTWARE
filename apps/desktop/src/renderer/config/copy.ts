@@ -1091,6 +1091,8 @@ export const copy = {
     slipIssuedDirectly: "Issued directly (no QR, not scanned)",
     colorsSelected: (count: number) => `${count} ${count === 1 ? "color" : "colors"} selected`,
     noQuantityYet: "No quantity entered",
+    /** The article bar's button holding New, Rename and Remove colour. */
+    colourTools: "Colours",
     totalQty: (dozens: string) => `Total Qty: ${dozens} DZN`,
     needsAttention: (count: number) => `${count} ${count === 1 ? "quantity needs" : "quantities need"} attention`,
     removeArticle: (name: string) => `Remove ${name}`,

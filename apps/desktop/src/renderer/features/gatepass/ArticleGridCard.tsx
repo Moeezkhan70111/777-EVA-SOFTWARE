@@ -1,7 +1,4 @@
 import React from "react";
-import { AddColorControl } from "../../components/shared/AddColorControl";
-import { RemoveColorControl } from "../../components/shared/RemoveColorControl";
-import { RenameColorControl } from "../../components/shared/RenameColorControl";
 import { MissingSizeCell } from "../../components/shared/MissingSizeCell";
 import { SizeColourGrid } from "../../components/shared/SizeColourGrid";
 import { copy } from "../../config/copy";
@@ -9,6 +6,7 @@ import { ColourName } from "../colorTranslation/ColourName";
 import { articleWithGroup, type StockGrid } from "../../utils/gatepassGrid";
 import { ProductThumb } from "./ProductThumb";
 import { GatepassQtyCell } from "./GatepassQtyCell";
+import { ColourToolsMenu } from "./ColourToolsMenu";
 import { sizesMissingColour } from "./colourGaps";
 import { useFillColourGaps } from "./useFillColourGaps";
 import { dozensText, type DraftArticleGroup } from "./gatepassDraft";
@@ -19,7 +17,7 @@ import { dozensText, type DraftArticleGroup } from "./gatepassDraft";
 // this size, has no box until it is in Product Master. Where colours may be added (useCanAddColour), opening the
 // article adds every such colour to the sizes it is missing from by itself, so every cell has its box (owner, 28 Nov
 // 2026: "dont do the + thing keep everything open", useFillColourGaps); anywhere else the cell says who can add it
-// (MissingSizeCell). A new colour is added from "+ New colour" (AddColorControl). Closed: one line saying what has
+// (MissingSizeCell). A new colour is added, renamed or removed from the "Colours" button in the bar (ColourToolsMenu). Closed: one line saying what has
 // been entered. One card is open at a time.
 
 const words = copy.gatepass;
@@ -82,6 +80,7 @@ export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, e
           <span className="gp-article-meta" data-testid={`gatepass-article-meta-${slug}`}>{collapsedMeta(group)}</span>
           <ChevronIcon />
         </button>
+        {expanded && canAddColour ? <ColourToolsMenu article={group.article} colours={group.colours} onChanged={onColourAdded} /> : null}
         <button type="button" className="gp-icon-btn gp-icon-btn--danger" aria-label={words.removeArticle(name)} onClick={onRemove}>
           <TrashIcon />
         </button>
@@ -89,13 +88,6 @@ export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, e
 
       {expanded && (
         <div className="gp-article-body" id={bodyId}>
-          {canAddColour ? (
-            <div className="gp-grid-tools">
-              <AddColorControl article={group.article} onAdded={() => onColourAdded()} />
-              <RenameColorControl article={group.article} colours={group.colours} onRenamed={() => onColourAdded()} />
-              <RemoveColorControl article={group.article} colours={group.colours} onRemoved={() => onColourAdded()} />
-            </div>
-          ) : null}
           <SizeColourGrid
             label={words.gridLabel(name)}
             sizeHeader={words.sizeHeader}

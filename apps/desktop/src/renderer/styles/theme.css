@@ -10883,6 +10883,23 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-article-head .gp-icon-btn:hover { background: var(--danger-soft); color: var(--err); }
 .doc-themed .gp-article-head .gp-icon-btn:focus-visible { outline: 2px solid var(--white); }
 .doc-themed .gp-article-body { padding: 12px 0 0; border-top: 0; }
+/* The "Colours" button in the article bar and its panel of New, Rename and Remove colour (owner, 26 Dec 2026). */
+.doc-themed .gp-article--grid { overflow: visible; }
+.gp-colour-tools { position: relative; flex-shrink: 0; }
+.gp-colour-tools-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16); color: var(--white); font-size: 0.84rem; font-weight: 700; cursor: pointer;
+}
+.gp-colour-tools-btn svg { width: 16px; height: 16px; transition: transform .15s ease; }
+.gp-colour-tools-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.gp-colour-tools-btn:hover { background: rgba(255, 255, 255, 0.26); }
+.gp-colour-tools-btn:focus-visible { outline: 2px solid var(--white); }
+.gp-colour-tools-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  min-width: 220px; padding: 8px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); box-shadow: var(--sp-card-shadow);
+}
+.gp-colour-tools-panel > .btn, .gp-colour-tools-panel .rc-open { justify-content: flex-start; width: 100%; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .gp-colour-tools-btn svg { transition: none; } }
 
 /* The colour table: Upper Stock's ruled matrix, tinted head, the free figure and the chosen rows in the blue. */
 .doc-themed .gp-colour-table { border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); font-size: 0.95rem; }
