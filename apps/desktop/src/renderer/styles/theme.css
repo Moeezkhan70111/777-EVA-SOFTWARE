@@ -10944,8 +10944,47 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-summary-foot-label { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
 .doc-themed .gp-summary-foot-meta { color: rgba(255, 255, 255, 0.88); }
 .doc-themed .gp-summary-grand strong { font-size: 2.2rem; }
+/* THE TOTALS CARD, steady at any summary width (owner, 26 Dec 2026: "fix the total quantity box"): the counts on the
+   left and the total on the right, on one baseline; when the summary is too narrow for both, the total goes under
+   the counts, still to the right, rather than squeezing either. Nothing in it ever wraps a word. */
+.doc-themed .gp-summary-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 14px; }
+.doc-themed .gp-summary-foot > div:first-child { flex: 1 0 auto; }
+.doc-themed .gp-summary-foot .gp-summary-foot-meta { display: block; margin-top: 4px; }
+.doc-themed .gp-summary-grand { display: flex; flex: 1 0 auto; flex-direction: column; align-items: flex-end; }
+.doc-themed .gp-summary-grand strong { margin-top: 2px; line-height: 1; white-space: nowrap; }
+.doc-themed .gp-summary-foot .gp-summary-action { flex: 1 0 100%; margin-top: 4px; }
+
+/* THE SUMMARY'S DIVIDER AND HIDE ARROW (owner, 26 Dec 2026). The divider is the shared .split-handle. */
+.doc-themed .gp-workspace--split { grid-template-columns: minmax(0, 1fr) 12px var(--gp-summary-width, 340px); gap: 4px; }
+.doc-themed .gp-workspace--split.is-summary-hidden { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.gp-summary-slot { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.gp-summary-slot > .gp-summary { flex: 1; }
+.doc-themed .gp-summary-slot .gp-summary-head { padding-right: 40px; }
+.gp-summary-hide {
+  position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border: 1px solid var(--sp-line); border-radius: 10px; background: var(--white);
+  color: var(--sp-navy-2); cursor: pointer;
+}
+.gp-summary-hide svg, .gp-summary-tab svg { width: 18px; height: 18px; }
+.gp-summary-hide:hover { border-color: var(--sp-blue-line); background: var(--sp-blue-soft); color: var(--sp-blue); }
+.gp-summary-hide:focus-visible, .gp-summary-tab:focus-visible { outline: 2px solid var(--sp-blue); outline-offset: 2px; }
+/* Hidden: a slim tab on the right edge, the total on it, a click brings the summary back. */
+.gp-summary-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; width: 48px; padding: 14px 0; border: 0;
+  border-radius: 14px; background: linear-gradient(180deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
+  color: var(--white); cursor: pointer; align-self: start;
+}
+.gp-summary-tab:hover { filter: brightness(1.06); }
+.gp-summary-tab-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.gp-summary-tab-total { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .doc-themed .gp-workspace--split, .doc-themed .gp-workspace--split.is-summary-hidden { grid-template-columns: 1fr; }
+  .gp-summary-split { display: none; }
+  .gp-summary-tab { flex-direction: row; width: auto; padding: 10px 16px; }
+  .gp-summary-tab-label { writing-mode: horizontal-tb; transform: none; }
+}
+
 /* Create Gatepass across the foot of the totals card, white on its blue (owner, 26 Dec 2026). */
-.doc-themed .gp-summary-foot:has(.gp-summary-action) { flex-wrap: wrap; }
 .gp-summary-action { flex: 1 0 100%; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.28); }
 .doc-themed .gp-summary-create {
   display: flex; align-items: center; justify-content: center; gap: 8px;

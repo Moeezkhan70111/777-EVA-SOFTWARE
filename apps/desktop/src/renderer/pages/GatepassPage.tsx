@@ -15,6 +15,7 @@ import { GatepassNavigator } from "../features/gatepass/GatepassNavigator";
 import { GatepassStatusBadge } from "../features/gatepass/GatepassStatusBadge";
 import { GatepassSteps } from "../features/gatepass/GatepassSteps";
 import { GatepassSummaryPanel } from "../features/gatepass/GatepassSummaryPanel";
+import { SummarySplit } from "../features/gatepass/SummarySplit";
 import { PartySection, type TransportFields } from "../features/gatepass/PartySection";
 import { buildDraftFromDocument, createBlocker, dozensText, groupArticles, listArticleOptions } from "../features/gatepass/gatepassDraft";
 import { useArticleImages } from "../features/gatepass/useArticleImages";
@@ -378,9 +379,10 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
         </div>
       </header>
 
-      <div className="gp-workspace">
-        {viewing && documentDraft ? <GatepassDocumentView document={viewing} draft={documentDraft} balance={documentBalance} images={images} /> : renderDraft()}
-        <GatepassSummaryPanel
+      <SummarySplit
+        total={dozensText(shownDraft.total)}
+        main={viewing && documentDraft ? <GatepassDocumentView document={viewing} draft={documentDraft} balance={documentBalance} images={images} /> : renderDraft()}
+        summary={<GatepassSummaryPanel
           party={summaryParty}
           draft={shownDraft}
           blocker={viewing ? null : blocker}
@@ -390,8 +392,8 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
               {submitting ? copy.gatepass.creating : copy.gatepass.createGatepass}
             </button>
           )}
-        />
-      </div>
+        />}
+      />
     </div>
   );
 };
