@@ -11698,9 +11698,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    page. Instead an article's grid is never taller than the screen leaves room for: past that it scrolls inside itself,
    and its colour row stays at its top (the size column already stays at its left). */
 .gp-article--grid .sideways-scroll { max-height: max(260px, calc(100vh - 340px)); overflow-y: auto; }
-/* Colours in Urdu read from the right: each heading sits at the right of its column (owner, 26 Dec 2026). */
-.gp-article--grid .sa-grid-colour, .gp-colour-cell { text-align: right; }
-.gp-article--grid .sa-grid-colour .sa-grid-colour-name { justify-content: flex-end; }
+/* Colours in Urdu: each heading centred over its column (owner, 26 Dec 2026). */
+.gp-article--grid .sa-grid-colour, .gp-colour-cell { text-align: center; }
+.gp-article--grid .sa-grid-colour .sa-grid-colour-name { justify-content: center; }
 .gp-article--grid .sa-grid thead th { position: sticky; top: 0; z-index: 3; box-shadow: inset 0 -2px 0 var(--sp-line); }
 .gp-article--grid .sa-grid thead .sa-grid-size { z-index: 4; }
 @media (prefers-reduced-motion: reduce) { .doc-themed .gp-grid-input { transition: none; } }
