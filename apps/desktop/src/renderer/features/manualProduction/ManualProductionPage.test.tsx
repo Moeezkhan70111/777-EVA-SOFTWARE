@@ -263,6 +263,8 @@ describe("Manual Production page", () => {
     const complete = await screen.findByRole("button", { name: `✓ ${text.completeButton}` });
     expect(screen.queryByText(dayText.notAdded)).toBeNull();
     await waitFor(() => expect(complete).toBeEnabled());
+    // Today is today's production already: no "Count as today's production" tick.
+    expect(screen.queryByRole("checkbox", { name: text.earlierDay.countsAsToday })).toBeNull();
 
     await chooseMachine("MACHINE 1");
     await chooseArticle("SK6");
@@ -315,6 +317,28 @@ describe("Manual Production page", () => {
     fireEvent.change(screen.getByLabelText(text.dateLabel), { target: { value: toIsoDate() } });
     expect(await screen.findByRole("button", { name: `✓ ${text.completeButton}` })).toBeInTheDocument();
     expect(screen.queryByText(dayText.added)).toBeNull();
+  });
+
+  // Owner, 26 Dec 2026: "our today's production does not always rely on date".
+  it("an earlier day can be completed as today's production: the tick is sent and the dialog says so", async () => {
+    const earlier = isoDateDaysAgo(1);
+    const label = formatDayMonth(earlier);
+    const api = baseApi({
+      listManualProduction: vi.fn(async (query: { date: string }) => ({ accepted: true, page: day(query.date === earlier ? [entry()] : []) })),
+    });
+    await openPage(api);
+    fireEvent.change(screen.getByLabelText(text.dateLabel), { target: { value: earlier } });
+    const complete = await screen.findByRole("button", { name: `✓ ${text.earlierDay.completeButton(label)}` });
+    await waitFor(() => expect(complete).toBeEnabled());
+    const tick = screen.getByRole("checkbox", { name: text.earlierDay.countsAsToday });
+    expect(tick).not.toBeChecked();
+    await userEvent.click(tick);
+
+    await userEvent.click(complete);
+    const dialog = await screen.findByRole("dialog", { name: text.earlierDay.completeTitle(label) });
+    expect(within(dialog).getByText(text.earlierDay.countsAsTodayYes)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: text.earlierDay.completeButton(label) }));
+    expect(api.completeProductionDay).toHaveBeenCalledWith({ date: earlier, countsForToday: true });
   });
 
   it("an earlier day already completed shows Production added for that day, with no button", async () => {

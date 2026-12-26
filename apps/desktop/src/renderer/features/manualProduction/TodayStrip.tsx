@@ -96,13 +96,16 @@ const MachinesTile: React.FC<{ progress: DayProgress | null; label: string }> = 
 export const TodayStrip: React.FC<TodayStripProps> = ({ today, date, isToday, savedCartons, savedEntries, unsavedLines, onOpenDaily, progress }) => {
   const api = useDesktopApi();
   const [confirming, setConfirming] = useState(false);
+  // An earlier day only: whether it is the latest production, so Carton Stock counts it as today's (owner, 26 Dec 2026).
+  const [countsAsToday, setCountsAsToday] = useState(false);
+  const askCountsAsToday = !isToday && countsAsToday;
   const mark = today.value?.mark ?? null;
   const blocked = whyNotYet(unsavedLines, savedCartons);
   const words = stripWords(isToday, date ? formatDayMonth(date) : "");
 
   const complete = async (): Promise<string | null> => {
     try {
-      const parsed = parseCompleteReply(await api.completeProductionDay({ date }), text.completeUnreachable);
+      const parsed = parseCompleteReply(await api.completeProductionDay(askCountsAsToday ? { date, countsForToday: true } : { date }), text.completeUnreachable);
       if (!parsed.ok) return parsed.reason;
       await today.reload();
       return null;
@@ -124,6 +127,12 @@ export const TodayStrip: React.FC<TodayStripProps> = ({ today, date, isToday, sa
               ✓ {words.completeButton}
             </button>
             {blocked ? <span id="mnp-complete-why" className="mnp-note">{blocked}</span> : null}
+            {isToday ? null : (
+              <label className="mnp-counts-today" title={earlier.countsAsTodayHint}>
+                <input type="checkbox" checked={countsAsToday} onChange={(event) => setCountsAsToday(event.target.checked)} />
+                <span>{earlier.countsAsToday}</span>
+              </label>
+            )}
           </>
         )}
         {onOpenDaily ? (
@@ -140,6 +149,7 @@ export const TodayStrip: React.FC<TodayStripProps> = ({ today, date, isToday, sa
           facts={[
             { label: text.factDate, value: formatLongDate(date) },
             { label: words.factSaved, value: text.todaySaved(dozensText(savedCartons ?? 0), savedEntries) },
+            ...(askCountsAsToday ? [{ label: earlier.factCountsAsToday, value: earlier.countsAsTodayYes }] : []),
           ]}
           explain={words.completeExplain}
           warning={words.completeWarning}

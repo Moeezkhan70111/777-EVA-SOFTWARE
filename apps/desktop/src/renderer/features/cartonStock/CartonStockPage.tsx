@@ -9,7 +9,7 @@ import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { DATA_KIND } from "../../../shared/dataChange";
 import { useStockList, type StockRead } from "../kindStock/useStockList";
 import { ProductionStatusBox } from "../productionDay/ProductionStatusBox";
-import { useTodayMark } from "../productionDay/useProductionDay";
+import { countedDayLabel, useTodayMark } from "../productionDay/useProductionDay";
 import { CartonMatrixList } from "./CartonMatrixList";
 import { CartonCardsSkeleton, CartonStockSkeleton } from "./CartonStockSkeleton";
 import { parseCartonMatrixReply } from "./cartonMatrixReply";
@@ -101,7 +101,7 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
             <KpiCard className="cs-summary cs-summary--hero" label={text.totalCardLabel} value={dozenFigure(stock.data.totalCartons)}
               sub={text.totalCardSub(stock.data.articleCount, stock.data.totalCartons.toLocaleString(), stock.searching || series !== "")} />
           ) : null}
-          <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} />
+          <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} cardLabel={countedDayLabel(today.value)} />
         </div>
         <div className="cs-toolbar stock-toolbar">
           <SearchField value={stock.search} onChange={stock.setSearch} label={text.searchLabel} placeholder={text.searchPlaceholder}

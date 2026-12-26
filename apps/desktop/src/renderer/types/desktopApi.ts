@@ -2698,11 +2698,11 @@ export interface DesktopApi {
   saveManualProduction(input: { date?: string; lines: ReadonlyArray<{ requestId: string; machineId: string; articleSizeId: string; color: string; dozens: string }> }): Promise<unknown>;
   /** Marks today's production complete, once. Checked by the page. */
   /** Marks the day complete: today, or the earlier `date` the page shows. */
-  completeProductionDay(input?: { date?: string }): Promise<unknown>;
+  completeProductionDay(input?: { date?: string; countsForToday?: boolean }): Promise<unknown>;
   /** One business day's production (YYYY-MM-DD), per machine and together. Checked by the page. */
   getProductionDay(query: { date: string }): Promise<unknown>;
   /** Whether a business day (YYYY-MM-DD) is marked complete. Checked by the page. */
-  getProductionDayMark(query: { date: string }): Promise<unknown>;
+  getProductionDayMark(query: { date: string; today?: boolean }): Promise<unknown>;
   /** Today's live figures of one article on one machine: what the edit grid starts from. Checked by the page. */
   getManualProductionArticle(query: { machineName: string; article: string; date?: string }): Promise<unknown>;
   /** Sets one article's figures on one machine today; each changed one is reversed and recorded again. Checked by the page. */

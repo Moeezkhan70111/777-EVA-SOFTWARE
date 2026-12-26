@@ -213,6 +213,37 @@ test("an earlier day with production can be completed: that day is marked, once,
   });
 });
 
+test("an earlier day ticked as the latest production counts as today's on Carton Stock; today's own mark comes first", async () => {
+  await withFixture(async (f) => {
+    const m1 = await f.machine("Machine 1");
+    const sk6 = f.product("SK6", "7/10", ["RED"]);
+    const yesterday = daysAgo(1);
+    const before = daysAgo(2);
+    for (const day of [before, yesterday]) {
+      f.db.recordManualProductionBatch({ lines: [line(m1, sk6, "RED", "1")], date: day, storeLocationId: STORE, createdBy: "admin" });
+    }
+
+    f.db.completeProductionDay({ completedBy: "aslam", date: before });
+    assert.equal(f.db.todaysProductionMark(today()), null, "an earlier day not ticked does not count as today's");
+
+    const ticked = f.db.completeProductionDay({ completedBy: "aslam", date: yesterday, countsForToday: true });
+    assert.equal(ticked.mark.countsFor, today());
+    assert.equal(f.db.todaysProductionMark(today())?.date, yesterday);
+    assert.equal(f.db.productionDayMark(today()), null, "today itself stays unmarked");
+
+    f.raw.prepare("DELETE FROM sync_dirty_records").run();
+    const again = f.db.completeProductionDay({ completedBy: "babar", date: before, countsForToday: true });
+    assert.deepEqual([again.duplicate, again.mark.completedBy, again.mark.countsFor], [true, "aslam", today()], "a marked day is ticked, not marked again");
+    assert.equal(f.db.todaysProductionMark(today())?.date, yesterday, "the newest ticked day stands");
+    const dirty = f.raw.prepare("SELECT record_id FROM sync_dirty_records WHERE aggregate_type = 'PRODUCTION_DAY'").all() as Array<{ record_id: string }>;
+    assert.deepEqual(dirty.map((row) => row.record_id), [productionDayId(before)], "the tick travels on its day's record");
+
+    f.db.recordManualProductionBatch({ lines: [line(m1, sk6, "RED", "1")], storeLocationId: STORE, createdBy: "admin" });
+    f.db.completeProductionDay({ completedBy: "aslam", countsForToday: true });
+    assert.deepEqual([f.db.todaysProductionMark(today())?.date, f.db.productionDayMark(today())?.countsFor], [today(), null]);
+  });
+});
+
 test("an earlier day is refused when nothing was saved on it, in the future, or too far back", async () => {
   await withFixture(async (f) => {
     const m1 = await f.machine("Machine 1");

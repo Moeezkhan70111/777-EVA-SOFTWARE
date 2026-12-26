@@ -22,7 +22,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
-import { MANUAL_PRODUCTION_MOST_LINES, PERMISSION, USER_ROLE, asRecord, asString } from "@erp/domain";
+import { MANUAL_PRODUCTION_MOST_LINES, PERMISSION, USER_ROLE, asBoolean, asRecord, asString, businessToday } from "@erp/domain";
 import { rejection } from "../authorize";
 import { refusalReason } from "../writeRefusal";
 
@@ -155,7 +155,9 @@ export function registerProductionDayHandlers(ctx: IpcContext): void {
     if (!who.ok) return { accepted: false, reason: who.reason };
     try {
       // The day the page shows (owner, 23 Dec 2026): today, or an earlier one; the data layer checks it.
-      const result = db.completeProductionDay({ completedBy: who.user.username, date: asString(asRecord(input).date) });
+      // An earlier day may be ticked to count as today's production (owner, 26 Dec 2026); the data layer checks it.
+      const fields = asRecord(input);
+      const result = db.completeProductionDay({ completedBy: who.user.username, date: asString(fields.date), countsForToday: asBoolean(fields.countsForToday) });
       log("INFO", "complete", JSON.stringify({ date: result.mark.date, cartons: result.mark.cartons, duplicate: result.duplicate }), who.user.id);
       return { accepted: true, mark: result.mark, duplicate: result.duplicate };
     } catch (error) {
@@ -181,7 +183,11 @@ export function registerProductionDayHandlers(ctx: IpcContext): void {
     const who = anyone(event);
     if (!who.ok) return { accepted: false, reason: who.reason };
     try {
-      return { accepted: true, mark: db.productionDayMark(asString(asRecord(query).date)) };
+      // `today`: Carton Stock's card, which also takes an earlier day ticked to count as today's (owner, 26 Dec 2026).
+      // Today is this computer's clock, never the screen's.
+      const fields = asRecord(query);
+      const mark = asBoolean(fields.today) ? db.todaysProductionMark(businessToday()) : db.productionDayMark(asString(fields.date));
+      return { accepted: true, mark };
     } catch (error) {
       log("WARNING", "mark", error instanceof Error ? error.message : String(error));
       return { accepted: false, reason: PRODUCTION_DAY_MESSAGES.NOT_LOADED };

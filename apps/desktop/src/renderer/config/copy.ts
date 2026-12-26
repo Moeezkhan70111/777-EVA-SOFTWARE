@@ -2956,6 +2956,11 @@ export const copy = {
       statusLabel: (date: string) => `Production · ${date}`,
       allInNext: (date: string) => `Every machine is in for ${date}. Complete that day's production when it is all entered.`,
       goToComplete: (date: string) => `Go to Complete production for ${date}`,
+      /** The tick beside Complete (owner, 26 Dec 2026: today's production does not always go by the date). */
+      countsAsToday: "Count as today's production",
+      countsAsTodayHint: "Tick when this is the latest production: Carton Stock then shows Production added for today.",
+      factCountsAsToday: "Today's production",
+      countsAsTodayYes: "Yes, this is the latest production",
     },
     // Today's strip
     todayLabel: "Today",
@@ -2971,6 +2976,8 @@ export const copy = {
   // The production day (docs/48): the status box Carton Stock shows, and the Daily Production page.
   productionDay: {
     statusCardLabel: "Today's production",
+    /** When an earlier day was completed to count as today's (owner, 26 Dec 2026). */
+    countedDayLabel: (date: string) => `Today's production · ${date}`,
     dayStatusLabel: (day: string) => `Production on ${day}`,
     dayAddedBy: (dayLabel: string, who: string) => `${dayLabel} by ${who}`,
     notAdded: "Production not added",

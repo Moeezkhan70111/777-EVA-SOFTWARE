@@ -49,6 +49,11 @@ export interface ProductionDayMark {
   completedBy: string;
   cartons: number;
   entries: number;
+  /**
+   * The day it also counts as today's production for (local 141, owner 26 Dec 2026): set when "Count as today's
+   * production" was ticked on completing an earlier day. Null or missing: it counts only as its own day.
+   */
+  countsFor?: string | null;
 }
 
 /** One machine, article, size and colour of the day, added up. */

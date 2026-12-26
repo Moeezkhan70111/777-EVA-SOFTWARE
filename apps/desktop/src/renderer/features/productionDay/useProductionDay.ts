@@ -5,7 +5,7 @@ import { useDataChanged } from "../../hooks/useDataChanged";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { usePolledRead, type PolledRead } from "../../hooks/usePolledRead";
 import { DATA_KIND } from "../../../shared/dataChange";
-import { toIsoDate } from "../../utils/dates";
+import { formatDayMonth, toIsoDate } from "../../utils/dates";
 import { parseDayReply, parseMarkReply } from "./productionDayReply";
 import { weekDates, type WeekDay } from "./dayInsights";
 
@@ -21,20 +21,27 @@ const text = copy.productionDay;
  * Whether a day is marked complete: the Manual Production page's strip, for the day it shows (owner, 23 Dec 2026:
  * an earlier day can be completed too). `null` is today, read from the clock on each read.
  */
-export const useDayMark = (day: string | null): PolledRead<{ date: string; mark: ProductionDayMark | null }> => {
+export const useDayMark = (day: string | null, countingAsToday = false): PolledRead<{ date: string; mark: ProductionDayMark | null }> => {
   const api = useDesktopApi();
   const read = useCallback(async () => {
     const date = day ?? toIsoDate();
-    const parsed = parseMarkReply(await api.getProductionDayMark({ date }), text.unknown);
+    const parsed = parseMarkReply(await api.getProductionDayMark(countingAsToday ? { date, today: true } : { date }), text.unknown);
     return parsed.ok ? { accepted: true as const, value: { date, mark: parsed.value } } : { accepted: false as const, reason: parsed.reason };
-  }, [api, day]);
+  }, [api, day, countingAsToday]);
   const polled = usePolledRead(read, { intervalMs: POLL_MS, failed: text.unknown });
   useDataChanged(CHANGES, () => void polled.reload());
   return polled;
 };
 
-/** Whether today is marked complete: Carton Stock's status box. */
-export const useTodayMark = (): PolledRead<{ date: string; mark: ProductionDayMark | null }> => useDayMark(null);
+/**
+ * Whether today's production is in: Carton Stock's status box. Today's own mark, or an earlier day ticked to count as
+ * today's when it was completed (owner, 26 Dec 2026); then the mark's date is that earlier day.
+ */
+export const useTodayMark = (): PolledRead<{ date: string; mark: ProductionDayMark | null }> => useDayMark(null, true);
+
+/** Carton Stock's card label when today's production is an earlier day's ("Today's production · 25 Dec"); else none. */
+export const countedDayLabel = (read: { date: string; mark: ProductionDayMark | null } | null): string | undefined =>
+  read?.mark && read.mark.date !== read.date ? text.countedDayLabel(formatDayMonth(read.mark.date)) : undefined;
 
 /** One day's production, per machine and together: the Daily Production page. */
 export const useProductionDay = (): PolledRead<ProductionDayView> & { date: string; setDate: (date: string) => void } => {

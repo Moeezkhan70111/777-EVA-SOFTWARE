@@ -83,12 +83,17 @@ describe("Manual Production's Save and the production day at the process boundar
 
   it("completes the day as the signed-in user, never a name from the screen", async () => {
     expect(await invoke(IPC.completeProductionDay, { completedBy: "someone else" })).toEqual({ accepted: true, mark: MARK, duplicate: false });
-    expect(complete).toHaveBeenCalledWith({ completedBy: "aslam", date: "" });
+    expect(complete).toHaveBeenCalledWith({ completedBy: "aslam", date: "", countsForToday: false });
   });
 
   it("completes the day the page shows, an earlier one too, for the data layer to check (owner, 23 Dec 2026)", async () => {
     expect(await invoke(IPC.completeProductionDay, { date: "2026-11-12", completedBy: "someone else" })).toEqual({ accepted: true, mark: MARK, duplicate: false });
-    expect(complete).toHaveBeenCalledWith({ completedBy: "aslam", date: "2026-11-12" });
+    expect(complete).toHaveBeenCalledWith({ completedBy: "aslam", date: "2026-11-12", countsForToday: false });
+  });
+
+  it("passes the 'Count as today's production' tick on to the data layer (owner, 26 Dec 2026)", async () => {
+    await invoke(IPC.completeProductionDay, { date: "2026-11-12", countsForToday: true });
+    expect(complete).toHaveBeenCalledWith({ completedBy: "aslam", date: "2026-11-12", countsForToday: true });
   });
 
   it("lets anyone signed in read a day and its mark, and nobody signed out", async () => {

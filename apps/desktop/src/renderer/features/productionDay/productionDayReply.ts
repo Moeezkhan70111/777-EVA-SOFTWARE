@@ -15,7 +15,8 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; reason: string };
 const refused = <T>(reply: Record<string, unknown>, fallback: string): Reply<T> => ({ ok: false, reason: isText(reply.reason) && reply.reason ? reply.reason : fallback });
 
 const isMark = (value: unknown): value is ProductionDayMark =>
-  isRecord(value) && isText(value.date) && isText(value.completedAt) && isText(value.completedBy) && isNumber(value.cartons) && isNumber(value.entries);
+  isRecord(value) && isText(value.date) && isText(value.completedAt) && isText(value.completedBy) && isNumber(value.cartons) && isNumber(value.entries) &&
+  (value.countsFor === undefined || value.countsFor === null || isText(value.countsFor));
 
 const isMachine = (value: unknown): value is ProductionDayMachine =>
   isRecord(value) && isText(value.machineName) && isNumber(value.cartons) && isNumber(value.entries) && Array.isArray(value.articles) && value.articles.every(isArticle);

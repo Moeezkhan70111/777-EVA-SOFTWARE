@@ -56,7 +56,7 @@ describe("today's production box", () => {
     expect(await screen.findByText(status.notAdded)).toBeInTheDocument();
     expect(box()).toHaveClass("is-pending");
     expect(box()).toHaveTextContent("○");
-    expect(api.getProductionDayMark).toHaveBeenCalledWith({ date: toIsoDate() });
+    expect(api.getProductionDayMark).toHaveBeenCalledWith({ date: toIsoDate(), today: true });
   });
 
   it("turns green and says Production added, with when and by whom, once the day is completed", async () => {
@@ -66,6 +66,13 @@ describe("today's production box", () => {
     expect(box()).toHaveClass("is-added");
     expect(box()).toHaveTextContent("✓");
     expect(box()).toHaveTextContent(status.addedBy("6:05 PM", "aslam"));
+  });
+
+  it("says which day when an earlier day was completed to count as today's production (owner, 26 Dec 2026)", async () => {
+    api.getProductionDayMark.mockResolvedValue({ accepted: true, mark: { ...MARK, countsFor: toIsoDate() } });
+    show();
+    expect(await screen.findByText(status.added)).toBeInTheDocument();
+    expect(box()).toHaveTextContent(status.countedDayLabel("14 Nov"));
   });
 
   it("never says added when the answer cannot be trusted: it says the status could not be read", async () => {
