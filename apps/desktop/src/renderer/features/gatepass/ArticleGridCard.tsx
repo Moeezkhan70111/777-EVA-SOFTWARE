@@ -4,7 +4,6 @@ import { SizeColourGrid } from "../../components/shared/SizeColourGrid";
 import { copy } from "../../config/copy";
 import { ColourName } from "../colorTranslation/ColourName";
 import { articleWithGroup, type StockGrid } from "../../utils/gatepassGrid";
-import { ProductThumb } from "./ProductThumb";
 import { GatepassQtyCell } from "./GatepassQtyCell";
 import { ColourToolsMenu } from "./ColourToolsMenu";
 import { sizesMissingColour } from "./colourGaps";
@@ -18,7 +17,7 @@ import { dozensText, type DraftArticleGroup } from "./gatepassDraft";
 // article adds every such colour to the sizes it is missing from by itself, so every cell has its box (owner, 28 Nov
 // 2026: "dont do the + thing keep everything open", useFillColourGaps); anywhere else the cell says who can add it
 // (MissingSizeCell). A new colour is added, renamed or removed from the "Colours" button in the bar (ColourToolsMenu). Closed: one line saying what has
-// been entered. One card is open at a time.
+// been entered. One card is open at a time. No picture in the bar (owner, 26 Dec 2026).
 
 const words = copy.gatepass;
 
@@ -26,7 +25,6 @@ interface ArticleGridCardProps {
   group: DraftArticleGroup;
   grid: StockGrid;
   expanded: boolean;
-  image: string | null | undefined;
   canAddColour: boolean;
   onToggle: () => void;
   onRemove: () => void;
@@ -56,7 +54,7 @@ const collapsedMeta = (group: DraftArticleGroup): string => {
 const colourTotal = (group: DraftArticleGroup, colour: string): number =>
   group.sizes.reduce((sum, entry) => sum + (entry.colours.find((c) => c.colour === colour)?.check.value ?? 0), 0);
 
-export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, expanded, image, canAddColour, onToggle, onRemove, onQuantityChange, onColourAdded }) => {
+export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, expanded, canAddColour, onToggle, onRemove, onQuantityChange, onColourAdded }) => {
   const name = articleWithGroup(group.article, group.groupName);
   const slug = group.article.replace(/[^\w.-]+/g, "-");
   const bodyId = `gp-article-body-${slug}`;
@@ -69,7 +67,6 @@ export const ArticleGridCard: React.FC<ArticleGridCardProps> = ({ group, grid, e
     <section className={className} data-testid={`gatepass-article-${slug}`}>
       <div className="gp-article-head">
         <button type="button" className="gp-article-toggle" aria-expanded={expanded} aria-controls={bodyId} onClick={onToggle}>
-          <ProductThumb article={group.article} src={image} />
           <span className="gp-article-title">
             <span className="gp-article-name">
               <strong>{group.article}</strong>

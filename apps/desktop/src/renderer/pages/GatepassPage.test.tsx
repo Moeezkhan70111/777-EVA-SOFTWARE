@@ -463,19 +463,15 @@ describe("GatepassPage", () => {
     expect(qty("SK6", "RED", "7/10").value).toBe("");
   });
 
-  it("shows the article's image from the product image store, and says so when there is none", async () => {
-    const { api } = createFakeBackend();
+  it("shows no picture in an article's bar while the gatepass is written (owner, 26 Dec 2026)", async () => {
+    createFakeBackend();
     renderPage();
     await screen.findByTestId("gatepass-articles-section");
     await addArticle("sk6 7/10");
     await addArticle("sk12");
 
-    await waitFor(() => expect(api.getProductImage).toHaveBeenCalledWith("SK6"));
-    const image = await within(card("SK6")).findByRole("img");
-    expect(image).toHaveAttribute("src", SK6_IMAGE);
-    expect(image).toHaveAttribute("alt", "SK6 product");
-    expect(await within(card("SK12")).findByText("Image not found")).toBeInTheDocument();
-    expect(within(card("SK12")).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(card("SK6")).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(card("SK12")).queryByText("Image not found")).not.toBeInTheDocument();
   });
 
   it("creates the document with every line in document order and its book number; no rate, discount or amount is ever sent", async () => {

@@ -272,7 +272,6 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
             group={group}
             grid={draftGrid}
             expanded={expandedArticle === group.article}
-            image={images[group.article]}
             canAddColour={canAddColour}
             onToggle={() => toggleExpanded(group.article)}
             onRemove={() => removeArticle(group.article)}
