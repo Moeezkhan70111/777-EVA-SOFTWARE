@@ -151,8 +151,9 @@ export const renderGatepassPrintHtml = (gatepass: Gatepass, options: GatepassPri
       <div class="head-row">
         ${field("GP No.", String(gatepass.gatepassNumber).padStart(5, "0"))}
         ${field("Date", formatBookDay(gatepass.gatepassDate))}
-        ${field("Bilty No.", gatepass.biltyNumber)}
-        ${field("Via", gatepass.transportVia)}
+        ${field("Book No.", gatepass.bookNumber ?? null)}
+        ${gatepass.biltyNumber ? field("Bilty No.", gatepass.biltyNumber) : ""}
+        ${gatepass.transportVia ? field("Via", gatepass.transportVia) : ""}
       </div>
       <div class="head-row party">
         <div class="field">

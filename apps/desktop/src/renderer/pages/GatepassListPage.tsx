@@ -491,6 +491,10 @@ export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, usern
                   </span>
                 </div>
                 <div>
+                  <span className="card-eyebrow">{copy.gatepass.bookNumber}</span>
+                  <strong data-testid="gatepass-detail-book">{detail.bookNumber ?? "—"}</strong>
+                </div>
+                <div>
                   <span className="card-eyebrow">Bilty No.</span>
                   <strong data-testid="gatepass-detail-bilty">{detail.biltyNumber ?? "—"}</strong>
                 </div>

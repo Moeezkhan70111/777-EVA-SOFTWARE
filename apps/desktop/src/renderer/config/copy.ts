@@ -1039,8 +1039,10 @@ export const copy = {
     partyNoMatch: "No party matches.",
     partiesLoadFailed: "Parties could not be loaded",
     transportOptional: "Transport (optional)",
-    /** A transport box's placeholder on the compact party row: "Bilty No. (optional)". */
-    optionalField: (field: string) => `${field} (optional)`,
+    /** The compact party row (owner, 26 Dec 2026): the bill-book number typed, the party's limit. */
+    bookNumber: "Book No.",
+    limit: "Limit",
+    noLimit: "No limit",
     biltyNumber: "Bilty No.",
     transportVia: "Via",
     articlesSection: "Articles",

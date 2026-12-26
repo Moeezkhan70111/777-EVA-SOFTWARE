@@ -67,6 +67,8 @@ export interface EditGatepassInput {
   revisionNo: number;
   partyId: string;
   lines: GatepassLineInput[];
+  /** The bill-book number (local 142). Left out, the gatepass keeps the one it has. */
+  bookNumber?: string | null;
   biltyNumber?: string | null;
   transportVia?: string | null;
   remarks?: string | null;
@@ -105,6 +107,7 @@ export interface GatepassForEdit {
   revisionNo: number;
   partyId: string;
   partyName: string;
+  bookNumber?: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;
@@ -122,6 +125,7 @@ export interface GatepassVersionPayload {
   versionNo: number;
   partyId: string;
   partyName: string;
+  bookNumber?: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;
@@ -137,6 +141,7 @@ export interface EditedGatepassHeader {
   /** The revision being replaced: the write is guarded on it. */
   fromRevision: number;
   partyId: string;
+  bookNumber?: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;
@@ -211,6 +216,7 @@ function versionOf(existing: GatepassForEdit, versionId: string, actor: string, 
     versionNo: existing.revisionNo,
     partyId: existing.partyId,
     partyName: existing.partyName,
+    bookNumber: existing.bookNumber ?? null,
     biltyNumber: existing.biltyNumber,
     transportVia: existing.transportVia,
     remarks: existing.remarks,
@@ -279,6 +285,7 @@ export class EditGatepassUseCase {
     const totalQuantity = written.reduce((sum, line) => sum + line.quantity, 0);
     const header: EditedGatepassHeader = {
       gatepassId, fromRevision: existing.revisionNo, partyId, totalQuantity, editedBy: actor, editedAt: tx.nowIso,
+      bookNumber: input.bookNumber === undefined ? existing.bookNumber ?? null : optionalText(input.bookNumber),
       biltyNumber: optionalText(input.biltyNumber), transportVia: optionalText(input.transportVia), remarks: optionalText(input.remarks),
     };
     if (!(await this.deps.repo.updateEditedGatepass(header, tx))) {
@@ -319,7 +326,7 @@ export class EditGatepassUseCase {
         payload: {
           code: formatGatepassCode(existing.gatepassNumber), actor: header.editedBy, reason, fromRevision: existing.revisionNo, toRevision: existing.revisionNo + 1,
           before: { partyId: existing.partyId, totalQuantity: existing.totalQuantity, lines: existing.lines },
-          after: { partyId: header.partyId, totalQuantity: header.totalQuantity, biltyNumber: header.biltyNumber, transportVia: header.transportVia, remarks: header.remarks, lines },
+          after: { partyId: header.partyId, totalQuantity: header.totalQuantity, bookNumber: header.bookNumber ?? null, biltyNumber: header.biltyNumber, transportVia: header.transportVia, remarks: header.remarks, lines },
         },
       },
       tx

@@ -69,7 +69,7 @@ interface SubmitError {
   shortages?: GatepassShortage[];
 }
 
-const EMPTY_TRANSPORT: TransportFields = { biltyNumber: "", transportVia: "", remarks: "" };
+const EMPTY_TRANSPORT: TransportFields = { bookNumber: "", biltyNumber: "", transportVia: "", remarks: "" };
 
 export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, onMakeBill, canEdit = false, editGatepassId, viewGatepassId }) => {
   const api = useDesktopApi();
@@ -132,7 +132,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
     const { articles, inputs } = draftFromDocument(document);
     load(articles, inputs);
     setPartyId(document.partyId);
-    setTransport({ biltyNumber: document.biltyNumber ?? "", transportVia: document.transportVia ?? "", remarks: document.remarks ?? "" });
+    setTransport({ bookNumber: document.bookNumber ?? "", biltyNumber: document.biltyNumber ?? "", transportVia: document.transportVia ?? "", remarks: document.remarks ?? "" });
     edit.start(document);
     nav.close();
   };
@@ -205,6 +205,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
           requestId,
           partyId,
           lines: draft.lines,
+          bookNumber: transport.bookNumber.trim() || null,
           biltyNumber: transport.biltyNumber.trim() || null,
           transportVia: transport.transportVia.trim() || null,
           remarks: transport.remarks.trim() || null,

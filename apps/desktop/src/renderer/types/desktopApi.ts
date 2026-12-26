@@ -1307,6 +1307,8 @@ export interface Gatepass {
   partyCity: string | null;
   gatepassDate: string;
   status: GatepassStatus;
+  /** The bill-book number typed on it (local 142); missing or null when none. */
+  bookNumber?: string | null;
   /** Transporter's receipt number (بلٹی نمبر), when known at creation. */
   biltyNumber: string | null;
   /** Carrier / vehicle (بزریعہ), when known at creation. */
@@ -1399,6 +1401,7 @@ export interface EditGatepassInput {
   partyId: string;
   /** Cartons per colour, as Create sends them. */
   lines: GatepassLineInput[];
+  bookNumber?: string | null;
   biltyNumber?: string | null;
   transportVia?: string | null;
   remarks?: string | null;
@@ -2749,7 +2752,7 @@ export interface DesktopApi {
   /** Every colour + size In Store, across all articles — the whole grid in one read. */
   listGatepassStoreStock(opts?: { token?: string }): Promise<{ accepted: boolean; rows: GatepassStockRow[]; reason?: string }>;
   createGatepass(
-    input: { requestId: string; partyId: string; lines: GatepassLineInput[]; biltyNumber?: string | null; transportVia?: string | null; remarks?: string | null },
+    input: { requestId: string; partyId: string; lines: GatepassLineInput[]; bookNumber?: string | null; biltyNumber?: string | null; transportVia?: string | null; remarks?: string | null },
     opts?: { token?: string }
   ): Promise<CreateGatepassResult>;
   findGatepassByRequest(requestId: string, opts?: { token?: string }): Promise<SavedRequestAnswer>;

@@ -33,8 +33,10 @@ export const GatepassDocumentHead: React.FC<GatepassDocumentHeadProps> = ({ docu
   const facts: Array<[string, string]> = [
     [copy.columns.date, formatGatepassDate(document.gatepassDate)],
     [copy.gatepass.preparedBy, document.createdBy ?? copy.common.none],
-    [copy.gatepass.biltyNumber, document.biltyNumber ?? copy.common.none],
-    [copy.gatepass.transportVia, document.transportVia ?? copy.common.none],
+    [copy.gatepass.bookNumber, document.bookNumber ?? copy.common.none],
+    // No longer asked for (owner, 26 Dec 2026): shown only on a gatepass that has them.
+    ...(document.biltyNumber ? [[copy.gatepass.biltyNumber, document.biltyNumber] as [string, string]] : []),
+    ...(document.transportVia ? [[copy.gatepass.transportVia, document.transportVia] as [string, string]] : []),
     [copy.gatepass.movedOut, describeMoveOutProgress(document)],
   ];
   // Only a gatepass that issued cartons directly gets the breakdown: a QR-only one reads as it always did.

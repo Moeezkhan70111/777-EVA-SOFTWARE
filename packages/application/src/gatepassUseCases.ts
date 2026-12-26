@@ -47,6 +47,8 @@ export interface GatepassLineInput {
 export interface CreateGatepassInput {
   partyId: string;
   lines: GatepassLineInput[];
+  /** The bill-book number the clerk typed (local 142). Optional; it becomes the bill's Bill book no. */
+  bookNumber?: string | null;
   /** Transporter's receipt number (بلٹی نمبر). Optional — often written in by hand later. */
   biltyNumber?: string | null;
   /** Carrier / vehicle the goods travel by (بزریعہ). Optional. */
@@ -180,6 +182,7 @@ export interface GatepassHeaderPayload {
   partyId: string;
   /** Local calendar day, YYYY-MM-DD. */
   gatepassDate: string;
+  bookNumber?: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;
@@ -205,6 +208,7 @@ export interface GatepassMadeByRequest {
 /** What a press of Create asked for: the part a retry must repeat to be the same request. */
 export interface GatepassRequestSummary {
   partyId: string;
+  bookNumber?: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;
@@ -307,7 +311,7 @@ export interface CreateGatepassDeps {
      * Makes the gatepass's one bill, in this transaction: its number and its link to the gatepass, and no lines
      * yet, so no money. The bill desk enters the rates (docs/43).
      */
-    generateGatepassBill(payload: { gatepassId: string; partyId: string; voucherDate: string }, tx: TransactionContext): Promise<{ id: string; voucherNumber: string }>;
+    generateGatepassBill(payload: { gatepassId: string; partyId: string; voucherDate: string; bookNumber?: string | null }, tx: TransactionContext): Promise<{ id: string; voucherNumber: string }>;
     /** Tells every billing user; who they are is the repository's business. */
     notifyBilling(payload: BillingNoticePayload, tx: TransactionContext): Promise<void>;
     /** The gatepass a request id already made, read under the write lock, or null. Needed only with a request id. */
@@ -388,9 +392,10 @@ export class CreateGatepassUseCase {
     if (shapeRejection) return shapeRejection;
 
     const remarks = optionalText(input.remarks);
+    const bookNumber = optionalText(input.bookNumber);
     const biltyNumber = optionalText(input.biltyNumber);
     const transportVia = optionalText(input.transportVia);
-    const request = this.requestOf(input, { partyId, biltyNumber, transportVia, remarks, lines });
+    const request = this.requestOf(input, { partyId, bookNumber, biltyNumber, transportVia, remarks, lines });
 
     try {
       const committed = await this.deps.txManager.runInTransaction(async (tx) => {
@@ -410,7 +415,7 @@ export class CreateGatepassUseCase {
 
         await this.deps.repo.insertGatepass(
           {
-            id: gatepassId, gatepassNumber, partyId: party.id, gatepassDate, biltyNumber, transportVia, remarks, totalQuantity, createdBy: actor, createdAt: tx.nowIso,
+            id: gatepassId, gatepassNumber, partyId: party.id, gatepassDate, bookNumber, biltyNumber, transportVia, remarks, totalQuantity, createdBy: actor, createdAt: tx.nowIso,
             requestId: request?.id ?? null, requestFingerprint: request?.fingerprint ?? null,
           },
           tx
@@ -432,7 +437,7 @@ export class CreateGatepassUseCase {
           tx
         );
         // After the stock: a gatepass that could not issue its cartons leaves no bill behind.
-        const bill = await this.deps.repo.generateGatepassBill({ gatepassId, partyId: party.id, voucherDate: gatepassDate }, tx);
+        const bill = await this.deps.repo.generateGatepassBill({ gatepassId, partyId: party.id, voucherDate: gatepassDate, bookNumber }, tx);
         await this.deps.repo.appendAuditLog(
           {
             id: this.deps.idGenerator.nextId(),
@@ -442,7 +447,7 @@ export class CreateGatepassUseCase {
             actorUserId: input.actorUserId ?? null,
             actorDeviceId: input.deviceId ?? null,
             occurredAt: tx.nowIso,
-            payload: { code, gatepassNumber, partyId: party.id, partyName: party.partyName, actor, biltyNumber, transportVia, totalQuantity, lines: auditLines },
+            payload: { code, gatepassNumber, partyId: party.id, partyName: party.partyName, actor, bookNumber, biltyNumber, transportVia, totalQuantity, lines: auditLines },
           },
           tx
         );

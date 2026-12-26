@@ -586,6 +586,8 @@ export interface GatepassRecord {
   partyCity: string | null;
   gatepassDate: string;
   status: GatepassStatus;
+  /** The bill-book number typed on it (local 142), or null. */
+  bookNumber: string | null;
   /** Transporter's receipt number (بلٹی نمبر), when known at creation. */
   biltyNumber: string | null;
   /** Carrier / vehicle (بزریعہ), when known at creation. */
@@ -623,6 +625,7 @@ export interface GatepassVersionRecord {
   versionNo: number;
   partyId: string;
   partyName: string;
+  bookNumber: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;

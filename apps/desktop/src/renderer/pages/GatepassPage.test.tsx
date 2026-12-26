@@ -52,7 +52,7 @@ const makeDocument = (gatepassNumber: number, input: any, stock: GatepassStockRo
   const party = PARTIES.find((p) => p.id === input.partyId)!;
   return {
     id: `gp-${gatepassNumber}`, code: `GP-${String(gatepassNumber).padStart(6, "0")}`, gatepassNumber, partyId: party.id, partyName: party.partyName, partyCode: party.partyCode, partyCity: party.city ?? null,
-    gatepassDate: "2026-09-16", status, biltyNumber: input.biltyNumber ?? null, transportVia: input.transportVia ?? null, remarks: input.remarks ?? null,
+    gatepassDate: "2026-09-16", status, bookNumber: input.bookNumber ?? null, biltyNumber: input.biltyNumber ?? null, transportVia: input.transportVia ?? null, remarks: input.remarks ?? null,
     totalQuantity: lines.reduce((s: number, l: any) => s + l.quantity, 0), dispatchedFromStoreQuantity: 0, issuedDirectlyQuantity: 0, outstandingQuantity: lines.reduce((s: number, l: any) => s + l.quantity, 0), lineCount: lines.length,
     createdBy: "clerk", createdAt: "2026-09-16T10:00:00.000Z", updatedAt: "2026-09-16T10:00:00.000Z",
     cancelledAt: status === "CANCELLED" ? "2026-09-17T08:00:00.000Z" : null, cancelledBy: status === "CANCELLED" ? "owner" : null, cancelReason: status === "CANCELLED" ? "Wrong party" : null, revisionNo: 1, editedAt: null, editedBy: null, deletedAt: null, deletedBy: null, deleteReason: null, versions: [], lines,
@@ -212,8 +212,11 @@ describe("GatepassPage", () => {
     // The compact line under the search (owner, 26 Dec 2026): the name is in the search box itself, not repeated.
     expect(screen.getByRole("combobox", { name: copy.gatepass.partyLabel })).toHaveValue("ABC TRADERS");
     expect(partyCard).toHaveTextContent("P-0001 · Lahore");
-    expect(partyCard).toHaveTextContent("Current Balance");
+    // Beside the search: Book No., Current Balance and Limit (owner, 26 Dec 2026).
+    expect(screen.getByText("Current Balance")).toBeInTheDocument();
+    expect(screen.getByLabelText("Book No.")).toHaveValue("");
     await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 185,000"));
+    expect(screen.getByTestId("party-limit")).toHaveTextContent(copy.gatepass.noLimit);
     expect(api.getCurrentPartyBalance).toHaveBeenCalledWith("p-abc");
     expect(screen.getByTestId("gatepass-summary-party")).toHaveTextContent("ABC TRADERS · Lahore");
     expect(screen.getByTestId("gatepass-blocker")).toHaveTextContent("Add an article and enter at least one quantity.");
@@ -464,7 +467,7 @@ describe("GatepassPage", () => {
     expect(within(card("SK12")).queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("creates the document with every line in document order, bilty, via and remarks; no rate, discount or amount is ever sent", async () => {
+  it("creates the document with every line in document order and its book number; no rate, discount or amount is ever sent", async () => {
     const { api, created } = createFakeBackend();
     const onMakeBill = vi.fn();
     const { onNavigate } = renderPage(vi.fn(), onMakeBill);
@@ -478,9 +481,8 @@ describe("GatepassPage", () => {
     await typeQty("SK6", "RED", "7/10", "25");
     await typeQty("SK6", "BLUE", "7/10", "10");
     await act(async () => {
-      fireEvent.change(screen.getByLabelText("Bilty No."), { target: { value: " B-4471 " } });
-      fireEvent.change(screen.getByLabelText("Via"), { target: { value: "Daewoo Cargo" } });
-      fireEvent.change(screen.getByLabelText("Remarks"), { target: { value: "Vehicle LEA-1234" } });
+      // Book No. in place of Bilty No., Via and Remarks (owner, 26 Dec 2026).
+      fireEvent.change(screen.getByLabelText("Book No."), { target: { value: " 4471 " } });
     });
     expect(screen.getByTestId("gatepass-summary").textContent).not.toMatch(/rate|discount|amount/i);
 
@@ -499,9 +501,10 @@ describe("GatepassPage", () => {
         { productVariantId: "v-sk6-blue-710", quantity: 20, reflectedStockSeen: 80 },
         { productVariantId: "v-sk6-red-710", quantity: 50, reflectedStockSeen: 120 },
       ],
-      biltyNumber: "B-4471",
-      transportVia: "Daewoo Cargo",
-      remarks: "Vehicle LEA-1234",
+      bookNumber: "4471",
+      biltyNumber: null,
+      transportVia: null,
+      remarks: null,
     });
     expect(api.createGatepass.mock.calls[0][1]).toEqual({ token: "token-1" });
     expect(JSON.stringify(created[0])).not.toMatch(/rate|discount|amount|qrId/i);
@@ -514,9 +517,7 @@ describe("GatepassPage", () => {
     const facts = within(document).getByTestId("gatepass-document-facts");
     expect(facts).toHaveTextContent(/16 Sept? 2026/);
     expect(facts).toHaveTextContent("clerk");
-    expect(facts).toHaveTextContent("B-4471");
-    expect(facts).toHaveTextContent("Daewoo Cargo");
-    expect(facts).toHaveTextContent("Vehicle LEA-1234");
+    expect(facts).toHaveTextContent("Book No.4471");
     // Cards in document order (as entered: SK12, then SK6), the first open with its quantities and no way to change them.
     expect(screen.getAllByTestId(/^gatepass-article-SK/).map((el) => el.getAttribute("data-testid"))).toEqual(["gatepass-article-SK12-4/6", "gatepass-article-SK6-7/10"]);
     expect(screen.getByTestId("qty-SK12-BLACK-4/6")).toHaveTextContent("15");
@@ -562,7 +563,7 @@ describe("GatepassPage", () => {
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("0");
     expect(screen.getByTestId("gatepass-summary-party")).toHaveTextContent("No party selected");
     expect(screen.getByTestId("gatepass-create")).toBeDisabled();
-    expect((screen.getByLabelText("Bilty No.") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Book No.") as HTMLInputElement).value).toBe("");
     // The number box is never blank: on a new document it shows the number that document
     // will get, which is what the desk writes on the paper before anything is saved.
     expect((screen.getByTestId("gatepass-number-input") as HTMLInputElement).value).toBe("2");
@@ -914,7 +915,7 @@ describe("GatepassPage edit", () => {
     expect(api.editGatepass.mock.calls[0][0]).toEqual({
       gatepassId: "gp-1", revisionNo: 1, partyId: "p-abc", reason: "typed cartons, meant dozens",
       lines: [{ productVariantId: "v-sk6-red-710", quantity: 14, reflectedStockSeen: 120 }],
-      biltyNumber: null, transportVia: null, remarks: null,
+      bookNumber: null, biltyNumber: null, transportVia: null, remarks: null,
     });
     // The edited document is shown again, read-only, under the same number.
     await screen.findByTestId("gatepass-document");

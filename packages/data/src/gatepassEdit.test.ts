@@ -89,9 +89,9 @@ async function stockQr(f: Fixture, articleSizeId: string, color: string, quantit
   return qrIds;
 }
 
-async function makeGatepass(f: Fixture, lines: Array<[string, number]>, partyId = f.customer) {
+async function makeGatepass(f: Fixture, lines: Array<[string, number]>, partyId = f.customer, bookNumber?: string) {
   const made = await new CreateGatepassUseCase({ txManager: f.db, repo: f.db, idGenerator: ids() }).execute({
-    partyId, lines: lines.map(([productVariantId, quantity]) => ({ productVariantId, quantity })), actor: "clerk",
+    partyId, bookNumber, lines: lines.map(([productVariantId, quantity]) => ({ productVariantId, quantity })), actor: "clerk",
   });
   assert.equal(made.accepted, true, made.reason);
   return made;
@@ -141,6 +141,25 @@ test("an edit keeps the number, keeps what it was, puts back what the old lines 
     assert.deepEqual(after.versions[0].lines.map((line) => [line.color, line.quantity]), [["BLACKGREY", 5]]);
     const audit = f.raw.prepare("SELECT COUNT(1) AS n FROM audit_log WHERE event_type = 'GATEPASS_EDITED' AND entity_id = ?").get(made.gatepassId!) as { n: number };
     assert.equal(audit.n, 1);
+  });
+});
+
+test("the book number typed on a gatepass is kept with it and is its bill's book no.; an edit before billing carries a new one", async () => {
+  await withFixture(async (f) => {
+    stockManual(f, f.sk46, "BLACKGREY", 20);
+    const made = await makeGatepass(f, [[f.blackGrey, 4]], f.customer, " 1207 ");
+    const bookOfBill = () => (f.raw.prepare("SELECT book_no FROM sale_vouchers WHERE gatepass_id = ? AND deleted_at IS NULL").get(made.gatepassId!) as { book_no: string }).book_no;
+    assert.equal(f.db.getGatepass(made.gatepassId!)!.bookNumber, "1207");
+    assert.equal(bookOfBill(), "1207");
+
+    const edited = await edit(f, { gatepassId: made.gatepassId!, lines: [[f.blackGrey, 4]], bookNumber: "1208" });
+    assert.equal(edited.accepted, true, edited.reason);
+    const after = f.db.getGatepass(made.gatepassId!)!;
+    assert.deepEqual([after.bookNumber, after.versions[0].bookNumber, bookOfBill()], ["1208", "1207", "1208"]);
+
+    const kept = await edit(f, { gatepassId: made.gatepassId!, revisionNo: 2, lines: [[f.blackGrey, 4]] });
+    assert.equal(kept.accepted, true, kept.reason);
+    assert.equal(f.db.getGatepass(made.gatepassId!)!.bookNumber, "1208", "an edit that leaves it out keeps it");
   });
 });
 

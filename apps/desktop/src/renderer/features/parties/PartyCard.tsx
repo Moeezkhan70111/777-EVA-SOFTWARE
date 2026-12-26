@@ -22,7 +22,7 @@ const PartyIcon = () => (
 );
 
 /** Rupees, whole — a credit balance (the party has paid ahead) is marked as such. */
-const formatBalance = (state: PartyBalanceState): string => {
+export const formatBalance = (state: PartyBalanceState): string => {
   if (state.status === "loading" || state.status === "idle" || state.status === "hidden") return "…";
   if (state.status === "error") return copy.parties.balanceUnavailable;
   const amount = `Rs ${formatWholeMoney(Math.abs(state.value))}`;
@@ -34,11 +34,6 @@ interface PartyCardProps {
   balance: PartyBalanceState;
   /** A second row under the name and balance — the bill's credit position, for instance. */
   detail?: React.ReactNode;
-  /**
-   * One thin line under a field that already shows the name (owner, 26 Dec 2026, the Gatepass party: "more compact"):
-   * code · city, then the balance. No icon, no name.
-   */
-  compact?: boolean;
 }
 
 const BalanceFigure: React.FC<{ balance: PartyBalanceState }> = ({ balance }) =>
@@ -50,12 +45,7 @@ const BalanceFigure: React.FC<{ balance: PartyBalanceState }> = ({ balance }) =>
     </div>
   );
 
-export const PartyCard: React.FC<PartyCardProps> = ({ party, balance, detail, compact = false }) => compact ? (
-  <div className="gp-party-card gp-party-card--compact" data-testid="party-card">
-    <span className="gp-party-meta">{[party.partyCode, party.city].filter(Boolean).join(" · ")}</span>
-    <BalanceFigure balance={balance} />
-  </div>
-) : (
+export const PartyCard: React.FC<PartyCardProps> = ({ party, balance, detail }) => (
   <div className="gp-party-card" data-testid="party-card">
     <span className="gp-party-icon">
       <PartyIcon />

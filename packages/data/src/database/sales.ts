@@ -643,15 +643,16 @@ export const salesMethods = {
    * no lines and so no money. The balance limit is checked when the bill is entered and has an amount. The
    * unique index on a live bill per gatepass is what makes a second one impossible.
    */
-  createBillForGatepassInTransaction(this: SqliteDatabase, input: { gatepassId: string; partyId: string; voucherDate: string; nowIso: string }): { id: string; voucherNumber: string } {
+  createBillForGatepassInTransaction(this: SqliteDatabase, input: { gatepassId: string; partyId: string; voucherDate: string; nowIso: string; bookNumber?: string | null }): { id: string; voucherNumber: string } {
     const id = crypto.randomUUID();
     const voucherNumber = String(allocateNumberInRange(this, "saleVoucher"));
     this.db
       .prepare(
         `INSERT INTO sale_vouchers (id, voucher_number, party_id, voucher_date, book_no, total_quantity, total_amount_paisa, status, created_at, updated_at, gatepass_id)
-         VALUES (?, ?, ?, ?, '', 0, 0, 'DRAFT', ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, 0, 0, 'DRAFT', ?, ?, ?)`
       )
-      .run(id, voucherNumber, input.partyId, input.voucherDate, input.nowIso, input.nowIso, input.gatepassId);
+      // The gatepass's book number is the bill's Bill book no. (local 142); none is '' as before.
+      .run(id, voucherNumber, input.partyId, input.voucherDate, input.bookNumber ?? "", input.nowIso, input.nowIso, input.gatepassId);
     this.createDispatchSession(id);
     return { id, voucherNumber };
   },
