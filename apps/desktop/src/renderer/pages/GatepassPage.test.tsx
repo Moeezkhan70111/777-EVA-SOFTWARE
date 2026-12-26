@@ -226,6 +226,15 @@ describe("GatepassPage", () => {
     await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 2,500 Cr"));
   });
 
+  it("shows the current balance on a computer that does not hold Accounts too (owner, 26 Dec 2026)", async () => {
+    const { api } = createFakeBackend();
+    api.getHeldLeases.mockImplementation(async () => ["SALES_DISPATCH"]);
+    renderPage();
+    await screen.findByTestId("gatepass-articles-section");
+    await chooseParty("abc");
+    await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 185,000"));
+  });
+
   // Owner, 25 Nov 2026: as Opening Stock and Stock Adjustment, an article comes on with every size at once.
   it("adds an article with every size at once, sizes down and colours across, one card open at a time, never twice", async () => {
     createFakeBackend();

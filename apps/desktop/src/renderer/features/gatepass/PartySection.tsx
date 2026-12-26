@@ -85,10 +85,7 @@ export const PartySection: React.FC<PartySectionProps> = ({ parties, loading, pa
               onChange={(event) => onTransportChange({ bookNumber: event.target.value })} />
             <label htmlFor="gp-book">{text.bookNumber}</label>
           </div>
-          {/* Not shown at all off the Accounts holder: a balance there would be wrong (ledgerVisibility.ts). */}
-          {balance.status === "hidden" ? null : (
-            <Fact label={copy.parties.currentBalance} value={party ? formatBalance(balance) : copy.common.none} testId="party-balance" />
-          )}
+          <Fact label={copy.parties.currentBalance} value={party ? formatBalance(balance) : copy.common.none} testId="party-balance" />
           <Fact label={text.limit} value={limitText(party)} testId="party-limit" />
         </div>
       </div>

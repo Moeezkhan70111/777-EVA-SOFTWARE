@@ -98,8 +98,8 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
   const party = useMemo(() => parties.find((p) => p.id === partyId) ?? null, [parties, partyId]);
   // Customers only; an edited gatepass keeps its own party in the list.
   const partyOptions = useMemo(() => gatepassPartyOptions(parties, edit.editing?.partyId), [parties, edit.editing]);
-  const draftBalance = usePartyBalance(partyId);
-  const documentBalance = usePartyBalance(nav.viewing?.partyId ?? "");
+  const draftBalance = usePartyBalance(partyId, 0, true);
+  const documentBalance = usePartyBalance(nav.viewing?.partyId ?? "", 0, true);
   const documentDraft = useMemo(() => (nav.viewing ? buildDraftFromDocument(nav.viewing) : null), [nav.viewing]);
   const shownDraft = documentDraft ?? draft;
   const images = useArticleImages(shownDraft.articles.map((a) => a.article));
