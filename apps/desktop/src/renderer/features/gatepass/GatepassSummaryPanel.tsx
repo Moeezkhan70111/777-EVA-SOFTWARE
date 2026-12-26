@@ -19,9 +19,11 @@ interface GatepassSummaryPanelProps {
   draft: GatepassDraft;
   /** Why Create is disabled, shown under the totals; null when the document is ready. */
   blocker: string | null;
+  /** Create Gatepass, in the blue totals card under the figures (owner, 26 Dec 2026). */
+  action?: React.ReactNode;
 }
 
-export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ party, draft, blocker }) => {
+export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ party, draft, blocker, action }) => {
   const articles = draft.articles.filter((article) => article.total > 0);
 
   return (
@@ -86,6 +88,7 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
           <span className="gp-summary-foot-label">{copy.gatepass.grandTotalLabel}</span>
           <strong data-testid="gatepass-summary-total">{dozensText(draft.total)}</strong>
         </div>
+        {action ? <div className="gp-summary-action">{action}</div> : null}
       </div>
       {blocker && (
         <p className="gp-summary-hint" data-testid="gatepass-blocker">

@@ -361,20 +361,18 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
                   + {copy.gatepass.newGatepass}
                 </button>
               </div>
-              <span className="gp-topbar-divider" aria-hidden="true" />
               {viewing ? (
-                <ViewingActions
-                  document={viewing}
-                  onOpenInList={() => onNavigate("gatepass-list", viewing.id)}
-                  onPrint={printViewing}
-                  onEdit={canEdit ? () => startEdit(viewing) : undefined}
-                  onMakeBill={onMakeBill ? () => onMakeBill(viewing.id) : undefined}
-                />
-              ) : (
-                <button type="button" className="btn btn-primary" onClick={() => void create()} disabled={Boolean(blocker) || submitting} data-testid="gatepass-create">
-                  {submitting ? copy.gatepass.creating : copy.gatepass.createGatepass}
-                </button>
-              )}
+                <>
+                  <span className="gp-topbar-divider" aria-hidden="true" />
+                  <ViewingActions
+                    document={viewing}
+                    onOpenInList={() => onNavigate("gatepass-list", viewing.id)}
+                    onPrint={printViewing}
+                    onEdit={canEdit ? () => startEdit(viewing) : undefined}
+                    onMakeBill={onMakeBill ? () => onMakeBill(viewing.id) : undefined}
+                  />
+                </>
+              ) : null}
             </>
           )}
         </div>
@@ -382,7 +380,17 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
 
       <div className="gp-workspace">
         {viewing && documentDraft ? <GatepassDocumentView document={viewing} draft={documentDraft} balance={documentBalance} images={images} /> : renderDraft()}
-        <GatepassSummaryPanel party={summaryParty} draft={shownDraft} blocker={viewing ? null : blocker} />
+        <GatepassSummaryPanel
+          party={summaryParty}
+          draft={shownDraft}
+          blocker={viewing ? null : blocker}
+          // Create sits in the totals card, under the figures it creates (owner, 26 Dec 2026).
+          action={viewing || editing ? null : (
+            <button type="button" className="btn gp-summary-create" onClick={() => void create()} disabled={Boolean(blocker) || submitting} data-testid="gatepass-create">
+              {submitting ? copy.gatepass.creating : copy.gatepass.createGatepass}
+            </button>
+          )}
+        />
       </div>
     </div>
   );

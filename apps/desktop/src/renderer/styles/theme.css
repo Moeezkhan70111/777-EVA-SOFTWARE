@@ -10944,6 +10944,17 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-summary-foot-label { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
 .doc-themed .gp-summary-foot-meta { color: rgba(255, 255, 255, 0.88); }
 .doc-themed .gp-summary-grand strong { font-size: 2.2rem; }
+/* Create Gatepass across the foot of the totals card, white on its blue (owner, 26 Dec 2026). */
+.doc-themed .gp-summary-foot:has(.gp-summary-action) { flex-wrap: wrap; }
+.gp-summary-action { flex: 1 0 100%; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.28); }
+.doc-themed .gp-summary-create {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 48px; border: 0; border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-blue);
+  font-size: 1rem; font-weight: 800; letter-spacing: 0.01em; box-shadow: 0 6px 16px color-mix(in srgb, var(--sp-navy) 18%, transparent);
+}
+.doc-themed .gp-summary-create:hover:not(:disabled) { background: var(--sp-blue-soft); color: var(--sp-navy); }
+.doc-themed .gp-summary-create:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.doc-themed .gp-summary-create:disabled { background: rgba(255, 255, 255, 0.22); color: var(--white); box-shadow: none; opacity: 0.8; cursor: not-allowed; }
 .doc-themed .gp-summary-hint { color: var(--sp-muted); }
 
 @media (prefers-reduced-motion: reduce) { .doc-themed .btn-primary:hover:not(:disabled) { filter: none; } }
