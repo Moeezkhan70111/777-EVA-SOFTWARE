@@ -176,14 +176,14 @@ describe("one article, every size at once (owner, 25 Nov 2026)", () => {
   });
 
   it("puts every size of a picked article on the draft, article by article", () => {
-    expect(articleRowKeys(grid, ["SK12", "SK6"])).toEqual([SK12_46, SK6_46, SK6_710]);
+    expect(articleRowKeys(grid, ["SK12", "SK6"])).toEqual([SK12_46, SK6_710, SK6_46]);
   });
 
   it("gathers the sizes back into one card per article: sizes in order, every colour of any size, its totals", () => {
     const draft = buildDraft(grid, articleRowKeys(grid, ["SK6"]), { "v-sk6-red-710": "5", "v-sk6-navy-46": "1" });
     const [sk6] = groupArticles(draft.articles);
     expect(sk6?.article).toBe("SK6");
-    expect(sk6?.sizes.map((entry) => entry.size)).toEqual(["4/6", "7/10"]);
+    expect(sk6?.sizes.map((entry) => entry.size)).toEqual(["7/10", "4/6"]);
     // NAVY is made only in 4/6, BLUE and GREEN only in 7/10: all are columns; a size without one shows no box there.
     expect(sk6?.colours).toEqual(["BLUE", "GREEN", "NAVY", "RED"]);
     expect([sk6?.selectedCount, sk6?.total]).toEqual([2, 12]);
@@ -224,7 +224,7 @@ describe("inEnteredOrder (owner, 23 Dec 2026: the bill follows the order the art
       { article: "HR2", size: "7/10" }, { article: "HR2", size: "4/6" },
     ];
     expect(inEnteredOrder(entries).map((e) => `${e.article} ${e.size}`)).toEqual([
-      "HR1 4/6", "HR1 7/10", "HR4 4/6", "HR5 4/6", "HR2 4/6", "HR2 7/10",
+      "HR1 7/10", "HR1 4/6", "HR4 4/6", "HR5 4/6", "HR2 7/10", "HR2 4/6",
     ]);
   });
 });

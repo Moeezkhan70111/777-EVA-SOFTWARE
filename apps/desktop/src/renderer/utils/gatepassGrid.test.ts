@@ -9,6 +9,22 @@ import type { Gatepass } from "../types/desktopApi";
 const line = (article: string, color: string, size: string, quantity: number) => ({ article, color, size, quantity, groupName: null });
 
 describe("gatepass document grid", () => {
+  // Owner, 26 Dec 2026: the article entered first comes first, each one's sizes 10/12, 7/10, 4/6, 1/3, 11/13, 8/10.
+  it("keeps the articles in the order entered and each article's sizes in the store's order", () => {
+    const grid = buildDocumentGrid([
+      line("SK6", "RED", "4/6", 1),
+      line("SK6", "RED", "8/10", 1),
+      line("SK6", "RED", "10/12", 1),
+      line("HR1", "RED", "11/13", 1),
+      line("HR1", "RED", "1/3", 1),
+      line("SK6", "RED", "7/10", 1),
+      line("HR1", "RED", "7/10", 1),
+    ]);
+    expect(grid.rows.map((row) => `${row.article} ${row.size}`)).toEqual([
+      "SK6 10/12", "SK6 7/10", "SK6 4/6", "SK6 8/10", "HR1 7/10", "HR1 1/3", "HR1 11/13",
+    ]);
+  });
+
   it("puts one colour spelled differently on different articles in one column", () => {
     const grid = buildDocumentGrid([
       line("SK6", "BLACK GREY", "7/10", 3),

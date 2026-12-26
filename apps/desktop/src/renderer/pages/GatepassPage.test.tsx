@@ -234,7 +234,7 @@ describe("GatepassPage", () => {
     const table = within(sk6).getByRole("table");
     // Every colour of any size across, natural order; every size down, natural order.
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Size", "BLUE", "NAVY", "RED"]);
-    expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["4/6", "7/10", "Total"]);
+    expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["7/10", "4/6", "Total"]);
     // A box for every colour the size is made in, with what is In Store in dozens (80 and 120 cartons).
     expect(qty("SK6", "BLUE", "7/10")).toBeInTheDocument();
     expect(qty("SK6", "NAVY", "4/6")).toBeInTheDocument();

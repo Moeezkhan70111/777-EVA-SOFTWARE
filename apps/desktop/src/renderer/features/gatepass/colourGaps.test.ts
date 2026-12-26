@@ -17,6 +17,6 @@ const GRID = buildStockGrid([
 
 describe("colour gaps", () => {
   it("says every size a colour would be added to", () => {
-    expect(sizesMissingColour(GRID, "SK46", "BLACKRED")).toEqual(["4/6", "7/10"]);
+    expect(sizesMissingColour(GRID, "SK46", "BLACKRED")).toEqual(["7/10", "4/6"]);
   });
 });
