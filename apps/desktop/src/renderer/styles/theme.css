@@ -10969,28 +10969,29 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-nav--compact .gp-nav-load { min-height: 0; border-right: 1px solid var(--sp-line); }
 
 /* THE GATEPASS ARC SELECTOR (owner, 26 Dec 2026, from his picture): the pager as a dark glass plate, its top edge
-   curved up, the "NEW" / "OF 57" pill on the crown, ‹ › inside, a violet glow along the foot. Violet is Upper
-   Stock's accent (data-page-tone="upper"). */
+   curved up, the "NEW" / "OF 57" pill on the crown, ‹ › inside, a glow along the foot. In the app's own look
+   (owner, 26 Dec 2026): the article bar's navy band and sheen, the Start blue for the pill, the arc and the glow. */
 .gp-arc-nav {
-  --arc-accent: #7C3AED; --arc-accent-2: #A06BFF; --arc-glass: #1E1B33; --arc-glass-2: #2C2748;
+  --arc-accent: var(--sp-mode-on-start); --arc-accent-2: var(--sp-mode-on-end);
+  --arc-glow: color-mix(in srgb, var(--sp-mode-on-start) 50%, transparent);
   position: relative; padding-top: 12px;
 }
 .doc-themed .gp-arc-nav .gp-nav--compact {
   position: relative; height: 54px; padding: 0 6px; overflow: visible; border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 26px 26px 18px 18px / 18px 18px 14px 14px;
-  background: linear-gradient(180deg, var(--arc-glass-2), var(--arc-glass));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 24px rgba(30, 27, 51, 0.28);
+  background: var(--us-band-sheen), var(--us-band-navy);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), var(--sp-card-shadow), 0 10px 24px color-mix(in srgb, var(--sp-navy) 22%, transparent);
 }
 /* The arc over the crown. */
 .doc-themed .gp-arc-nav .gp-nav--compact::before {
   content: ""; position: absolute; left: 10%; right: 10%; top: -14px; height: 28px; pointer-events: none;
-  border-top: 2px solid rgba(124, 58, 237, 0.35); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  border-top: 2px solid var(--sp-blue-line); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
 }
 /* The glow along the foot. */
 .doc-themed .gp-arc-nav .gp-nav--compact::after {
   content: ""; position: absolute; left: 12%; right: 12%; bottom: -2px; height: 3px; border-radius: 3px; pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--arc-accent-2), var(--arc-accent), var(--arc-accent-2), transparent);
-  box-shadow: 0 0 12px 2px rgba(124, 58, 237, 0.55);
+  box-shadow: 0 0 12px 2px var(--arc-glow);
 }
 .doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-btn { width: 36px; height: 100%; background: transparent; color: rgba(255, 255, 255, 0.85); }
 .doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-btn:hover:not(:disabled) { background: transparent; color: var(--white); }
@@ -11009,14 +11010,14 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* "NEW" / "OF 57": the pill on the crown. */
 .doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-total {
   position: absolute; top: -12px; left: 50%; z-index: 1; margin: 0; padding: 3px 12px; transform: translateX(-50%);
-  border-radius: 999px; background: linear-gradient(180deg, var(--arc-accent-2), var(--arc-accent));
-  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.45); color: var(--white);
+  border-radius: 999px; background: var(--sp-blue);
+  box-shadow: 0 4px 12px var(--arc-glow); color: var(--white);
   font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase;
 }
 .doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-total:empty { display: none; }
 .doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-load {
   align-self: center; height: 34px; margin: 0 4px; border: 0; border-radius: 10px;
-  background: linear-gradient(180deg, var(--arc-accent-2), var(--arc-accent)); color: var(--white);
+  background: var(--white); color: var(--sp-navy); font-weight: 700;
 }
 
 /* More: the shared ActionMenu in this page's look. */
