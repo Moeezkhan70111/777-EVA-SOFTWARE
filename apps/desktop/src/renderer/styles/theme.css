@@ -10835,7 +10835,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* The party's code and city inside the search box, at its right end, before the × (owner, 26 Dec 2026). */
 .gp-select-note {
   position: absolute; top: 50%; right: 44px; max-width: 45%; overflow: hidden; transform: translateY(-50%); pointer-events: none;
-  white-space: nowrap; text-overflow: ellipsis; color: var(--sp-muted); font-size: 0.8rem; font-weight: 600;
+  white-space: nowrap; text-overflow: ellipsis; color: var(--sp-muted); font-size: 0.7rem; font-weight: 600;
 }
 .gp-select-note.is-locked { right: 16px; }
 .doc-themed .gp-section:has(.gp-party-row) { padding-block: 14px; }
