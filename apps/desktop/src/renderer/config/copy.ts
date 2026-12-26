@@ -2961,6 +2961,9 @@ export const copy = {
       countsAsTodayHint: "Tick when this is the latest production: Carton Stock then shows Production added for today.",
       factCountsAsToday: "Today's production",
       countsAsTodayYes: "Yes, this is the latest production",
+      countingAsToday: "Counting…",
+      countedAsToday: "Counted",
+      countsAsTodayDone: "Counts as today's production",
     },
     // Today's strip
     todayLabel: "Today",

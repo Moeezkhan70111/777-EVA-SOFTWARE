@@ -9,6 +9,7 @@ import { leaseRefusalText } from "../../../shared/leaseRefusal";
 import { formatDayMonth, formatLongDate } from "../../utils/dates";
 import { parseCompleteReply } from "../productionDay/productionDayReply";
 import { ProductionStatusBox } from "../productionDay/ProductionStatusBox";
+import { CountAsTodayButton } from "./CountAsTodayButton";
 import type { DayProgress } from "./dayProgress";
 import { dozensText } from "./manualProductionDraft";
 
@@ -120,7 +121,12 @@ export const TodayStrip: React.FC<TodayStripProps> = ({ today, date, isToday, sa
         value={savedCartons === null ? copy.common.none : text.savedTodayValue(dozensText(savedCartons))} sub={text.savedTodayEntries(savedEntries)} />
       <MachinesTile progress={progress} label={words.progressLabel} />
       <div className="mnp-tile mnp-complete-tile">
-        {mark ? <ProductionStatusBox variant="card" mark={mark} loading={today.loading} error={today.error} cardLabel={words.statusLabel} /> : (
+        {mark ? (
+          <>
+            <ProductionStatusBox variant="card" mark={mark} loading={today.loading} error={today.error} cardLabel={words.statusLabel} />
+            {isToday ? null : <CountAsTodayButton date={date} mark={mark} onCounted={today.reload} />}
+          </>
+        ) : (
           <>
             <button type="button" id={COMPLETE_BUTTON_ID} className="btn btn-success mnp-complete-btn" disabled={blocked !== null || today.loading} onClick={() => setConfirming(true)}
               aria-describedby={blocked ? "mnp-complete-why" : undefined}>

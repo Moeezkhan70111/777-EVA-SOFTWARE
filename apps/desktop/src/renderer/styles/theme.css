@@ -10208,6 +10208,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer;
   color: var(--sp-navy); font-size: 14px; font-weight: 700;
 }
+.mnp-counts-today-btn.btn { min-height: 44px; }
+.mnp-counts-today-note { flex: none; color: var(--sp-ready); font-weight: 700; }
 .mnp-counts-today input { inline-size: 18px; block-size: 18px; accent-color: var(--sp-ready); cursor: pointer; }
 
 .mnp-card { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; }

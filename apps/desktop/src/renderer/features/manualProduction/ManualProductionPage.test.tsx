@@ -354,6 +354,25 @@ describe("Manual Production page", () => {
     expect(screen.queryByRole("button", { name: `✓ ${text.earlierDay.completeButton(formatDayMonth(earlier))}` })).toBeNull();
   });
 
+  it("an earlier day already completed can still be counted as today's production, then says it counts", async () => {
+    const earlier = isoDateDaysAgo(1);
+    let mark: Record<string, unknown> = { ...MARK, date: earlier };
+    const api = baseApi({
+      listManualProduction: vi.fn().mockResolvedValue({ accepted: true, page: day([entry()]) }),
+      getProductionDayMark: vi.fn(async (query: { date: string }) => ({ accepted: true, mark: query.date === earlier ? mark : null })),
+      completeProductionDay: vi.fn(async () => {
+        mark = { ...mark, countsFor: toIsoDate() };
+        return { accepted: true, mark, duplicate: true };
+      }),
+    });
+    await openPage(api);
+    fireEvent.change(screen.getByLabelText(text.dateLabel), { target: { value: earlier } });
+    await userEvent.click(await screen.findByRole("button", { name: text.earlierDay.countsAsToday }));
+    expect(api.completeProductionDay).toHaveBeenCalledWith({ date: earlier, countsForToday: true });
+    expect(await screen.findByText(`✓ ${text.earlierDay.countsAsTodayDone}`, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.earlierDay.countsAsToday })).toBeNull();
+  });
+
   it("a day with nothing saved cannot be completed, and says why", async () => {
     await openPage(baseApi());
     const complete = await screen.findByRole("button", { name: `✓ ${text.completeButton}` });
