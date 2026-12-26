@@ -11689,6 +11689,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-grid-cell.has-error .gp-grid-input { border-color: var(--danger-strong); }
 .doc-themed .gp-grid-figures { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; color: var(--sp-muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .doc-themed .gp-grid-figures b { color: var(--sp-navy-2); font-weight: 700; }
+.doc-themed .gp-grid-figures b.is-below-zero { color: var(--warning-strong); }
 .doc-themed .gp-grid-cell :is(.gp-qty-error, .gp-qty-warning) { display: block; max-width: 12rem; margin-top: 4px; font-size: 0.72rem; white-space: normal; text-wrap: pretty; }
 .doc-themed .gp-grid-total { padding: 8px 10px; color: var(--sp-navy); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .doc-themed .gp-article--grid .gp-article-meta { margin-inline-start: auto; }

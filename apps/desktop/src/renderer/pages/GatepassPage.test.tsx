@@ -331,7 +331,9 @@ describe("GatepassPage", () => {
     expect(screen.queryByTestId("below-zero-SK6-NAVY-4/6")).not.toBeInTheDocument();
     // Owner, 12 Nov 2026: past what the store holds is allowed; the box says where the figure goes.
     await typeQty("SK6", "NAVY", "4/6", "8");
-    expect(screen.getByTestId("below-zero-SK6-NAVY-4/6")).toHaveTextContent("⚠ Stock goes to -0.5 DZN. Add the production later to balance it.");
+    expect(screen.getByTestId("below-zero-SK6-NAVY-4/6")).toHaveTextContent("-0.5");
+    // Owner, 26 Dec 2026: no sentence, just the stock it goes to.
+    expect(screen.getByTestId("current-SK6-NAVY-4/6").parentElement).toHaveTextContent("In stock 7.5 → -0.5");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("23");
   });
 
@@ -358,7 +360,7 @@ describe("GatepassPage", () => {
     // 3 dozen is 6 cartons, one more than the 5 In Store.
     await typeQty("SK6", "RED", "7/10", "3");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("Stock goes to -0.5 DZN");
+    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("-0.5");
     expect(qty("SK6", "RED", "7/10")).toHaveAttribute("aria-invalid", "false");
     expect(screen.getByTestId("gatepass-create")).toBeEnabled();
 
@@ -410,7 +412,7 @@ describe("GatepassPage", () => {
     // 65 dozen is 130 cartons against the 120 In Store: 10 cartons, 5 dozen, short.
     await typeQty("SK6", "RED", "7/10", "65");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("Stock goes to -5 DZN");
+    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("-5");
     expect(qty("SK6", "RED", "7/10")).toHaveAttribute("aria-describedby", "gp-qty-warning-v-sk6-red-710");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("65");
     expect(screen.getByTestId("gatepass-create")).toBeEnabled();

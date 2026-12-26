@@ -1108,8 +1108,6 @@ export const copy = {
     qtyNotWhole: "Enter the quantity in dozens, for example 5 or 2.5.",
     qtyNegative: "Quantity cannot be negative.",
     qtyFraction: "Dozens go in halves: 0.5 dozen is one carton.",
-    /** More than the store holds: allowed (owner, 12 Nov 2026), the store goes below zero until production. */
-    goesBelowZero: (after: string) => `Stock goes to ${after} DZN. Add the production later to balance it.`,
     blockerParty: "Select a party first.",
     blockerErrors: "Fix the highlighted quantities first.",
     blockerLines: "Add an article and enter at least one quantity.",
