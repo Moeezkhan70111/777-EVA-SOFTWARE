@@ -10974,7 +10974,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .gp-arc-nav {
   --arc-accent: var(--sp-mode-on-start); --arc-accent-2: var(--sp-mode-on-end);
   --arc-glow: color-mix(in srgb, var(--sp-mode-on-start) 50%, transparent);
-  position: relative; padding-top: 12px;
+  position: relative; /* No room kept for the pill and the arc: they hang over the top, so neighbours align on the plate alone. */
 }
 .doc-themed .gp-arc-nav .gp-nav--compact {
   position: relative; height: 54px; padding: 0 6px; overflow: visible; border: 1px solid rgba(255, 255, 255, 0.14);
