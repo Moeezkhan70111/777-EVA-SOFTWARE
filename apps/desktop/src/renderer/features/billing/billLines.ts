@@ -16,6 +16,11 @@ export type EditableLineField = "dznQty" | "pairRate" | "pairDisc";
 /** Where the discount per pair came from, for the small label beside it; "" when typed by hand or none. */
 export type DiscountSourceLabel = "ARTICLE" | "ARTICLE_SERIES" | "PRICE_RANGE" | "PRODUCT_GROUP" | "";
 
+/** A B maal line (owner, 29 Dec 2026): it shows a B, and a bill of only these is a B bill (no less, no Ctn). */
+export const isBLine = (line: { priceType?: string }): boolean => line.priceType === "B_TYPE";
+/** A bill whose every line is B maal. */
+export const isBBillLines = (lines: readonly { priceType?: string }[]): boolean => lines.length > 0 && lines.every(isBLine);
+
 export interface BillLineInput {
   /** Database id once saved. */
   id?: string;
@@ -31,6 +36,8 @@ export interface BillLineInput {
   priceType: PriceType;
   /** The article's NORMAL selling price per pair, when known — B-TYPE is derived from it. */
   normalRate: number | null;
+  /** A B bill line only: its set's base price (7/10), shown so the B price can be checked (owner, 29 Dec 2026). */
+  bBaseRate?: number | null;
   dznQty: number;
   pairRate: number;
   pairDisc: number;

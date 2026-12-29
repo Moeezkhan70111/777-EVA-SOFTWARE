@@ -137,6 +137,7 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   // Editing today's production reverses entries and records new ones: the same writes as Void and Save.
   [IPC.editManualProduction]: CARTONS,
   [IPC.adjustCartonStock]: CARTONS,
+  [IPC.adjustBStock]: CARTONS,
   [IPC.postCartonStockAdjustment]: CARTONS,
   // The "+" beside Colour on Stock Adjustment: a colour of a product is product master data (docs/43, docs/47).
   [IPC.addArticleColor]: MASTER,
@@ -172,13 +173,14 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
 
   // ── Bills: they replicate now, so one computer writes them (docs/43) ──
   [IPC.createSaleVoucher]: SALES,
-  [IPC.createManualSaleVoucher]: SALES,
+  // A B bill takes B cartons out (local 143), so bill writes move the carton figure too.
+  [IPC.createManualSaleVoucher]: CARTONS_AND_SALES,
   [IPC.enterGatepassBill]: SALES,
   [IPC.updateSaleVoucher]: SALES,
-  [IPC.addVoucherLineItem]: SALES,
-  [IPC.updateVoucherLineItem]: SALES,
-  [IPC.deleteVoucherLineItem]: SALES,
-  [IPC.deleteSaleVoucher]: SALES,
+  [IPC.addVoucherLineItem]: CARTONS_AND_SALES,
+  [IPC.updateVoucherLineItem]: CARTONS_AND_SALES,
+  [IPC.deleteVoucherLineItem]: CARTONS_AND_SALES,
+  [IPC.deleteSaleVoucher]: CARTONS_AND_SALES,
   [IPC.saveGatepassDeliveryProof]: SALES,
   // Customer orders travel under the gatepass's lease: written where gatepasses are made, so a gatepass allocates
   // against every order there is (docs/52).

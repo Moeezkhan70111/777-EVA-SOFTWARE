@@ -2048,7 +2048,7 @@ test("026: the cloud log's payload is one the receiving computer accepts, field 
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", issue, CARTON_STOCK_EVENTS)), {
     eventId: "ce-1", productVariantId: "v-1", eventType: "GATEPASS_ISSUE", quantity: 5, balanceDelta: -5, locationType: "WAREHOUSE",
     locationId: "factory-777", createdBy: "clerk", createdAt: "2026-11-03T05:00:00.000Z",
-    manualProductionEntryId: null, gatepassId: "g-1", gatepassLineId: "gl-1", reason: null,
+    manualProductionEntryId: null, gatepassId: "g-1", gatepassLineId: "gl-1", reason: null, saleVoucherId: null,
   });
 });
 
@@ -2063,12 +2063,12 @@ test("027: an adjustment in the cloud's log is one the receiving computer accept
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", adjustment, CARTON_ADJUSTMENTS)), {
     eventId: "ce-2", productVariantId: "v-1", eventType: "CARTON_ADJUST_OUT", quantity: 3, balanceDelta: -3, locationType: "WAREHOUSE",
     locationId: "factory-777", createdBy: "owner", createdAt: "2026-11-06T05:00:00.000Z",
-    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: "counted",
+    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: "counted", saleVoucherId: null,
   });
 });
 
-test("027: the cloud knows every movement type the computers do, by the same sign, and stores the reason it is sent", () => {
-  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE)) {
+test("027: the cloud knows the adjustment types, by the same sign, and stores the reason it is sent", () => {
+  for (const type of ["MANUAL_PRODUCE", "GATEPASS_ISSUE", "GATEPASS_CANCEL", "MANUAL_PRODUCTION_VOID", "CARTON_ADJUST_IN", "CARTON_ADJUST_OUT"]) {
     const listed = CARTON_ADJUSTMENTS.match(new RegExp(`'${type}'`, "g")) ?? [];
     assert.ok(listed.length >= 2, `${type} is in the table's check and the push's`);
   }
@@ -2076,6 +2076,33 @@ test("027: the cloud knows every movement type the computers do, by the same sig
   assert.match(CARTON_ADJUSTMENTS, /'GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT'\) then -v_quantity/);
   assert.ok(CARTON_ADJUSTMENTS.includes("item->>'reason', account.device_id"), "the push stores the reason");
   assert.ok(!/\brevoke\b/i.test(sqlOnly(CARTON_ADJUSTMENTS)), "create or replace keeps the grants, so it needs none");
+});
+
+const B_STOCK = read("migrations/supabase/070_b_stock.up.sql");
+
+test("070: the cloud knows every movement type the computers do, B bills included, by the same sign, and stores the bill", () => {
+  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE)) {
+    const listed = B_STOCK.match(new RegExp(`'${type}'`, "g")) ?? [];
+    assert.ok(listed.length >= 2, `${type} is in the table's check and the push's`);
+  }
+  assert.match(B_STOCK, /'GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT', 'B_ADJUST_OUT', 'B_BILL_ISSUE'\) then -v_quantity/);
+  assert.match(B_STOCK, /'GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT', 'B_ADJUST_OUT', 'B_BILL_ISSUE'\) then -quantity/);
+  assert.ok(B_STOCK.includes("item->>'reason', item->>'sale_voucher_id', account.device_id"), "the push stores the bill");
+  assert.ok(!/\brevoke\b/i.test(sqlOnly(B_STOCK)), "create or replace keeps the grants, so it needs none");
+});
+
+test("070: a B bill movement in the cloud's log is one the receiving computer accepts, with its bill", () => {
+  const out = {
+    id: "ce-3", product_variant_id: "v-b", event_type: "B_BILL_ISSUE", quantity: 4, balance_delta: -4, location_type: "WAREHOUSE",
+    location_id: "factory-777", created_by: null, created_at: "2026-12-29T05:00:00.000Z",
+    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null, sale_voucher_id: "sv-1",
+  };
+  assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", out, B_STOCK)), {
+    eventId: "ce-3", productVariantId: "v-b", eventType: "B_BILL_ISSUE", quantity: 4, balanceDelta: -4, locationType: "WAREHOUSE",
+    locationId: "factory-777", createdBy: null, createdAt: "2026-12-29T05:00:00.000Z",
+    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: null, saleVoucherId: "sv-1",
+  });
+  assert.equal(readCartonStockEventPayload({ ...payloadFromTrigger("log_carton_stock_event_insert", out, B_STOCK), saleVoucherId: null }), null, "a B movement must name its bill");
 });
 
 test("026: the cloud builds the local dedupe key, unscoped, under the log's one ordering lock, and the type is under the carton lease", () => {

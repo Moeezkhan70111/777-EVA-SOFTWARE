@@ -1,8 +1,9 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaleVoucherFormPage } from "./SaleVoucherFormPage";
+import { copy } from "../config/copy";
 import { NotificationsProvider } from "../state/NotificationsContext";
 import { NotificationCenter } from "../components/layout/NotificationCenter";
 import type { SaleVoucher } from "../types/desktopApi";
@@ -55,7 +56,79 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Types into a SearchSelect by its label and picks the first option. */
+const choose = async (label: string, text: string) => {
+  const input = screen.getByLabelText(label) as HTMLInputElement;
+  await act(async () => {
+    fireEvent.change(input, { target: { value: text } });
+  });
+  const listbox = await within(input.closest(".gp-select") as HTMLElement).findByRole("listbox");
+  await act(async () => {
+    fireEvent.mouseDown(within(listbox).getAllByRole("option")[0]);
+  });
+};
+
 describe("SaleVoucherFormPage", () => {
+  it("Make B Bill: no gatepass; party, then article + size on its MIX product at the B price, no less, saved as one B bill (owner, 28 Dec 2026)", async () => {
+    const stockRow = (id: string, color: string) => ({ productVariantId: id, article: "SK12", color, size: "7/10", groupName: null, storeQuantity: 0, reservedQuantity: 0, reflectedQuantity: 0 });
+    const getSaleableVariant = vi.fn(async (id: string) => ({ id, articleSizeId: "as-1", article: "SK12", size: "7/10", color: "MIX", sellingPrice: 550, bTypePrice: 380, bTypeBasePrice: 550, stockQuantity: 0, articleSeriesId: null, productGroupId: null }));
+    const createManualSaleVoucher = vi.fn(async (_input: { partyId: string; lines: unknown[] }) => ({ accepted: true, id: "v-b", voucherNumber: "1", outcome: "CREATED" }));
+    setupDesktop({
+      listSaleVouchers: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 1000 })),
+      listParties: vi.fn(async () => ({ rows: [party], total: 1, page: 1, pageSize: 1000 })),
+      listGatepassStoreStock: vi.fn(async () => ({ accepted: true, rows: [stockRow("v-black", "BLACK"), stockRow("v-mix", "MIX")] })),
+      getBStock: vi.fn(async () => ({ accepted: true, totalCartons: -4, rows: [{ article: "SK12", size: "7/10", cartons: -4 }] })),
+      getSaleableVariant,
+      createManualSaleVoucher,
+      getSaleVoucher: vi.fn(async () => null),
+    });
+    renderPage();
+    await userEvent.click(await screen.findByTestId("bill-make-b"));
+    await choose("Party", "abc");
+    await choose("Article + size", "sk12");
+
+    await waitFor(() => expect(screen.getAllByTestId("bill-line")).toHaveLength(1));
+    // The cursor lands on the new line's dozens; "/" from there goes back to the article box (owner, 29 Dec 2026).
+    await waitFor(() => expect(screen.getByLabelText(`${copy.billing.dozens} SK12 7/10`)).toHaveFocus());
+    await userEvent.keyboard("/");
+    expect(document.getElementById("b-bill-article")).toHaveFocus();
+    expect(screen.getByLabelText(`${copy.billing.dozens} SK12 7/10`)).toHaveValue("1");
+    expect(getSaleableVariant).toHaveBeenCalledWith("v-mix");
+    expect(screen.getByLabelText("Rate / pair SK12 7/10")).toHaveValue("380");
+    expect(screen.queryByLabelText("Price type for SK12 7/10")).not.toBeInTheDocument();
+    expect(screen.getByTitle("B-TYPE")).toHaveTextContent("B");
+    expect(screen.getByRole("columnheader", { name: "A Rate" })).toBeInTheDocument();
+    expect(screen.getByTestId("bill-line-a-rate")).toHaveTextContent("550");
+    expect(screen.getByTestId("bill-line-base-rate")).toHaveTextContent("550");
+    expect(screen.queryByRole("columnheader", { name: "Ctn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: copy.billing.pairLess })).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.billing.discount)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Make B Bill/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("bill-save"));
+    await waitFor(() => expect(createManualSaleVoucher).toHaveBeenCalledTimes(1));
+    const sent = createManualSaleVoucher.mock.calls[0][0];
+    expect(sent.partyId).toBe("p-1");
+    expect(sent.lines).toEqual([{ productVariantId: "v-mix", quantity: 1, unitPrice: 380, discount: 0, priceType: "B_TYPE" }]);
+  });
+
+  it("a saved B bill opens in the B layout: B after the article, A and 7/10 rates, no type, cartons or less (owner, 29 Dec 2026)", async () => {
+    const saved = voucher("v-1", "7");
+    const bLine = { ...saved.lineItems[0]!, priceType: "B_TYPE" as const, unitPrice: 380 };
+    setupDesktop({
+      getSaleVoucher: vi.fn(async () => ({ ...saved, lineItems: [bLine] })),
+      getSaleableVariant: vi.fn(async (id: string) => ({ id, articleSizeId: "as-1", article: "SK30", size: "M", color: "MIX", sellingPrice: 550, bTypePrice: 380, bTypeBasePrice: 660, stockQuantity: 0, articleSeriesId: null, productGroupId: null })),
+    });
+    renderPage({ voucherId: "v-1" });
+    await waitFor(() => expect(screen.getByTestId("bill-line-base-rate")).toHaveTextContent("660"));
+    expect(screen.getByTestId("bill-line-a-rate")).toHaveTextContent("550");
+    expect(screen.getByTitle("B-TYPE")).toHaveTextContent("B");
+    expect(screen.queryByLabelText("Price type for SK30 M")).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Ctn" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: copy.billing.pairLess })).not.toBeInTheDocument();
+    expect(screen.queryByText(copy.billing.discount)).not.toBeInTheDocument();
+  });
+
   it("opens a saved bill by id: number, party, one line per article + size (no colour), and the date fixed", async () => {
     setupDesktop();
     renderPage({ voucherId: "v-1" });

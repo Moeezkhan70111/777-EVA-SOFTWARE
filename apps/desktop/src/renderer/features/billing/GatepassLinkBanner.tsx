@@ -17,9 +17,16 @@ interface GatepassLinkBannerProps {
   saved: boolean;
   busy: boolean;
   onDelete: () => void;
+  /** Back to the gatepass this bill was made from (owner, 28 Dec 2026). Absent where Gatepass cannot be opened. */
+  onOpen?: (gatepassId: string) => void;
 }
 
-export const GatepassLinkBanner: React.FC<GatepassLinkBannerProps> = ({ link, saved, busy, onDelete }) => {
+export const GatepassLinkBanner: React.FC<GatepassLinkBannerProps> = ({ link, saved, busy, onDelete, onOpen }) => {
+  const openButton = onOpen ? (
+    <button type="button" className="btn billing-open-gatepass" onClick={() => onOpen(link.id)} data-testid="open-gatepass">
+      {copy.billing.openGatepass}
+    </button>
+  ) : null;
   if (link.status === "CANCELLED") {
     return (
       <div className="gp-alert gp-alert--error billing-gatepass-banner" role="alert" data-testid="gatepass-cancelled-bill-banner">
@@ -27,6 +34,7 @@ export const GatepassLinkBanner: React.FC<GatepassLinkBannerProps> = ({ link, sa
           <strong>⚠ {copy.billing.gatepassCancelledTitle(link.code)}</strong>
           <div>{saved ? copy.billing.gatepassCancelledBody : copy.billing.gatepassCancelledUnsaved}</div>
         </div>
+        {openButton}
         {saved && (
           <button type="button" className="btn btn-primary" onClick={onDelete} disabled={busy} data-testid="delete-bill-for-cancelled-gatepass">
             🗑 {copy.billing.deleteThisVoucher}
@@ -37,7 +45,8 @@ export const GatepassLinkBanner: React.FC<GatepassLinkBannerProps> = ({ link, sa
   }
   return (
     <div className="gp-alert billing-gatepass-chip" role="status" data-testid="gatepass-link-chip">
-      {copy.billing.fromGatepass(link.code)}
+      <span>{copy.billing.fromGatepass(link.code)}</span>
+      {openButton}
     </div>
   );
 };

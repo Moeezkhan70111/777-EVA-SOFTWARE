@@ -298,6 +298,8 @@ contextBridge.exposeInMainWorld("desktop", {
     adjustCartonStock: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.adjustCartonStock, input),
     getCartonStockReconciliation: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getCartonStockReconciliation, query),
     getCartonStockMatrix: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getCartonStockMatrix, query),
+    getBStock: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getBStock, query),
+    adjustBStock: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.adjustBStock, input),
     postCartonStockAdjustment: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.postCartonStockAdjustment, input),
     getCartonAdjustmentArticle: (article: string) => ipcRenderer.invoke(IPC.getCartonAdjustmentArticle, article),
     listCartonStockAdjustments: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.listCartonStockAdjustments, query),

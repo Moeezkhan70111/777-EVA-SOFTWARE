@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { CARTON_STOCK_PAGE_SIZE, type CartonStockMatrix } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
+import { TabStrip, type TabStripItem } from "../../components/shared/TabStrip";
 import { StateView } from "../../components/shared/StateView";
 import { KpiCard } from "../../components/dashboard/KpiCard";
 import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
@@ -17,6 +18,7 @@ import { dozenFigure } from "./CartonMatrix";
 import { SeriesPicker } from "./SeriesPicker";
 import { useCartonStockPdf } from "./useCartonStockPdf";
 import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
+import { BStockPanel } from "./BStockPanel";
 
 // CARTON STOCK, FOR AN ADMINISTRATOR: the cartons in store, one matrix per article (the owner's
 // design), with a search and an article series picker. It only shows stock. Another computer's movement reaches
@@ -58,8 +60,8 @@ const Matrices: React.FC<MatricesProps> = ({ data, refreshing, filtered, loading
   );
 };
 
-/** toolbarEnd: the side-by-side button (StockSplitView), placed at the end of the toolbar. */
-export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ toolbarEnd = null }) => {
+/** Every colour but B, one matrix per article. toolbarEnd: the side-by-side button (StockSplitView). */
+const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ toolbarEnd = null }) => {
   const api = useDesktopApi();
   const [series, setSeries] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -93,7 +95,6 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
   };
 
   return (
-    <div className="page-stack carton-stock-page">
       <div className="cs-panel">
         {/* The total and today's production first (owner, 16 Nov 2026), then the search and series under them. */}
         <div className="cs-overview">
@@ -113,6 +114,23 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
         </div>
         {body()}
       </div>
+  );
+};
+
+type StockTab = "colours" | "b";
+const TABS: TabStripItem<StockTab>[] = [
+  { id: "colours", label: text.tabColours },
+  { id: "b", label: text.tabB },
+];
+
+/** Carton Stock: the colours, and B maal on a tab of its own (owner, 29 Dec 2026). */
+/** token: the session, for Add B's article list (the main process authorises it). */
+export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode; token?: string }> = ({ toolbarEnd = null, token = "" }) => {
+  const [tab, setTab] = useState<StockTab>("colours");
+  return (
+    <div className="page-stack carton-stock-page">
+      <TabStrip items={TABS} active={tab} onSelect={setTab} label={text.tabsLabel} className="cs-tabs" />
+      {tab === "b" ? <BStockPanel toolbarEnd={toolbarEnd} token={token} /> : <ColourStockPanel toolbarEnd={toolbarEnd} />}
     </div>
   );
 };

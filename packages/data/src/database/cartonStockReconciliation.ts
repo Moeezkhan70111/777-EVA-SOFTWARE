@@ -17,7 +17,7 @@
 import { createHash } from "node:crypto";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { IN_STORE_LOCATION_TYPE, IN_STORE_STATUS } from "@erp/application";
-import { CARTON_STOCK_EVENT_TYPE as TYPE, buildCartonStockMatrix } from "@erp/domain";
+import { B_STOCK_EVENT_TYPES, CARTON_STOCK_EVENT_TYPE as TYPE, buildCartonStockMatrix } from "@erp/domain";
 import type { CartonStockMatrix, CartonStockQuery } from "@erp/domain";
 import { SYNC_AGGREGATE } from "./syncEvents.js";
 
@@ -72,7 +72,10 @@ const ROWS_SQL = `
            ${netOf(TYPE.MANUAL_PRODUCE, TYPE.MANUAL_PRODUCTION_VOID)} AS produced,
            ${netOf(TYPE.CARTON_ADJUST_IN, TYPE.CARTON_ADJUST_OUT)} AS adjusted,
            ${netOf(TYPE.GATEPASS_ISSUE, TYPE.GATEPASS_CANCEL)} AS issued
-      FROM carton_stock_events GROUP BY product_variant_id
+      FROM carton_stock_events
+     -- B maal is not a colour's figure: its movements are summed apart (bStock.ts).
+     WHERE event_type NOT IN (${B_STOCK_EVENT_TYPES.map((type) => `'${type}'`).join(", ")})
+     GROUP BY product_variant_id
   ),
   figure AS (
     SELECT product_variant_id AS variant_id, SUM(quantity_on_hand) AS quantity

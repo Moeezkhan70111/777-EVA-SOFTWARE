@@ -104,6 +104,8 @@ ${LETTERHEAD_CSS}
   .grid th, .grid td { padding: 0 8px; border: 1px solid #14213d; text-align: center; }
   .grid thead th { height: 30px; padding-top: 2px; padding-bottom: 2px; white-space: nowrap; background: #eef2f7; color: #14213d; font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", Tahoma, sans-serif; font-size: 14px; font-weight: 700; line-height: 20px; }
   .grid td.desc { direction: rtl; unicode-bidi: isolate; }
+  /* A B-type line: a boxed B beside its group, as on the B carton's sticker (owner, 29 Dec 2026). */
+  .grid .b-mark { display: inline-block; margin: 0 6px; padding: 0 5px; border: 2px solid #14213d; border-radius: 3px; font-family: Arial, sans-serif; font-size: 13px; font-weight: 800; line-height: 16px; }
   .grid .ltr { direction: ltr; unicode-bidi: isolate; }
   /* The three money columns, ریٹ جوڑا · ریٹ درجن · ٹوٹل, right-aligned (owner, 26 Nov 2026), and the bill total under them. */
   .grid th:nth-child(n + 5), .grid tbody td:nth-child(n + 5), .grid tbody.total td:last-child { text-align: right; padding-right: 12px; }
@@ -172,7 +174,7 @@ const ltr = (value: string): string => `<span class="ltr">${e(value)}</span>`;
 
 const rowHtml = ({ item, figures }: ReturnType<typeof billOf>["lines"][number]): string => `<tr>
         <td>${ltr(dozensText(item.quantity))}</td>
-        <td class="desc">${e(item.groupName ?? "")}</td>
+        <td class="desc">${e(item.groupName ?? "")}${item.priceType === "B_TYPE" ? ` <span class="b-mark">B</span>` : ""}</td>
         <td>${ltr(item.article)}</td>
         <td>${ltr(item.size)}</td>
         <td>${ltr(rupeesText(item.unitPrice))}</td>

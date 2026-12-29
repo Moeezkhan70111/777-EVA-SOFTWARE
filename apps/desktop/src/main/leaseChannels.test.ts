@@ -111,7 +111,7 @@ const READS = new Set([
   // customerOrders
   "getCustomerOrder", "getCustomerOrderArticle", "listPendingOrderParties", "listPendingOrderLines",
   // manualProduction
-  "getCartonStockReconciliation", "getCartonStockMatrix",
+  "getCartonStockReconciliation", "getCartonStockMatrix", "getBStock",
   // syncWaiting
   "getSyncWaiting", "getFactorySyncHealth", "getConnectedComputers", "getHiddenScreens",
   // backfill
@@ -245,8 +245,12 @@ describe("lease classification", () => {
   });
 
   it("the production-to-cash workflow writes only under the lease of what it writes (docs/43)", () => {
-    for (const channel of [IPC.createSaleVoucher, IPC.enterGatepassBill, IPC.updateSaleVoucher, IPC.addVoucherLineItem, IPC.updateVoucherLineItem, IPC.deleteVoucherLineItem, IPC.deleteSaleVoucher]) {
+    for (const channel of [IPC.createSaleVoucher, IPC.enterGatepassBill, IPC.updateSaleVoucher]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SALES_DISPATCH]);
+    }
+    // A B bill takes B cartons out (local 143, owner 29 Dec 2026): what writes its lines, or deletes it, moves the carton figure too.
+    for (const channel of [IPC.createManualSaleVoucher, IPC.addVoucherLineItem, IPC.updateVoucherLineItem, IPC.deleteVoucherLineItem, IPC.deleteSaleVoucher]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.SALES_DISPATCH]);
     }
     for (const channel of [IPC.createCashVoucher, IPC.updateCashVoucher, IPC.deleteCashVoucher]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.ACCOUNTS]);
@@ -257,7 +261,7 @@ describe("lease classification", () => {
   });
 
   it("every movement of the carton figure needs the carton lease, and nothing else does (docs/42)", () => {
-    for (const channel of [IPC.recordManualProduction, IPC.voidManualProduction, IPC.adjustCartonStock, IPC.saveManualProduction, IPC.completeProductionDay, IPC.editManualProduction]) {
+    for (const channel of [IPC.recordManualProduction, IPC.voidManualProduction, IPC.adjustCartonStock, IPC.adjustBStock, IPC.saveManualProduction, IPC.completeProductionDay, IPC.editManualProduction]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.CARTON_STOCK]);
     }
     expect(leasesFor(IPC.getProductionDay)).toEqual([]);
@@ -270,6 +274,7 @@ describe("lease classification", () => {
     expect(leasesFor(IPC.listManualProduction)).toEqual([]);
     expect(leasesFor(IPC.getCartonStockReconciliation)).toEqual([]);
     expect(leasesFor(IPC.getCartonStockMatrix)).toEqual([]);
+    expect(leasesFor(IPC.getBStock)).toEqual([]);
     expect(leasesFor(IPC.listGatepassStoreStock)).toEqual([]);
   });
 });

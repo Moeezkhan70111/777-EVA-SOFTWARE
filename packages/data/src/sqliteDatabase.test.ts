@@ -888,6 +888,7 @@ test("saleable variant read returns exact variant metadata and projected stock",
       color: "GREEN",
       sellingPrice: 500,
       bTypePrice: 330,
+      bTypeBasePrice: 500,
       stockQuantity: 7,
       articleSeriesId: seriesId,
       productGroupId: groupId,
@@ -1262,6 +1263,7 @@ test("sale voucher line discount uses per-pair price multiplied by total pairs f
 test("addVoucherLineItem forces discount to zero for B_TYPE lines regardless of caller-supplied discount or configured policies", () => {
   const fixture = createDbFixture();
   try {
+    fixture.db.cartonStoreLocationId = "factory-777"; // a B-TYPE line on a bill with no gatepass is B maal (bStock.ts)
     const partyId = fixture.db.createParty({ partyName: "B-Type Party", partyType: "CUSTOMER", status: "ACTIVE" });
     const productGroupId = fixture.db.createProductGroup({ groupName: "EVR GENTS" });
     const seriesId = fixture.db.createArticleSeries({ name: "SK" });
@@ -1385,6 +1387,7 @@ test("updateVoucherLineItem accepts a discount at or below the resolved ceiling 
 test("updateVoucherLineItem forces discount to zero for B_TYPE lines regardless of caller-supplied discount", () => {
   const fixture = createDbFixture();
   try {
+    fixture.db.cartonStoreLocationId = "factory-777"; // a B-TYPE line on a bill with no gatepass is B maal (bStock.ts)
     const partyId = fixture.db.createParty({ partyName: "B-Type Party 2", partyType: "CUSTOMER", status: "ACTIVE" });
     const productGroupId = fixture.db.createProductGroup({ groupName: "B-Type Group 2" });
     const seriesId = fixture.db.createArticleSeries({ name: "SK-BT2" });
@@ -1508,6 +1511,7 @@ test("article discount rules save for a colourless article and apply to every co
 test("sale voucher lines read back with price type, the governing rule and its per-pair figure", () => {
   const fixture = createDbFixture();
   try {
+    fixture.db.cartonStoreLocationId = "factory-777"; // a B-TYPE line on a bill with no gatepass is B maal (bStock.ts)
     const partyId = fixture.db.createParty({ partyName: "Reopen Party", partyType: "CUSTOMER", status: "ACTIVE" });
     const productId = fixture.db.createProduct({ article: "SK24", color: "GREY", size: "7/10", sellingPrice: 600, status: "ACTIVE" });
     const voucher = fixture.db.createSaleVoucher({ partyId, voucherDate: "2026-09-21", bookNo: "RO-1" });

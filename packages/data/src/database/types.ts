@@ -758,6 +758,8 @@ export interface SaleableVariant {
   sellingPrice: number | null;
   /** The B-TYPE price (rupees) the domain's rule gives this size within its article's set; null when none can be made. */
   bTypePrice: number | null;
+  /** The set's base price the B deduction is picked by (its 7/10, 6/9 or 7/11, else its highest; rupees). */
+  bTypeBasePrice: number | null;
   /** Current Stock: cartons In Store right now (Store Move In / Store Move Out). */
   stockQuantity: number;
   articleSeriesId: string | null;

@@ -6,7 +6,7 @@
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { refuseTestFinancialDocument } from "./stockProtection.js";
 import type { PagedResult, SaleVoucherLineRecord } from "./types.js";
-import { addMoney, formatLedgerSaleNumber, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
+import { PRICE_TYPE, addMoney, formatLedgerSaleNumber, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
 import { allocateNumberInRange } from "./numberRange.js";
 import { OPENING_BALANCE_ENTRY_NUMBER, customerOldLedgerPaisaSql, openingBalancePaisaSql } from "./partyOpeningBalances.js";
 import { RequestConflictError, fingerprintText, isRequestId, requestFingerprint } from "./requestFingerprint.js";
@@ -458,6 +458,8 @@ export const cashMethods = {
         color: string;
         size: string;
         groupName: string | null;
+        /** B-TYPE marks a B maal line (owner, 29 Dec 2026: a B bill shows as B in the ledger). */
+        priceType: string;
         quantity: number;
         unitPrice: number;
         discount: number;
@@ -692,12 +694,12 @@ export const cashMethods = {
 
       // Get line items for sale vouchers
       // The ledger shows a line's figures only, not how its discount was arrived at.
-      let lineItems: Array<Omit<SaleVoucherLineRecord, "productVariantId" | "priceType" | "discountPerPair" | "discountSource">> = [];
+      let lineItems: Array<Omit<SaleVoucherLineRecord, "productVariantId" | "discountPerPair" | "discountSource">> = [];
       let saleDescription = tx.description;
       if (tx.type === "SALE") {
         const items = this.db
           .prepare(`
-            SELECT sli.id, pv.article, pv.color, pv.size, pg.group_name,
+            SELECT sli.id, pv.article, pv.color, pv.size, pg.group_name, sli.price_type,
                    sli.quantity, sli.unit_price_paisa, sli.discount_paisa, sli.total_price_paisa
             FROM sale_voucher_line_items sli
             JOIN product_variants pv ON pv.id = sli.product_variant_id
@@ -712,6 +714,7 @@ export const cashMethods = {
           color: String(it.color),
           size: String(it.size),
           groupName: it.group_name ? String(it.group_name) : null,
+          priceType: it.price_type === PRICE_TYPE.B_TYPE ? PRICE_TYPE.B_TYPE : PRICE_TYPE.NORMAL,
           quantity: Number(it.quantity),
           unitPrice: fromPaisa(Number(it.unit_price_paisa)),
           discount: fromPaisa(Number(it.discount_paisa)),

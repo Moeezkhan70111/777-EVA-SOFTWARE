@@ -1,7 +1,6 @@
 import React from "react";
 import { ColorSwatch } from "../../components/shared/ColorSwatch";
 import { copy } from "../../config/copy";
-import { ColourName } from "../colorTranslation/ColourName";
 import { partyLine, type PartyFacts } from "../parties/PartyCard";
 import { dozensText } from "./gatepassDraft";
 import { articleSlug, type GatepassDraft } from "./gatepassDraft";
@@ -65,7 +64,7 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
                       <li key={colour.productVariantId}>
                         <span className="gp-colour-name">
                           <ColorSwatch color={colour.colour} />
-                          <ColourName colour={colour.colour} />
+                          {colour.colour}
                         </span>
                         <span className="num">{dozensText(colour.check.value ?? 0)}</span>
                       </li>

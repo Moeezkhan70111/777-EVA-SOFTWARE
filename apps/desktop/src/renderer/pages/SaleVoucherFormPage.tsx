@@ -9,8 +9,9 @@ import { toIsoDate } from "../utils/dates";
 import { formatWholeMoney } from "../app/format";
 import { openSaleVoucherPrintWindow } from "../utils/saleVoucherPrint";
 import { GatepassLinkBanner, type GatepassLink } from "../features/billing/GatepassLinkBanner";
+import { BBillComposer } from "../features/billing/BBillComposer";
 import { voucherDraftFromGatepass } from "../features/billing/gatepassToVoucher";
-import type { BillLine } from "../features/billing/billLines";
+import { isBBillLines, type BillLine } from "../features/billing/billLines";
 import { priceLinesFromGatepass, priceSavedLines, useBillLines } from "../features/billing/useBillLines";
 import { useVoucherList } from "../features/billing/useVoucherList";
 import { BillLinesTable } from "../features/billing/BillLinesTable";
@@ -65,6 +66,8 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
   const balance = usePartyBalance(partyId, billsSaved);
 
   const [billNotEntered, setBillNotEntered] = useState(false);
+  /** A new B bill on screen: no gatepass, the party and lines picked here (owner, 28 Dec 2026). */
+  const [bBill, setBBill] = useState(false);
   /** The gatepass already opened on this mount, so StrictMode's double effect fills the form once. */
   const openedGatepassRef = useRef<string | null>(null);
   /** One press of Save, one request id, for a bill typed by hand (hooks/useRequestId.ts). */
@@ -74,7 +77,10 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
   );
   /** Held at once, not on the next render: a second click in the same instant does nothing (state is too late). */
   const savingNow = useRef(false);
-  const hasBill = Boolean(activeId) || gatepassLink !== null;
+  const hasBill = Boolean(activeId) || gatepassLink !== null || bBill;
+  // A B bill keeps its own look once saved and when opened again: no gatepass, and every line B-type (owner, 29 Dec 2026).
+  const savedBBill = Boolean(activeId) && gatepassLink === null && isBBillLines(bill.lines);
+  const showsBBill = (bBill && !activeId) || savedBBill;
 
   // ── the party's master record: code, city and credit limit ───────────────
   useEffect(() => {
@@ -100,6 +106,7 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
     const notEntered = voucher.lineItems.length === 0 && Boolean(voucher.gatepassId) && voucher.gatepassStatus === "CREATED";
     const lines = notEntered ? await linesOfGatepass(voucher.gatepassId ?? "") : await priceSavedLines(api, voucher.partyId, voucher.lineItems);
     setBillNotEntered(notEntered);
+    setBBill(false);
     setVoucherNumber(voucher.voucherNumber);
     setPartyId(voucher.partyId);
     setPartySnapshot({ partyName: voucher.partyName, partyCode: "" });
@@ -126,6 +133,7 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
     setPartySnapshot({ partyName: gatepass.partyName, partyCode: gatepass.partyCode, city: gatepass.partyCity });
     setFields({ voucherDate: draft.voucherDate, bookNo: "", subPartyNameUrdu: "", remarks: "" });
     setGatepassLink({ id: gatepass.id, code: gatepass.code, status: gatepass.status });
+    setBBill(false);
     bill.load(lines);
     setActiveId(undefined);
     setCurIdx(index);
@@ -139,9 +147,22 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
     setPartySnapshot(null);
     setFields(blankFields());
     setGatepassLink(null);
+    setBBill(false);
     bill.load([]);
     setActiveId(undefined);
     setCurIdx(index);
+  };
+
+  /** Make B Bill: a blank bill with the next number, its party and lines picked on screen. */
+  const startBBill = async () => {
+    const snapshot = await vouchers.refresh();
+    showNew(snapshot.nextNumber, snapshot.ids.length);
+    setBBill(true);
+  };
+
+  const pickBParty = (party: Party) => {
+    setPartyId(party.id);
+    setPartySnapshot({ partyName: party.partyName, partyCode: party.partyCode, city: party.city });
   };
 
   const loadVoucher = async (id: string, index?: number): Promise<SaleVoucher | null> => {
@@ -443,17 +464,21 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
             {activeId && <span className="bill-topbar-tag">{copy.billing.editing}</span>}
             {!activeId && hasBill && <span className="bill-topbar-tag">{copy.billing.newBill}</span>}
           </div>
-          {gatepassLink && gatepassLink.status !== "CANCELLED" && <GatepassLinkBanner link={gatepassLink} saved={Boolean(activeId)} busy={loading} onDelete={() => void deleteVoucher()} />}
+          {gatepassLink && gatepassLink.status !== "CANCELLED" && <GatepassLinkBanner link={gatepassLink} saved={Boolean(activeId)} busy={loading} onDelete={() => void deleteVoucher()} onOpen={onOpenGatepass} />}
         </div>
         <div className="gp-topbar-actions">
-          <VoucherNavigator canPrev={curIdx > 0} canNext={hasBill || curIdx < vouchers.ids.length} busy={loading} onPrev={() => void goPrev()} onNext={() => void goNext()} onGo={(number) => void goTo(number)} onScanGatepass={onOpenGatepass} />
+          {/* The Gatepass arc plate, so the two pagers look the same (owner, 29 Dec 2026). */}
+          <div className="gp-arc-nav">
+            <VoucherNavigator canPrev={curIdx > 0} canNext={hasBill || curIdx < vouchers.ids.length} busy={loading} onPrev={() => void goPrev()} onNext={() => void goNext()} onGo={(number) => void goTo(number)} onScanGatepass={onOpenGatepass}
+              shownNumber={voucherNumber} pill={activeId ? copy.billing.position(curIdx + 1, vouchers.ids.length) : copy.billing.newPill} />
+          </div>
           <button type="button" className="btn btn-secondary" onClick={() => void printVoucher()} disabled={loading || !activeId} data-testid="print-voucher">
             {copy.billing.printVoucher}
           </button>
         </div>
       </header>
 
-      {gatepassLink?.status === "CANCELLED" && <GatepassLinkBanner link={gatepassLink} saved={Boolean(activeId)} busy={loading} onDelete={() => void deleteVoucher()} />}
+      {gatepassLink?.status === "CANCELLED" && <GatepassLinkBanner link={gatepassLink} saved={Boolean(activeId)} busy={loading} onDelete={() => void deleteVoucher()} onOpen={onOpenGatepass} />}
 
       <div className="gp-workspace">
         <section className="card gp-card gp-section bill-lines-card" aria-labelledby="bill-lines-title">
@@ -463,9 +488,12 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
           {loading && !hasBill ? (
             <StateView kind="loading" compact />
           ) : hasBill ? (
-            <BillLinesTable lines={bill.lines} disabled={loading} gatepassCode={gatepassLink?.code ?? null} onFieldChange={bill.changeField} onPriceTypeChange={(index, type) => void changePriceType(index, type)} onRemove={(index) => void removeLine(index)} />
+            <>
+              {bBill && !activeId ? <BBillComposer token={token ?? ""} partyId={partyId} onPartyChange={pickBParty} lines={bill.lines} onAdd={(line) => bill.load([...bill.lines, line])} disabled={loading} /> : null}
+              <BillLinesTable lines={bill.lines} disabled={loading} gatepassCode={gatepassLink?.code ?? null} onFieldChange={bill.changeField} onPriceTypeChange={(index, type) => void changePriceType(index, type)} bBill={showsBBill} onRemove={(index) => void removeLine(index)} />
+            </>
           ) : (
-            <GatepassBillPicker busy={loading} onPick={(number) => void billGatepassNumber(number)} />
+            <GatepassBillPicker busy={loading} onPick={(number) => void billGatepassNumber(number)} onMakeBBill={() => void startBBill()} />
           )}
         </section>
 
@@ -480,6 +508,9 @@ export const SaleVoucherFormPage: React.FC<SaleVoucherFormPageProps> = ({ vouche
           busy={loading}
           canSave={hasBill && bill.lines.length > 0}
           onSave={() => void save()}
+          // A gatepass's bill not saved yet says Make Bill, not Update Voucher (owner, 28 Dec 2026).
+          noLess={showsBBill}
+          saveLabel={bBill && !activeId ? copy.billing.makeBBill : gatepassLink && (billNotEntered || !activeId) ? copy.billing.makeBill : undefined}
           onDelete={() => void deleteVoucher()}
           onCancel={() => onNavigate("home")}
         />

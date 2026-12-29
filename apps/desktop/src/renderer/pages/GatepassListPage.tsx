@@ -86,10 +86,12 @@ interface GatepassListPageProps {
   onEdit?: (gatepassId: string) => void;
   /** Open this document straight away (e.g. right after creating it). */
   initialGatepassId?: string;
+  /** The tab to open on (e.g. Pending Billing from the Gatepass screen's not-billed badge). */
+  initialStatus?: StageFilter;
   onNavigate: (route: AppRoute, id?: string) => void;
 }
 
-export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, username, canCancel, canDelete = false, onEdit, permissions = [], isAdmin = false, initialGatepassId, onNavigate }) => {
+export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, username, canCancel, canDelete = false, onEdit, permissions = [], isAdmin = false, initialGatepassId, initialStatus, onNavigate }) => {
   const api = useDesktopApi();
   const { push } = useNotifications();
 
@@ -98,7 +100,7 @@ export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, usern
   const [article, setArticle] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [status, setStatus] = useState<StageFilter>(() => (initialGatepassId ? "ALL" : defaultStageFor(permissions, isAdmin)));
+  const [status, setStatus] = useState<StageFilter>(() => (initialGatepassId ? "ALL" : initialStatus ?? defaultStageFor(permissions, isAdmin)));
   const [page, setPage] = useState(1);
 
   const [rows, setRows] = useState<GatepassListRow[]>([]);

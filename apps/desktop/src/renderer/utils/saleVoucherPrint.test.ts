@@ -104,6 +104,12 @@ describe("Sale voucher print", () => {
     expect(html).toContain('<footer class="page-foot">');
   });
 
+  it("prints a boxed B beside the group of a B-type line, and none on a normal line (owner, 29 Dec 2026)", () => {
+    const html = renderSaleVoucherPrintHtml({ ...voucher, lineItems: [{ ...voucher.lineItems[0]!, priceType: "B_TYPE", discount: 0 }, voucher.lineItems[1]!] });
+    expect(html).toContain('EVR GENTS <span class="b-mark">B</span>');
+    expect(html.match(/class="b-mark"/g)).toHaveLength(1);
+  });
+
   it("keeps a rate's paisa when it has any, instead of rounding it away", () => {
     const html = renderSaleVoucherPrintHtml({ ...voucher, lineItems: [{ ...voucher.lineItems[1]!, unitPrice: 550.5 }] });
     expect(html).toContain('<span class="ltr">550.50</span>');

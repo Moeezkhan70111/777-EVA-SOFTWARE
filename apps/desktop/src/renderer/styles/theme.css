@@ -6189,6 +6189,39 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .bill-lines-scroll { flex: 1; min-height: 0; overflow: auto; margin: 0 -18px; padding: 0 18px; }
 .bill-lines th { position: sticky; top: 0; z-index: 1; }
 .bill-lines td { padding: 4px 6px; }
+/* Make B Bill under the gatepass box, and the B bill's party + article row (owner, 28 Dec 2026). */
+.bill-make-b { margin-top: 14px; min-height: 44px; padding: 0 18px; border: 1px solid var(--sp-navy); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); font-weight: 700; }
+.bill-make-b:hover:not(:disabled) { background: var(--sp-navy); color: var(--white); }
+.bill-make-b:focus-visible { outline: 2px solid var(--sp-blue); outline-offset: 2px; }
+.b-bill-composer { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--surface-1); }
+.b-bill-composer .b-bill-tag { margin-top: 22px; }
+.b-bill-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.b-bill-field--party { flex: 1 1 260px; }
+.b-bill-field--article { flex: 1.4 1 320px; }
+.b-bill-label { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; color: var(--text-2); }
+.b-bill-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sp-navy); color: var(--white); font-size: .68rem; font-weight: 800; }
+.b-bill-hint { font-size: .7rem; color: var(--text-3); }
+/* The article list: article, size chip, group, and a tick for lines already on the bill. */
+.b-option { display: grid; grid-template-columns: minmax(70px, auto) auto 1fr auto auto; align-items: center; gap: 10px; width: 100%; }
+.b-option-stock { color: var(--text-2); font-size: .74rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b-option-stock.is-minus { color: var(--err); }
+.b-option-article { font-weight: 800; color: var(--text); white-space: nowrap; }
+.b-option-size { padding: 1px 8px; border-radius: 6px; background: var(--sp-navy-2); color: var(--white); font-size: .76rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b-option-group { color: var(--text-3); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-option-on-bill { color: var(--ok); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.b-bill-tag { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--sp-navy); border-radius: var(--sp-radius-control); color: var(--sp-navy); font-weight: 800; font-size: 1.1rem; }
+/* No rate on this line yet: red until one is typed (owner, 28 Dec 2026). */
+.bill-lines tr.is-no-rate td { background: var(--err-bg); }
+/* A B bill line: B after the article instead of the type dropdown (owner, 29 Dec 2026). */
+/* Carton Stock's B Maal tab (owner, 29 Dec 2026): article, size chip, dozens, cartons. A minus reads red, with its sign. */
+.cs-tabs { margin-bottom: 10px; }
+.b-stock-table td, .b-stock-table th { padding: 10px 12px; }
+.b-stock-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.b-stock-article { font-weight: 800; color: var(--text); }
+.b-stock-figure { font-weight: 800; color: var(--sp-navy); }
+.b-stock-table tr.is-minus .b-stock-figure, .b-stock-table tr.is-minus td.num { color: var(--err); }
+.bill-line-b { display: inline-grid; place-items: center; margin-left: 6px; min-width: 20px; height: 20px; padding: 0 4px; border: 2px solid var(--sp-navy); border-radius: 4px; color: var(--sp-navy); font-size: .78rem; font-weight: 800; vertical-align: middle; }
+.bill-lines .bill-line-no-rate { color: var(--err); font-weight: 700; }
 .bill-lines td:first-child, .bill-lines th:first-child { padding-left: 0; }
 .bill-lines td:last-child, .bill-lines th:last-child { padding-right: 0; }
 .bill-line-article { display: block; font-size: .92rem; font-weight: 800; color: var(--text); white-space: nowrap; }
@@ -11079,6 +11112,14 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-new-btn:hover:not(:disabled) { filter: brightness(1.06); color: var(--white); }
 .doc-themed .gp-new-btn:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
 
+/* Gatepasses with no bill yet (owner, 28 Dec 2026): amber pill beside + New Gatepass, opens Pending Billing. */
+.doc-themed .gp-not-billed {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--warn); border-radius: 999px;
+  background: var(--warn-bg); color: var(--warn); font-weight: 700; white-space: nowrap;
+}
+.doc-themed .gp-not-billed:hover { filter: brightness(0.97); color: var(--warn); }
+.doc-themed .gp-not-billed:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
+
 /* More: the shared ActionMenu in this page's look. */
 .doc-themed .rm-action-menu-panel { width: 220px; border-color: var(--sp-line); border-radius: 14px; box-shadow: var(--sp-card-shadow), 0 18px 40px rgba(12, 27, 56, 0.12); }
 .doc-themed .rm-action-menu-heading { color: var(--sp-muted); }
@@ -11093,6 +11134,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .bill-topbar-no .gp-nav-prefix { color: var(--sp-muted); }
 .doc-themed .bill-topbar-no strong { color: var(--sp-navy); font-size: 2rem; }
 .doc-themed .bill-topbar-tag { padding: 3px 10px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.74rem; font-weight: 700; }
+/* Open Gatepass sits inside the chip, white on the chip's blue (owner, 28 Dec 2026). */
+.billing-gatepass-chip { display: inline-flex; align-items: center; gap: 10px; }
+.doc-themed .billing-open-gatepass { min-height: 32px; padding: 0 12px; border: 1px solid var(--sp-blue-line); border-radius: 999px; background: var(--white); color: var(--sp-blue); font-weight: 700; font-size: 0.8rem; }
+.doc-themed .billing-open-gatepass:hover { background: var(--sp-blue); color: var(--white); }
+.doc-themed .billing-open-gatepass:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
 .doc-themed .billing-gatepass-chip { padding: 6px 14px; border: 1px solid var(--sp-blue-line); border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-blue); font-size: 0.84rem; }
 
 /* The lines: Upper Stock's ruled table, tinted head; rate and less in white boxes with the blue focus. */
@@ -13358,3 +13404,11 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
   background: linear-gradient(90deg, transparent, var(--sp-print-busy-bar) 30%, var(--sp-print-busy-bar) 70%, transparent); animation: spb-run 1s ease-in-out infinite; }
 @keyframes spb-run { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
 @media (prefers-reduced-motion: reduce) { .spb.pb--busy::after { animation: none; width: 100%; opacity: .5; } }
+/* Add B on the B Maal tab (owner, 29 Dec 2026): article + size, dozens, in or out, and a reason. */
+.cs-add-b { min-height: 44px; white-space: nowrap; }
+.add-b-form { display: flex; flex-direction: column; gap: 14px; min-width: min(460px, 100%); }
+.add-b-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.add-b-row .b-bill-field { flex: 1 1 140px; }
+.add-b-direction { display: flex; gap: 8px; }
+.add-b-direction .btn { min-height: 44px; }
+.add-b-problem { margin: 0; color: var(--err); font-weight: 700; }

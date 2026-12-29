@@ -11,7 +11,7 @@ export const LEDGER_TYPE = {
 } as const;
 export type LedgerType = (typeof LEDGER_TYPE)[keyof typeof LEDGER_TYPE];
 
-export interface LedgerLineItem { id: string; article: string; color: string; size: string; groupName: string | null; quantity: number; unitPrice: number; discount: number; totalPrice: number }
+export interface LedgerLineItem { id: string; article: string; color: string; size: string; groupName: string | null; priceType?: string; quantity: number; unitPrice: number; discount: number; totalPrice: number }
 
 export interface LedgerEntry {
   voucherId: string;

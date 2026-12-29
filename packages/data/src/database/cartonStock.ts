@@ -22,6 +22,8 @@ import {
   CARTON_STOCK_EVENT_TYPE,
   cartonMovementMayGoBelowZero,
   cartonStockDelta,
+  isBBillMovement,
+  isBStockMovement,
   isCartonAdjustment,
   isCartonStockEventType,
   type CartonStockEventType,
@@ -71,6 +73,8 @@ export interface CartonMove {
 
 /** THE ONE PLACE the carton figure moves: both projections, together, never below zero but for a gatepass. */
 export function moveCartonStock(sql: CartonSql, move: CartonMove): void {
+  // B maal has no colour: its figure is the sum of its own movements per article + size (bStock.ts), never a colour's.
+  if (move.eventType !== undefined && isBStockMovement(move.eventType)) return;
   const mayGoBelowZero = !move.refuseBelowZero && move.eventType !== undefined && cartonMovementMayGoBelowZero(move.eventType);
   if (move.delta < 0 && !mayGoBelowZero) {
     takeCartons(sql, move);
@@ -135,6 +139,8 @@ export interface CartonStockMovement {
   readonly gatepassLineId?: string | null;
   /** Required on an adjustment: why the figure moved. */
   readonly reason?: string | null;
+  /** Required on a B bill movement: the bill it belongs to (local 143). */
+  readonly saleVoucherId?: string | null;
   /** Refuse below zero even where the type may go there: carton QR scanning is on (see CartonMove). */
   readonly refuseBelowZero?: boolean;
 }
@@ -169,12 +175,13 @@ export function recordCartonStockMovement(sql: CartonSql, movement: CartonStockM
     .prepare(
       `INSERT INTO carton_stock_events (
          id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id,
-         created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason, sale_voucher_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       id, movement.variantId, movement.eventType, movement.cartons, delta, IN_STORE_LOCATION_TYPE, movement.locationId,
-      movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null
+      movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null,
+      movement.saleVoucherId ?? null
     );
   moveCartonStock(sql, {
     variantId: movement.variantId,
@@ -239,6 +246,8 @@ export interface CartonStockEventPayload {
   readonly gatepassId: string | null;
   readonly gatepassLineId: string | null;
   readonly reason: string | null;
+  /** The B bill a B_BILL_ISSUE or B_BILL_RETURN belongs to; null on every other movement. */
+  readonly saleVoucherId: string | null;
 }
 
 export const cartonStockEventDedupeKey = (eventId: string): string => `${SYNC_AGGREGATE.CARTON_STOCK_EVENT}:${eventId}`;
@@ -261,14 +270,15 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
   const locationId = requiredText(payload.locationId);
   const createdAt = requiredText(payload.createdAt);
   const { eventType, quantity, balanceDelta } = payload;
-  const references = [payload.createdBy, payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.reason].map(optionalText);
+  const references = [payload.createdBy, payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.reason, payload.saleVoucherId].map(optionalText);
   if (eventId === null || productVariantId === null || locationId === null || createdAt === null) return null;
   if (!isCartonStockEventType(eventType) || payload.locationType !== IN_STORE_LOCATION_TYPE) return null;
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) return null;
   if (balanceDelta !== cartonStockDelta(eventType, quantity)) return null;
   if (references.some((reference) => !reference.ok)) return null;
-  const [createdBy, manualProductionEntryId, gatepassId, gatepassLineId, reason] = references.map((reference) => reference.value);
+  const [createdBy, manualProductionEntryId, gatepassId, gatepassLineId, reason, saleVoucherId] = references.map((reference) => reference.value);
   if (isCartonAdjustment(eventType) && (!reason || !createdBy)) return null;
+  if (isBBillMovement(eventType) && !saleVoucherId) return null;
   return {
     eventId, productVariantId, eventType, quantity, balanceDelta, locationType: IN_STORE_LOCATION_TYPE, locationId, createdAt,
     createdBy: createdBy ?? null,
@@ -276,6 +286,7 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
     gatepassId: gatepassId ?? null,
     gatepassLineId: gatepassLineId ?? null,
     reason: reason ?? null,
+    saleVoucherId: saleVoucherId ?? null,
   };
 }
 
@@ -295,6 +306,7 @@ export function cartonStockEventPayloadOf(row: Record<string, unknown>): CartonS
     gatepassId: row.gatepass_id ?? null,
     gatepassLineId: row.gatepass_line_id ?? null,
     reason: row.reason ?? null,
+    saleVoucherId: row.sale_voucher_id ?? null,
   });
 }
 

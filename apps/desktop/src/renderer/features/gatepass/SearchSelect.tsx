@@ -29,11 +29,15 @@ interface SearchSelectProps {
   /** A short note shown inside the box at its right end while an option is chosen (the party's code and city). */
   valueNote?: string;
   valueNoteTestId?: string;
+  /** Also given the text box, for a caller that moves the focus to it (a "/" shortcut). */
+  inputRef?: React.MutableRefObject<HTMLInputElement | null>;
+  /** Draws an option's row in place of its label and sub (the B bill's article + size list). */
+  renderOption?: (option: SelectOption) => React.ReactNode;
 }
 
 const MAX_VISIBLE = 60;
 
-export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placeholder, options, value, onChange, disabled, loading, emptyText, autoFocus, hideLabel, autoOpen, onDismiss, valueNote, valueNoteTestId }) => {
+export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placeholder, options, value, onChange, disabled, loading, emptyText, autoFocus, hideLabel, autoOpen, onDismiss, valueNote, valueNoteTestId, inputRef: outerRef, renderOption }) => {
   const [open, setOpen] = useState(Boolean(autoOpen));
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -102,7 +106,10 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
       <div className={`gp-select${selected ? " has-value" : ""}`}>
         <input
           id={id}
-          ref={inputRef}
+          ref={(element) => {
+            inputRef.current = element;
+            if (outerRef) outerRef.current = element;
+          }}
           className="form-input"
           type="text"
           role="combobox"
@@ -177,8 +184,12 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
                   }}
                   onMouseEnter={() => setCursor(idx)}
                 >
-                  <span className="gp-select-option-label">{option.label}</span>
-                  {option.sub && <span className="gp-select-option-sub">{option.sub}</span>}
+                  {renderOption ? renderOption(option) : (
+                    <>
+                      <span className="gp-select-option-label">{option.label}</span>
+                      {option.sub && <span className="gp-select-option-sub">{option.sub}</span>}
+                    </>
+                  )}
                 </li>
               ))
             )}

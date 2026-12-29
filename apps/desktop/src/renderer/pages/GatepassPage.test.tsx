@@ -246,7 +246,7 @@ describe("GatepassPage", () => {
     expect(isExpanded("SK6")).toBe(true);
     const table = within(sk6).getByRole("table");
     // Every colour of any size across, natural order; every size down, natural order.
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Size", "بلو", "نیوی", "لال"] /* colours in Urdu, owner 26 Dec 2026 */);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Size", "BLUE", "NAVY", "RED"]);
     expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["7/10", "4/6", "Total"]);
     // A box for every colour the size is made in, with what is In Store in dozens (80 and 120 cartons).
     expect(qty("SK6", "BLUE", "7/10")).toBeInTheDocument();
@@ -297,7 +297,7 @@ describe("GatepassPage", () => {
     expect(within(sk6Summary).getByText("EVR GENTS")).toBeInTheDocument();
     expect(within(sk6Summary).getByText("7/10")).toBeInTheDocument();
     expect(sk6Summary).toHaveTextContent("Total 70");
-    expect(within(sk6Summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["بلو20", "لال50"]);
+    expect(within(sk6Summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["BLUE20", "RED50"]);
     expect(within(summary).getByTestId("gatepass-summary-SK12-4/6")).toHaveTextContent("Total 5");
     expect(screen.getByTestId("gatepass-summary-counts")).toHaveTextContent("2 Articles · 3 Colors");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("75");
@@ -474,10 +474,41 @@ describe("GatepassPage", () => {
     expect(within(card("SK12")).queryByText("Image not found")).not.toBeInTheDocument();
   });
 
+  it("goes straight to the new gatepass's bill for someone who may bill (owner, 28 Dec 2026)", async () => {
+    const { api } = createFakeBackend();
+    const onMakeBill = vi.fn();
+    renderPage(vi.fn(), onMakeBill);
+    await screen.findByTestId("gatepass-articles-section");
+    await chooseParty("abc");
+    await addArticle("sk12");
+    await typeQty("SK12", "BLACK", "4/6", "15");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("gatepass-create"));
+    });
+    await waitFor(() => expect(api.createGatepass).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onMakeBill).toHaveBeenCalledWith("gp-1"));
+    expect(onMakeBill).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows how many gatepasses have no bill yet, and opens them", async () => {
+    const { api } = createFakeBackend();
+    Object.assign(api, { countGatepassesByStage: vi.fn(async () => ({ CREATED: 3, BILLED: 5 })) });
+    const onOpenNotBilled = vi.fn();
+    render(
+      <NotificationsProvider>
+        <GatepassPage token="token-1" username="clerk" onNavigate={vi.fn()} onMakeBill={vi.fn()} onOpenNotBilled={onOpenNotBilled} />
+      </NotificationsProvider>
+    );
+    const badge = await screen.findByTestId("gatepass-not-billed");
+    expect(badge).toHaveTextContent("3 not billed");
+    fireEvent.click(badge);
+    expect(onOpenNotBilled).toHaveBeenCalledTimes(1);
+  });
+
   it("creates the document with every line in document order and its book number; no rate, discount or amount is ever sent", async () => {
     const { api, created } = createFakeBackend();
-    const onMakeBill = vi.fn();
-    const { onNavigate } = renderPage(vi.fn(), onMakeBill);
+    // No billing here, so the new document stays on screen (one who may bill goes straight to its bill: see above).
+    const { onNavigate } = renderPage();
     await screen.findByTestId("gatepass-articles-section");
     await chooseParty("abc");
 
@@ -545,20 +576,6 @@ describe("GatepassPage", () => {
       fireEvent.click(screen.getByTestId("gatepass-open-in-list"));
     });
     expect(onNavigate).toHaveBeenCalledWith("gatepass-list", "gp-1");
-
-    // Make Bill: straight from the new gatepass into Sale Voucher, for this gatepass. The created notice offers it too
-    // (its next step on the island, 26 Nov 2026), so there are two, and both bill this gatepass.
-    const makeBills = screen.getAllByRole("button", { name: "Make Bill" });
-    expect(makeBills).toHaveLength(2);
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("gatepass-make-bill"));
-    });
-    expect(onMakeBill).toHaveBeenCalledWith("gp-1");
-    onMakeBill.mockClear();
-    await act(async () => {
-      fireEvent.click(makeBills.find((button) => button !== screen.getByTestId("gatepass-make-bill")) as HTMLElement);
-    });
-    expect(onMakeBill).toHaveBeenCalledWith("gp-1");
 
     // New Gatepass: a clean page, stock re-read from the store.
     const stockCalls = api.listGatepassStoreStock.mock.calls.length;

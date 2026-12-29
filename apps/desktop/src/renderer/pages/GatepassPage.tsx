@@ -16,6 +16,8 @@ import { GatepassStatusBadge } from "../features/gatepass/GatepassStatusBadge";
 import { GatepassSteps } from "../features/gatepass/GatepassSteps";
 import { GatepassSummaryPanel } from "../features/gatepass/GatepassSummaryPanel";
 import { SummarySplit } from "../features/gatepass/SummarySplit";
+import { NotBilledBadge } from "../features/gatepass/NotBilledBadge";
+import { GATEPASS_STATUS } from "@erp/domain";
 import { PartySection, type TransportFields } from "../features/gatepass/PartySection";
 import { buildDraftFromDocument, createBlocker, dozensText, groupArticles, listArticleOptions } from "../features/gatepass/gatepassDraft";
 import { useArticleImages } from "../features/gatepass/useArticleImages";
@@ -57,6 +59,8 @@ interface GatepassPageProps {
   onNavigate: (route: AppRoute, id?: string) => void;
   /** Open the gatepass in Sale Voucher to bill it. Absent for someone who may not open Sale Voucher here. */
   onMakeBill?: (gatepassId: string) => void;
+  /** Opens Gatepass List on its Pending Billing tab. Given only to someone who may bill. */
+  onOpenNotBilled?: () => void;
   /** Whether this user may edit a gatepass (admin or the gatepass-edit permission). */
   canEdit?: boolean;
   /** Open this gatepass straight into an edit (from Gatepass List). */
@@ -72,7 +76,7 @@ interface SubmitError {
 
 const EMPTY_TRANSPORT: TransportFields = { bookNumber: "", biltyNumber: "", transportVia: "", remarks: "" };
 
-export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, onMakeBill, canEdit = false, editGatepassId, viewGatepassId }) => {
+export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, onMakeBill, onOpenNotBilled, canEdit = false, editGatepassId, viewGatepassId }) => {
   const api = useDesktopApi();
   const { push } = useNotifications();
   const { parties, partiesLoading, stock, grid, reloadStock, applyShortages } = useGatepassData(token);
@@ -226,6 +230,11 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
         if (result.outcome === "ALREADY_SAVED") push("success", copy.requests.alreadySavedTitle, copy.requests.gatepassAlreadySaved(code), undefined, next);
         else push("success", copy.gatepass.createdToast(code), copy.gatepass.createdToastBody(dozensText(result.totalQuantity ?? 0), party?.partyName ?? ""), undefined, next);
         resetDraft();
+        // Straight to its bill (owner, 28 Dec 2026): a gatepass left unbilled was being forgotten.
+        if (document && onMakeBill && document.status === GATEPASS_STATUS.CREATED) {
+          onMakeBill(document.id);
+          return;
+        }
         if (document) nav.show(document);
         else push("warning", copy.gatepass.createdToast(code), copy.gatepass.createdNotReloaded);
         return;
@@ -361,6 +370,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
                 <button type="button" className="btn gp-new-btn" onClick={startNew} data-testid="gatepass-new">
                   + {copy.gatepass.newGatepass}
                 </button>
+                {onOpenNotBilled ? <NotBilledBadge token={token} onOpen={onOpenNotBilled} /> : null}
               </div>
               {viewing ? (
                 <>

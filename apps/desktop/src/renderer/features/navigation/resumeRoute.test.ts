@@ -32,6 +32,11 @@ describe("the screen a reload comes back to", () => {
     expect((await load()).routeBeforeReload()).toBeNull();
   });
 
+  it("resumes the Sale Voucher, which opens on its new bill with no record passed in (owner, 29 Dec 2026)", async () => {
+    window.sessionStorage.setItem("erp.resume-route", "sale-voucher-form");
+    expect((await load()).routeBeforeReload()).toBe("sale-voucher-form");
+  });
+
   it("does not resume a screen that was removed — Store In, gone in 0.3.9 — so an update cannot strand a reload", async () => {
     window.sessionStorage.setItem("erp.resume-route", "store-in-stock");
     expect((await load()).routeBeforeReload()).toBeNull();

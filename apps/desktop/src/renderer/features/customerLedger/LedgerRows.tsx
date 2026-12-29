@@ -1,6 +1,7 @@
 import React from "react";
 import { discountPerPairFromTotal } from "@erp/domain";
 import { copy } from "../../config/copy";
+import { isBLine } from "../billing/billLines";
 import { formatWholeMoney } from "../../app/format";
 import { formatDate } from "../../utils/dates";
 import { LEDGER_TYPE, opensVoucher, type LedgerEntry, type LedgerLineItem, type LedgerType } from "./ledgerTypes";
@@ -51,6 +52,7 @@ const SaleLineRow: React.FC<{ entry: LedgerEntry; line: LedgerLineItem; first: b
       <td className="ledger-line-desc-cell">
         <span className="ll-article">{line.article}</span>
         {line.groupName && <><span className="ll-sep">|</span><span className="ll-group">{line.groupName}</span></>}
+        {isBLine(line) ? <span className="bill-line-b ll-b" title={copy.billing.priceTypeBType} data-testid="ledger-line-b">{copy.billing.bMark}</span> : null}
         <span className="ll-sep">|</span><span className="ll-size">{line.size}</span>
         <span className="ll-sep">|</span><span className="ll-qty">{quantityText(line.quantity)} x {fmt(line.unitPrice)}</span>
       </td>

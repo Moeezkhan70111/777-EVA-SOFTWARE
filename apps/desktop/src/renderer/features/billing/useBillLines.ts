@@ -40,10 +40,16 @@ export const priceLinesFromGatepass = async (api: DesktopApi, partyId: string, d
  * now (rules set up or changed since the bill was saved apply when it is reopened); a line
  * the clerk typed a figure on keeps it. If the rule cannot be asked, the saved figure stands.
  */
+/** A saved B line's A rate and its set's 7/10 rate, for the columns that check its rate; its saved rate is kept. */
+const withBCheckRates = async (api: DesktopApi, line: BillLine): Promise<BillLine> => {
+  const variant = await api.getSaleableVariant(line.productVariantId).catch(() => null);
+  return variant ? { ...line, normalRate: variant.sellingPrice, bBaseRate: variant.bTypeBasePrice } : line;
+};
+
 export const priceSavedLines = async (api: DesktopApi, partyId: string, items: SaleVoucher["lineItems"]): Promise<BillLine[]> => {
   const lines: BillLine[] = [];
   for (const item of items) {
-    const line = lineFromSavedItem(item);
+    const line = item.priceType === "B_TYPE" ? await withBCheckRates(api, lineFromSavedItem(item)) : lineFromSavedItem(item);
     const discount = savedLineFollowsRule(item) ? await resolveDiscount(api, partyId, line) : null;
     lines.push(discount ? withFigures({ ...line, pairDisc: discount.discountPerPair, discSource: sourceOf(discount) }) : line);
   }

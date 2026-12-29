@@ -44,6 +44,10 @@ interface BillSummaryPanelProps {
   extraFields?: React.ReactNode;
   /** A saved bill that is never changed (the showroom's): its fields are read only and there is no Save. */
   fieldsLocked?: boolean;
+  /** What Save says, when not the usual (Make Bill on a gatepass's first bill, the showroom's Save on credit). */
+  saveLabel?: string;
+  /** A B bill has no less: the totals show no less rows (owner, 29 Dec 2026). */
+  noLess?: boolean;
 }
 
 const rupees = (value: number): string => `Rs ${formatWholeMoney(value)}`;
@@ -103,21 +107,23 @@ export const BillFieldsGrid: React.FC<FieldsProps & { className?: string }> = ({
 );
 
 /** Dozens, before the less, the less and the grand total; where the party lands, when it has a limit. */
-export const BillTotalsList: React.FC<{ totals: BillTotals; credit?: PartyCredit | null; saved: boolean }> = ({ totals, credit = null, saved }) => (
+export const BillTotalsList: React.FC<{ totals: BillTotals; credit?: PartyCredit | null; saved: boolean; noLess?: boolean }> = ({ totals, credit = null, saved, noLess = false }) => (
   <dl className="bill-totals" data-testid="bill-totals">
     <div><dt>{copy.billing.totalDozens}</dt><dd>{formatFigure(totals.dzn)}</dd></div>
-    <div><dt>{copy.billing.beforeDiscount}</dt><dd>{formatMoney(totals.gross)}</dd></div>
-    <div><dt>{copy.billing.discount}</dt><dd className="bill-totals-less">− {formatMoney(totals.disc)}</dd></div>
+    {noLess ? null : (
+      <>
+        <div><dt>{copy.billing.beforeDiscount}</dt><dd>{formatMoney(totals.gross)}</dd></div>
+        <div><dt>{copy.billing.discount}</dt><dd className="bill-totals-less">− {formatMoney(totals.disc)}</dd></div>
+      </>
+    )}
     <div className="bill-totals-grand"><dt>{copy.billing.grandTotal}</dt><dd>Rs {formatMoney(totals.net)}</dd></div>
     <ProjectionRow credit={credit} show={!saved && totals.net > 0} />
   </dl>
 );
 
-type ActionsProps = Pick<BillSummaryPanelProps, "saved" | "busy" | "canSave" | "onSave" | "onDelete" | "onCancel" | "deleteLabel" | "fieldsLocked"> & {
+type ActionsProps = Pick<BillSummaryPanelProps, "saved" | "busy" | "canSave" | "onSave" | "onDelete" | "onCancel" | "deleteLabel" | "fieldsLocked" | "saveLabel"> & {
   /** Save's own progress when the caller runs it (pressed, saving, saved); else it follows busy. */
   saveState?: ProgressState;
-  /** What Save says, when not the usual (the showroom's "Save on credit"). */
-  saveLabel?: string;
 };
 
 /** Cancel, Delete on a saved bill, and Save. */
@@ -135,13 +141,13 @@ export const BillActionsRow: React.FC<ActionsProps> = ({ saved, busy, canSave, o
 );
 
 export const BillSummaryPanel: React.FC<BillSummaryPanelProps> = (props) => {
-  const { party, balance, balanceLimit, totals, saved } = props;
+  const { party, balance, balanceLimit, totals, saved, noLess } = props;
   const credit = creditFor(balance, balanceLimit, totals.net, saved);
   return (
     <aside className="card gp-card gp-summary bill-summary" aria-label={copy.billing.voucherDetails} data-testid="bill-summary">
       {party && <PartyCard party={party} balance={balance} detail={<CreditLine credit={credit} />} />}
       <BillFieldsGrid {...props} />
-      <BillTotalsList totals={totals} credit={credit} saved={saved} />
+      <BillTotalsList totals={totals} credit={credit} saved={saved} noLess={noLess} />
       <BillActionsRow {...props} />
     </aside>
   );

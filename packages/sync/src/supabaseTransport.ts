@@ -725,6 +725,7 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
         gatepass_id: event.gatepassId,
         gatepass_line_id: event.gatepassLineId,
         reason: event.reason,
+        sale_voucher_id: event.saleVoucherId,
         lease_epoch: leaseEpoch,
       });
     }

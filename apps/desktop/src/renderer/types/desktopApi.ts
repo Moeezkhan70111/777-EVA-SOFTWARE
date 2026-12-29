@@ -307,6 +307,8 @@ export interface SaleableVariant {
   sellingPrice: number | null;
   /** The B-TYPE price (rupees) the domain's rule gives this size within its article's set; null when none can be made. */
   bTypePrice: number | null;
+  /** The set's base price the B deduction is picked by (its 7/10, 6/9 or 7/11, else its highest; rupees). */
+  bTypeBasePrice: number | null;
   /** Current Stock: cartons In Store right now (Store Move In / Store Move Out). */
   stockQuantity: number;
   articleSeriesId: string | null;
@@ -2675,6 +2677,9 @@ export interface DesktopApi {
   /** The Carton Stock page's matrix (@erp/domain CartonStockMatrix), checked by the page. Administrators only. */
   /** The first `shown` articles matching the search and series: the page asks for more as it scrolls. */
   getCartonStockMatrix(query: { search: string; series: string; shown: number }): Promise<unknown>;
+  /** B maal's cartons by article + size (owner, 29 Dec 2026). Checked on arrival (bStockReply.ts). */
+  getBStock(query: { search: string }): Promise<unknown>;
+  adjustBStock(input: { requestId: string; productVariantId: string; dozens: number; direction: "IN" | "OUT"; reason: string }): Promise<{ accepted: boolean; reason?: string; duplicate?: boolean }>;
   /** Stock Adjustment (docs/46): one document, all lines or none, under the carton lease. Administrators only. Checked by the page. */
   postCartonStockAdjustment(input: CartonAdjustmentPostDraft): Promise<unknown>;
   /** One article's colours and sizes with their figure in store and whether each has opening stock. Checked by the page. */
@@ -3033,6 +3038,8 @@ export interface DesktopApi {
         color: string;
         size: string;
         groupName: string | null;
+        /** B-TYPE marks a B maal line. */
+        priceType?: string;
         quantity: number;
         unitPrice: number;
         discount: number;

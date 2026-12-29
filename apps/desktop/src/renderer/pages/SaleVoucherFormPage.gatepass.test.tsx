@@ -69,7 +69,7 @@ function setupDesktop(overrides: Record<string, unknown> = {}) {
   return api;
 }
 
-const renderPage = (props: { fromGatepassId?: string; voucherId?: string } = {}) =>
+const renderPage = (props: { fromGatepassId?: string; voucherId?: string; onOpenGatepass?: (id: string) => void } = {}) =>
   render(
     <NotificationsProvider>
       <SaleVoucherFormPage {...props} token="token-bill" onNavigate={() => undefined} />
@@ -125,7 +125,7 @@ describe("SaleVoucherFormPage from a gatepass", () => {
     expect(screen.getByTestId("print-voucher")).toBeDisabled();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Create Voucher/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Make Bill/ }));
     });
 
     await waitFor(() => expect(api.createSaleVoucher).toHaveBeenCalledTimes(1));
@@ -154,6 +154,30 @@ describe("SaleVoucherFormPage from a gatepass", () => {
     expect(screen.getByLabelText("Rate / pair SK6 7/10")).toBeEnabled();
     expect(screen.getByLabelText("Less / pair SK6 7/10")).toBeEnabled();
     expect(screen.getByText(/Quantities come from GP-000007/)).toBeInTheDocument();
+  });
+
+  it("Open Gatepass goes back to the gatepass the bill was made from", async () => {
+    setupDesktop();
+    const onOpenGatepass = vi.fn();
+    renderPage({ fromGatepassId: "gp-7", onOpenGatepass });
+    await screen.findByText("Filled from Gatepass GP-000007");
+    fireEvent.click(within(screen.getByTestId("gatepass-link-chip")).getByRole("button", { name: "Open Gatepass" }));
+    expect(onOpenGatepass).toHaveBeenCalledWith("gp-7");
+  });
+
+  it("a line with no rate is red and says so until a rate is typed (owner, 28 Dec 2026)", async () => {
+    setupDesktop();
+    renderPage({ fromGatepassId: "gp-7" });
+    await screen.findByText("Filled from Gatepass GP-000007");
+    const row = screen.getByTestId("bill-line");
+    expect(row).not.toHaveClass("is-no-rate");
+
+    fireEvent.change(screen.getByLabelText("Rate / pair SK6 7/10"), { target: { value: "0" } });
+    await waitFor(() => expect(screen.getByTestId("bill-line")).toHaveClass("is-no-rate"));
+    expect(within(screen.getByTestId("bill-line")).getByText(/No rate/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Rate / pair SK6 7/10"), { target: { value: "550" } });
+    await waitFor(() => expect(screen.getByTestId("bill-line")).not.toHaveClass("is-no-rate"));
   });
 
   it("re-resolves the less whenever a line's rate is retyped, and keeps a less typed by hand until then", async () => {
@@ -232,7 +256,7 @@ describe("SaleVoucherFormPage from a gatepass", () => {
     await screen.findByText("Filled from Gatepass GP-000007");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Create Voucher/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Make Bill/ }));
     });
     await screen.findByText("GP-000007 already has Sale Voucher #45.");
     expect(api.addVoucherLineItem).not.toHaveBeenCalled();
@@ -282,7 +306,7 @@ describe("Save clicked again while the first is still saving", () => {
     });
     renderPage({ fromGatepassId: "gp-7" });
     await screen.findByText("Filled from Gatepass GP-000007");
-    const button = screen.getByRole("button", { name: /Create Voucher/ });
+    const button = screen.getByRole("button", { name: /Make Bill/ });
     await act(async () => {
       fireEvent.click(button);
       fireEvent.click(button);

@@ -14,7 +14,7 @@ import { CartonStockPage } from "./CartonStockPage";
 
 const text = copy.cartonStock;
 
-const api = { getCartonStockMatrix: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn() };
+const api = { getCartonStockMatrix: vi.fn(), getBStock: vi.fn(), adjustBStock: vi.fn(), listGatepassStoreStock: vi.fn(), getProductionDayMark: vi.fn(), savePdfDocument: vi.fn() };
 
 /** The store figures the matrix is built from, as the main process would read them. */
 let figures: CartonStockFigure[] = [];
@@ -124,6 +124,47 @@ describe("the stock matrix", () => {
     await pickSeries("SKECHERS");
     await waitFor(() => expect(names()).toEqual(["SK6", "SK12"]));
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
+  });
+
+  it("shows B maal on its own tab: article, size, dozens and cartons, no colour, a minus in red (owner, 29 Dec 2026)", async () => {
+    api.getBStock.mockReset().mockResolvedValue({ accepted: true, totalCartons: 6, rows: [{ article: "SK12", size: "7/10", cartons: 10 }, { article: "SK6", size: "4/6", cartons: -4 }] });
+    show();
+    await userEvent.click(await screen.findByRole("tab", { name: text.tabB }));
+    const table = await screen.findByTestId("b-stock-table");
+    const rows = within(table).getAllByRole("row").slice(1).map((row) => row.textContent);
+    expect(rows).toEqual(["SK127/10510", "SK64/6-2-4"]);
+    expect(within(table).getAllByRole("row")[2]).toHaveClass("is-minus");
+    expect(document.querySelector(".cs-summary")).toHaveTextContent(text.b.totalLabel);
+    await userEvent.type(screen.getByRole("searchbox", { name: text.b.searchLabel }), "sk6");
+    await waitFor(() => expect(api.getBStock).toHaveBeenLastCalledWith({ search: "sk6" }));
+  });
+
+  it("Add B puts dozens of one article + size in or out with a reason, and the tab reads again (owner, 29 Dec 2026)", async () => {
+    const stockRow = (id: string, color: string) => ({ productVariantId: id, article: "SK12", color, size: "7/10", groupName: null, storeQuantity: 0, reservedQuantity: 0, reflectedQuantity: 0 });
+    api.getBStock.mockReset().mockResolvedValue({ accepted: true, totalCartons: 0, rows: [] });
+    api.listGatepassStoreStock.mockReset().mockResolvedValue({ accepted: true, rows: [stockRow("v-black", "BLACK"), stockRow("v-mix", "MIX")] });
+    api.adjustBStock.mockReset().mockResolvedValue({ accepted: true, duplicate: false });
+    show();
+    await userEvent.click(await screen.findByRole("tab", { name: text.tabB }));
+    expect(await screen.findByText(text.b.emptyTitle)).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("add-b"));
+    await userEvent.click(screen.getByTestId("add-b-save"));
+    expect(screen.getByRole("alert")).toHaveTextContent(text.b.addNeedsArticle);
+    await userEvent.type(screen.getByRole("combobox", { name: text.b.addArticle }), "sk12");
+    await userEvent.click(await screen.findByRole("option", { name: /SK12 7\/10/ }));
+    await userEvent.type(screen.getByLabelText(text.b.addDozens), "0.25");
+    await userEvent.type(screen.getByLabelText(text.b.addReason), "damaged");
+    await userEvent.click(screen.getByRole("button", { name: text.b.addOut }));
+    await userEvent.click(screen.getByTestId("add-b-save"));
+    expect(screen.getByRole("alert")).toHaveTextContent(text.b.addNeedsDozens);
+    await userEvent.clear(screen.getByLabelText(text.b.addDozens));
+    await userEvent.type(screen.getByLabelText(text.b.addDozens), "2.5");
+    const reads = api.getBStock.mock.calls.length;
+    await userEvent.click(screen.getByTestId("add-b-save"));
+    await waitFor(() => expect(api.adjustBStock).toHaveBeenCalledTimes(1));
+    expect(api.adjustBStock.mock.calls[0]?.[0]).toMatchObject({ productVariantId: "v-mix", dozens: 2.5, direction: "OUT", reason: "damaged" });
+    await waitFor(() => expect(api.getBStock.mock.calls.length).toBeGreaterThan(reads));
+    expect(screen.queryByTestId("add-b-save")).not.toBeInTheDocument();
   });
 
   it("says when there is no carton stock, and shows a refusal as a failure", async () => {
