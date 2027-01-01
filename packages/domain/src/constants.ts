@@ -63,6 +63,8 @@ export const PERMISSION = {
    */
   STOCK_UPPER_VIEW: "stock.upper.view",
   STOCK_DANA_VIEW: "stock.dana.view",
+  /** The Khaali Carton page (owner, 1 Jan 2027): the empty cartons in the store, as Dana Stock shows dana. */
+  STOCK_EMPTY_CARTON_VIEW: "stock.carton.empty.view",
   HISTORY: "history",
   PARTY_LIST: "party-list",
   PARTY_FORM: "party-form",

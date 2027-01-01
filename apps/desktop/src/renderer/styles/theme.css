@@ -12179,9 +12179,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    The headings are .dss-sheet-scoped so .page h3 / h4 (colour, size, tracking) do not win. */
 .dss-sheet { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); color: var(--sheet-ink); }
 .dss-sheet.is-refreshing { opacity: 0.85; }
-.dss-articles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
-@media (min-width: 1100px) { .dss-articles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.dss-article { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+/* Owner, 1 Jan 2027 ("too much empty space"): the articles fill as many columns as the screen holds, each column packed
+   top to bottom, so a short article leaves no hole beside a long one. A column is as wide as an article needs: a
+   table of about 180px for each kind on the sheet (EVA and EVR for dana, one for cartons). Paper keeps its two. */
+.dss-articles { columns: calc(var(--dss-kinds, 2) * 180px); column-gap: var(--space-6); }
+.dss-article { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; break-inside: avoid; margin-bottom: var(--space-6); }
 .dss-sheet .dss-article-head { margin: 0; padding: 8px 12px; border-radius: var(--sp-radius-tab); background: var(--sheet-blue); color: var(--white); text-align: center; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; overflow-wrap: anywhere; }
 .dss-kinds { display: grid; grid-template-columns: repeat(var(--dss-kinds, 2), minmax(0, 1fr)); gap: var(--space-2); align-items: start; }
 .dss-kind { min-width: 0; }

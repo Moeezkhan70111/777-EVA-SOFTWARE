@@ -4,7 +4,8 @@ import { copy } from "../../config/copy";
 import { formatDate } from "../../utils/dates";
 import { escapeHtml as e } from "../../utils/html";
 import { formatQuantity } from "../rawMaterial/rawMaterial";
-import { sheetColourName, type SheetSection, type SheetTable, type SheetTotal, type StockSheet, type StockSheetRow } from "./stockSheet";
+import { DEFAULT_SHEET_LAYOUT, sheetRowName, type KindSheetLayout } from "./kindStock";
+import { type SheetSection, type SheetTable, type SheetTotal, type StockSheet, type StockSheetRow } from "./stockSheet";
 
 // THE DANA STOCK SHEET ON PAPER, after the store's own sheet (owner, 2 Dec 2026: the company logo, centred headings, a
 // big heading per article and under it EVA and EVR side by side, each with its own table; no size column; 3 Dec 2026:
@@ -105,11 +106,18 @@ const words = copy.kindStock;
 /** "BROWN/DARKCHOCOLATE" may wrap after its slash rather than in the middle of a word. */
 const wrapAtSlash = (escaped: string): string => escaped.replaceAll("/", "/<wbr>");
 
-const rowHtml = (row: StockSheetRow, colours: ColorDictionary, showUnit: boolean): string => {
-  const colour = row.colour ? sheetColourName(row, colours) : "";
+/** The colours to write in Urdu, and how this kind's sheet reads (kindStock.ts). */
+interface Look {
+  colours: ColorDictionary;
+  layout: KindSheetLayout;
+}
+
+const rowHtml = (row: StockSheetRow, look: Look, showUnit: boolean): string => {
+  // A carton's row is its size, in English; a dana's is its colour, in Urdu.
+  const colour = row.colour ? sheetRowName(row, look.colours, look.layout) : "";
   const size = row.size ? `<span class="size">${e(row.size)}</span>` : "";
-  // A part of the article (REDUCER, EXPANDER) is English, left to right.
-  const cellClass = row.part ? "colour part" : "colour ur";
+  // A part of the article (REDUCER, EXPANDER), and a carton's size, are English, left to right.
+  const cellClass = row.part || look.layout.rowsAreSizes ? "colour part" : "colour ur";
   const colourCell = colour ? `<td class="${cellClass}">${wrapAtSlash(e(colour))}${size}</td>` : `<td class="colour blank">—${size}</td>`;
   return `<tr>${colourCell}<td class="qty">${e(sheetCount(row.quantity, row.unitCode, showUnit))}</td></tr>`;
 };
@@ -118,13 +126,13 @@ const rowHtml = (row: StockSheetRow, colours: ColorDictionary, showUnit: boolean
 const TALL_TABLE_ROWS = 28;
 
 /** One kind's column under an article: its small heading and its table. */
-const kindHtml = (table: SheetTable, colours: ColorDictionary, showUnit: boolean): string => `
+const kindHtml = (table: SheetTable, look: Look, showUnit: boolean): string => `
   <div class="kind-col">
     <div class="kind-head">${e(table.title)}</div>
     <table class="kind${table.rows.length > TALL_TABLE_ROWS ? " tall" : ""}">
       <colgroup><col class="colour" /><col class="qty" /></colgroup>
-      <thead><tr><th class="col ur">${e(words.sheetColour)}</th><th class="col ur">${e(words.sheetQuantity)}</th></tr></thead>
-      <tbody>${table.rows.map((row) => rowHtml(row, colours, showUnit)).join("")}
+      <thead><tr><th class="col ur">${e(look.layout.rowHeading)}</th><th class="col ur">${e(words.sheetQuantity)}</th></tr></thead>
+      <tbody>${table.rows.map((row) => rowHtml(row, look, showUnit)).join("")}
         <tr class="total"><td class="label">${e(words.sheetTotalLabel)}</td><td class="qty">${e(sheetTotalText(table.totals, showUnit))}</td></tr>
       </tbody>
     </table>
@@ -140,17 +148,17 @@ export const kindColumns = (section: SheetSection, kinds: readonly string[]): Ar
 const isTall = (section: SheetSection): boolean => section.tables.some((table) => table.rows.length > TALL_TABLE_ROWS);
 
 /** The article's big heading, and its kinds side by side under it. */
-const articleHtml = (section: SheetSection, kinds: readonly string[], colours: ColorDictionary, showUnit: boolean): string => {
-  const columns = kindColumns(section, kinds).map((table) => (table ? kindHtml(table, colours, showUnit) : `<div class="kind-col"></div>`));
+const articleHtml = (section: SheetSection, kinds: readonly string[], look: Look, showUnit: boolean): string => {
+  const columns = kindColumns(section, kinds).map((table) => (table ? kindHtml(table, look, showUnit) : `<div class="kind-col"></div>`));
   return `<section class="article"><div class="article-head">${e(section.banner)}</div><div class="kinds">${columns.join("")}</div></section>`;
 };
 
 /** Two articles to a row, the second place left empty when the count is odd. */
-const pairsHtml = (sections: readonly SheetSection[], kinds: readonly string[], colours: ColorDictionary, showUnit: boolean): string => {
+const pairsHtml = (sections: readonly SheetSection[], kinds: readonly string[], look: Look, showUnit: boolean): string => {
   const rows: string[] = [];
   for (let index = 0; index < sections.length; index += 2) {
     const pair = sections.slice(index, index + 2);
-    const cells = pair.map((section) => articleHtml(section, kinds, colours, showUnit));
+    const cells = pair.map((section) => articleHtml(section, kinds, look, showUnit));
     if (cells.length === 1) cells.push(`<section class="article"></section>`);
     rows.push(`<div class="pair${pair.some(isTall) ? " split" : ""}">${cells.join("")}</div>`);
   }
@@ -158,19 +166,19 @@ const pairsHtml = (sections: readonly SheetSection[], kinds: readonly string[], 
 };
 
 /** A stock that is not a shoe article: each of its kinds a plain table headed with its name, one column wide. */
-const compactHtml = (section: SheetSection, colours: ColorDictionary, showUnit: boolean): string =>
+const compactHtml = (section: SheetSection, look: Look, showUnit: boolean): string =>
   section.tables
     .map((table) => {
       const title = section.tables.length > 1 ? `${section.banner} — ${table.title}` : section.banner;
-      return `<section class="compact">${kindHtml({ ...table, title }, colours, showUnit)}</section>`;
+      return `<section class="compact">${kindHtml({ ...table, title }, look, showUnit)}</section>`;
     })
     .join("");
 
-const rowsHtml = (sheet: StockSheet, colours: ColorDictionary, showUnit: boolean): string => {
+const rowsHtml = (sheet: StockSheet, look: Look, showUnit: boolean): string => {
   const kinds = sheet.kindTotals.map((kind) => kind.title);
   const plain = sheet.sections.filter((section) => section.compact);
-  const end = plain.length > 0 ? `<div class="end-tables">${plain.map((section) => compactHtml(section, colours, showUnit)).join("")}</div>` : "";
-  return `${pairsHtml(sheet.sections.filter((section) => !section.compact), kinds, colours, showUnit)}${end}`;
+  const end = plain.length > 0 ? `<div class="end-tables">${plain.map((section) => compactHtml(section, look, showUnit)).join("")}</div>` : "";
+  return `${pairsHtml(sheet.sections.filter((section) => !section.compact), kinds, look, showUnit)}${end}`;
 };
 
 /** Each kind across every article, then the grand total: the last thing on the sheet. */
@@ -181,18 +189,18 @@ const footHtml = (sheet: StockSheet, showUnit: boolean): string => `
   </div>`;
 
 /** The company logo (its name in words when the logo cannot be read), then the sheet's title and date, all centred. */
-const headHtml = (takenAt: Date, logoDataUrl: string): string => `
+const headHtml = (takenAt: Date, logoDataUrl: string, title: string): string => `
   <div class="head">
     <div class="logo">${logoDataUrl ? `<img src="${logoDataUrl}" alt="${e(copy.app.brandLine)}" />` : `<span class="brand">${e(copy.app.brandLine)}</span>`}</div>
     <div class="rule"></div>
-    <div class="sheet-title"><b>${e(words.sheetTitle)}</b><span>${e(words.sheetDate)} ${e(formatDate(takenAt))}</span></div>
+    <div class="sheet-title"><b>${e(title)}</b><span>${e(words.sheetDate)} ${e(formatDate(takenAt))}</span></div>
     <div class="rule"></div>
   </div>`;
 
-const bodyHtml = (sheet: StockSheet, colours: ColorDictionary): string => {
+const bodyHtml = (sheet: StockSheet, look: Look): string => {
   if (sheet.sections.length === 0) return `<div class="empty">${e(words.sheetEmpty)}</div>`;
   const showUnit = sheet.totals.length > 1;
-  return `${rowsHtml(sheet, colours, showUnit)}${footHtml(sheet, showUnit)}`;
+  return `${rowsHtml(sheet, look, showUnit)}${footHtml(sheet, showUnit)}`;
 };
 
 export interface StockSheetDocument {
@@ -204,18 +212,20 @@ export interface StockSheetDocument {
   logoDataUrl?: string;
   /** The app's bundled Nastaliq (urduFontFaceCss); "" falls back to the computer's Urdu font. */
   urduFontCss?: string;
+  /** Which kind's sheet this is (kindStock.ts): Dana's when not said. */
+  layout?: KindSheetLayout;
 }
 
 /**
  * The sheet as one page of HTML: the header in a table head, so the browser draws it again at the top of every page,
  * and the sheet in its body.
  */
-export const buildStockSheetHtml = ({ sheet, colours, takenAt, logoDataUrl = "", urduFontCss = "" }: StockSheetDocument): string => `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8" /><title>${e(words.sheetTitle)}</title><style>${urduFontCss}${STYLES}</style></head>
+export const buildStockSheetHtml = ({ sheet, colours, takenAt, logoDataUrl = "", urduFontCss = "", layout = DEFAULT_SHEET_LAYOUT }: StockSheetDocument): string => `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8" /><title>${e(layout.sheetTitle)}</title><style>${urduFontCss}${STYLES}</style></head>
 <body>
   <table class="page">
-    <thead><tr><td>${headHtml(takenAt, logoDataUrl)}</td></tr></thead>
-    <tbody><tr><td>${bodyHtml(sheet, colours)}</td></tr></tbody>
+    <thead><tr><td>${headHtml(takenAt, logoDataUrl, layout.sheetTitle)}</td></tr></thead>
+    <tbody><tr><td>${bodyHtml(sheet, { colours, layout })}</td></tr></tbody>
   </table>
 </body></html>`;
 

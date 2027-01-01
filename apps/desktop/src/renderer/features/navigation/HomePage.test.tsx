@@ -123,6 +123,9 @@ describe("HomePage — the Dashboard's own cards", () => {
   });
 
   it("shows only the card a profile may open", () => {
+    const khaali = render(<HomePage user={user(["stock.carton.empty.view"])} onNavigate={vi.fn()} />);
+    expect(cardNames()).toEqual(["nav-tile-empty-carton"]);
+    khaali.unmount();
     const { unmount } = render(<HomePage user={user(["stock.upper.view"])} onNavigate={vi.fn()} />);
     expect(cardNames()).toEqual(["nav-tile-upper-stock"]);
     unmount();
@@ -139,7 +142,7 @@ describe("HomePage — the Dashboard's own cards", () => {
   it("shows an administrator Carton Stock first, then Showroom Cash Sales, both stock cards, Daily Production, Enter Orders, Pending Orders, Customer Balance, Salaries and Pictures, and Carton Stock opens its page", () => {
     const onNavigate = vi.fn();
     render(<HomePage user={user([], "ADMIN")} onNavigate={onNavigate} hiddenRoutes={hiddenOnSite(SITE.FACTORY)} />);
-    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-showroom-bill-list", "nav-tile-upper-stock", "nav-tile-dana-stock", "nav-tile-daily-production", "nav-tile-orders-entry", "nav-tile-pending-orders", "nav-tile-customer-balance", "nav-tile-salaries", "nav-tile-pictures"]);
+    expect(cardNames()).toEqual(["nav-tile-carton-stock", "nav-tile-showroom-bill-list", "nav-tile-upper-stock", "nav-tile-dana-stock", "nav-tile-empty-carton", "nav-tile-daily-production", "nav-tile-orders-entry", "nav-tile-pending-orders", "nav-tile-customer-balance", "nav-tile-salaries", "nav-tile-pictures"]);
     const card = screen.getByRole("button", { name: "Carton Stock" });
     expect(card.querySelector("img")).toHaveAttribute("src", "./assets/stock/carton-stock.png");
     fireEvent.click(card);

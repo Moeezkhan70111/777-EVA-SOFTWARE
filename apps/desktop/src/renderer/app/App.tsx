@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { ACCESS_STATUS, GATEPASS_STATUS, PERMISSION, RAW_MATERIAL_KIND, SITE, USER_ROLE } from "@erp/domain";
+import { ACCESS_STATUS, GATEPASS_STATUS, PERMISSION, RAW_MATERIAL_KIND, SITE, STOCK_KIND, USER_ROLE } from "@erp/domain";
 import { Navbar } from "../components/layout/Navbar";
 import { NotificationCenter } from "../components/layout/NotificationCenter";
 import { useNumberRangeWarning } from "../hooks/useNumberRangeWarning";
@@ -463,6 +463,8 @@ export const App = () => {
         );
       case "dana-stock":
         return <KindStockPage kind={RAW_MATERIAL_KIND.DANA} />;
+      case "empty-carton":
+        return <KindStockPage kind={STOCK_KIND.EMPTY_CARTON} />;
       case "carton-stock":
         return (
           <StockSplitView storageKey="stock-split.carton" main={(toggle) => <CartonStockPage token={sessionToken ?? ""} toolbarEnd={toggle} />} companionLabel={PAGE_TITLES["upper-stock"]}

@@ -9,6 +9,8 @@ export const APP_ROUTES = [
   // One kind of raw material each, behind a permission of its own (stock.upper.view, stock.dana.view).
   "upper-stock",
   "dana-stock",
+  // The empty cartons in the store (owner, 1 Jan 2027), behind stock.carton.empty.view.
+  "empty-carton",
   // Carton adjustments and reconciliation: administrators only.
   "carton-stock",
   // Opening Stock and Stock Adjustment documents for carton stock (docs/46): administrators only.

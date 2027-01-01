@@ -5,8 +5,8 @@ import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
 import { currentColorDictionary } from "../colorTranslation/colorDictionaryStore";
 import { ArticlePicker } from "./ArticlePicker";
-import { KIND_STOCK_TEXT } from "./kindStock";
-import { buildStockSheet, filterSheetByArticle, filterSheetRows } from "./stockSheet";
+import { KIND_STOCK_TEXT, buildKindSheet } from "./kindStock";
+import { filterSheetByArticle, filterSheetRows } from "./stockSheet";
 import { StockSheetPreview } from "./StockSheetPreview";
 import { StockSheetSkeleton, StockSheetView } from "./StockSheetView";
 import { StockTotalCards } from "./StockTotalCards";
@@ -49,10 +49,10 @@ export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
   const searchRef = useRef<HTMLInputElement>(null);
   const colours = currentColorDictionary();
   const { rows } = stock;
-  const whole = useMemo(() => (rows ? buildStockSheet(rows, kind) : null), [rows, kind]);
+  const whole = useMemo(() => (rows ? buildKindSheet(rows, words) : null), [rows, words]);
   const shown = useMemo(
-    () => (rows ? buildStockSheet(filterSheetRows(filterSheetByArticle(rows, article, kind), search, colours), kind) : null),
-    [rows, article, search, colours, kind]
+    () => (rows ? buildKindSheet(filterSheetRows(filterSheetByArticle(rows, article, words.tableName), search, colours), words) : null),
+    [rows, article, search, colours, words]
   );
   const refreshing = stock.loading && rows !== null;
 
@@ -61,7 +61,7 @@ export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
     if (!rows || !shown) return <StockSheetSkeleton />;
     if (rows.length === 0) return <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
     if (shown.sections.length === 0) return <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />;
-    return <StockSheetView sheet={shown} colours={colours} refreshing={refreshing} />;
+    return <StockSheetView sheet={shown} colours={colours} refreshing={refreshing} layout={words} />;
   };
 
   return (
@@ -70,7 +70,7 @@ export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
       <section className="cs-panel" aria-label={words.title}>
         {rows && whole ? <StockTotalCards sheet={whole} materials={rows.length} /> : null}
         <div className="cs-toolbar stock-toolbar">
-          <SearchField value={search} onChange={setSearch} label={text.searchLabel} placeholder={text.search} clearLabel={text.searchClear}
+          <SearchField value={search} onChange={setSearch} label={text.searchLabel} placeholder={words.search} clearLabel={text.searchClear}
             shortcutHint={text.searchShortcut} inputRef={searchRef} />
           {whole && whole.sections.length > 0 ? <ArticlePicker sheet={whole} value={article} onChange={setArticle} /> : null}
           <button type="button" className="btn pd-pdf-button" disabled={!rows || rows.length === 0} onClick={() => setPreviewing(true)}>

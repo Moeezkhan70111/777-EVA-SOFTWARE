@@ -14,6 +14,7 @@ export const PAGE_TITLES: Record<AppRoute, string> = {
   "showroom-bill": copy.nav.items.showroomBill.label,
   "showroom-bill-list": copy.nav.items.showroomBillList.label,
   "dana-stock": copy.nav.items.danaStock.label,
+  "empty-carton": copy.nav.items.emptyCarton.label,
   "raw-material": "Raw Material",
   "raw-material-setup": "Raw Material Setup",
   "raw-material-qr-generator": "Raw Material Labels",

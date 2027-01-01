@@ -5117,6 +5117,12 @@ export const copy = {
     /** The section of materials with no article: still counted, never left off. */
     sheetUnclassified: "UNCLASSIFIED",
     sheetEmpty: "No dana is set up in the store yet.",
+    // Khaali Carton (owner, 1 Jan 2027): the empty cartons in the store, drawn as the Dana Stock Sheet is, a size a row.
+    cartonSearch: "Search article or size",
+    cartonSheetTitle: "KHAALI CARTON STOCK SHEET",
+    cartonTableName: "CARTON",
+    cartonEmptyTitle: "No empty cartons in the store yet",
+    cartonEmptyHint: "Cartons appear here once they are set up under PACKING, then CARTON, in Raw Material and received into the store.",
   },
 
   // The Carton Stock page (features/cartonStock, docs/42).
@@ -5637,6 +5643,7 @@ export const copy = {
       showroomBill: { label: "Billing", line: "A walk-in's bill, paid in cash" },
       showroomBillList: { label: "Showroom Sales", line: "Every sale made at the showroom, cash and credit" },
       danaStock: { label: "Dana Stock", line: "Dana in the store" },
+      emptyCarton: { label: "Khaali Carton", line: "Empty cartons in the store" },
       rawMaterial: { label: "Raw Material", line: "Stock, receipts, labels and setup" },
       stockHistory: { label: "Stock History", line: "Every stock movement" },
       machineProgram: { label: "Machine Program", line: "Carton QRs generated, per item" },

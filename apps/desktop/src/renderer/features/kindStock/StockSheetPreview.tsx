@@ -6,7 +6,8 @@ import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { A4_PAGE_SIZE, loadLogoDataUrl, urduFontFaceCss } from "../../platform/print";
 import { useOptionalNotifications } from "../../state/NotificationsContext";
 import { currentColorDictionary } from "../colorTranslation/colorDictionaryStore";
-import { buildStockSheet, parseStockSheetReply } from "./stockSheet";
+import { KIND_STOCK_TEXT, buildKindSheet } from "./kindStock";
+import { parseStockSheetReply } from "./stockSheet";
 import { buildStockSheetHtml } from "./stockSheetPrint";
 
 // Print on Dana Stock (owner, 17 Dec 2026: one button, "opens preview first, then print directly, A4"): the shared
@@ -24,8 +25,9 @@ function useSheetPage(kind: StockKind): PrintPreviewPage {
     const build = async (): Promise<PrintPreviewPage> => {
       const parsed = parseStockSheetReply(await api.listKindStockSheet(kind));
       if (!parsed.ok) return { status: "error", message: parsed.reason };
-      const sheet = buildStockSheet(parsed.rows, kind);
-      const html = buildStockSheetHtml({ sheet, colours: currentColorDictionary(), takenAt: new Date(), logoDataUrl: await loadLogoDataUrl(), urduFontCss: urduFontFaceCss() });
+      const layout = KIND_STOCK_TEXT[kind];
+      const sheet = buildKindSheet(parsed.rows, layout);
+      const html = buildStockSheetHtml({ sheet, colours: currentColorDictionary(), takenAt: new Date(), logoDataUrl: await loadLogoDataUrl(), urduFontCss: urduFontFaceCss(), layout });
       return { status: "ready", html };
     };
     build()
@@ -40,7 +42,7 @@ export const StockSheetPreview: React.FC<{ kind: StockKind; onClose: () => void 
   const page = useSheetPage(kind);
   const notices = useOptionalNotifications();
   const printed = () => {
-    notices?.push("success", text.printedTitle, text.sheetTitle);
+    notices?.push("success", text.printedTitle, KIND_STOCK_TEXT[kind].sheetTitle);
     onClose();
   };
   return <PrintPreviewModal page={page} pageSize={A4_PAGE_SIZE} text={text.preview} onPrinted={printed} onClose={onClose} />;

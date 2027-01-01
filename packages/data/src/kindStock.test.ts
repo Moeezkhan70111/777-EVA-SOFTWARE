@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PERMISSION, RAW_MATERIAL_KIND } from "@erp/domain";
+import { PERMISSION, RAW_MATERIAL_KIND, STOCK_KIND } from "@erp/domain";
 import { SqliteDatabase } from "./sqliteDatabase.js";
 
 function createFixture() {
@@ -240,6 +240,40 @@ test("the stock sheet carries each material's article apart from its colour, and
       { path: ["EVA"], article: "SPECIAL REDUCER", colour: "", size: "", quantity: 2 },
       { path: ["EVA"], article: "SPECIAL", colour: "BLACK", size: "", quantity: 38 },
     ]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("Khaali Carton is PACKING -> CARTON only: not the other packing, not a top-level CARTON", () => {
+  const { db, dozen, category, material, cleanup } = createFixture();
+  try {
+    const packing = category("PACKING");
+    const cartons = category("CARTON", packing);
+    const tape = category("TAPE", packing);
+    const big = category("BIG", cartons);
+    material(cartons, "AIRMAX 7/10", dozen, 40);
+    material(big, "KIDS 24/29", dozen, 5);
+    material(tape, "BROWN TAPE", dozen, 9);
+    material(category("CARTON"), "OLD BOX", dozen, 99);
+
+    const page = db.listKindStock(STOCK_KIND.EMPTY_CARTON);
+    assert.equal(page.itemCount, 2);
+    assert.deepEqual(page.totalsByUnit.map(({ quantity }) => quantity), [45]);
+
+    const sheet = db.listKindStockSheet(STOCK_KIND.EMPTY_CARTON);
+    // Paths start below PACKING -> CARTON: a carton filed in it has none, one in BIG under it has ["BIG"].
+    assert.deepEqual(sheet.rows.map((row) => row.path).sort((a, b) => a.length - b.length), [[], ["BIG"]]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("Khaali Carton with no PACKING -> CARTON set up is an empty page, not an error", () => {
+  const { db, cleanup } = createFixture();
+  try {
+    assert.equal(db.listKindStock(STOCK_KIND.EMPTY_CARTON).itemCount, 0);
+    assert.deepEqual(db.listKindStockSheet(STOCK_KIND.EMPTY_CARTON).rows, []);
   } finally {
     cleanup();
   }

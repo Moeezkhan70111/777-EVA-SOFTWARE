@@ -7,7 +7,7 @@ import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { createHash } from "node:crypto";
 import { EFFECTIVE_PACK_NAME_SQL, normalizeInventoryText, normalizePackName } from "./shared.js";
 import type { DatabaseSync } from "node:sqlite";
-import { KIND_STOCK_MAX_PAGE_SIZE, KIND_STOCK_PAGE_SIZE, STOCK_EVENT_NOTE, fromPaisaOrNull, packetsInStore as countPacketsInStore, toPaisaOrNull } from "@erp/domain";
+import { KIND_STOCK_MAX_PAGE_SIZE, KIND_STOCK_PAGE_SIZE, STOCK_EVENT_NOTE, STOCK_KIND_CATEGORY_PATH, fromPaisaOrNull, packetsInStore as countPacketsInStore, toPaisaOrNull } from "@erp/domain";
 import type { StockKind } from "@erp/domain";
 import type { InventoryStockEventRow, KindStockPage, KindStockSheet, KindStockSheetRow, KindStockTotal, RawMaterialHop, RawMaterialMovementConfigRow, RawMaterialSetupTemplate, WorkSection } from "./types.js";
 import { allocateNumberInRange, orderByCode } from "./numberRange.js";
@@ -62,6 +62,19 @@ function sheetRowOf(item: Record<string, unknown>, path: string[]): KindStockShe
     quantity: Number(item.quantity_on_hand ?? 0),
     unitCode: String(item.unit_code ?? ""),
   };
+}
+
+/** The active category a kind is, found by its names from the top (STOCK_KIND_CATEGORY_PATH), or undefined. */
+function kindCategoryId(db: DatabaseSync, kind: StockKind): string | undefined {
+  let parentId: string | null = null;
+  for (const name of STOCK_KIND_CATEGORY_PATH[kind]) {
+    const found = db
+      .prepare("SELECT id FROM inventory_categories WHERE parent_id IS ? AND status = 'ACTIVE' AND UPPER(name) = ?")
+      .get(parentId, name) as { id: string } | undefined;
+    if (!found) return undefined;
+    parentId = found.id;
+  }
+  return parentId ?? undefined;
 }
 
 export const rawMaterialsMethods = {
@@ -451,10 +464,8 @@ export const rawMaterialsMethods = {
    */
   listKindStock(this: SqliteDatabase, kind: StockKind, query: { search?: string; page?: number; pageSize?: number } = {}): KindStockPage {
     const pageSize = Math.min(Math.max(Math.trunc(query.pageSize ?? KIND_STOCK_PAGE_SIZE), 1), KIND_STOCK_MAX_PAGE_SIZE);
-    const category = this.db
-      .prepare("SELECT id FROM inventory_categories WHERE parent_id IS NULL AND status = 'ACTIVE' AND UPPER(name) = ?")
-      .get(kind) as { id: string } | undefined;
-    const items = category ? this.listInventoryItems({ categoryId: category.id, search: query.search }) : [];
+    const categoryId = kindCategoryId(this.db, kind);
+    const items = categoryId ? this.listInventoryItems({ categoryId, search: query.search }) : [];
     const pages = Math.max(Math.ceil(items.length / pageSize), 1);
     const page = Math.min(Math.max(Math.trunc(query.page ?? 1), 1), pages);
     return {
@@ -480,23 +491,22 @@ export const rawMaterialsMethods = {
    * through listInventoryItems, so the figure printed is the balance every screen shows.
    */
   listKindStockSheet(this: SqliteDatabase, kind: StockKind): KindStockSheet {
-    const category = this.db
-      .prepare("SELECT id FROM inventory_categories WHERE parent_id IS NULL AND status = 'ACTIVE' AND UPPER(name) = ?")
-      .get(kind) as { id: string } | undefined;
-    if (!category) return { kind, rows: [] };
+    const categoryId = kindCategoryId(this.db, kind);
+    if (!categoryId) return { kind, rows: [] };
     const categories = new Map(
       (this.db.prepare("SELECT id, name, parent_id FROM inventory_categories").all() as Array<{ id: string; name: string; parent_id: string | null }>).map((row) => [row.id, row])
     );
-    const pathBelowTop = (categoryId: string): string[] => {
+    // The categories between the kind's own and the material's: DANA -> EVA is ["EVA"], PACKING -> CARTON is [].
+    const pathBelowTop = (materialCategoryId: string): string[] => {
       const names: string[] = [];
-      let current = categories.get(categoryId);
-      while (current?.parent_id) {
+      let current = categories.get(materialCategoryId);
+      while (current && current.id !== categoryId && current.parent_id) {
         names.unshift(current.name);
         current = categories.get(current.parent_id);
       }
       return names;
     };
-    const rows = this.listInventoryItems({ categoryId: category.id }).map((item) => sheetRowOf(item, pathBelowTop(String(item.category_id))));
+    const rows = this.listInventoryItems({ categoryId }).map((item) => sheetRowOf(item, pathBelowTop(String(item.category_id))));
     return { kind, rows };
   },
 

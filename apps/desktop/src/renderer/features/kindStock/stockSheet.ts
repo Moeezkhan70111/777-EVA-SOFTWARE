@@ -134,11 +134,14 @@ const byColourOnly = (a: StockSheetRow, b: StockSheetRow): number => (a.colour ?
 /** Colours A to Z, then the article's parts (REDUCER, EXPANDER). */
 const byColour = (a: StockSheetRow, b: StockSheetRow): number => Number(Boolean(a.part)) - Number(Boolean(b.part)) || byColourOnly(a, b);
 
-const tablesOf = (groups: Map<string, StockSheetRow[]>): SheetTable[] =>
+/** How a table's rows are ordered: by colour (dana), or by size (cartons, kindStock.ts compareSizeRows). */
+export type RowOrder = (a: StockSheetRow, b: StockSheetRow) => number;
+
+const tablesOf = (groups: Map<string, StockSheetRow[]>, order: RowOrder): SheetTable[] =>
   Array.from(groups)
     .sort(([a], [b]) => byName(a, b))
     .map(([title, rows]) => {
-      const sorted = [...rows].sort(byColour);
+      const sorted = [...rows].sort(order);
       return { title, rows: sorted, totals: totalsByUnit(sorted) };
     });
 
@@ -150,7 +153,7 @@ const kindTotalsOf = (sections: readonly SheetSection[]): StockSheet["kindTotals
 };
 
 /** Groups the store into article banners and kind tables, A to Z, UNCLASSIFIED last. Every row lands in exactly one table. */
-export const buildStockSheet = (rows: readonly StockSheetRow[], kindName: string): StockSheet => {
+export const buildStockSheet = (rows: readonly StockSheetRow[], kindName: string, order: RowOrder = byColour): StockSheet => {
   const sections = new Map<string, { unclassified: boolean; tables: Map<string, StockSheetRow[]> }>();
   for (const row of rows.map(asArticleRow)) {
     const place = placeOf(row, kindName);
@@ -162,7 +165,7 @@ export const buildStockSheet = (rows: readonly StockSheetRow[], kindName: string
   const rank = (banner: string, unclassified: boolean): number => (unclassified ? 2 : isEndArticle(banner) ? 1 : 0);
   const ordered = Array.from(sections).sort(([a, x], [b, y]) => rank(a, x.unclassified) - rank(b, y.unclassified) || byName(a, b));
   const built = ordered.map(([banner, section]) => {
-    const tables = tablesOf(section.tables);
+    const tables = tablesOf(section.tables, order);
     return { banner, compact: rank(banner, section.unclassified) === 1, tables, totals: totalsByUnit(tables.flatMap((table) => table.rows)) };
   });
   return { sections: built, kindTotals: kindTotalsOf(built), totals: totalsByUnit(rows) };

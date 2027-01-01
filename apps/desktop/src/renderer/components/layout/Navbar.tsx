@@ -76,6 +76,7 @@ export const NAV_PERMISSION_MODULES = [
       ["stock", "Current Stock"],
       ["stock.upper.view", "Upper Stock"],
       ["stock.dana.view", "Dana Stock"],
+      ["stock.carton.empty.view", "Khaali Carton"],
       ["history", "Stock History"],
       ["daily-production", "Daily Production"],
       ["daily-dispatch", "Daily Dispatch"],

@@ -213,6 +213,11 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         ...item("dana-stock", t.danaStock, "dana"),
         feature: { artwork: DANA_STOCK_ARTWORK_URL, theme: "sky", artworkHasScene: true, badge: "dana", onDashboard: true, pageTone: "dana" },
       },
+      // The empty cartons in the store, drawn as Dana Stock is (owner, 1 Jan 2027): a Dashboard card right after it.
+      {
+        ...item("empty-carton", t.emptyCarton, "stock"),
+        feature: { artwork: CARTON_STOCK_ARTWORK_URL, theme: "sky", tint: "mint", artworkHasScene: true, badge: "stock", onDashboard: true, pageTone: "carton" },
+      },
       item("raw-material", t.rawMaterial, "stock", ["raw-material-qr-generator"]),
       item("history", t.stockHistory, "history", ["stock-history"]),
       // A Dashboard card (owner, 14 Nov 2026): the day's production, clearly, for anyone given Daily Production.

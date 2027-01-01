@@ -1,7 +1,8 @@
 import React from "react";
 import type { ColorDictionary } from "@erp/domain";
 import { copy } from "../../config/copy";
-import { sheetColourName, type SheetSection, type SheetTable, type StockSheet, type StockSheetRow } from "./stockSheet";
+import { DEFAULT_SHEET_LAYOUT, sheetRowName, type KindSheetLayout } from "./kindStock";
+import { type SheetSection, type SheetTable, type StockSheet, type StockSheetRow } from "./stockSheet";
 import { kindColumns, sheetCount, sheetTotalText } from "./stockSheetPrint";
 
 // THE DANA STOCK SHEET ON SCREEN (owner, 17 Dec 2026: "same as it is as our pdf"): the printed sheet's layout in the
@@ -17,14 +18,17 @@ interface Shown {
   colours: ColorDictionary;
   /** A count carries its unit only when the sheet holds more than one unit (units are never added together). */
   showUnit: boolean;
+  /** How this kind's sheet reads (kindStock.ts): a colour a row, or a size. */
+  layout: KindSheetLayout;
 }
 
-const ColourCell: React.FC<{ row: StockSheetRow; colours: ColorDictionary }> = ({ row, colours }) => {
+const ColourCell: React.FC<{ row: StockSheetRow; shown: Shown }> = ({ row, shown }) => {
   const size = row.size ? <span className="dss-size">{row.size}</span> : null;
   if (!row.colour) return <td className="dss-colour dss-muted"><span aria-hidden="true">—</span>{size}</td>;
   // A part of the article (REDUCER, EXPANDER) is English, left to right; a colour is written in Urdu.
-  if (row.part) return <td className="dss-colour dss-part" dir="ltr">{row.colour}{size}</td>;
-  return <td className="dss-colour" lang="ur">{sheetColourName(row, colours)}{size}</td>;
+  // A carton's size is English too.
+  if (row.part || shown.layout.rowsAreSizes) return <td className="dss-colour dss-part" dir="ltr">{row.colour}{size}</td>;
+  return <td className="dss-colour" lang="ur">{sheetRowName(row, shown.colours, shown.layout)}{size}</td>;
 };
 
 const QuantityCell: React.FC<{ row: StockSheetRow; showUnit: boolean }> = ({ row, showUnit }) => (
@@ -41,14 +45,14 @@ const KindTable: React.FC<{ table: SheetTable; label: string; shown: Shown }> = 
     <table className="dss-table" dir="rtl" aria-label={label}>
       <thead>
         <tr>
-          <th scope="col" lang="ur">{text.sheetColour}</th>
+          <th scope="col" lang="ur">{shown.layout.rowHeading}</th>
           <th scope="col" lang="ur" className="dss-qty">{text.sheetQuantity}</th>
         </tr>
       </thead>
       <tbody>
         {table.rows.map((row) => (
           <tr key={row.id}>
-            <ColourCell row={row} colours={shown.colours} />
+            <ColourCell row={row} shown={shown} />
             <QuantityCell row={row} showUnit={shown.showUnit} />
           </tr>
         ))}
@@ -98,13 +102,15 @@ const Foot: React.FC<{ sheet: StockSheet; showUnit: boolean }> = ({ sheet, showU
   </div>
 );
 
-export const StockSheetView: React.FC<{ sheet: StockSheet; colours: ColorDictionary; refreshing: boolean }> = ({ sheet, colours, refreshing }) => {
-  const shown: Shown = { colours, showUnit: sheet.totals.length > 1 };
+export const StockSheetView: React.FC<{ sheet: StockSheet; colours: ColorDictionary; refreshing: boolean; layout?: KindSheetLayout }> = ({
+  sheet, colours, refreshing, layout = DEFAULT_SHEET_LAYOUT,
+}) => {
+  const shown: Shown = { colours, showUnit: sheet.totals.length > 1, layout };
   const kinds = sheet.kindTotals.map((kind) => kind.title);
   const plain = sheet.sections.filter((section) => section.compact);
   return (
     <div className={refreshing ? "dss-sheet is-refreshing" : "dss-sheet"} aria-busy={refreshing || undefined}>
-      <div className="dss-articles">
+      <div className="dss-articles" style={{ "--dss-kinds": Math.max(kinds.length, 1) } as React.CSSProperties}>
         {sheet.sections.filter((section) => !section.compact).map((section) => <Article key={section.banner} section={section} kinds={kinds} shown={shown} />)}
       </div>
       {plain.length > 0 && <div className="dss-end">{plain.map((section) => <PlainStock key={section.banner} section={section} shown={shown} />)}</div>}
