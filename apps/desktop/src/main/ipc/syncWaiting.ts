@@ -8,6 +8,7 @@
 //                           pass's own signed-in transport. Administrators.
 //   getConnectedComputers   every computer that syncs, with the write rights (leases) each holds,
 //                           for the Profile page. Administrators.
+//   moveComputerLease       moves one write lease to one computer, from PC1 (cloud 068). Administrators.
 //   sendMasterRecordAgain   marks one master record so the next pass sends a new revision of it --
 //                           the fix for a record another computer waits for and never received. A
 //                           master-data write: leased (leaseChannels.ts), so only the holder may.
@@ -16,11 +17,13 @@ import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
 import { rejection } from "../authorize";
-import { readDeviceSites, readFactorySyncHealth, readScreenPolicies, writeDeviceSite, writeHiddenScreens } from "../cloudSyncPass";
-import { LEASE_DOMAIN, SITE, SITES } from "@erp/domain";
+import { moveLease, readDeviceSites, readFactorySyncHealth, readScreenPolicies, writeDeviceSite, writeHiddenScreens } from "../cloudSyncPass";
+import { LEASE_DOMAIN, SITE, SITES, type LeaseDomain } from "@erp/domain";
 import { ownSite } from "../ownSite";
 import { connectedComputers } from "../connectedComputers";
-import { PREVIEW_COMPUTERS_ENV, previewComputers, previewOwnHiddenScreens, setPreviewHiddenScreens, setPreviewSite } from "../connectedComputersPreview";
+import {
+  PREVIEW_COMPUTERS_ENV, previewComputers, previewLeases, previewMoveLease, previewOwnHiddenScreens, setPreviewHiddenScreens, setPreviewSite,
+} from "../connectedComputersPreview";
 import { announceDataChanged } from "../dataChanged";
 import { DATA_KIND } from "../../shared/dataChange";
 
@@ -43,15 +46,44 @@ const HIDE_REFUSED: Readonly<Record<string, string>> = {
   NOT_SUPPORTED: "The cloud is not ready to hide screens yet (cloud update 062).",
 };
 
-/** Why the cloud refused a change of site (063), for the person who asked. */
+/** Why the cloud refused a change of site (071), for the person who asked. */
 const SITE_REFUSED: Readonly<Record<string, string>> = {
   NOT_CONTROLLER: "Only PC1 can change a computer's site. This computer is not the one the cloud names.",
   UNKNOWN_DEVICE: "The cloud does not know that computer any more.",
   UNKNOWN_SITE: "The cloud does not know that site.",
   CONTROLLER_STAYS_FACTORY: "PC1 controls the other computers, so it stays a factory computer.",
   HOLDS_FACTORY_WORK: "This computer still holds factory work. Move its work to another computer first, then make it a showroom computer.",
-  NOT_SUPPORTED: "The cloud is not ready for sites yet (cloud update 063).",
+  NOT_SUPPORTED: "The cloud is not ready for sites yet (cloud update 071).",
 };
+
+/** Why the cloud refused to move a lease (068), for the administrator who asked. */
+const MOVE_REFUSED: Readonly<Record<string, string>> = {
+  NOT_CONTROLLER: "Only PC1 can move write rights. This computer is not the one the cloud names.",
+  NOT_AN_ACTIVE_DEVICE: "That computer is not an active, enrolled computer of this factory, so it cannot be given write rights.",
+  UNKNOWN_DOMAIN: "The cloud does not have that right yet. It needs its cloud update first.",
+  HOLDER_NOT_REPORTED: "The computer that writes it now has not told the cloud lately that it has sent everything (it is off, offline, or on an older version).",
+  NOT_SUPPORTED: "The cloud is not ready to move write rights yet (cloud update 068).",
+};
+
+/** The holder has not proved it sent everything: moving anyway is the administrator's call. */
+const FORCEABLE: ReadonlySet<string> = new Set(["HOLDER_HAS_UNSENT", "HOLDER_NOT_REPORTED"]);
+
+function moveRefusal(reason: string, pending: number | undefined): string {
+  if (reason === "HOLDER_HAS_UNSENT") {
+    return `The computer that writes it now still has ${pending ?? "some"} change(s) to send. Wait for it to sync, then try again.`;
+  }
+  return MOVE_REFUSED[reason] ?? `The cloud refused the move (${reason}).`;
+}
+
+/** { domain, deviceId, force } from the renderer, checked; null when it is not one. */
+function readMoveRequest(value: unknown): { domain: LeaseDomain; deviceId: string; force: boolean } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { domain, deviceId, force } = value as Record<string, unknown>;
+  const domains: readonly string[] = Object.values(LEASE_DOMAIN);
+  if (typeof domain !== "string" || !domains.includes(domain)) return null;
+  if (typeof deviceId !== "string" || deviceId.trim() === "" || typeof force !== "boolean") return null;
+  return { domain: domain as LeaseDomain, deviceId, force };
+}
 
 /** Development copies started with ERP_PREVIEW_COMPUTERS=1 show samples; an installed copy never does. */
 async function previewMode(): Promise<boolean> {
@@ -119,7 +151,7 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       return rejection(error, "The connected computers could not be read.");
     }
     if (await previewMode()) {
-      return { accepted: true as const, value: { computers: previewComputers(deviceId), canHideScreens: true, canChangeSites: true } };
+      return { accepted: true as const, value: { computers: previewComputers(deviceId), canHideScreens: true, canMoveLeases: true, leases: previewLeases(deviceId), canChangeSites: true } };
     }
     try {
       const reports = await readFactorySyncHealth();
@@ -132,15 +164,18 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       const policies = await readScreenPolicies();
       const supported = policies !== null && policies !== "NOT_SUPPORTED";
       const hidden = supported ? new Map(policies.policies.map((policy) => [policy.deviceId, policy.hiddenScreens])) : null;
+      // The controller that hides screens (062) is the one that moves leases (068); the cloud checks both.
+      const controller = supported && policies.controllerDeviceId === deviceId;
       const siteRows = await readDeviceSites();
       const sites = Array.isArray(siteRows) ? new Map(siteRows.map((row) => [row.deviceId, row.siteId])) : null;
-      const isController = supported && policies.controllerDeviceId === deviceId;
       return {
         accepted: true as const,
         value: {
           computers: connectedComputers(reports, leases, deviceId, hidden, sites),
-          canHideScreens: isController,
-          canChangeSites: isController && sites !== null,
+          canHideScreens: controller,
+          canMoveLeases: controller,
+          canChangeSites: controller && sites !== null,
+          leases: leases.map((lease) => ({ domain: lease.domain, holderDeviceId: lease.holderDeviceId, holderLabel: lease.holderLabel })),
         },
       };
     } catch (error) {
@@ -200,6 +235,35 @@ export function registerSyncWaitingHandlers(ctx: SyncWaitingContext): void {
       return { accepted: true as const };
     } catch (error) {
       return rejection(error, "The screens could not be changed. Check the internet and try again.");
+    }
+  });
+
+  ipcMain.handle(IPC.moveComputerLease, async (event, request?: unknown) => {
+    let admin;
+    try {
+      admin = authorizer.requireAdmin(event);
+    } catch (error) {
+      return rejection(error, "The write right could not be moved.");
+    }
+    const move = readMoveRequest(request);
+    if (move === null) return { accepted: false as const, reason: "Choose the right and the computer to give it to." };
+    if (await previewMode()) {
+      previewMoveLease(move.domain, move.deviceId);
+      return { accepted: true as const };
+    }
+    try {
+      const answer = await moveLease(db, { ...move, by: admin.username });
+      if (answer === null) return { accepted: false as const, reason: "This computer has not reached the cloud yet. Sync once, then try again." };
+      if (!answer.accepted) {
+        return { accepted: false as const, reason: moveRefusal(answer.reason, answer.pending), canForce: FORCEABLE.has(answer.reason) };
+      }
+      logger.log({
+        module: "sync", severity: move.force ? "WARNING" : "INFO", operation: "move-lease", deviceId, userId: admin.id,
+        message: `${admin.username} moved ${move.domain} to ${move.deviceId}${move.force ? " (forced: the holder had not proved it sent everything)" : ""}${answer.unchanged ? " (it already held it)" : ""}`,
+      });
+      return { accepted: true as const };
+    } catch (error) {
+      return rejection(error, "The write right could not be moved. Check the internet and try again.");
     }
   });
 

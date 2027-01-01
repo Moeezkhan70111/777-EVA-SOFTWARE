@@ -77,7 +77,7 @@ interface PartyFormData {
   showroomChoice: boolean | null;
 }
 
-/** What the form saves: the balance limit as a number, and the Showroom tick only when chosen here (local 144). */
+/** What the form saves: the balance limit as a number, and the Showroom tick only when chosen here (local 148). */
 const partyPayload = (form: PartyFormData) => {
   const { showroomChoice, ...fields } = form;
   const limit = form.balanceLimit.trim() !== "" ? parseFloat(form.balanceLimit) : null;

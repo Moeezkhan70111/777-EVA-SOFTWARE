@@ -1,4 +1,4 @@
-import { cartonsToDozens, dozensToCartons, stockAfterGatepass } from "@erp/domain";
+import { cartonsToDozens, compareSizes, dozensToCartons, stockAfterGatepass } from "@erp/domain";
 import type { Gatepass, GatepassLineInput } from "../../types/desktopApi";
 import { articleWithGroup, compareNatural, rowKeyOf, type StockGrid, type StockGridRow } from "../../utils/gatepassGrid";
 import { copy } from "../../config/copy";
@@ -89,7 +89,7 @@ export interface GatepassDraft {
   colourCount: number;
   total: number;
   errorCount: number;
-  /** What is sent to the backend, in document order: article, size, then colour. */
+  /** What is sent to the backend, in document order: articles as they were entered, then size, then colour. */
   lines: GatepassLineInput[];
 }
 
@@ -123,6 +123,18 @@ const buildArticle = (row: StockGridRow, inputs: Record<string, string>): DraftA
   };
 };
 
+/**
+ * Article + size entries with the articles in the order they were entered and each article's sizes in size order
+ * (owner, 23 Dec 2026: HR1, HR4, HR5, HR2 entered is HR1, HR4, HR5, HR2 on the gatepass and on its bill, never A to Z).
+ * Size order is the store's (owner, 26 Dec 2026): 10/12, 7/10, 4/6, 1/3, 11/13, 8/10, then any other by number.
+ */
+export const inEnteredOrder = <T extends { article: string; size: string }>(entries: readonly T[]): T[] => {
+  const firstSeen = new Map<string, number>();
+  entries.forEach((entry, index) => { if (!firstSeen.has(entry.article)) firstSeen.set(entry.article, index); });
+  const place = (entry: T): number => firstSeen.get(entry.article) ?? 0;
+  return [...entries].sort((a, b) => place(a) - place(b) || compareSizes(a.size, b.size));
+};
+
 export const buildDraft = (grid: StockGrid, addedKeys: string[], inputs: Record<string, string>): GatepassDraft => {
   const rowsByKey = new Map(grid.rows.map((row) => [row.key, row]));
   const articles: DraftArticle[] = [];
@@ -133,8 +145,7 @@ export const buildDraft = (grid: StockGrid, addedKeys: string[], inputs: Record<
     if (row) articles.push(buildArticle(row, inputs));
   }
 
-  const lines: GatepassLineInput[] = [...articles]
-    .sort((a, b) => compareNatural(a.article, b.article) || compareNatural(a.size, b.size))
+  const lines: GatepassLineInput[] = inEnteredOrder(articles)
     .flatMap((article) =>
       article.colours
         .filter((c) => (c.check.value ?? 0) > 0)
@@ -179,7 +190,7 @@ export const buildDraftFromDocument = (document: Pick<Gatepass, "lines">): Gatep
       progress: { dispatchedFromStore: line.dispatchedFromStoreQuantity, issuedDirectly: line.issuedDirectlyQuantity, outstanding: line.outstandingQuantity },
     });
   }
-  const articles = Array.from(byKey.values()).sort((a, b) => compareNatural(a.article, b.article) || compareNatural(a.size, b.size));
+  const articles = inEnteredOrder(Array.from(byKey.values()));
   for (const article of articles) {
     article.colours.sort((a, b) => compareNatural(a.colour, b.colour));
     article.selectedCount = article.colours.filter((c) => (c.check.value ?? 0) > 0).length;
@@ -233,7 +244,7 @@ export const articleRowKeys = (grid: StockGrid, articles: readonly string[]): st
 export interface DraftArticleGroup {
   article: string;
   groupName: string | null;
-  /** Its sizes, in natural order. */
+  /** Its sizes, in the store's size order. */
   sizes: DraftArticle[];
   /** Every colour of any of its sizes, in natural order: the grid's columns. */
   colours: string[];
@@ -247,7 +258,7 @@ export const groupArticles = (articles: readonly DraftArticle[]): DraftArticleGr
   const byArticle = new Map<string, DraftArticle[]>();
   for (const entry of articles) byArticle.set(entry.article, [...(byArticle.get(entry.article) ?? []), entry]);
   return [...byArticle.entries()].map(([article, entries]) => {
-    const sizes = [...entries].sort((a, b) => compareNatural(a.size, b.size));
+    const sizes = [...entries].sort((a, b) => compareSizes(a.size, b.size));
     return {
       article,
       groupName: sizes.find((entry) => entry.groupName)?.groupName ?? null,

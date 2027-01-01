@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { ACCESS_STATUS, PERMISSION, RAW_MATERIAL_KIND, SITE, USER_ROLE } from "@erp/domain";
+import { ACCESS_STATUS, GATEPASS_STATUS, PERMISSION, RAW_MATERIAL_KIND, SITE, USER_ROLE } from "@erp/domain";
 import { Navbar } from "../components/layout/Navbar";
 import { NotificationCenter } from "../components/layout/NotificationCenter";
 import { useNumberRangeWarning } from "../hooks/useNumberRangeWarning";
@@ -105,7 +105,7 @@ import { WriteLeasesProvider } from "../features/sync/useWriteLease";
 import { useAuthSession } from "../features/auth/useAuthSession";
 import { canOpenRoute, hasPermission, HOME_ROUTE, isStoreOperator, landingRoute } from "../features/auth/session";
 import { hiddenLedgerRoutes, useLedgersShown } from "../features/parties/ledgerVisibility";
-import type { AuthUser } from "../types/desktopApi";
+import type { AuthUser, GatepassStatus } from "../types/desktopApi";
 import { MunshiHomePage } from "../features/munshi/MunshiHomePage";
 import { HomePage } from "../features/navigation/HomePage";
 import { ColorTranslationPage } from "../features/colorTranslation/ColorTranslationPage";
@@ -123,6 +123,8 @@ const FULLSCREEN_ROUTES: ReadonlySet<AppRoute> = new Set<AppRoute>([
   "live-return",
   "store-receiving",
   "store-issuing",
+  "store-returning",
+  "store-returning-out",
   "munshi-home",
   "munshi-stock",
   "store-scanning",
@@ -164,6 +166,7 @@ export const App = () => {
   const [gatepassToEdit, setGatepassToEdit] = useState<string | undefined>(undefined);
   /** The gatepass the Gatepass screen opens to read: its QR scanned on Sale Voucher (26 Nov 2026). For that one visit. */
   const [gatepassToView, setGatepassToView] = useState<string | undefined>(undefined);
+  const [gatepassListStatus, setGatepassListStatus] = useState<GatepassStatus | undefined>(undefined);
   React.useEffect(() => {
     if (route !== "gatepass") { setGatepassToEdit(undefined); setGatepassToView(undefined); }
   }, [route]);
@@ -236,6 +239,7 @@ export const App = () => {
 
   const navigateTo = useCallback((next: AppRoute, id?: string) => {
     setSelectedProductId(id);
+    setGatepassListStatus(undefined);
     setRoute(next);
   }, []);
   const openCustomerLedger = useCallback((partyId: string) => {
@@ -267,10 +271,17 @@ export const App = () => {
     setGatepassToView(gatepassId);
     setRoute("gatepass");
   }, []);
+  /** The Gatepass screen's not-billed badge: Gatepass List on its Pending Billing tab. */
+  const openNotBilledGatepasses = useCallback(() => {
+    setSelectedProductId(undefined);
+    setGatepassListStatus(GATEPASS_STATUS.CREATED);
+    setRoute("gatepass-list");
+  }, []);
   /** Every other gatepass notice opens the document itself, where its journey is shown. */
   const openGatepassDocument = useCallback((gatepassId: string) => {
     setSaleVoucherGatepassId(undefined);
     setSelectedProductId(gatepassId);
+    setGatepassListStatus(undefined);
     setRoute("gatepass-list");
   }, []);
   /** A stock-correction notice opens that raw material, with its drawer already open. */
@@ -448,13 +459,13 @@ export const App = () => {
         return (
           <StockSplitView storageKey="stock-split.upper" main={(toggle) => <UpperStockPage toolbarEnd={toggle} />} companionLabel={PAGE_TITLES["carton-stock"]}
             mainLabel={PAGE_TITLES["upper-stock"]} mainIcon={NAV_ICONS.upper} mainTone="upper" companionIcon={NAV_ICONS.stock} companionTone="carton"
-            companion={mayOpen("carton-stock") ? <CartonStockPage /> : null} />
+            companion={mayOpen("carton-stock") ? <CartonStockPage token={sessionToken ?? ""} /> : null} />
         );
       case "dana-stock":
         return <KindStockPage kind={RAW_MATERIAL_KIND.DANA} />;
       case "carton-stock":
         return (
-          <StockSplitView storageKey="stock-split.carton" main={(toggle) => <CartonStockPage toolbarEnd={toggle} />} companionLabel={PAGE_TITLES["upper-stock"]}
+          <StockSplitView storageKey="stock-split.carton" main={(toggle) => <CartonStockPage token={sessionToken ?? ""} toolbarEnd={toggle} />} companionLabel={PAGE_TITLES["upper-stock"]}
             mainLabel={PAGE_TITLES["carton-stock"]} mainIcon={NAV_ICONS.stock} mainTone="carton" companionIcon={NAV_ICONS.upper} companionTone="upper"
             companion={mayOpen("upper-stock") ? <UpperStockPage showTitle={false} /> : null} />
         );
@@ -556,6 +567,8 @@ export const App = () => {
       // the page — and both scan stations with their sessions — mounted.
       case "store-receiving":
       case "store-issuing":
+      case "store-returning":
+      case "store-returning-out":
         return (
           <StorePage
             mode={storeModeOfRoute(route)}
@@ -627,6 +640,7 @@ export const App = () => {
             onNavigate={navigateTo}
             // Make Bill only for someone who may open Sale Voucher, on a computer that offers it.
             onMakeBill={canOpenRoute(session, "sale-voucher-form") && !hiddenRoutes.has("sale-voucher-form") ? openSaleVoucherForGatepass : undefined}
+            onOpenNotBilled={canOpenRoute(session, "sale-voucher-form") && !hiddenRoutes.has("sale-voucher-form") && canOpenRoute(session, "gatepass-list") ? openNotBilledGatepasses : undefined}
             canEdit={hasPermission(session, PERMISSION.GATEPASS_EDIT)}
             editGatepassId={gatepassToEdit}
             viewGatepassId={gatepassToView}
@@ -643,6 +657,7 @@ export const App = () => {
             permissions={session.permissions ?? []}
             isAdmin={session.role === "ADMIN"}
             initialGatepassId={selectedProductId}
+            initialStatus={gatepassListStatus}
             onNavigate={navigateTo}
           />
         );
@@ -820,9 +835,11 @@ export const App = () => {
     navigateTo,
     navigateToParty,
     openSaleVoucherForGatepass,
+    openNotBilledGatepasses,
     editGatepass,
     gatepassToEdit,
     gatepassToView,
+    gatepassListStatus,
     viewGatepass,
     requestStatus,
     route,

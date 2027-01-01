@@ -140,7 +140,13 @@ test("a database with real rows migrates forward across the table rebuilds and s
     const before = new SqliteDatabase({ dbPath, schemaPath: SCHEMA, migrationsDir: older });
     before.setNumberBlock(1, "test");
     before.createProduct({ article: "SK46", size: "4/6", sellingPrice: 600, status: "ACTIVE" });
-    const partyId = before.createParty({ partyName: "UPGRADE TRADERS", partyType: "CUSTOMER", city: "Lahore", status: "ACTIVE" });
+    // A plain row: today's createParty writes columns this older schema does not have yet (the showroom's, 147 and 148).
+    const partyId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    before.db.prepare(
+      `INSERT INTO parties (id, party_code, party_name, party_type, city, status, created_at, updated_at)
+       VALUES (?, 'P-UPGRADE-1', 'UPGRADE TRADERS', 'CUSTOMER', 'Lahore', 'ACTIVE', ?, ?)`
+    ).run(partyId, now, now);
     before.createMachine({ name: "UPGRADE MACHINE" });
     before.close();
 

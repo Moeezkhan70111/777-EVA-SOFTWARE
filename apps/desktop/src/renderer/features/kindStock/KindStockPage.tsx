@@ -1,85 +1,86 @@
-import React, { useCallback, useRef } from "react";
-import { RAW_MATERIAL_KIND, type StockKind } from "@erp/domain";
-import { Pager } from "../../components/shared/Pager";
-import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
+import React, { useMemo, useRef, useState } from "react";
+import type { StockKind } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
-import { useDesktopApi } from "../../hooks/useDesktopApi";
-import { HeroSkeleton } from "../customerLedger/LedgerSkeleton";
-import { KIND_STOCK_TEXT, parseKindStockReply, quantityLabel, type KindStockPage as StockPage } from "./kindStock";
-import { KindStockSkeleton, KindStockTable } from "./KindStockTable";
-import { useStockList, type StockRead } from "./useStockList";
-import { usePrintStockSheet } from "./usePrintStockSheet";
+import { currentColorDictionary } from "../colorTranslation/colorDictionaryStore";
+import { ArticlePicker } from "./ArticlePicker";
+import { KIND_STOCK_TEXT } from "./kindStock";
+import { buildStockSheet, filterSheetByArticle, filterSheetRows } from "./stockSheet";
+import { StockSheetPreview } from "./StockSheetPreview";
+import { StockSheetSkeleton, StockSheetView } from "./StockSheetView";
+import { StockTotalCards } from "./StockTotalCards";
+import { useStockSheet } from "./useStockSheet";
 
-// DANA STOCK: what is in the store of one kind of raw material, in the Customer Ledger's look (docs/56, 26 Nov 2026).
+// DANA STOCK: what is in the store, drawn as the Dana Stock Sheet (owner, 17 Dec 2026: "same as it is as our pdf",
+// proper tables article-wise), with one Print button that opens the in-app preview and prints A4 from there. Laid out
+// as Carton Stock is (docs/56 Jakob, Proximity): one panel, the total cards on top, then the search, the article
+// filter and Print in one row. The page's title is the app bar's, as on the other stock pages.
 //
-//   Dana Stock                              [ Export PDF ] [ Print stock sheet ]   both the paper Dana Stock Sheet
-//   ┌ IN STORE ──────────┐   [ Search materials  / ]
-//   │ 1,250 KG            │
-//   │ 48 materials        │
-//   └─────────────────────┘
-//   Material (code) | Type | In store                       one table card, the figure last and strongest
+//   ┌ IN STORE ──────────┐ ┌ EVA ───────┐ ┌ EVR ───────┐      the whole store; a card per kind on the sheet
+//   │ 1,250 KG            │ │ 1,020 KG    │ │ 230 KG      │
+//   │ 48 materials        │ │ 30 materials│ │ 18 materials│
+//   └─────────────────────┘ └─────────────┘ └─────────────┘
+//   [ Search article, colour or size                     / ]  [ ● All articles ▾ ]  [ 🖨 Print ]
+//   ██████ VOTS ██████   ██████ FAST ██████        two articles to a row, EVA and EVR side by side under each
+//   EVA │ EVR            EVA │ EVR
+//   …                                   EVA 1,020 · EVR 705   [ 1,725 | TOTAL ]
 //
-// The total is the one figure in the blue (von Restorff); it and every balance are the data layer's (totalsByUnit;
-// units are never added together). Read-only: moving stock stays on the Store page, where every movement is scanned.
-// The main process decides who may read this (STOCK_KIND_PERMISSION). Dana also prints as the store's paper Dana
-// Stock Sheet (stockSheetPrint.ts).
+// The total is the one figure in the blue (von Restorff); every balance is the data layer's, added up per unit only
+// (stockSheet.ts). The article filter and the search narrow the sheet below, and its tables and foot are theirs; the
+// cards stay the whole store, and Print always prints the whole store. The main process decides who may read this
+// (STOCK_KIND_PERMISSION).
 
 const text = copy.kindStock;
 
-const StoreHero: React.FC<{ data: StockPage; refreshing: boolean }> = ({ data, refreshing }) => (
-  <section className="cl-hero ks-hero" aria-label={text.totalLabel} aria-busy={refreshing || undefined}>
-    <span className="cl-hero-label">{text.totalLabel}</span>
-    <strong className="cl-hero-figure">
-      {data.totalsByUnit.length === 0 ? "0" : data.totalsByUnit.map((total) => quantityLabel(total.quantity, total.unitCode)).join(" · ")}
-    </strong>
-    <p className="cl-hero-note">{text.materialCount(data.itemCount)}</p>
-  </section>
+const PrintIcon: React.FC = () => (
+  <svg className="pd-pdf-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <path d="M6 7V3h8v4M6 14H4.5A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7h11A1.5 1.5 0 0 1 17 8.5v4a1.5 1.5 0 0 1-1.5 1.5H14M6 11h8v6H6z"
+      fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
 );
 
 export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
   const words = KIND_STOCK_TEXT[kind];
-  const api = useDesktopApi();
-  const read = useCallback<StockRead<StockPage>>(async (query) => parseKindStockReply(await api.listKindStock(kind, query)), [api, kind]);
-  const stock = useStockList(read);
-  const { data } = stock;
-  const sheet = usePrintStockSheet(kind);
+  const stock = useStockSheet(kind);
+  const [search, setSearch] = useState("");
+  const [article, setArticle] = useState("");
+  const [previewing, setPreviewing] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const printsSheet = kind === RAW_MATERIAL_KIND.DANA;
-  const refreshing = stock.loading && data !== null;
+  const colours = currentColorDictionary();
+  const { rows } = stock;
+  const whole = useMemo(() => (rows ? buildStockSheet(rows, kind) : null), [rows, kind]);
+  const shown = useMemo(
+    () => (rows ? buildStockSheet(filterSheetRows(filterSheetByArticle(rows, article, kind), search, colours), kind) : null),
+    [rows, article, search, colours, kind]
+  );
+  const refreshing = stock.loading && rows !== null;
 
   const body = () => {
-    if (stock.error && !data) return <StateView kind="error" title={text.failedTitle} message={stock.error} onRetry={stock.retry} />;
-    if (!data) return <KindStockSkeleton />;
-    if (data.itemCount === 0) {
-      return stock.searching
-        ? <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />
-        : <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
-    }
-    return <KindStockTable label={text.tableLabel(words.title)} rows={data.items} refreshing={refreshing} />;
+    if (stock.error && !rows) return <StateView kind="error" title={text.failedTitle} message={stock.error} onRetry={stock.retry} />;
+    if (!rows || !shown) return <StockSheetSkeleton />;
+    if (rows.length === 0) return <StateView kind="empty" title={words.emptyTitle} hint={words.emptyHint} />;
+    if (shown.sections.length === 0) return <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />;
+    return <StockSheetView sheet={shown} colours={colours} refreshing={refreshing} />;
   };
 
   return (
-    <div className="page kind-stock-page doc-themed cl-page ks-page">
-      <header className="cl-head">
-        <div className="cl-head-title"><h1>{words.title}</h1></div>
-        {printsSheet ? (
-          <div className="cl-head-actions">
-            <PdfDownloadButton label={text.exportSheet} ariaLabel={text.exportSheetLabel} busy={sheet.exporting} disabled={sheet.exporting} onClick={sheet.exportPdf} />
-            <button type="button" className="btn btn-secondary" onClick={sheet.print}>{text.printSheet}</button>
-          </div>
-        ) : null}
-      </header>
-      {sheet.blockedMessage ? <p className="error-message" role="alert">{sheet.blockedMessage}</p> : null}
-      <div className="ks-top">
-        {data ? <StoreHero data={data} refreshing={refreshing} /> : <HeroSkeleton />}
-        <SearchField value={stock.search} onChange={stock.setSearch} label={text.searchLabel} placeholder={text.search} clearLabel={text.searchClear}
-          shortcutHint={text.searchShortcut} inputRef={searchRef} />
-      </div>
-      {stock.error && data ? <StateView kind="error" compact message={stock.error} onRetry={stock.retry} /> : null}
-      {body()}
-      {data && data.pages > 1 ? <Pager page={data.page} pages={data.pages} onPage={stock.setPage} numbered /> : null}
+    <div className="page-stack kind-stock-page">
+      {previewing && <StockSheetPreview kind={kind} onClose={() => setPreviewing(false)} />}
+      <section className="cs-panel" aria-label={words.title}>
+        {rows && whole ? <StockTotalCards sheet={whole} materials={rows.length} /> : null}
+        <div className="cs-toolbar stock-toolbar">
+          <SearchField value={search} onChange={setSearch} label={text.searchLabel} placeholder={text.search} clearLabel={text.searchClear}
+            shortcutHint={text.searchShortcut} inputRef={searchRef} />
+          {whole && whole.sections.length > 0 ? <ArticlePicker sheet={whole} value={article} onChange={setArticle} /> : null}
+          <button type="button" className="btn pd-pdf-button" disabled={!rows || rows.length === 0} onClick={() => setPreviewing(true)}>
+            <PrintIcon />
+            {text.print}
+          </button>
+        </div>
+        {stock.error && rows ? <StateView kind="error" compact message={stock.error} onRetry={stock.retry} /> : null}
+        {body()}
+      </section>
     </div>
   );
 };

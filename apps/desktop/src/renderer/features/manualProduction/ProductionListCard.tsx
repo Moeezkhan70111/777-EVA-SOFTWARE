@@ -3,7 +3,7 @@ import { ColorSwatch } from "../../components/shared/ColorSwatch";
 import { ConfirmDialog } from "../../components/shared/ConfirmDialog";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
-import { formatDate, toIsoDate } from "../../utils/dates";
+import { formatDate, formatDayMonth, toIsoDate } from "../../utils/dates";
 import { byMachine, cartonsOf, dozensText, type DraftLine, type MachineGroup } from "./manualProductionDraft";
 import type { SaveOutcome } from "./useProductionList";
 import { COMPLETE_BUTTON_ID } from "./TodayStrip";
@@ -72,15 +72,19 @@ const MachineBlock: React.FC<{ group: MachineGroup; onRemove: (key: string) => v
   </div>
 );
 
-const Outcome: React.FC<{ outcome: SaveOutcome; allIn: boolean }> = ({ outcome, allIn }) =>
+/** "Every machine is in", for today or for the earlier day the page shows (`earlierDay`, as written on screen). */
+const AllIn: React.FC<{ earlierDay: string | null }> = ({ earlierDay }) => (
+  <p className="mnp-all-in">
+    {earlierDay ? text.earlierDay.allInNext(earlierDay) : text.allInNext}{" "}
+    <button type="button" className="btn btn-secondary btn-sm" onClick={goToComplete}>{earlierDay ? text.earlierDay.goToComplete(earlierDay) : text.goToComplete} ↑</button>
+  </p>
+);
+
+const Outcome: React.FC<{ outcome: SaveOutcome; allIn: boolean; earlierDay: string | null }> = ({ outcome, allIn, earlierDay }) =>
   outcome.kind === "saved" ? (
     <div className="mpr-outcome is-saved" role="status">
       <p>✓ {text.saved(outcome.lines, dozensText(outcome.cartons))} {outcome.date ? text.savedFor(formatDate(outcome.date)) : null} {outcome.duplicates > 0 ? text.savedAgain : null}</p>
-      {allIn ? (
-        <p className="mnp-all-in">
-          {text.allInNext} <button type="button" className="btn btn-secondary btn-sm" onClick={goToComplete}>{text.goToComplete} ↑</button>
-        </p>
-      ) : null}
+      {allIn ? <AllIn earlierDay={earlierDay} /> : null}
     </div>
   ) : (
     <p className="mpr-outcome is-refused" role="alert"><strong>{text.notSaved}</strong> {outcome.message}</p>
@@ -108,7 +112,7 @@ export const ProductionListCard: React.FC<ProductionListCardProps> = ({ lines, s
           <button type="button" className="btn btn-primary mnp-save" onClick={() => setConfirming(true)} disabled={saving}>{saving ? text.saving : text.save}</button>
         </div>
       ) : null}
-      {outcome ? <Outcome outcome={outcome} allIn={allIn} /> : null}
+      {outcome ? <Outcome outcome={outcome} allIn={allIn} earlierDay={past ? formatDayMonth(date) : null} /> : null}
       {confirming ? (
         <ConfirmDialog
           title={text.saveTitle}

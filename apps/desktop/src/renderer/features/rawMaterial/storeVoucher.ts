@@ -3,7 +3,7 @@ import { escapeHtml } from "../../utils/html";
 import { formatClockTime, formatDashedDate } from "../../utils/dates";
 import { PRINTER_ROLE } from "../../../shared/printerRole";
 import { materialNameParts } from "./rawMaterial";
-import { loadLogoDataUrl, openPrintDocument, printDocumentDirect } from "../../platform/print";
+import { SLIP_LOGO_HEIGHT_PX, loadSlipLogoDataUrl, openPrintDocument, printDocumentDirect } from "../../platform/print";
 
 // THE STORE VOUCHER — the one printed layout for a store session: the company letterhead, what
 // happened and with whom, the session it was done under, and what it totalled by material. The
@@ -31,7 +31,7 @@ const PRINT_STYLES = `
 
   .doc-head { border: 1.5px solid #000; border-radius: 6px; overflow: hidden; }
   .doc-head-logo { padding: 8px; text-align: center; border-bottom: 1.5px solid #000; }
-  .doc-head-logo img { height: 40px; width: auto; filter: grayscale(1) contrast(1.4); }
+  .doc-head-logo img { height: ${SLIP_LOGO_HEIGHT_PX}px; width: auto; filter: grayscale(1) contrast(1.4); }
   .doc-head-logo .brand-text { font-size: 18px; font-weight: 900; letter-spacing: .04em; }
   .doc-head-title { text-transform: uppercase; }
   .doc-head-title div { padding: 6px 8px; text-align: center; font-weight: 800; font-size: 13px; letter-spacing: .04em; overflow-wrap: anywhere; }
@@ -256,7 +256,8 @@ export const printStoreVoucher = async (voucher: StoreVoucher, printedBy?: strin
   if (printing) return { kind: "busy" };
   printing = true;
   try {
-    const logoDataUrl = await loadLogoDataUrl();
+    // The logo at the size a slip prints it, made once (platform/print.ts): not 660 KB on every slip.
+    const logoDataUrl = await loadSlipLogoDataUrl();
     const slip = renderStoreVoucherHtml(voucher, { logoDataUrl, printedBy, noPrintButton: true });
     const direct = await printDocumentDirect(slip, undefined, PRINTER_ROLE.SLIP);
     if (direct.printed) return { kind: "printed" };
@@ -275,4 +276,23 @@ export const announceVoucherPrint = (
   if (outcome.kind === "printed") push("success", copy.storeVoucherPrint.sentTitle, copy.storeVoucherPrint.sentBody);
   if (outcome.kind === "window") push("warning", copy.storeVoucherPrint.notSentTitle, copy.storeVoucherPrint.windowBody(outcome.reason));
   if (outcome.kind === "blocked") push("error", copy.storeVoucherPrint.notSentTitle, copy.storeVoucherPrint.blockedBody(outcome.reason));
+};
+
+/**
+ * Prints, tells the operator what became of it, and says whether it reached the slip printer: what a Print button's
+ * three states wait on (StorePrintButton). A print that throws is a print that did not happen.
+ */
+export const printAndAnnounce = async (
+  printing: () => Promise<VoucherPrintOutcome | null>,
+  push: (kind: "success" | "warning" | "error", title: string, message?: string) => void
+): Promise<boolean> => {
+  try {
+    const outcome = await printing();
+    if (outcome === null) return false;
+    announceVoucherPrint(outcome, push);
+    return outcome.kind === "printed";
+  } catch {
+    push("error", copy.storeVoucherPrint.notSentTitle, copy.storeVoucherPrint.failedBody);
+    return false;
+  }
 };

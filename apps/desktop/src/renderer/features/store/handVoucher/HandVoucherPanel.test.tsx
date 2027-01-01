@@ -168,7 +168,7 @@ describe("Move In voucher", () => {
       fireEvent.click(screen.getByTestId("hand-voucher-prev"));
     });
     expect(await screen.findByRole("heading", { name: "SIV-100001" })).toBeInTheDocument();
-    expect(api.getHandVoucher).toHaveBeenLastCalledWith("IN", 100001, { token: "token-1" });
+    expect(api.getHandVoucher).toHaveBeenLastCalledWith("IN", 100001, { token: "token-1", purpose: "MOVE" });
 
     const box = screen.getByTestId("hand-voucher-number-input");
     fireEvent.change(box, { target: { value: "100000" } });

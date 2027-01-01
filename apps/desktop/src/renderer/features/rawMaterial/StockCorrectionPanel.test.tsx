@@ -62,22 +62,24 @@ const renderPanel = (isAdmin: boolean) =>
 describe("StockCorrectionPanel", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("sends a storekeeper's correction for approval instead of applying it", async () => {
+  // Owner, 24 Dec 2026: "in Store -> Stock don't make it ask for approval, make it a direct change".
+  it("applies a storekeeper's correction at once, with no approval asked for", async () => {
     const api = installApi();
     renderPanel(false);
 
     await userEvent.type(await screen.findByLabelText("Correct the count by"), "-3");
     await userEvent.type(screen.getByLabelText(/^Why/), "3 packets damaged in handling");
-    await userEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    await userEvent.click(screen.getByRole("button", { name: "Apply correction" }));
 
     await waitFor(() =>
-      expect(api.createStockCorrectionRequest).toHaveBeenCalledWith({
+      expect(api.adjustInventoryStock).toHaveBeenCalledWith({
         itemId: "item-1",
         quantity: -3,
-        reason: "3 packets damaged in handling",
+        note: "3 packets damaged in handling",
       })
     );
-    expect(api.adjustInventoryStock).not.toHaveBeenCalled();
+    expect(api.createStockCorrectionRequest).not.toHaveBeenCalled();
+    expect(screen.queryByText(/approval/i)).toBeNull();
   });
 
   it("will not send a correction with no usable reason", async () => {
@@ -87,9 +89,9 @@ describe("StockCorrectionPanel", () => {
     await userEvent.type(await screen.findByLabelText("Correct the count by"), "-3");
     await userEvent.type(screen.getByLabelText(/^Why/), "up");
 
-    expect(screen.getByRole("button", { name: "Send for approval" })).toBeDisabled();
-    expect(screen.getByText(/reason the administrator can judge/i)).toBeInTheDocument();
-    expect(api.createStockCorrectionRequest).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Apply correction" })).toBeDisabled();
+    expect(screen.getByText(/the reason is needed/i)).toBeInTheDocument();
+    expect(api.adjustInventoryStock).not.toHaveBeenCalled();
   });
 
   it("applies an administrator's own correction at once", async () => {

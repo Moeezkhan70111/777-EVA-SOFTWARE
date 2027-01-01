@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { SqliteDatabase } from "./sqliteDatabase.js";
 
-// LOCAL GROUP PARTIES SHOW IN THE SHOWROOM BY DEFAULT (owner, 21 Dec 2026, local 144): a LOCAL party is allowed until
+// LOCAL GROUP PARTIES SHOW IN THE SHOWROOM BY DEFAULT (owner, 21 Dec 2026, local 148): a LOCAL party is allowed until
 // someone switches it off, and the off stays; a party of any other group is allowed only when ticked.
 
 function withDb(run: (db: SqliteDatabase) => void): void {

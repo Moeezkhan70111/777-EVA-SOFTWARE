@@ -1,14 +1,22 @@
 import React, { useMemo } from "react";
+import { formatWholeMoney } from "../../app/format";
 import { copy } from "../../config/copy";
 import type { Party } from "../../types/desktopApi";
-import { PartyCard } from "../parties/PartyCard";
+import { formatBalance } from "../parties/PartyCard";
 import { SearchSelect, type SelectOption } from "./SearchSelect";
 import type { PartyBalanceState } from "../parties/usePartyBalance";
 
-// Who the Gatepass is for (بل بنام), with the party's current balance once chosen, and the
-// book's optional transport line (Bilty No. / Via / Remarks) kept compact underneath.
+// Who the Gatepass is for (بل بنام), in one compact row (owner, 26 Dec 2026): the party search, then the bill-book
+// number the clerk types (kept with the gatepass and written on its bill, local 142), the party's current balance and
+// its balance limit. The chosen party's code and city sit inside the search box, at its right end.
+//
+//   [ ASHRAF CHAPPAL   PTY-000025 · Hyderabad × ] [ Book No. ] [ CURRENT BALANCE ] [ LIMIT ]
+//
+// Bilty No., Via and Remarks are no longer asked for here. A gatepass that has them keeps them, and an edit sends them
+// back unchanged.
 
 export interface TransportFields {
+  bookNumber: string;
   biltyNumber: string;
   transportVia: string;
   remarks: string;
@@ -27,6 +35,21 @@ interface PartySectionProps {
   partyLocked?: boolean;
 }
 
+const text = copy.gatepass;
+
+/** A read-only figure in the row: its small label over its value. */
+const Fact: React.FC<{ label: string; value: string; testId?: string }> = ({ label, value, testId }) => (
+  <div className="gp-fact">
+    <span className="gp-fact-label">{label}</span>
+    <strong className="gp-fact-value" data-testid={testId}>{value}</strong>
+  </div>
+);
+
+const limitText = (party: Party | null): string => {
+  if (!party) return copy.common.none;
+  return party.balanceLimit == null ? text.noLimit : `Rs ${formatWholeMoney(party.balanceLimit)}`;
+};
+
 export const PartySection: React.FC<PartySectionProps> = ({ parties, loading, partyId, party, balance, transport, onPartyChange, onTransportChange, partyLocked = false }) => {
   const options = useMemo<SelectOption[]>(
     () => parties.map((p) => ({ id: p.id, label: p.partyName, sub: [p.partyCode, p.city].filter(Boolean).join(" · ") })),
@@ -35,53 +58,36 @@ export const PartySection: React.FC<PartySectionProps> = ({ parties, loading, pa
 
   return (
     <section className="card gp-card gp-section" data-testid="gatepass-party-section">
-      <h2 className="gp-section-title">{copy.gatepass.partySection}</h2>
-      <SearchSelect
-        id="gp-party"
-        label={copy.gatepass.partyLabel}
-        hideLabel
-        placeholder={copy.gatepass.partyPlaceholder}
-        options={options}
-        value={partyId}
-        onChange={onPartyChange}
-        loading={loading}
-        disabled={partyLocked}
-        emptyText={parties.length === 0 ? copy.gatepass.partyEmpty : copy.gatepass.partyNoMatch}
-        autoFocus
-      />
-
-      {partyLocked ? <p className="gp-note" data-testid="gatepass-party-locked">{copy.gatepass.partyLockedNote}</p> : null}
-      {party && <PartyCard party={party} balance={balance} />}
-
-      <div className="gp-transport">
-        <span className="gp-transport-label">{copy.gatepass.transportOptional}</span>
-        <input
-          className="form-input"
-          type="text"
-          aria-label={copy.gatepass.biltyNumber}
-          placeholder={copy.gatepass.biltyNumber}
-          maxLength={60}
-          value={transport.biltyNumber}
-          onChange={(e) => onTransportChange({ biltyNumber: e.target.value })}
-        />
-        <input
-          className="form-input"
-          type="text"
-          aria-label={copy.gatepass.transportVia}
-          placeholder={copy.gatepass.transportVia}
-          maxLength={120}
-          value={transport.transportVia}
-          onChange={(e) => onTransportChange({ transportVia: e.target.value })}
-        />
-        <input
-          className="form-input gp-transport-remarks"
-          type="text"
-          aria-label={copy.columns.remarks}
-          placeholder={copy.columns.remarks}
-          maxLength={240}
-          value={transport.remarks}
-          onChange={(e) => onTransportChange({ remarks: e.target.value })}
-        />
+      <h2 className="sr-only">{text.partySection}</h2>
+      <div className="gp-party-row">
+        <div className="gp-party-field">
+          <SearchSelect
+            id="gp-party"
+            label={text.partyLabel}
+            hideLabel
+            placeholder={text.partyPlaceholder}
+            options={options}
+            value={partyId}
+            onChange={onPartyChange}
+            loading={loading}
+            disabled={partyLocked}
+            emptyText={parties.length === 0 ? text.partyEmpty : text.partyNoMatch}
+            autoFocus
+            valueNote={party ? [party.partyCode, party.city].filter(Boolean).join(" · ") : undefined}
+            valueNoteTestId="party-card"
+          />
+          {partyLocked ? <p className="gp-note" data-testid="gatepass-party-locked">{text.partyLockedNote}</p> : null}
+        </div>
+        <div className="gp-party-facts">
+          {/* The party search's own look (owner, 26 Dec 2026): its name in the empty box, moving up small once typed in. */}
+          <div className="gp-book">
+            <input id="gp-book" className="form-input" type="text" placeholder=" " maxLength={40} value={transport.bookNumber}
+              onChange={(event) => onTransportChange({ bookNumber: event.target.value })} />
+            <label htmlFor="gp-book">{text.bookNumber}</label>
+          </div>
+          <Fact label={copy.parties.currentBalance} value={party ? formatBalance(balance) : copy.common.none} testId="party-balance" />
+          <Fact label={text.limit} value={limitText(party)} testId="party-limit" />
+        </div>
       </div>
     </section>
   );

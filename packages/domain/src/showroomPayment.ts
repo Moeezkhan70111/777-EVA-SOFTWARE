@@ -54,7 +54,7 @@ export const SHOWROOM_PAID_STATE = {
   AWAITING: "AWAITING",
   PART_PAID: "PART_PAID",
   UNPAID: "UNPAID",
-  /** A bill to a ledger party (local 143): on credit, owed on the party's ledger, never at the counter. */
+  /** A bill to a ledger party (local 147): on credit, owed on the party's ledger, never at the counter. */
   ON_ACCOUNT: "ON_ACCOUNT",
 } as const;
 

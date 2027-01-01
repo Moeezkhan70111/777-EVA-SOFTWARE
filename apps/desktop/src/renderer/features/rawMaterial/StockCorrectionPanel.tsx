@@ -13,9 +13,10 @@ import type { ItemUnitLadder } from "../../types/desktopApi";
 //
 // Stock moves by itself: a Raw Material Input scan adds a packet, an Output scan takes one
 // away. A manual correction is therefore never a movement — it is somebody saying the system
-// is wrong — so it carries a reason and goes to the administrator, and the administrator's
-// approval is what applies it. An administrator correcting a count is the approver, so
-// theirs applies at once; it is recorded the same way, so every correction has one trail.
+// is wrong — so it carries a reason. Since 24 Dec 2026 (owner: "don't make it ask for
+// approval, make it a direct change; keep the reason mandatory") it applies at once, for
+// everyone who may open Stock, and the administrator is told. A correction still waiting from
+// before is decided by an administrator, as it always was.
 //
 // This component only collects and displays. The rule about who may apply what lives in the
 // main process (see ipc/rawMaterials.ts) — hiding a button is not authorisation.
@@ -82,27 +83,13 @@ export const StockCorrectionPanel: React.FC<StockCorrectionPanelProps> = ({
     if (!canSubmit) return;
     setBusy(true);
     try {
-      if (isAdmin) {
-        // The administrator is the approver, so there is nobody to wait for.
-        const result = await api.adjustInventoryStock({ itemId, quantity, note: reason.trim() });
-        if (!result.accepted) {
-          push("error", "Stock not changed", result.reason ?? "The correction could not be applied.");
-          return;
-        }
-        push("success", "Stock corrected", displayName);
-        await onStockChanged();
-      } else {
-        const result = await api.createStockCorrectionRequest({ itemId, quantity, reason: reason.trim() });
-        if (!result.accepted) {
-          push("error", "Not sent", result.reason ?? "The correction could not be sent for approval.");
-          return;
-        }
-        push(
-          "success",
-          "Sent to the administrator",
-          `${result.request?.requestCode ?? "Your correction"} is waiting for approval. You will be told the outcome.`
-        );
+      const result = await api.adjustInventoryStock({ itemId, quantity, note: reason.trim() });
+      if (!result.accepted) {
+        push("error", "Stock not changed", result.reason ?? "The correction could not be applied.");
+        return;
       }
+      push("success", "Stock corrected", displayName);
+      await onStockChanged();
       setDelta({});
       setReason("");
       await load();
@@ -239,19 +226,15 @@ export const StockCorrectionPanel: React.FC<StockCorrectionPanelProps> = ({
               />
             </div>
             <button type="button" className="btn btn-primary" disabled={!canSubmit} onClick={() => void submit()}>
-              {busy ? "Sending…" : isAdmin ? "Apply correction" : "Send for approval"}
+              {busy ? "Applying…" : "Apply correction"}
             </button>
           </div>
-          <p className="field-help">
-            {isAdmin
-              ? "Scans move stock on their own. Use this only to correct a count — the reason is kept in the history."
-              : "Scans move stock on their own. A correction goes to the administrator, and you will be told once it is decided."}
-          </p>
+          <p className="field-help">Scans move stock on their own. Use this only to correct a count — it changes at once, and the reason is kept in the history.</p>
           {Object.values(delta).some((typed) => typed.trim() !== "") && !quantityOk ? (
             <p className="rm-correction-error">Enter how much the count is out by, up or down.</p>
           ) : null}
           {reason.trim() !== "" && !reasonOk ? (
-            <p className="rm-correction-error">Give a reason the administrator can judge.</p>
+            <p className="rm-correction-error">Say why the count is wrong — the reason is needed.</p>
           ) : null}
         </>
       )}

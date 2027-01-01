@@ -296,3 +296,129 @@ test("a bill not made from a gatepass is unaffected — there is nothing for it 
     f.cleanup();
   }
 });
+
+// Make B Bill (owner, 28 Dec 2026): B maal goes out with no gatepass, billed straight on its MIX product at the B price.
+test("a B bill is made by hand with no gatepass: B price, no less, on the ledger, and no colour's stock is touched", async () => {
+  const f = createFixture();
+  try {
+    const partyId = createParty(f.db, "ABC TRADERS");
+    const variantId = await stockVariant(f.db, f.raw, "SK12", "7/10", "MIX", 2);
+    f.db.cartonStoreLocationId = FACTORY;
+    const colourFigure = () => f.db.listStoreStock().find((row) => row.productVariantId === variantId)!.storeQuantity;
+    const before = colourFigure();
+    const saved = f.db.createManualSaleVoucher({
+      requestId: "8f0c2a4e-1b3d-4c5e-9f7a-0b1c2d3e4f50", partyId, voucherDate: "2026-12-28", bookNo: "",
+      lines: [{ productVariantId: variantId, quantity: 2, unitPrice: 380, discount: 0, priceType: "B_TYPE" }],
+    });
+    assert.equal(saved.outcome, "CREATED");
+    const [line] = liveLines(f.db, saved.id);
+    assert.equal(line!.priceType, "B_TYPE");
+    assert.equal(line!.unitPrice, 380);
+    assert.equal(line!.discount, 0);
+    // 2 dozen × 12 pairs × Rs 380.
+    assert.equal(f.db.getSaleVoucher(saved.id)!.totalAmount, 9120);
+    assert.equal(f.db.getSaleVoucher(saved.id)!.gatepassId ?? null, null);
+    assert.equal(colourFigure(), before, "B maal is not MIX: the colour keeps its 2 cartons");
+    assert.deepEqual(f.db.bStockList().rows.map((row) => [row.article, row.size, row.cartons]), [["SK12", "7/10", -4]]);
+    // On the party's ledger as a sale, its line marked B (owner, 29 Dec 2026).
+    const onLedger = f.db.getCustomerLedgerWithCash(partyId, {}).entries.find((entry) => entry.voucherId === saved.id);
+    assert.equal(onLedger?.debitAmount, 9120);
+    assert.deepEqual(onLedger?.lineItems?.map((item) => item.priceType), ["B_TYPE"]);
+  } finally {
+    f.cleanup();
+  }
+});
+
+// B MAAL STOCK (owner, 29 Dec 2026, local 143): per article + size, no colour. A B bill takes its B maal out, may go
+// below zero, and gives back what it stops billing. Add B puts it in.
+const B_REQUEST = "5d0e7c3a-2b4f-4a6e-8c1d-9e0f1a2b3c4d";
+
+/** An article + size with one colour and no stock, and this computer's store set as a running app sets it. */
+function plainVariant(f: ReturnType<typeof createFixture>, article: string, size: string): { variantId: string; articleSizeId: string } {
+  f.db.createProduct({ article, size, sellingPrice: 550, status: "ACTIVE" });
+  f.db.addColorToArticle({ article, color: "BLACK" });
+  f.db.cartonStoreLocationId = FACTORY;
+  const row = f.raw.prepare("SELECT id, article_size_id FROM product_variants WHERE article = ? AND size = ?").get(article, size) as { id: string; article_size_id: string };
+  return { variantId: row.id, articleSizeId: row.article_size_id };
+}
+
+const bOf = (f: ReturnType<typeof createFixture>, article: string, size: string): number =>
+  f.db.bStockList().rows.find((row) => row.article === article && row.size === size)?.cartons ?? 0;
+
+const bMovements = (f: ReturnType<typeof createFixture>, voucherId: string) =>
+  f.raw.prepare("SELECT event_type, quantity, balance_delta FROM carton_stock_events WHERE sale_voucher_id = ? ORDER BY rowid").all(voucherId).map((row) => ({ ...row })) as Array<{ event_type: string; quantity: number; balance_delta: number }>;
+
+const bBill = (f: ReturnType<typeof createFixture>, partyId: string, variantId: string, dozens: number, priceType: "B_TYPE" | "NORMAL" = "B_TYPE") =>
+  f.db.createManualSaleVoucher({
+    requestId: B_REQUEST, partyId, voucherDate: "2026-12-29", bookNo: "",
+    lines: [{ productVariantId: variantId, quantity: dozens, unitPrice: 380, discount: 0, priceType }],
+  });
+
+test("a B bill takes its B maal out by article + size, below zero when none was added, and the movement names the bill", () => {
+  const f = createFixture();
+  try {
+    const partyId = createParty(f.db, "ABC TRADERS");
+    const { variantId } = plainVariant(f, "SK12", "7/10");
+    const saved = bBill(f, partyId, variantId, 2);
+    assert.equal(bOf(f, "SK12", "7/10"), -4, "2 dozen = 4 cartons, out of none");
+    assert.deepEqual(bMovements(f, saved.id), [{ event_type: "B_BILL_ISSUE", quantity: 4, balance_delta: -4 }]);
+    assert.equal(f.db.listStoreStock().find((row) => row.productVariantId === variantId)!.storeQuantity, 0, "no colour moved");
+    bBill(f, partyId, variantId, 2);
+    assert.equal(bOf(f, "SK12", "7/10"), -4, "pressing Save again moves nothing twice");
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("a B bill's B maal follows its lines: a smaller line gives back the difference, a deleted bill gives back all", () => {
+  const f = createFixture();
+  try {
+    const partyId = createParty(f.db, "ABC TRADERS");
+    const { variantId } = plainVariant(f, "SK12", "7/10");
+    f.db.adjustBStock({ requestId: "b-in-1", productVariantId: variantId, dozens: 5, direction: "IN", reason: "counted", actor: "owner" });
+    const saved = bBill(f, partyId, variantId, 3);
+    assert.equal(bOf(f, "SK12", "7/10"), 4);
+    const [line] = liveLines(f.db, saved.id);
+    f.db.updateVoucherLineItem(line!.id, { quantity: 1, unitPrice: 380, discount: 0, priceType: "B_TYPE" });
+    assert.equal(bOf(f, "SK12", "7/10"), 8, "1 dozen billed now: 2 cartons out");
+    f.db.updateVoucherLineItem(line!.id, { quantity: 1, unitPrice: 400, discount: 0, priceType: "B_TYPE" });
+    assert.equal(bMovements(f, saved.id).length, 2, "a rate change moves nothing");
+    f.db.deleteSaleVoucher(saved.id);
+    assert.equal(bOf(f, "SK12", "7/10"), 10, "a deleted bill bills nothing, so all is back");
+    assert.deepEqual(bMovements(f, saved.id).map((m) => m.event_type), ["B_BILL_ISSUE", "B_BILL_RETURN", "B_BILL_RETURN"]);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("only a B-TYPE line moves B maal, and B maal moves in whole cartons", () => {
+  const f = createFixture();
+  try {
+    const partyId = createParty(f.db, "ABC TRADERS");
+    const { variantId } = plainVariant(f, "SK12", "7/10");
+    const saved = bBill(f, partyId, variantId, 1, "NORMAL");
+    assert.deepEqual(bMovements(f, saved.id), [], "a NORMAL line is not B maal");
+    assert.throws(() => f.db.addVoucherLineItem(saved.id, { productVariantId: variantId, quantity: 0.25, unitPrice: 380, discount: 0, priceType: "B_TYPE" }), /whole cartons/);
+    assert.equal(liveLines(f.db, saved.id).length, 1, "the refused line was not saved");
+    assert.equal(bOf(f, "SK12", "7/10"), 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("Add B puts B maal in or takes it out with a reason, once per press, and the B Maal tab lists it by article + size", () => {
+  const f = createFixture();
+  try {
+    const { variantId, articleSizeId } = plainVariant(f, "SK12", "7/10");
+    f.db.adjustBStock({ requestId: "b-in-1", productVariantId: variantId, dozens: 2.5, direction: "IN", reason: "counted", actor: "owner" });
+    assert.equal(f.db.adjustBStock({ requestId: "b-in-1", productVariantId: variantId, dozens: 2.5, direction: "IN", reason: "counted", actor: "owner" }).repeated, true);
+    f.db.adjustBStock({ requestId: "b-out-1", productVariantId: variantId, dozens: 4, direction: "OUT", reason: "damaged", actor: "owner" });
+    assert.deepEqual(f.db.bStockList(), { rows: [{ articleSizeId, article: "SK12", size: "7/10", cartons: -3 }], totalCartons: -3 });
+    assert.deepEqual(f.db.bStockList({ search: "sk6" }).rows, []);
+    assert.throws(() => f.db.adjustBStock({ requestId: "b-in-2", productVariantId: variantId, dozens: 1, direction: "IN", reason: " ", actor: "owner" }), /Say why/);
+    assert.equal(f.db.cartonStockMatrix().articles.length, 0, "B maal is no colour's stock");
+    assert.equal(f.db.cartonStockReconciliation().differences, 0, "the colour figures still match their movements");
+  } finally {
+    f.cleanup();
+  }
+});

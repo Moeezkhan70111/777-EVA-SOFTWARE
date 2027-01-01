@@ -54,7 +54,7 @@ export const gatepassEditMethods = {
     const { db } = tx as MutableTransactionContext;
     const row = db
       .prepare(
-        `SELECT g.id, g.gatepass_number, g.status, g.revision_no, g.party_id, p.party_name, g.bilty_number, g.transport_via, g.remarks,
+        `SELECT g.id, g.gatepass_number, g.status, g.revision_no, g.party_id, p.party_name, g.book_number, g.bilty_number, g.transport_via, g.remarks,
                 g.total_quantity, g.deleted_at
          FROM gatepasses g JOIN parties p ON p.id = g.party_id WHERE g.id = ? LIMIT 1`
       )
@@ -68,6 +68,7 @@ export const gatepassEditMethods = {
       revisionNo: Number(row.revision_no ?? 1),
       partyId: String(row.party_id),
       partyName: String(row.party_name ?? ""),
+      bookNumber: text(row.book_number),
       biltyNumber: text(row.bilty_number),
       transportVia: text(row.transport_via),
       remarks: text(row.remarks),
@@ -83,12 +84,12 @@ export const gatepassEditMethods = {
     (tx as MutableTransactionContext).db
       .prepare(
         `INSERT INTO gatepass_versions (id, gatepass_id, version_no, party_id, party_name, bilty_number, transport_via, remarks, total_quantity,
-                                        lines_json, replaced_at, replaced_by, edit_reason)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                        lines_json, replaced_at, replaced_by, edit_reason, book_number)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         payload.id, payload.gatepassId, payload.versionNo, payload.partyId, payload.partyName, payload.biltyNumber, payload.transportVia,
-        payload.remarks, payload.totalQuantity, JSON.stringify(payload.lines), payload.replacedAt, payload.replacedBy, payload.reason
+        payload.remarks, payload.totalQuantity, JSON.stringify(payload.lines), payload.replacedAt, payload.replacedBy, payload.reason, payload.bookNumber ?? null
       );
   },
 
@@ -118,12 +119,12 @@ export const gatepassEditMethods = {
     const result = (tx as MutableTransactionContext).db
       .prepare(
         `UPDATE gatepasses
-         SET party_id = ?, bilty_number = ?, transport_via = ?, remarks = ?, total_quantity = ?,
+         SET party_id = ?, book_number = ?, bilty_number = ?, transport_via = ?, remarks = ?, total_quantity = ?,
              revision_no = revision_no + 1, edited_at = ?, edited_by = ?, updated_at = ?
          WHERE id = ? AND revision_no = ? AND status IN ('CREATED', 'BILLED') AND deleted_at IS NULL`
       )
       .run(
-        payload.partyId, payload.biltyNumber, payload.transportVia, payload.remarks, payload.totalQuantity,
+        payload.partyId, payload.bookNumber ?? null, payload.biltyNumber, payload.transportVia, payload.remarks, payload.totalQuantity,
         payload.editedAt, payload.editedBy, payload.editedAt, payload.gatepassId, payload.fromRevision
       );
     return result.changes > 0;
@@ -141,6 +142,11 @@ export const gatepassEditMethods = {
     if (!bill) return null;
     if (!bill.entered) {
       db.prepare("UPDATE sale_vouchers SET party_id = ?, updated_at = ? WHERE id = ? AND party_id <> ?").run(payload.partyId, nowIso, bill.id, payload.partyId);
+      // Its Bill book no. follows the gatepass's book number too (local 142), while nobody has entered the bill.
+      db.prepare(
+        `UPDATE sale_vouchers SET book_no = g.book_number, updated_at = ?
+         FROM gatepasses g WHERE g.id = ? AND sale_vouchers.id = ? AND g.book_number IS NOT NULL AND g.book_number <> COALESCE(sale_vouchers.book_no, '')`
+      ).run(nowIso, payload.gatepassId, bill.id);
       return { voucherNumber: bill.voucherNumber };
     }
     refuseTestFinancialDocument(db, "sale_vouchers", bill.id, "This bill");
@@ -186,6 +192,7 @@ export const gatepassEditMethods = {
       versionNo: Number(row.version_no),
       partyId: String(row.party_id),
       partyName: String(row.party_name ?? ""),
+      bookNumber: text(row.book_number),
       biltyNumber: text(row.bilty_number),
       transportVia: text(row.transport_via),
       remarks: text(row.remarks),

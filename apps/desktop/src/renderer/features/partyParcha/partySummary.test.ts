@@ -43,7 +43,9 @@ describe("partySummary", () => {
     expect(summary.claimsPaisa).toBe(2_768_000);
     expect(summary.netPaisa).toBe(272_606_300);
     expect(summary.reconciles).toBe(true);
-    expect(summary.bills).toEqual([{ date: "2026-11-10", billNumber: "SV-1", dozens: 672, amountPaisa: 362_520_000 }]);
+    // The bill before its less (owner, 25 Dec 2026): 3,625,200 charged + 403,200 less = 4,028,400, the Sales line.
+    expect(summary.bills).toEqual([{ date: "2026-11-10", billNumber: "SV-1", dozens: 672, amountPaisa: 402_840_000 }]);
+    expect(summary.billPaisa).toBe(summary.salesPaisa);
   });
 
   it("counts the imported ledger's sales as bills and its JV as an adjustment", () => {
@@ -84,7 +86,7 @@ describe("the Party Parcha PDF and spreadsheet", () => {
     expect(sheet.rows).toContainEqual(["    EVR Gents", 672, 600, 403_200]);
     expect(sheet.rows).toContainEqual(["Claims", "", "", 27_680]);
     expect(sheet.rows).toContainEqual(["Net balance", "", "", 2_726_063]);
-    expect(sheet.rows).toContainEqual([1, "2026-11-10", "SV-1", 672, 3_625_200]);
+    expect(sheet.rows).toContainEqual([1, "2026-11-10", "SV-1", 672, 4_028_400]);
     expect(sheet.rows.some((row) => /^[+=−-]/.test(String(row[0] ?? "")))).toBe(false);
     expect(toCsv(sheet)).toContain("Party Parcha — Mama Chappal");
   });

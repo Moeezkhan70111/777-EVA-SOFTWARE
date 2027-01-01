@@ -1,5 +1,5 @@
 // The showroom's cash customer bill (owner, 17 Dec 2026: "our current 100% final system design for a walk in cash
-// customer"; docs/65 phase 4 step 4.2; local 142).
+// customer"; docs/65 phase 4 step 4.2; local 146).
 //
 // ONE STEP. The desk picks articles by size and colour; saving the bill, SHRMBILL-00001, takes each colour's cartons
 // out of the showroom (SHOWROOM_SALE), refused with nothing written if the showroom holds too few. The bill shows one
@@ -75,7 +75,7 @@ export interface ShowroomBillSaveInput {
   /** The screen's id for this save: the bill's id, so a Save pressed twice saves one bill. */
   readonly requestId: string;
   readonly businessDate: string;
-  /** A ledger party ticked Showroom allowed (local 143): the bill goes on its ledger, on credit, with no payments. */
+  /** A ledger party ticked Showroom allowed (local 147): the bill goes on its ledger, on credit, with no payments. */
   readonly partyId?: string;
   readonly customerName?: string;
   readonly customerPhone?: string;
@@ -133,7 +133,7 @@ export interface ShowroomBill {
   readonly code: string;
   readonly status: ShowroomBillStatus;
   readonly businessDate: string;
-  /** The ledger party it was sold to on credit (local 143); null for a walk-in. customerName then holds its name. */
+  /** The ledger party it was sold to on credit (local 147); null for a walk-in. customerName then holds its name. */
   readonly partyId: string | null;
   readonly customerName: string | null;
   readonly customerPhone: string | null;
@@ -204,7 +204,7 @@ export interface ShowroomBillTotals {
   readonly receivedPaisa: number;
   readonly pendingPaisa: number;
   readonly duePaisa: number;
-  /** What the saved party bills put on their parties' ledgers (local 143): sold on credit, not owed at the counter. */
+  /** What the saved party bills put on their parties' ledgers (local 147): sold on credit, not owed at the counter. */
   readonly onAccountPaisa: number;
 }
 

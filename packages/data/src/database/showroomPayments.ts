@@ -1,5 +1,5 @@
 // What a showroom customer paid for a cash bill, and the showroom's day closed (owner, 17-18 Dec 2026; docs/65 phase 4;
-// local 142). The rules are @erp/domain showroomPayment.ts; here they are checked again and written.
+// local 146). The rules are @erp/domain showroomPayment.ts; here they are checked again and written.
 //
 //   receiveShowroomPayment   money taken against what a saved bill still owes. Idempotent by request id.
 //   reverseShowroomPayment   a wrong payment, or online money that never arrived, undone with a reason (kept).

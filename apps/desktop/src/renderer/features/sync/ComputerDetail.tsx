@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { copy } from "../../config/copy";
 import { formatDateTime, formatRelative } from "../../utils/dates";
-import type { ConnectedComputer } from "../../types/desktopApi";
-import { DOMAIN_ICONS, PROFILE_ICONS } from "../auth/ProfileIcons";
+import type { ConnectedComputer, ConnectedComputers } from "../../types/desktopApi";
+import { PROFILE_ICONS } from "../auth/ProfileIcons";
 import { AccountScreens } from "./AccountScreens";
 import { HiddenScreensSection } from "./HiddenScreensSection";
 import { SiteSection } from "./SiteSection";
+import { WriteRightsSection } from "./WriteRightsSection";
 import { PRESENCE_WORD } from "./ComputerTile";
 import type { ComputerPresence } from "./computerPresence";
 
@@ -18,9 +19,11 @@ export const ComputerDetail: React.FC<{
   computer: ConnectedComputer;
   presence: ComputerPresence;
   canHide: boolean;
+  /** Every computer and every lease, for moving rights here (cloud 068). */
   canChangeSite: boolean;
+  answer: ConnectedComputers;
   onChanged: () => void;
-}> = ({ computer, presence, canHide, canChangeSite, onChanged }) => (
+}> = ({ computer, presence, canHide, canChangeSite, answer, onChanged }) => (
   <section className="prf-detail" aria-label={text.detailLabel(computer.label)}>
     <header className="prf-detail-head">
       <span className="prf-tile-icon">{PROFILE_ICONS.computer}</span>
@@ -38,24 +41,13 @@ export const ComputerDetail: React.FC<{
         </p>
       </div>
     </header>
-    <div className="prf-detail-section">
-      <span className="prf-small-label">{text.mayChange}</span>
-      {computer.domains.length === 0 ? (
-        <p className="prf-muted-line">
-          <span className="prf-btn-icon">{PROFILE_ICONS.readOnly}</span>
-          {text.readOnly}
-        </p>
-      ) : (
-        <ul className="prf-chip-row" aria-label={text.rightsLabel(computer.label)}>
-          {computer.domains.map((domain) => (
-            <li key={domain} className="prf-right">
-              <span className="prf-right-icon">{DOMAIN_ICONS[domain]}</span>
-              {text.domainTitle[domain]}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <WriteRightsSection
+      computer={computer}
+      computers={answer.computers}
+      leases={answer.leases ?? []}
+      canMove={answer.canMoveLeases === true}
+      onChanged={onChanged}
+    />
     <SiteSection computer={computer} canChange={canChangeSite} onChanged={onChanged} />
     <SignedInSection computer={computer} />
     <HiddenScreensSection computer={computer} canHide={canHide} onChanged={onChanged} />

@@ -22,7 +22,10 @@ export interface SummaryBill {
   billNumber: string;
   /** Dozens, or null when the imported row printed none. */
   dozens: number | null;
-  /** What the bill charged, after the less, in paisa. */
+  /**
+   * The bill's amount BEFORE the less, in paisa (owner, 25 Dec 2026: "the bill amount should be before less"): what it
+   * charged plus its lines' less. An old-ledger bill carries no less, so it is what that ledger printed.
+   */
   amountPaisa: number;
 }
 
@@ -73,10 +76,12 @@ function lessLines(entries: readonly LedgerEntry[]): LessLine[] {
 }
 
 const saleDozens = (entry: LedgerEntry): number => (entry.lineItems ?? []).reduce((sum, item) => addDozens(sum, item.quantity), 0);
+/** The less a bill's lines carried, in paisa. */
+const saleLessPaisa = (entry: LedgerEntry): number => (entry.lineItems ?? []).reduce((sum, item) => sum + toPaisa(item.discount), 0);
 
 function billsOf(entries: readonly LedgerEntry[], archived: readonly ArchiveEntry[]): SummaryBill[] {
   const live = entries.filter((entry) => entry.voucherType === LEDGER_TYPE.SALE)
-    .map((entry) => ({ date: entry.voucherDate, billNumber: entry.voucherNumber, dozens: saleDozens(entry), amountPaisa: toPaisa(entry.debitAmount) }));
+    .map((entry) => ({ date: entry.voucherDate, billNumber: entry.voucherNumber, dozens: saleDozens(entry), amountPaisa: toPaisa(entry.debitAmount) + saleLessPaisa(entry) }));
   const old = archived.filter((entry) => entry.transactionType === ARCHIVE_SALE && entry.debitPaisa > 0)
     .map((entry) => ({ date: entry.entryDate, billNumber: entry.billNumber || entry.voucherNumber, dozens: entry.quantity, amountPaisa: entry.debitPaisa }));
   return [...old, ...live].sort((a, b) => a.date.localeCompare(b.date));
@@ -106,8 +111,9 @@ export function partySummary(entries: readonly LedgerEntry[], archived: readonly
   const moves = archivedMoves(archived);
   const opening = sumOf(entries, (entry) => entry.voucherType === LEDGER_TYPE.OPENING_BALANCE, "debitAmount") - sumOf(entries, (entry) => entry.voucherType === LEDGER_TYPE.OPENING_BALANCE, "creditAmount");
   const previousPaisa = toPaisa(previousBalance) + opening;
+  // The bills are before the less, so their total is the Sales line itself; the less comes off below.
   const billPaisa = bills.reduce((sum, bill) => sum + bill.amountPaisa, 0);
-  const salesPaisa = billPaisa + lessPaisa;
+  const salesPaisa = billPaisa;
   const receiptsPaisa = sumOf(entries, (entry) => entry.voucherType === LEDGER_TYPE.CASH_RECEIPT && !isClaim(entry), "creditAmount") + moves.creditPaisa;
   const claimsPaisa = sumOf(entries, isClaim, "creditAmount");
   const returnsPaisa = sumOf(entries, (entry) => entry.voucherType === LEDGER_TYPE.SALE_RETURN, "creditAmount");

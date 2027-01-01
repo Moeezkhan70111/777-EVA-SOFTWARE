@@ -15,6 +15,9 @@ import { GatepassNavigator } from "../features/gatepass/GatepassNavigator";
 import { GatepassStatusBadge } from "../features/gatepass/GatepassStatusBadge";
 import { GatepassSteps } from "../features/gatepass/GatepassSteps";
 import { GatepassSummaryPanel } from "../features/gatepass/GatepassSummaryPanel";
+import { SummarySplit } from "../features/gatepass/SummarySplit";
+import { NotBilledBadge } from "../features/gatepass/NotBilledBadge";
+import { GATEPASS_STATUS } from "@erp/domain";
 import { PartySection, type TransportFields } from "../features/gatepass/PartySection";
 import { buildDraftFromDocument, createBlocker, dozensText, groupArticles, listArticleOptions } from "../features/gatepass/gatepassDraft";
 import { useArticleImages } from "../features/gatepass/useArticleImages";
@@ -56,6 +59,8 @@ interface GatepassPageProps {
   onNavigate: (route: AppRoute, id?: string) => void;
   /** Open the gatepass in Sale Voucher to bill it. Absent for someone who may not open Sale Voucher here. */
   onMakeBill?: (gatepassId: string) => void;
+  /** Opens Gatepass List on its Pending Billing tab. Given only to someone who may bill. */
+  onOpenNotBilled?: () => void;
   /** Whether this user may edit a gatepass (admin or the gatepass-edit permission). */
   canEdit?: boolean;
   /** Open this gatepass straight into an edit (from Gatepass List). */
@@ -69,9 +74,9 @@ interface SubmitError {
   shortages?: GatepassShortage[];
 }
 
-const EMPTY_TRANSPORT: TransportFields = { biltyNumber: "", transportVia: "", remarks: "" };
+const EMPTY_TRANSPORT: TransportFields = { bookNumber: "", biltyNumber: "", transportVia: "", remarks: "" };
 
-export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, onMakeBill, canEdit = false, editGatepassId, viewGatepassId }) => {
+export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, onMakeBill, onOpenNotBilled, canEdit = false, editGatepassId, viewGatepassId }) => {
   const api = useDesktopApi();
   const { push } = useNotifications();
   const { parties, partiesLoading, stock, grid, reloadStock, applyShortages } = useGatepassData(token);
@@ -98,8 +103,8 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
   const party = useMemo(() => parties.find((p) => p.id === partyId) ?? null, [parties, partyId]);
   // Customers only; an edited gatepass keeps its own party in the list.
   const partyOptions = useMemo(() => gatepassPartyOptions(parties, edit.editing?.partyId), [parties, edit.editing]);
-  const draftBalance = usePartyBalance(partyId);
-  const documentBalance = usePartyBalance(nav.viewing?.partyId ?? "");
+  const draftBalance = usePartyBalance(partyId, 0, true);
+  const documentBalance = usePartyBalance(nav.viewing?.partyId ?? "", 0, true);
   const documentDraft = useMemo(() => (nav.viewing ? buildDraftFromDocument(nav.viewing) : null), [nav.viewing]);
   const shownDraft = documentDraft ?? draft;
   const images = useArticleImages(shownDraft.articles.map((a) => a.article));
@@ -132,7 +137,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
     const { articles, inputs } = draftFromDocument(document);
     load(articles, inputs);
     setPartyId(document.partyId);
-    setTransport({ biltyNumber: document.biltyNumber ?? "", transportVia: document.transportVia ?? "", remarks: document.remarks ?? "" });
+    setTransport({ bookNumber: document.bookNumber ?? "", biltyNumber: document.biltyNumber ?? "", transportVia: document.transportVia ?? "", remarks: document.remarks ?? "" });
     edit.start(document);
     nav.close();
   };
@@ -205,6 +210,7 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
           requestId,
           partyId,
           lines: draft.lines,
+          bookNumber: transport.bookNumber.trim() || null,
           biltyNumber: transport.biltyNumber.trim() || null,
           transportVia: transport.transportVia.trim() || null,
           remarks: transport.remarks.trim() || null,
@@ -224,6 +230,11 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
         if (result.outcome === "ALREADY_SAVED") push("success", copy.requests.alreadySavedTitle, copy.requests.gatepassAlreadySaved(code), undefined, next);
         else push("success", copy.gatepass.createdToast(code), copy.gatepass.createdToastBody(dozensText(result.totalQuantity ?? 0), party?.partyName ?? ""), undefined, next);
         resetDraft();
+        // Straight to its bill (owner, 28 Dec 2026): a gatepass left unbilled was being forgotten.
+        if (document && onMakeBill && document.status === GATEPASS_STATUS.CREATED) {
+          onMakeBill(document.id);
+          return;
+        }
         if (document) nav.show(document);
         else push("warning", copy.gatepass.createdToast(code), copy.gatepass.createdNotReloaded);
         return;
@@ -271,7 +282,6 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
             group={group}
             grid={draftGrid}
             expanded={expandedArticle === group.article}
-            image={images[group.article]}
             canAddColour={canAddColour}
             onToggle={() => toggleExpanded(group.article)}
             onRemove={() => removeArticle(group.article)}
@@ -357,33 +367,43 @@ export const GatepassPage: React.FC<GatepassPageProps> = ({ token, onNavigate, o
               {/* Hick's law (owner, 24 Nov 2026): finding a gatepass is one group, acting on this one another. */}
               <div className="gp-topbar-group">
                 <GatepassNavigator current={viewing?.gatepassNumber ?? null} latest={nav.latest} busy={nav.busy} onGo={(n) => void nav.goTo(n)} onNew={nav.close} onScanGatepass={(id) => void nav.openById(id)} />
-                <button type="button" className="btn btn-secondary" onClick={startNew} data-testid="gatepass-new">
+                <button type="button" className="btn gp-new-btn" onClick={startNew} data-testid="gatepass-new">
                   + {copy.gatepass.newGatepass}
                 </button>
+                {onOpenNotBilled ? <NotBilledBadge token={token} onOpen={onOpenNotBilled} /> : null}
               </div>
-              <span className="gp-topbar-divider" aria-hidden="true" />
               {viewing ? (
-                <ViewingActions
-                  document={viewing}
-                  onOpenInList={() => onNavigate("gatepass-list", viewing.id)}
-                  onPrint={printViewing}
-                  onEdit={canEdit ? () => startEdit(viewing) : undefined}
-                  onMakeBill={onMakeBill ? () => onMakeBill(viewing.id) : undefined}
-                />
-              ) : (
-                <button type="button" className="btn btn-primary" onClick={() => void create()} disabled={Boolean(blocker) || submitting} data-testid="gatepass-create">
-                  {submitting ? copy.gatepass.creating : copy.gatepass.createGatepass}
-                </button>
-              )}
+                <>
+                  <span className="gp-topbar-divider" aria-hidden="true" />
+                  <ViewingActions
+                    document={viewing}
+                    onOpenInList={() => onNavigate("gatepass-list", viewing.id)}
+                    onPrint={printViewing}
+                    onEdit={canEdit ? () => startEdit(viewing) : undefined}
+                    onMakeBill={onMakeBill ? () => onMakeBill(viewing.id) : undefined}
+                  />
+                </>
+              ) : null}
             </>
           )}
         </div>
       </header>
 
-      <div className="gp-workspace">
-        {viewing && documentDraft ? <GatepassDocumentView document={viewing} draft={documentDraft} balance={documentBalance} images={images} /> : renderDraft()}
-        <GatepassSummaryPanel party={summaryParty} draft={shownDraft} images={images} blocker={viewing ? null : blocker} />
-      </div>
+      <SummarySplit
+        total={dozensText(shownDraft.total)}
+        main={viewing && documentDraft ? <GatepassDocumentView document={viewing} draft={documentDraft} balance={documentBalance} images={images} /> : renderDraft()}
+        summary={<GatepassSummaryPanel
+          party={summaryParty}
+          draft={shownDraft}
+          blocker={viewing ? null : blocker}
+          // Create sits in the totals card, under the figures it creates (owner, 26 Dec 2026).
+          action={viewing || editing ? null : (
+            <button type="button" className="btn gp-summary-create" onClick={() => void create()} disabled={Boolean(blocker) || submitting} data-testid="gatepass-create">
+              {submitting ? copy.gatepass.creating : copy.gatepass.createGatepass}
+            </button>
+          )}
+        />}
+      />
     </div>
   );
 };

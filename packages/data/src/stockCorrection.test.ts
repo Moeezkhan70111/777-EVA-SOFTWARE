@@ -255,3 +255,37 @@ test("an administrator's own correction applies at once, and is still recorded a
     f.cleanup();
   }
 });
+
+// Owner, 24 Dec 2026: "in Store -> Stock don't make it ask for approval, make it a direct change; keep the reason
+// mandatory".
+test("the store's correction applies at once: stock, ledger and record agree, and the administrator is told", () => {
+  const f = createFixture();
+  try {
+    const applied = f.db.applyStockCorrection({ itemId: f.itemId, quantity: -3, reason: "3 packets damaged in handling", actorId: f.storekeeper.id });
+    assert.equal(applied.status, "APPROVED");
+    assert.equal(applied.reviewedBy, f.storekeeper.id, "made and approved by the same person, at once");
+    assert.match(applied.requestCode, /^SCR-\d{6}$/);
+    assert.equal(f.onHand(), 97);
+    const last = f.db.listInventoryStockEvents(f.itemId)[0];
+    assert.equal(Number(last?.quantity), -3);
+    assert.match(String(last?.note), new RegExp(`3 packets damaged in handling \\(${applied.requestCode}, by aslam\\)`));
+    const told = f.noticesFor(f.admin.id) as Array<{ title: string }>;
+    assert.ok(told.some((notice) => notice.title === "Stock corrected"), "the administrator is told it was done");
+    assert.ok(!told.some((notice) => notice.title === "Stock correction to approve"), "nothing is waiting for approval");
+    assert.equal(f.db.listStockCorrectionRequestsForItem(f.itemId).filter((r) => r.status === "PENDING").length, 0);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("the store's correction still needs a reason and an amount, and changes nothing without them", () => {
+  const f = createFixture();
+  try {
+    assert.throws(() => f.db.applyStockCorrection({ itemId: f.itemId, quantity: 5, reason: " ", actorId: f.storekeeper.id }), /Say why the count is wrong/);
+    assert.throws(() => f.db.applyStockCorrection({ itemId: f.itemId, quantity: 0, reason: "recount", actorId: f.storekeeper.id }), /how much the count is out by/);
+    assert.equal(f.onHand(), 100);
+    assert.equal(f.db.listStockCorrectionRequestsForItem(f.itemId).length, 0, "no record of a refused change");
+  } finally {
+    f.cleanup();
+  }
+});

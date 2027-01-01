@@ -1,11 +1,11 @@
-// SHOWROOM BILLS TO LEDGER PARTIES (owner, 20 Dec 2026, docs/65 phase 5, local 143).
+// SHOWROOM BILLS TO LEDGER PARTIES (owner, 20 Dec 2026, docs/65 phase 5, local 147).
 //
 // A party PC1 ticked Showroom allowed may buy at the showroom. Its bill is ON CREDIT: it takes no money at the counter
 // and goes on the party's one ledger as a sale, beside the factory's sales, with a Showroom badge. The showroom refuses
 // a party bill that would take the party over its balance limit, worked out exactly as the factory works it out
 // (getCurrentPartyBalance, which counts these bills too). The showroom never shows the balance itself.
 
-import { cartonsToDozens, fromPaisa, toPaisa } from "@erp/domain";
+import { PRICE_TYPE, cartonsToDozens, fromPaisa, toPaisa, type PriceType } from "@erp/domain";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { ShowroomBillRefused, showroomText } from "./showroomStock.js";
 import { showroomAllowedSql } from "./parties.js";
@@ -37,7 +37,7 @@ export const showroomPartyBillMethods = {
   /** The lines of a showroom bill for the Customer Ledger: each article and size, its colours, dozens, rate, less and net. */
   showroomLedgerLines(this: SqliteDatabase, billId: string): ShowroomLedgerLine[] {
     const rows = this.db.prepare(
-      `SELECT l.id, l.article, l.size, l.cartons, l.pair_rate_paisa, l.amount_paisa, l.net_paisa, pg.group_name,
+      `SELECT l.id, l.article, l.size, l.price_type, l.cartons, l.pair_rate_paisa, l.amount_paisa, l.net_paisa, pg.group_name,
          (SELECT GROUP_CONCAT(i.color, ', ') FROM showroom_bill_items i WHERE i.line_id = l.id) AS colors
        FROM showroom_bill_lines l
        LEFT JOIN product_variants pv ON pv.id = l.product_variant_id
@@ -46,7 +46,8 @@ export const showroomPartyBillMethods = {
     ).all(billId) as Array<Record<string, unknown>>;
     return rows.map((row) => ({
       id: showroomText(row.id), article: showroomText(row.article), size: showroomText(row.size), color: showroomText(row.colors ?? ""),
-      groupName: row.group_name ? showroomText(row.group_name) : null, quantity: cartonsToDozens(Number(row.cartons)),
+      groupName: row.group_name ? showroomText(row.group_name) : null,
+      priceType: row.price_type === PRICE_TYPE.B_TYPE ? PRICE_TYPE.B_TYPE : PRICE_TYPE.NORMAL, quantity: cartonsToDozens(Number(row.cartons)),
       unitPrice: fromPaisa(Number(row.pair_rate_paisa)), discount: fromPaisa(Number(row.amount_paisa) - Number(row.net_paisa)),
       totalPrice: fromPaisa(Number(row.net_paisa)),
     }));
@@ -78,6 +79,8 @@ export interface ShowroomLedgerLine {
   color: string;
   size: string;
   groupName: string | null;
+  /** NORMAL or B_TYPE, as the ledger marks a B line (owner, 29 Dec 2026). */
+  priceType: PriceType;
   quantity: number;
   unitPrice: number;
   discount: number;

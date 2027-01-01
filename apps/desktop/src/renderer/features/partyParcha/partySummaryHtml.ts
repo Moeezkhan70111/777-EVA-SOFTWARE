@@ -11,7 +11,7 @@ import { parchaDozens, parchaRupees, summaryLines, type SummaryLine } from "./pa
 //   ┌ Bills ─────────────────────────────┐  ┌ Summary 10 Nov – 15 Dec ─────────┐
 //   │ # │ Date │ Bill No. │ Qty │ Amount │  │ Previous balance       1,255,480 │
 //   │ 1 │ 10 Nov │ 13317  │ 20  │168,000 │  │ + Sales (before less)  4,028,400 │
-//   │ Total                568  3,433,680│  │ = Balance              5,283,880 │
+//   │ Total (before less)  672  4,028,400│  │ = Balance              5,283,880 │
 //   └────────────────────────────────────┘  │ − Receipts             2,126,937 │
 //                                           │ − Less  EVR Gents 672 × 600  403,200 │
 //                                           │ − Claims                       0 │

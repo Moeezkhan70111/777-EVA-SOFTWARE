@@ -11,7 +11,7 @@ export const LEDGER_TYPE = {
 } as const;
 export type LedgerType = (typeof LEDGER_TYPE)[keyof typeof LEDGER_TYPE];
 
-export interface LedgerLineItem { id: string; article: string; color: string; size: string; groupName: string | null; quantity: number; unitPrice: number; discount: number; totalPrice: number }
+export interface LedgerLineItem { id: string; article: string; color: string; size: string; groupName: string | null; priceType?: string; quantity: number; unitPrice: number; discount: number; totalPrice: number }
 
 export interface LedgerEntry {
   voucherId: string;
@@ -28,7 +28,7 @@ export interface LedgerEntry {
   referenceNo?: string;
   /** A cash voucher's kind: CLAIM for a customer's claim (CASH_VOUCHER_KIND), CASH otherwise. */
   voucherKind?: string;
-  /** Which site sold it (local 143): FACTORY for a sale voucher, SHOWROOM for a showroom bill on credit. */
+  /** Which site sold it (local 147): FACTORY for a sale voucher, SHOWROOM for a showroom bill on credit. */
   site?: "FACTORY" | "SHOWROOM";
   debitAmount: number;
   creditAmount: number;

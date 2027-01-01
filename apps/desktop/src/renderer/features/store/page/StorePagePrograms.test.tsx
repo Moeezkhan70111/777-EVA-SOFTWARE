@@ -45,12 +45,12 @@ const RECEIVING = {
 
 // The stations wait for the lease answer before they mount (LeasedStation, useWriteLease): one more
 // hop than 0.3.9 had, which can outlast the default second when the whole suite runs at once.
-const LEASE_SETTLES = { timeout: 3000 };
+const LEASE_SETTLES = { timeout: 6000 };
 
 function installApi() {
   const api = {
     listParties: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 1000 })),
-    getOpenRawMaterialReceivingSession: vi.fn(async () => RECEIVING),
+    getOpenRawMaterialReceivingSession: vi.fn(async (kind?: string) => (kind === "RETURN" ? null : RECEIVING)),
     getRawMaterialReceivingSessionSummary: vi.fn(async () => ({ session: RECEIVING, totalPackets: 0, byMaterial: [], scans: [] })),
     getOpenRawMaterialIssueSession: vi.fn(async () => null),
     getRawMaterialIssueSessionSummary: vi.fn(async () => null),

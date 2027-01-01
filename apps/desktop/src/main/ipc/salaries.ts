@@ -6,6 +6,9 @@
 //   getEmployee      one employee and their salary history: the card opened from a row.
 //   incrementEmployeeSalary   the same permission and lease: the salary up by a percentage or a fixed amount, on the
 //                    salary the person saw (expectedSalaryPaisa), kept as a line of the history.
+//   fireEmployee     the same permission and lease: a working employee marked as no longer working (owner, 23 Dec 2026).
+//   updateEmployee   the same permission and lease: the details put right, on the salary the person saw.
+//   deleteEmployee   the same permission and lease: the employee and their history removed for good, logged as a WARNING.
 //
 // Who added it is read here, never from the screen.
 //
@@ -30,6 +33,8 @@ export const SALARY_MESSAGES = {
   NOT_LOADED: "The employees could not be loaded. Try again.",
   NOT_FOUND: "That employee is not on this computer.",
   NOT_RAISED: "The salary could not be changed. Nothing was changed.",
+  NOT_FIRED: "The employee could not be marked as fired. Nothing was changed.",
+  NOT_DELETED: "The employee could not be deleted. Nothing was changed.",
   NOT_ALLOWED: "Your account does not have access to Salaries.",
 } as const;
 
@@ -45,6 +50,12 @@ export interface SalaryContext {
   /** Tells open screens what changed (main/dataChanged.ts). Nothing when absent. */
   announce?: (kinds: readonly DataKind[]) => void;
 }
+
+/** The employee form as typed, from the screen. */
+const draftOf = (fields: Record<string, unknown>) => ({
+  name: asString(fields.name), work: asString(fields.work), phone: asString(fields.phone),
+  monthlySalary: asString(fields.monthlySalary), joinedOn: asString(fields.joinedOn), salaryFrom: asString(fields.salaryFrom),
+});
 
 type Allowed = { ok: true; user: SessionUser } | { ok: false; reason: string };
 
@@ -115,14 +126,57 @@ export function registerSalaryHandlers(ctx: SalaryContext): void {
     }
   });
 
-  ipcMain.handle(IPC.createEmployee, (event, input?: unknown, opts?: unknown) => {
+  ipcMain.handle(IPC.fireEmployee, (event, employeeId?: unknown, opts?: unknown) => {
+    const who = allowed(event, opts);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    try {
+      const employee = db.fireEmployee(asString(employeeId));
+      logger.log({ module: "salaries", severity: "WARNING", operation: "fire-employee", deviceId, userId: who.user.id, message: `${employee.name} marked as fired by ${who.user.username}` });
+      announce([DATA_KIND.SALARIES]);
+      return { accepted: true, employee };
+    } catch (error) {
+      const reason = error instanceof EmployeeRefused ? error.message : refusalReason(error, SALARY_MESSAGES.BUSY, SALARY_MESSAGES.NOT_FIRED);
+      logger.log({ module: "salaries", severity: "WARNING", operation: "fire-employee-refused", deviceId, userId: who.user.id, message: reason });
+      return { accepted: false, reason };
+    }
+  });
+
+  ipcMain.handle(IPC.updateEmployee, (event, input?: unknown, opts?: unknown) => {
     const who = allowed(event, opts);
     if (!who.ok) return { accepted: false, reason: who.reason };
     const fields = asRecord(input);
-    const draft = {
-      name: asString(fields.name), work: asString(fields.work), phone: asString(fields.phone),
-      monthlySalary: asString(fields.monthlySalary), joinedOn: asString(fields.joinedOn),
-    };
+    const expectedSalaryPaisa = typeof fields.expectedSalaryPaisa === "number" ? fields.expectedSalaryPaisa : -1;
+    try {
+      const employee = db.updateEmployee({ employeeId: asString(fields.employeeId), draft: draftOf(fields), expectedSalaryPaisa });
+      logger.log({ module: "salaries", severity: "INFO", operation: "update-employee", deviceId, userId: who.user.id, message: `${employee.name} edited by ${who.user.username}, ${employee.monthlySalaryPaisa} paisa a month` });
+      announce([DATA_KIND.SALARIES]);
+      return { accepted: true, employee };
+    } catch (error) {
+      const reason = error instanceof EmployeeRefused ? error.message : refusalReason(error, SALARY_MESSAGES.BUSY, SALARY_MESSAGES.NOT_SAVED);
+      logger.log({ module: "salaries", severity: "WARNING", operation: "update-employee-refused", deviceId, userId: who.user.id, message: reason });
+      return { accepted: false, reason };
+    }
+  });
+
+  ipcMain.handle(IPC.deleteEmployee, (event, employeeId?: unknown, opts?: unknown) => {
+    const who = allowed(event, opts);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    try {
+      const employee = db.deleteEmployee(asString(employeeId));
+      logger.log({ module: "salaries", severity: "WARNING", operation: "delete-employee", deviceId, userId: who.user.id, message: `${employee.name} (${employee.id}, ${employee.monthlySalaryPaisa} paisa a month) deleted for good by ${who.user.username}` });
+      announce([DATA_KIND.SALARIES]);
+      return { accepted: true, employee };
+    } catch (error) {
+      const reason = error instanceof EmployeeRefused ? error.message : refusalReason(error, SALARY_MESSAGES.BUSY, SALARY_MESSAGES.NOT_DELETED);
+      logger.log({ module: "salaries", severity: "WARNING", operation: "delete-employee-refused", deviceId, userId: who.user.id, message: reason });
+      return { accepted: false, reason };
+    }
+  });
+
+  ipcMain.handle(IPC.createEmployee, (event, input?: unknown, opts?: unknown) => {
+    const who = allowed(event, opts);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    const draft = draftOf(asRecord(input));
     try {
       const employee = db.createEmployee(draft, who.user.username);
       logger.log({ module: "salaries", severity: "INFO", operation: "create-employee", deviceId, userId: who.user.id, message: `${employee.name}, ${employee.monthlySalaryPaisa} paisa a month` });

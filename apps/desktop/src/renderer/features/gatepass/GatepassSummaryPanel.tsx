@@ -2,24 +2,27 @@ import React from "react";
 import { ColorSwatch } from "../../components/shared/ColorSwatch";
 import { copy } from "../../config/copy";
 import { partyLine, type PartyFacts } from "../parties/PartyCard";
-import { ProductThumb } from "./ProductThumb";
 import { dozensText } from "./gatepassDraft";
-import type { ArticleImageMap } from "./useArticleImages";
-import { articleLabel, articleSlug, type GatepassDraft } from "./gatepassDraft";
+import { articleSlug, type GatepassDraft } from "./gatepassDraft";
 
 // The right-hand panel: the Gatepass as it will be created — party, every article with a
 // quantity, the colours on it, article totals and the grand total. Reads the same draft as
 // the cards, so it can never show a different number.
+//
+// THE ARTICLE IN TWO LINES (owner, 24 Dec 2026: "the article name got hidden, it turns into an ellipsis"): the article
+// itself big on the first line, never cut; its group and size as two small tags under it, so the panel stays narrow.
+// No picture here (owner, 24 Dec 2026): the cards on the left already show it.
 
 interface GatepassSummaryPanelProps {
   party: PartyFacts | null;
   draft: GatepassDraft;
-  images: ArticleImageMap;
   /** Why Create is disabled, shown under the totals; null when the document is ready. */
   blocker: string | null;
+  /** Create Gatepass, in the blue totals card under the figures (owner, 26 Dec 2026). */
+  action?: React.ReactNode;
 }
 
-export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ party, draft, images, blocker }) => {
+export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ party, draft, blocker, action }) => {
   const articles = draft.articles.filter((article) => article.total > 0);
 
   return (
@@ -41,12 +44,18 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
           <ul className="gp-summary-list">
             {articles.map((article) => (
               <li key={article.key} className="gp-summary-article" data-testid={`gatepass-summary-${articleSlug(article)}`}>
+                {/* Two rows on one grid: the article with its size beside it and its total, then its group, from the same left edge. */}
                 <div className="gp-summary-article-head">
-                  <ProductThumb article={article.article} src={images[article.article]} small />
-                  <span className="gp-summary-article-name">{articleLabel(article)}</span>
+                  <span className="gp-summary-article-line">
+                    <span className="gp-summary-article-name">{article.article}</span>
+                    <span className="gp-summary-tag gp-summary-tag--size">{article.size}</span>
+                  </span>
                   <span className="gp-summary-article-total">
                     <span className="gp-party-meta">{copy.columns.total}</span> <strong>{dozensText(article.total)}</strong>
                   </span>
+                  {article.groupName?.trim() ? (
+                    <span className="gp-summary-article-tags"><span className="gp-summary-tag">{article.groupName.trim()}</span></span>
+                  ) : null}
                 </div>
                 <ul className="gp-summary-colours">
                   {article.colours
@@ -78,6 +87,7 @@ export const GatepassSummaryPanel: React.FC<GatepassSummaryPanelProps> = ({ part
           <span className="gp-summary-foot-label">{copy.gatepass.grandTotalLabel}</span>
           <strong data-testid="gatepass-summary-total">{dozensText(draft.total)}</strong>
         </div>
+        {action ? <div className="gp-summary-action">{action}</div> : null}
       </div>
       {blocker && (
         <p className="gp-summary-hint" data-testid="gatepass-blocker">

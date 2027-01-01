@@ -21,6 +21,7 @@ const asPrintable = (bill: ShowroomBill): PrintableBill => ({
   gatepassCode: null,
   lineItems: bill.lines.map((line) => ({
     quantity: cartonsToPairs(line.cartons) / PAIRS_PER_DOZEN,
+    priceType: line.priceType,
     unitPrice: fromPaisa(line.pairRatePaisa),
     discount: fromPaisa(line.amountPaisa - line.netPaisa),
     article: line.article,

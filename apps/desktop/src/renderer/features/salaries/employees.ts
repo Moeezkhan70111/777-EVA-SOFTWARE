@@ -1,4 +1,4 @@
-import { EMPLOYEE_STATUS, SALARY_CHANGE_KIND, fromPaisa, type EmployeeStatus, type SalaryChangeKind } from "@erp/domain";
+import { EMPLOYEE_STATUS, SALARY_CHANGE_KIND, businessToday, fromPaisa, nextSalaryDate, type EmployeeStatus, type SalaryChangeKind } from "@erp/domain";
 import { formatMoney, formatWholeMoney } from "../../app/format";
 
 // The Salaries page's data (owner, 27 Nov 2026): every reply from the main process is checked before it is shown
@@ -11,6 +11,8 @@ export interface Employee {
   readonly phone: string | null;
   readonly monthlySalaryPaisa: number;
   readonly joinedOn: string | null;
+  /** The salary date set for them (owner, 24 Dec 2026): the day they take their salary, every month. Null where not known. */
+  readonly salaryFrom: string | null;
   readonly status: EmployeeStatus;
 }
 
@@ -43,10 +45,13 @@ export function employeeOf(value: unknown): Employee | null {
   const work = textOrNull(value.work);
   const phone = textOrNull(value.phone);
   const joinedOn = textOrNull(value.joinedOn);
+  // Missing on a reply from before the salary date: read as not known.
+  const salaryFrom = value.salaryFrom === undefined ? null : textOrNull(value.salaryFrom);
+  if (salaryFrom === undefined) return null;
   if (typeof id !== "string" || typeof name !== "string" || work === undefined || phone === undefined || joinedOn === undefined) return null;
   if (typeof monthlySalaryPaisa !== "number" || !Number.isInteger(monthlySalaryPaisa) || monthlySalaryPaisa < 0) return null;
   if (status !== EMPLOYEE_STATUS.ACTIVE && status !== EMPLOYEE_STATUS.LEFT) return null;
-  return { id, name, work, phone, monthlySalaryPaisa, joinedOn, status };
+  return { id, name, work, phone, monthlySalaryPaisa, joinedOn, salaryFrom, status };
 }
 
 const KINDS: ReadonlySet<string> = new Set(Object.values(SALARY_CHANGE_KIND));
@@ -92,8 +97,50 @@ export function parseEmployeeDetailReply(reply: unknown, failed: string): Reply<
   return employee ? { ok: true, value: employee } : { ok: false, reason: failed };
 }
 
+/** Up to two letters for a person's round face: "ALI RAZA" is "AR", "BILAL" is "BI". */
+export const initialsOf = (name: string): string => {
+  const words = name.trim().split(/\s+/).filter((word) => /^[A-Za-z0-9]/.test(word));
+  if (words.length === 0) return "?";
+  return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[1][0]).toUpperCase();
+};
+
 /** A percentage kept in hundredths, on screen: 1000 is "10", 750 is "7.5". */
 export const percentText = (hundredths: number): string => String(hundredths / 100);
 
 /** A salary on screen: whole rupees, or with its paisa when it has some. */
 export const salaryText = (paisa: number): string => (paisa % 100 === 0 ? formatWholeMoney(fromPaisa(paisa)) : formatMoney(fromPaisa(paisa)));
+
+/** Paisa as the salary box takes it: "25000", or "25000.50" (R15: whole numbers, no float). */
+export const typedSalaryOf = (paisa: number): string => {
+  const rupees = Math.trunc(paisa / 100);
+  const rest = paisa % 100;
+  return rest === 0 ? String(rupees) : `${rupees}.${String(rest).padStart(2, "0")}`;
+};
+
+/** Whether the salary was ever raised: then only Increment changes it. */
+export const wasRaised = (employee: EmployeeDetail): boolean => employee.history.some((line) => line.kind !== SALARY_CHANGE_KIND.START);
+
+/** When they take their next salary (the domain's nextSalaryDate), with whether it is today. Null for the fired. */
+export function nextSalaryOf(employee: Employee, today: string = businessToday()): { date: string; today: boolean } | null {
+  if (employee.status !== EMPLOYEE_STATUS.ACTIVE) return null;
+  const date = nextSalaryDate(employee.salaryFrom, today);
+  return date === null ? null : { date, today: date === today };
+}
+
+/** Whether an employee matches what was typed in the Salaries search: name, work or phone, any case; digits only for the phone. */
+export const employeeMatches = (employee: Pick<Employee, "name" | "work" | "phone">, search: string): boolean => {
+  const wanted = search.trim().toLowerCase();
+  if (!wanted) return true;
+  if (employee.name.toLowerCase().includes(wanted) || (employee.work ?? "").toLowerCase().includes(wanted)) return true;
+  const digits = wanted.replace(/\D/g, "");
+  return digits.length > 0 && (employee.phone ?? "").replace(/\D/g, "").includes(digits);
+};
+
+/**
+ * The Salaries table's order (owner, 25 Dec 2026: "sort salaries from highest to lowest"): working staff before the
+ * fired, as before, and within each the highest monthly salary first; equal salaries by name.
+ */
+export function bySalaryHighestFirst(rows: readonly Employee[]): Employee[] {
+  const rank = (employee: Employee): number => (employee.status === EMPLOYEE_STATUS.ACTIVE ? 0 : 1);
+  return [...rows].sort((a, b) => rank(a) - rank(b) || b.monthlySalaryPaisa - a.monthlySalaryPaisa || a.name.localeCompare(b.name));
+}

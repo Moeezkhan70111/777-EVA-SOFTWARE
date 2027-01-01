@@ -2,6 +2,7 @@
 // never talks to the cloud. Shown only when the app is started with ERP_PREVIEW_COMPUTERS=1 AND is
 // not an installed copy (syncWaiting.ts checks both). Never stored, never synced.
 
+import { LEASE_DOMAIN, type LeaseDomain } from "@erp/domain";
 import type { ConnectedComputer } from "./connectedComputers";
 
 const ACCOUNTS_SCREENS = ["dashboard", "customer-ledger", "party-parcha", "customer-balance", "cash-voucher-form", "cash-voucher-list",
@@ -33,15 +34,41 @@ export function previewOwnHiddenScreens(ownDeviceId: string): string[] {
   return previewHidden.get(ownDeviceId) ?? [];
 }
 
+/** Leases moved in the preview, by domain: kept in memory, gone when the app closes. */
+const previewMoved = new Map<LeaseDomain, string>();
+
+export function previewMoveLease(domain: LeaseDomain, deviceId: string): void {
+  previewMoved.set(domain, deviceId);
+}
+
+/** Changes still to send, as a sample: PC4 has two, so moving a right off it is refused until forced (in the real cloud). */
+const PREVIEW_PENDING: Readonly<Record<string, number | null>> = { "preview-pc4": 2, "preview-pc5": null };
+
 export function previewComputers(ownDeviceId: string): ConnectedComputer[] {
   return previewList(ownDeviceId).map((computer) => ({
     ...computer,
+    domains: Object.values(LEASE_DOMAIN).filter((domain) => holderOf(ownDeviceId, domain) === computer.deviceId),
     hiddenScreens: previewHidden.get(computer.deviceId) ?? [],
+    outboxPending: computer.deviceId in PREVIEW_PENDING ? PREVIEW_PENDING[computer.deviceId] ?? null : 0,
     site: previewSites.get(computer.deviceId) ?? "FACTORY",
   }));
 }
 
-function previewList(ownDeviceId: string): Array<Omit<ConnectedComputer, "hiddenScreens" | "site">> {
+/** Every lease and its holder in the preview, for the move dialog. */
+export function previewLeases(ownDeviceId: string): Array<{ domain: LeaseDomain; holderDeviceId: string | null; holderLabel: string | null }> {
+  const list = previewList(ownDeviceId);
+  return Object.values(LEASE_DOMAIN).map((domain) => {
+    const holder = holderOf(ownDeviceId, domain);
+    return { domain, holderDeviceId: holder, holderLabel: list.find((computer) => computer.deviceId === holder)?.label ?? null };
+  });
+}
+
+/** Who holds a domain in the preview: where it was moved, or else the sample computer that starts with it. */
+function holderOf(ownDeviceId: string, domain: LeaseDomain): string | null {
+  return previewMoved.get(domain) ?? previewList(ownDeviceId).find((computer) => computer.domains.includes(domain))?.deviceId ?? null;
+}
+
+function previewList(ownDeviceId: string): Array<Omit<ConnectedComputer, "hiddenScreens" | "outboxPending" | "site">> {
   return [
     { deviceId: ownDeviceId, label: "PC1 (preview)", lastSeenAt: minutesAgo(1), thisComputer: true, domains: ["ACCOUNTS", "PARTIES", "APPROVALS"],
       signedIn: [{ username: "Moeezkhan123", active: true, screens: ADMIN_SCREENS }, { username: "Accountant", active: false, screens: ACCOUNTS_SCREENS }] },

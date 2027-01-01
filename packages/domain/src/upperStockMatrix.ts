@@ -23,6 +23,8 @@ export const UPPER_STOCK_CATEGORY = {
   RAGZINE: "RAGZINE UPPER",
   PVC: "PVC UPPER",
   PASTING: "PASTING UPPER",
+  /** Uppers the store holds that are not finished yet: the UPPER (NOT READY) category, whatever their sub-category. */
+  NOT_READY: "NOT READY",
 } as const;
 export type UpperStockCategory = (typeof UPPER_STOCK_CATEGORY)[keyof typeof UPPER_STOCK_CATEGORY];
 
@@ -50,6 +52,8 @@ export interface UpperStockMaterial {
   type: string | null;
   onHand: number;
   unitCode: string;
+  /** False for an upper under UPPER (NOT READY) (owner, 25 Dec 2026: shown on Upper Stock too). Missing is ready. */
+  ready?: boolean;
 }
 
 export interface UpperMatrixRow {
@@ -106,6 +110,13 @@ const COMPARE: Record<UpperStockSort, (a: UpperMatrixArticle, b: UpperMatrixArti
 
 const articleKey = (material: UpperStockMaterial): string =>
   [attributeKey(material.categoryName), attributeKey(material.article), attributeKey(material.unitCode)].join("|");
+
+/** ALL is every upper, ready or not; NOT READY only the unfinished; a kind only its own finished sub-category. */
+const inCategory = (material: UpperStockMaterial, category: UpperStockCategory): boolean => {
+  if (category === UPPER_STOCK_CATEGORY.ALL) return true;
+  if (category === UPPER_STOCK_CATEGORY.NOT_READY) return material.ready === false;
+  return material.ready !== false && attributeKey(material.categoryName) === category;
+};
 
 const rowKey = (size: string, type: string): string => `${size}|${type}`;
 
@@ -165,7 +176,7 @@ export const buildUpperStockMatrix = (materials: readonly UpperStockMaterial[], 
   const category = query.category ?? UPPER_STOCK_CATEGORY.ALL;
   const groups = new Map<string, UpperStockMaterial[]>();
   for (const material of materials) {
-    if (category !== UPPER_STOCK_CATEGORY.ALL && attributeKey(material.categoryName) !== category) continue;
+    if (!inCategory(material, category)) continue;
     const key = articleKey(material);
     groups.set(key, [...(groups.get(key) ?? []), material]);
   }

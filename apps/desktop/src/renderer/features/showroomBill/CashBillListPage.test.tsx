@@ -73,7 +73,8 @@ describe("Showroom Cash Sales", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${copy.dateRange.label}: ${copy.dateRange.all}`) })); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: copy.dateRange.thisMonth })); });
     await waitFor(() => expect(api.listShowroomBills).toHaveBeenLastCalledWith({ page: 1, pageSize: 25, search: "ali", from: `${today.slice(0, 8)}01`, to: today, due: false, unconfirmed: false, sale: "ALL" }));
-    expect(screen.getByRole("button", { name: new RegExp(`^${copy.dateRange.label}: ${copy.dateRange.thisMonth}`) })).toBeInTheDocument();
+    // On the 1st the month so far is today alone, and the button says so.
+    expect(screen.getByRole("button", { name: new RegExp(`^${copy.dateRange.label}: (${copy.dateRange.thisMonth}|${copy.dateRange.today})`) })).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: text.dueOnly })); });
     await waitFor(() => expect(api.listShowroomBills).toHaveBeenLastCalledWith(expect.objectContaining({ due: true })));
     // All · Cash sales · Credit sales (owner, 21 Dec 2026): the main process does the choosing.

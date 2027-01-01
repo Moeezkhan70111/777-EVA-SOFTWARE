@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { parseShowroomParties, type ShowroomPartyOption } from "./showroomBillReply";
 
-// The parties the showroom may bill on credit (owner, 20 Dec 2026, local 143), read once when the bill opens.
+// The parties the showroom may bill on credit (owner, 20 Dec 2026, local 147), read once when the bill opens.
 
 export type ShowroomPartiesState =
   | { status: "loading" }

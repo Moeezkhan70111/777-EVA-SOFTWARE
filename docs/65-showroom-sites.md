@@ -49,7 +49,7 @@ ledgers would fill with sales that never happened, and showroom stock would have
 
 | # | Phase | Result |
 |---|---|---|
-| 1 | **Sites foundation** | Cloud 063: sites, each computer's site, the controller sets it. Site badge on Profile → Computers. Nothing else changes. |
+| 1 | **Sites foundation** | Cloud 071: sites, each computer's site, the controller sets it. Site badge on Profile → Computers. Nothing else changes. |
 | 2 | Stock by site | Carton stock and stock pages: All / Factory / Showroom. Records gain a site; no site = FACTORY. |
 | 3 | Stock Transfer | Send → in transit → receive, returns; worth at showroom. |
 | 4 | Showroom mode | A showroom computer opens with its screens only (Gatepass, Bill, Stock, Receive Transfer); its own number prefix (S-); showroom leases separate from factory leases. |
@@ -63,7 +63,7 @@ phases 2–4 keeps that open, it is built when needed.
 
 ## Phase 1 in detail
 
-**Cloud migration 063** (`063_sites.up.sql`, needs 006 and 062):
+**Cloud migration 071** (`071_sites.up.sql`, needs 006 and 062):
 
 - `factory_sites`: the sites of each factory, seeded `FACTORY` and `SHOWROOM` for every factory.
 - `device_sites`: one row per computer whose site was set; no row means `FACTORY`. Readable by the
@@ -86,7 +86,7 @@ phases 2–4 keeps that open, it is built when needed.
   locally (sync settings, never replicated), so it holds offline.
 - Profile → Computers: each computer shows a **Factory** or **Showroom** badge (words and icon, never
   colour alone). On the controller, a computer's detail has **Change site**, confirmed in a dialog.
-- A project without 063 shows every computer as Factory and offers no change.
+- A project without 071 shows every computer as Factory and offers no change.
 - Nothing else reads the site yet. No local migration, no record changes.
 
 ## Phase 2 in detail
@@ -97,7 +97,7 @@ from WAREHOUSE rows only), the reconciliation's store figure. The showroom's car
 `SHOWROOM` (`@erp/domain` `SITE_STOCK_LOCATION_TYPE`), so they can never be counted as free for a factory
 gatepass. `stock_projection_by_variant` stays the total of all places, which is the All figure.
 
-- **Local 140** rebuilds `stock_projection_by_location` with `SHOWROOM` added to its CHECK. Rows are copied
+- **Local 144** rebuilds `stock_projection_by_location` with `SHOWROOM` added to its CHECK. Rows are copied
   as they are. No row of that type exists until phase 3's Stock Transfer writes one.
 - **Carton Stock** has **All / Factory / Showroom** tabs. It opens on **Factory**, the cartons a gatepass here
   can take. The total card and the PDF name the view. The Showroom tab says it is empty until Stock Transfer.
@@ -115,7 +115,7 @@ Owner's rules (17 Dec 2026):
 | Return (showroom → factory) | The same document the other way: showroom sends, factory receives. |
 
 **Every carton is somewhere at every moment.** A transfer moves cartons through a third place, `TRANSIT`,
-added to `stock_projection_by_location` beside `SHOWROOM` (local 140). Each step is ordinary carton movements on
+added to `stock_projection_by_location` beside `SHOWROOM` (local 144). Each step is ordinary carton movements on
 `carton_stock_events`, the one place the figure moves (`moveCartonStock`), which travel like every other movement.
 
 | Step | Movements (factory → showroom; a return swaps WAREHOUSE and SHOWROOM) |
@@ -155,15 +155,15 @@ refused one waits on its computer, visible, for the owner.
 **Built in steps:**
 
 1. Rules and local records: `@erp/domain` transfer rules, local tables, the movements above, tests. No sync.
-2. Travel: the transfer as a leased record, the new movement types in the cloud (064, TEST first), order checks.
+2. Travel: the transfer as a leased record, the new movement types in the cloud (072, TEST first), order checks.
 3. Screens: Stock Transfer (send, edit, cancel, list), Receive Transfer, settle Short / check Extra; In transit on Carton Stock.
 
-**Release order:** 063 on TEST (after 061 and 062, which TEST lacks), the app checked against TEST,
-then 063 on production with the owner's approval, then the release.
+**Release order:** 071 on TEST (after 061 and 062, which TEST lacks), the app checked against TEST,
+then 071 on production with the owner's approval, then the release.
 
 ## Phase 4 in detail — showroom mode (step 4.1)
 
-**This computer's site.** Each pass keeps the site PC1 gave this computer (`sync.site`, cloud 063). The main process reads it through `main/ownSite.ts`, and the screens read it through `getOwnSite`. A change is announced like hidden screens, so a computer made a showroom one switches within a pass. A computer never given a site is a factory one. A development copy can be started as a showroom computer with `ERP_PREVIEW_SITE=SHOWROOM`; an installed copy ignores it.
+**This computer's site.** Each pass keeps the site PC1 gave this computer (`sync.site`, cloud 071). The main process reads it through `main/ownSite.ts`, and the screens read it through `getOwnSite`. A change is announced like hidden screens, so a computer made a showroom one switches within a pass. A computer never given a site is a factory one. A development copy can be started as a showroom computer with `ERP_PREVIEW_SITE=SHOWROOM`; an installed copy ignores it.
 
 **Showroom mode.** A showroom computer shows only the showroom's screens, for every account on it (`features/showroom/showroomMode.ts`): Carton Stock, Stock Transfer, Home, Dashboard, Profile, and Settings, Health and Logs for setting it up. Cash Customer Billing comes in step 4.2.
 
@@ -180,7 +180,7 @@ then 063 on production with the owner's approval, then the release.
 **Returns.** On a showroom computer, New transfer is a return to the factory (TO_FACTORY). Each box shows what the showroom holds (`getStockTransferArticle` reads the sending place's figures).
 
 **Still to do in phase 4:**
-- Grant the SHOWROOM_STOCK lease to the showroom PC. This needs cloud 064.
+- Grant the SHOWROOM_STOCK lease to the showroom PC. This needs cloud 072.
 - Step 4.2: done, below.
 - The "worth at showroom" figure: done. Carton Stock → Showroom shows an administrator on a factory computer "Worth at showroom": what the showroom holds × the Product List rate per pair. Cartons with no rate are left out and counted aloud.
 
@@ -195,4 +195,4 @@ Owner, 17 Dec 2026: "this is our current 100% final system design for a walk in 
 - **Saving** takes every colour's cartons out of SHOWROOM at once (SHOWROOM_SALE; no QR at the showroom), never below zero. The main process works out each line's cartons from its colours and checks every rate and less. It stores the bill's less, each line's rate, less, gross and net in paisa.
 - **Cancelling.** A saved bill is never edited or deleted. It is cancelled with a reason and its cartons go back (SHOWROOM_SALE_CANCEL).
 - **Print**: the factory bill's print, showing lines and the total before the less. The less is never on paper.
-- **Data**: local migration 142 (showroom_bills, showroom_bill_lines, showroom_bill_items) and cloud 065 (not applied anywhere yet). Bills travel as SHOWROOM_BILL under the SHOWROOM_STOCK lease.
+- **Data**: local migration 146 (showroom_bills, showroom_bill_lines, showroom_bill_items) and cloud 073 (not applied anywhere yet). Bills travel as SHOWROOM_BILL under the SHOWROOM_STOCK lease.

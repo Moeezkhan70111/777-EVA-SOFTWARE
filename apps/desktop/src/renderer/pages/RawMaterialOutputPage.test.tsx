@@ -34,7 +34,7 @@ const party = (id: string, partyCode: string, partyName: string, partyType: stri
   id, partyCode, partyName, partyType, status,
 });
 
-/** Two that may receive raw material, and two that may not. */
+/** One that may receive raw material on Move Out (the contractor), one only on Return Move Out (the supplier), and two that never may. */
 const PARTIES = [
   party("party-supplier", "PTY-0001", "ABC UPPER", "SUPPLIER"),
   party("party-contractor", "PTY-0002", "ASLAM UPPER MAKER", "CONTRACTOR"),
@@ -205,8 +205,7 @@ describe("RawMaterialOutputPage", () => {
     await ready();
 
     await openPartyList();
-    expect(await screen.findByRole("option", { name: /ABC UPPER/ })).toHaveTextContent("Supplier");
-    expect(screen.getByRole("option", { name: /ASLAM UPPER MAKER/ })).toHaveTextContent("Contractor");
+    expect(await screen.findByRole("option", { name: /ASLAM UPPER MAKER/ })).toHaveTextContent("Contractor");
   });
 
   it("finds the contractors when their type is typed", async () => {
@@ -230,8 +229,8 @@ describe("RawMaterialOutputPage", () => {
     renderPage();
     await ready();
 
-    await chooseParty(/ABC UPPER/);
-    expect(screen.getByTestId("party-type-badge")).toHaveTextContent("Supplier");
+    await chooseParty(/ASLAM UPPER MAKER/);
+    expect(screen.getByTestId("party-type-badge")).toHaveTextContent("Contractor");
     expect(newSessionButton()).toBeEnabled();
   });
 
@@ -270,7 +269,7 @@ describe("RawMaterialOutputPage", () => {
     const { api } = createFakeBackend();
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     await act(async () => {
       fireEvent.click(endSessionButton());
@@ -312,7 +311,7 @@ describe("RawMaterialOutputPage", () => {
     });
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     await scanCode(LABEL);
 
@@ -320,15 +319,15 @@ describe("RawMaterialOutputPage", () => {
     expect(screen.getByText(/End the session and start a new one/)).toBeInTheDocument();
   });
 
-  it("offers only active suppliers and contractors to move out to", async () => {
+  it("offers only active contractors to move out to: a supplier is reached by Return Move Out", async () => {
     createFakeBackend();
     renderPage();
     await ready();
 
     await openPartyList();
 
-    expect(await screen.findByRole("option", { name: /ABC UPPER/ })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /ASLAM UPPER MAKER/ })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /ASLAM UPPER MAKER/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /ABC UPPER/ })).toBeNull();
     expect(screen.queryByRole("option", { name: /WALK-IN CUSTOMER/ })).toBeNull();
     expect(screen.queryByRole("option", { name: /OLD CONTRACTOR/ })).toBeNull();
   });
@@ -337,7 +336,7 @@ describe("RawMaterialOutputPage", () => {
     const { rawMaterialIssueScan } = createFakeBackend();
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     await scanCode(LABEL);
 
@@ -351,7 +350,7 @@ describe("RawMaterialOutputPage", () => {
     const { rawMaterialIssueScan } = createFakeBackend();
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     await scanCode("RMQR_PTY000001_RM000001_000001");
     await scanCode("RMQR_PTY000001_RM000001_000002");
@@ -365,7 +364,7 @@ describe("RawMaterialOutputPage", () => {
     createFakeBackend();
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     await scanCode("SK6_RED_7/10_000001");
 
@@ -377,7 +376,7 @@ describe("RawMaterialOutputPage", () => {
     const { rawMaterialIssueScan } = createFakeBackend();
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     await scanCode(LABEL);
     await scanCode(LABEL);
@@ -420,7 +419,7 @@ describe("RawMaterialOutputPage", () => {
     const { rawMaterialIssueScan } = createFakeBackend();
     renderPage();
     await ready();
-    await startFor(/ABC UPPER/);
+    await startFor(/ASLAM UPPER MAKER/);
 
     const input = screen.getByLabelText("Scanner input") as HTMLInputElement;
     await act(async () => {
@@ -431,5 +430,31 @@ describe("RawMaterialOutputPage", () => {
 
     expect(input.value).toBe("");
     expect(rawMaterialIssueScan).not.toHaveBeenCalled();
+  });
+
+  // RETURN MOVE OUT (owner, 22 Dec 2026): the same station, for packets going back to their supplier.
+  it("Return Move Out offers only suppliers, opens its own kind of session, and says the packet was returned", async () => {
+    const { api } = createFakeBackend();
+    renderPage({ kind: "SUPPLIER_RETURN" });
+    const box = await screen.findByRole("combobox", { name: "Supplier" });
+
+    expect(api.getOpenRawMaterialIssueSession).toHaveBeenCalledWith("SUPPLIER_RETURN");
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(await screen.findByRole("option", { name: /ABC UPPER/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /ASLAM UPPER MAKER/ })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: /ABC UPPER/ }));
+    });
+    await act(async () => {
+      fireEvent.click(newSessionButton());
+    });
+    await screen.findByTestId("locked-party");
+    expect(api.startRawMaterialIssueSession).toHaveBeenCalledWith(expect.objectContaining({ kind: "SUPPLIER_RETURN" }));
+
+    await scanCode(LABEL);
+    await waitFor(() => expect(screen.getByTestId("scan-status")).toHaveTextContent("RETURNED TO SUPPLIER"));
+    expect(screen.getAllByText(/returned to ABC UPPER/).length).toBeGreaterThan(0);
   });
 });

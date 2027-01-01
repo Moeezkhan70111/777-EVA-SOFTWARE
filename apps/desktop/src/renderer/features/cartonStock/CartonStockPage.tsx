@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
-import { CARTON_STOCK_PAGE_SIZE, SITE, STOCK_VIEW, type CartonStockMatrix, type StockView } from "@erp/domain";
+import { CARTON_STOCK_PAGE_SIZE, SITE, STOCK_VIEW, type CartonStockMatrix, type Site, type StockView } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
-import { TabStrip } from "../../components/shared/TabStrip";
+import { TabStrip, type TabStripItem } from "../../components/shared/TabStrip";
 import { StateView } from "../../components/shared/StateView";
 import { KpiCard } from "../../components/dashboard/KpiCard";
 import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
@@ -10,7 +10,7 @@ import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { DATA_KIND } from "../../../shared/dataChange";
 import { useStockList, type StockRead } from "../kindStock/useStockList";
 import { ProductionStatusBox } from "../productionDay/ProductionStatusBox";
-import { useTodayMark } from "../productionDay/useProductionDay";
+import { countedDayLabel, useTodayMark } from "../productionDay/useProductionDay";
 import { CartonMatrixList } from "./CartonMatrixList";
 import { CartonCardsSkeleton, CartonStockSkeleton } from "./CartonStockSkeleton";
 import { parseCartonMatrixReply } from "./cartonMatrixReply";
@@ -22,6 +22,7 @@ import { useSession } from "../auth/SessionContext";
 import { stockViewsFor } from "../showroom/showroomMode";
 import { useOwnSite } from "../showroom/useOwnSite";
 import { ShowroomWorthCard } from "./ShowroomWorthCard";
+import { BStockPanel } from "./BStockPanel";
 
 // CARTON STOCK, FOR AN ADMINISTRATOR: the cartons in store, one matrix per article (the owner's
 // design), with a search and an article series picker. It only shows stock. Another computer's movement reaches
@@ -55,6 +56,13 @@ interface MatricesProps {
   endMarker: React.RefObject<HTMLDivElement | null>;
 }
 
+const NoCartons: React.FC<{ filtered: boolean; view: StockView }> = ({ filtered, view }) => {
+  if (filtered) return <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />;
+  if (view === STOCK_VIEW.SHOWROOM) return <StateView kind="empty" title={text.showroomEmptyTitle} hint={text.showroomEmptyHint} />;
+  if (view === STOCK_VIEW.TRANSIT) return <StateView kind="empty" title={text.transitEmptyTitle} hint={text.transitEmptyHint} />;
+  return <StateView kind="empty" title={text.emptyTitle} hint={text.emptyHint} />;
+};
+
 const Matrices: React.FC<MatricesProps> = ({ data, view, refreshing, filtered, loadingMore, endMarker }) => {
   if (data.articleCount === 0) return <NoCartons filtered={filtered} view={view} />;
   return (
@@ -68,19 +76,12 @@ const Matrices: React.FC<MatricesProps> = ({ data, view, refreshing, filtered, l
   );
 };
 
-const NoCartons: React.FC<{ filtered: boolean; view: StockView }> = ({ filtered, view }) => {
-  if (filtered) return <StateView kind="empty" title={text.noMatchTitle} hint={text.noMatchHint} />;
-  if (view === STOCK_VIEW.SHOWROOM) return <StateView kind="empty" title={text.showroomEmptyTitle} hint={text.showroomEmptyHint} />;
-  if (view === STOCK_VIEW.TRANSIT) return <StateView kind="empty" title={text.transitEmptyTitle} hint={text.transitEmptyHint} />;
-  return <StateView kind="empty" title={text.emptyTitle} hint={text.emptyHint} />;
-};
-
-/** toolbarEnd: the side-by-side button (StockSplitView), placed at the end of the toolbar. */
-export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ toolbarEnd = null }) => {
+/** Every colour but B, one matrix per article. toolbarEnd: the side-by-side button (StockSplitView). */
+/** site: this computer's (the page reads it once, for both tabs). */
+const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> = ({ toolbarEnd = null, site }) => {
   const api = useDesktopApi();
   const [series, setSeries] = useState("");
-  const { user, isAdmin } = useSession();
-  const site = useOwnSite(user?.id);
+  const { isAdmin } = useSession();
   const views = stockViewsFor(site, isAdmin);
   const [chosenView, setView] = useState<StockView>(STOCK_VIEW.FACTORY);
   const view = views.includes(chosenView) ? chosenView : views[0];
@@ -119,7 +120,6 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
   };
 
   return (
-    <div className="page-stack carton-stock-page">
       <div className="cs-panel">
         <TabStrip items={viewTabs(views)} active={view} onSelect={chooseView} label={text.viewsLabel} className="cs-views" />
         {/* The total and today's production first (owner, 16 Nov 2026), then the search and series under them. */}
@@ -130,7 +130,7 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
           ) : null}
           {/* The owner's figure (docs/65): the showroom's worth, for an administrator on a factory computer. */}
           {view === STOCK_VIEW.SHOWROOM && isAdmin && site !== SITE.SHOWROOM ? <ShowroomWorthCard /> : null}
-          {site === SITE.SHOWROOM ? null : <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} />}
+          {site === SITE.SHOWROOM ? null : <ProductionStatusBox variant="card" mark={today.value?.mark ?? null} loading={today.loading} error={today.error} cardLabel={countedDayLabel(today.value)} />}
         </div>
         <div className="cs-toolbar stock-toolbar">
           <SearchField value={stock.search} onChange={stock.setSearch} label={text.searchLabel} placeholder={text.searchPlaceholder}
@@ -142,6 +142,27 @@ export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode }> = ({ to
         </div>
         {body()}
       </div>
+  );
+};
+
+type StockTab = "colours" | "b";
+const TABS: TabStripItem<StockTab>[] = [
+  { id: "colours", label: text.tabColours },
+  { id: "b", label: text.tabB },
+];
+
+/** Carton Stock: the colours, and B maal on a tab of its own (owner, 29 Dec 2026). */
+/** token: the session, for Add B's article list (the main process authorises it). */
+// B maal is the factory's (owner, 29 Dec 2026): a showroom computer shows the colours only, with no B tab.
+export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode; token?: string }> = ({ toolbarEnd = null, token = "" }) => {
+  const [tab, setTab] = useState<StockTab>("colours");
+  const { user } = useSession();
+  const site = useOwnSite(user?.id);
+  const onShowroom = site === SITE.SHOWROOM;
+  return (
+    <div className="page-stack carton-stock-page">
+      {onShowroom ? null : <TabStrip items={TABS} active={tab} onSelect={setTab} label={text.tabsLabel} className="cs-tabs" />}
+      {tab === "b" && !onShowroom ? <BStockPanel toolbarEnd={toolbarEnd} token={token} /> : <ColourStockPanel toolbarEnd={toolbarEnd} site={site} />}
     </div>
   );
 };

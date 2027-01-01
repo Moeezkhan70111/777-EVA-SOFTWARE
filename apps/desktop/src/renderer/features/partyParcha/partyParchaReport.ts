@@ -1,4 +1,5 @@
 import { copy } from "../../config/copy";
+import { A4_PAGE_SIZE } from "../../platform/print";
 import { formatDate } from "../../utils/dates";
 import { escapeHtml } from "../../utils/html";
 import type { PartySummary } from "./partySummary";
@@ -48,7 +49,7 @@ const STYLES = `
 `;
 
 /** A4 portrait in inches, for printing the parcha straight to the printer. */
-export const PARCHA_PAGE_SIZE = { widthIn: 8.27, heightIn: 11.69 } as const;
+export const PARCHA_PAGE_SIZE = A4_PAGE_SIZE;
 
 export function partyParchaHtml(input: PartyParchaReportInput): string {
   const brand = input.logoDataUrl ? `<img src="${escapeHtml(input.logoDataUrl)}" alt="777" />` : `<div class="brand-text">777</div>`;

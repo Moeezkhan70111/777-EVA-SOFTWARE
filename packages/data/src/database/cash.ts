@@ -6,7 +6,7 @@
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import { refuseTestFinancialDocument } from "./stockProtection.js";
 import type { PagedResult, SaleVoucherLineRecord } from "./types.js";
-import { addMoney, formatLedgerSaleNumber, formatShowroomBillCode, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
+import { PRICE_TYPE, addMoney, formatLedgerSaleNumber, formatShowroomBillCode, fromPaisa, subtractMoney, toPaisa } from "@erp/domain";
 import { showroomPartyBillsPaisaSql } from "./showroomPartyBills.js";
 import { allocateNumberInRange } from "./numberRange.js";
 import { OPENING_BALANCE_ENTRY_NUMBER, customerOldLedgerPaisaSql, openingBalancePaisaSql } from "./partyOpeningBalances.js";
@@ -448,7 +448,7 @@ export const cashMethods = {
       referenceNo?: string;
       /** A cash voucher's kind: CLAIM for a customer's claim (local 127), CASH otherwise. Absent on other entries. */
       voucherKind?: string;
-      /** Which site sold it (local 143): FACTORY for a sale voucher, SHOWROOM for a showroom bill. Absent on other entries. */
+      /** Which site sold it (local 147): FACTORY for a sale voucher, SHOWROOM for a showroom bill. Absent on other entries. */
       site?: "FACTORY" | "SHOWROOM";
       debitAmount: number;  // Sales and Cash Payments
       creditAmount: number; // Cash Receipts and Sale Returns
@@ -459,6 +459,8 @@ export const cashMethods = {
         color: string;
         size: string;
         groupName: string | null;
+        /** B-TYPE marks a B maal line (owner, 29 Dec 2026: a B bill shows as B in the ledger). */
+        priceType: string;
         quantity: number;
         unitPrice: number;
         discount: number;
@@ -477,7 +479,7 @@ export const cashMethods = {
     const openingSales = this.db
       .prepare("SELECT COALESCE(SUM(total_amount_paisa), 0) as total FROM live_sale_vouchers WHERE party_id = ? AND voucher_date < ? AND status != 'CANCELLED' AND deleted_at IS NULL")
       .get(partyId, fromDate) as { total: number };
-    // Its showroom bills on credit before the range (local 143), counted with its sales.
+    // Its showroom bills on credit before the range (local 147), counted with its sales.
     const openingShowroom = this.db
       .prepare(`SELECT ${showroomPartyBillsPaisaSql("?", "b.business_date < ?")} AS total`)
       .get(partyId, fromDate) as { total: number };
@@ -559,14 +561,14 @@ export const cashMethods = {
         number: formatLedgerSaleNumber("FACTORY", String(sale.voucher_number)),
         date: String(sale.voucher_date),
         type: "SALE",
+        site: "FACTORY",
         description: `Sale voucher ${sale.voucher_number}${sale.remarks ? ` - ${sale.remarks}` : ''}`,
         subPartyUrdu: String(sale.sub_party_urdu || ""),
-        site: "FACTORY",
         amount: fromPaisa(Number(sale.total_amount_paisa)),
       });
     }
 
-    // Its showroom bills on credit (owner, 20 Dec 2026, local 143): sales too, with a Showroom badge and the bill's code.
+    // Its showroom bills on credit (owner, 20 Dec 2026, local 147): sales too, with a Showroom badge and the bill's code.
     const showroomSales = this.db
       .prepare(`SELECT id, bill_number, business_date, net_paisa, COALESCE(remarks, '') AS remarks FROM showroom_bills
         WHERE party_id = ? AND status = 'SAVED' AND business_date BETWEEN ? AND ? ORDER BY business_date ASC, created_at ASC`)
@@ -710,14 +712,14 @@ export const cashMethods = {
 
       // Get line items for sale vouchers
       // The ledger shows a line's figures only, not how its discount was arrived at.
-      let lineItems: Array<Omit<SaleVoucherLineRecord, "productVariantId" | "priceType" | "discountPerPair" | "discountSource">> = [];
+      let lineItems: Array<Omit<SaleVoucherLineRecord, "productVariantId" | "discountPerPair" | "discountSource">> = [];
       let saleDescription = tx.description;
       if (tx.type === "SALE" && tx.site === "SHOWROOM") {
         lineItems = this.showroomLedgerLines(tx.id);
       } else if (tx.type === "SALE") {
         const items = this.db
           .prepare(`
-            SELECT sli.id, pv.article, pv.color, pv.size, pg.group_name,
+            SELECT sli.id, pv.article, pv.color, pv.size, pg.group_name, sli.price_type,
                    sli.quantity, sli.unit_price_paisa, sli.discount_paisa, sli.total_price_paisa
             FROM sale_voucher_line_items sli
             JOIN product_variants pv ON pv.id = sli.product_variant_id
@@ -732,6 +734,7 @@ export const cashMethods = {
           color: String(it.color),
           size: String(it.size),
           groupName: it.group_name ? String(it.group_name) : null,
+          priceType: it.price_type === PRICE_TYPE.B_TYPE ? PRICE_TYPE.B_TYPE : PRICE_TYPE.NORMAL,
           quantity: Number(it.quantity),
           unitPrice: fromPaisa(Number(it.unit_price_paisa)),
           discount: fromPaisa(Number(it.discount_paisa)),

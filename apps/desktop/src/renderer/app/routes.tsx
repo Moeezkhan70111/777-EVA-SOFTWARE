@@ -46,6 +46,8 @@ export const APP_ROUTES = [
   "return-history",
   "store-receiving",
   "store-issuing",
+  "store-returning",
+  "store-returning-out",
   // The Munshi's station: tile cards instead of the navbar. Its cards open the Gatepass
   // screens that already exist; munshi-stock is the raw material Stock section with the
   // Munshi's own way back.

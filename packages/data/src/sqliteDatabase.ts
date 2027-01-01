@@ -49,6 +49,7 @@ import { rawMaterialHandMoveMethods, type RawMaterialHandMoveMethods } from "./d
 import { inventoryImportMethods, type InventoryImportMethods } from "./database/inventoryImport.js";
 import { partiesMethods, type PartiesMethods } from "./database/parties.js";
 import { salesMethods, type SalesMethods } from "./database/sales.js";
+import { bStockMethods, type BStockMethods } from "./database/bStock.js";
 import { saleReturnsMethods, type SaleReturnsMethods } from "./database/saleReturns.js";
 import { cashMethods, type CashMethods } from "./database/cash.js";
 import { purchasesMethods, type PurchasesMethods } from "./database/purchases.js";
@@ -503,6 +504,8 @@ export class SqliteDatabase
   preMigrationBackup: PreMigrationBackup | null = null;
   /** Set by the application at startup, from @erp/domain's CARTON_QR_ON_HOLD (main/leaseGuard.ts). */
   cartonQrOnHold = false;
+  /** This computer's store, which every B maal movement names (bStock.ts). Set at startup (main/ipc/index.ts). */
+  cartonStoreLocationId: string | null = null;
 
   constructor(private readonly options: SqliteDatabaseOptions) {
     this.dbPath = options.dbPath;
@@ -1761,6 +1764,7 @@ export interface SqliteDatabase
     InventoryImportMethods,
     PartiesMethods,
     SalesMethods,
+    BStockMethods,
     SaleReturnsMethods,
     CashMethods,
     PurchasesMethods,
@@ -1838,6 +1842,7 @@ Object.assign(
   inventoryImportMethods,
   partiesMethods,
   salesMethods,
+  bStockMethods,
   saleReturnsMethods,
   cashMethods,
   purchasesMethods,

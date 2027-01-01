@@ -16,7 +16,7 @@ const DEVICE = "dev-gate-holder";
 const PC2 = "47c0dace-fe68-42cb-989c-e94f69c62c0f";
 const NOW = "2026-10-06T06:00:00.000Z";
 const idGen = { nextId: () => crypto.randomUUID() };
-const YEAR = { fromDate: "2026-01-01", toDate: "2026-12-31" };
+const YEAR = { fromDate: "2026-01-01", toDate: "2099-12-31" };
 const repoFile = (...parts: string[]) => path.resolve(process.cwd(), "../..", ...parts);
 
 type Db = SqliteDatabase["db"];

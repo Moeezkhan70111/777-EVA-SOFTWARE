@@ -75,11 +75,14 @@ export const IncrementForm: React.FC<IncrementFormProps> = ({ employee, onBusy, 
     <form id={INCREMENT_FORM_ID} className="sal-form" aria-label={text.incrementTitle} noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="form-group sal-field">
         <span className="input-label" id="sal-increment-kind">{text.incrementBy}</span>
-        <div className="sa-toggle" role="group" aria-labelledby="sal-increment-kind">
+        {/* One tray, two halves (owner, 24 Dec 2026: "improve these buttons"): the Pictures segmented control's look, each
+            half with its unit in a round badge so the choice reads before the words. */}
+        <div className="sal-kinds" role="group" aria-labelledby="sal-increment-kind">
           {KINDS.map((kind) => (
-            <button key={kind} type="button" className={draft.kind === kind ? "sa-toggle-btn is-on" : "sa-toggle-btn"} aria-pressed={draft.kind === kind}
+            <button key={kind} type="button" className={draft.kind === kind ? "sal-kind is-on" : "sal-kind"} aria-pressed={draft.kind === kind}
               onClick={() => setDraft((previous) => ({ ...previous, kind, value: "" }))}>
-              {text.incrementKinds[kind]}
+              <span className="sal-kind-glyph" aria-hidden="true">{text.incrementGlyphs[kind]}</span>
+              <span className="sal-kind-name">{text.incrementKinds[kind]}</span>
             </button>
           ))}
         </div>

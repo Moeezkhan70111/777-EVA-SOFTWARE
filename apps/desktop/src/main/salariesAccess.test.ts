@@ -23,17 +23,14 @@ beforeEach(() => {
 afterEach(() => rmSync(dataRoot, { recursive: true, force: true }));
 
 describe("which computers show Salaries", () => {
-  it("is PASSWORD on PC1, OPEN on PC3 and HIDDEN on every other computer", () => {
-    expect(accessForDevice(PC1)).toBe(SALARIES_ACCESS.PASSWORD);
-    expect(accessForDevice(PC3)).toBe(SALARIES_ACCESS.OPEN);
-    expect(accessForDevice(PC4)).toBe(SALARIES_ACCESS.HIDDEN);
-    expect(accessForDevice("")).toBe(SALARIES_ACCESS.HIDDEN);
+  it("asks for the password on every computer: PC1, PC3 (the boss) and every other (owner, 24 Dec 2026)", () => {
+    for (const device of [PC1, PC3, PC4, ""]) expect(accessForDevice(device)).toBe(SALARIES_ACCESS.PASSWORD);
   });
 
-  it("refuses every salary read on a hidden computer, and opens on PC3 without a password", () => {
+  it("refuses every salary read until unlocked, on PC3 too, and a password set on one computer is not another's", () => {
+    expect(() => gateFor(PC3).requireOpen("u1")).toThrow(SalariesLockedError);
     expect(() => gateFor(PC4).requireOpen("u1")).toThrow(SalariesLockedError);
-    expect(() => gateFor(PC3).requireOpen("u1")).not.toThrow();
-    expect(gateFor(PC3).status("u1")).toEqual({ access: SALARIES_ACCESS.OPEN, passwordSet: false, unlocked: true });
+    expect(gateFor(PC3).status("u1")).toEqual({ access: SALARIES_ACCESS.PASSWORD, passwordSet: false, unlocked: false });
   });
 });
 

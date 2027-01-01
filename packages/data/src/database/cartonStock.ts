@@ -22,6 +22,8 @@ import {
   CARTON_STOCK_EVENT_TYPE,
   cartonMovementMayGoBelowZero,
   cartonStockDelta,
+  isBBillMovement,
+  isBStockMovement,
   isCartonAdjustment,
   isCartonStockEventType,
   isCartonTransferMovement,
@@ -65,7 +67,7 @@ const quantityIn = (sql: CartonSql, query: string, ...params: Bindable[]): numbe
 
 export interface CartonMove {
   variantId: string;
-  /** The place's type: the store (WAREHOUSE) unless a Stock Transfer names SHOWROOM or TRANSIT (local 140). */
+  /** The place's type: the store (WAREHOUSE) unless a Stock Transfer names SHOWROOM or TRANSIT (local 144). */
   locationType?: string;
   locationId: string;
   delta: number;
@@ -81,6 +83,8 @@ export interface CartonMove {
 
 /** THE ONE PLACE the carton figure moves: both projections, together, never below zero but for a gatepass. */
 export function moveCartonStock(sql: CartonSql, move: CartonMove): void {
+  // B maal has no colour: its figure is the sum of its own movements per article + size (bStock.ts), never a colour's.
+  if (move.eventType !== undefined && isBStockMovement(move.eventType)) return;
   const mayGoBelowZero = !move.refuseBelowZero && move.eventType !== undefined && cartonMovementMayGoBelowZero(move.eventType);
   if (move.delta < 0 && !mayGoBelowZero) {
     takeCartons(sql, move);
@@ -148,9 +152,11 @@ export interface CartonStockMovement {
   readonly gatepassLineId?: string | null;
   /** Required on an adjustment: why the figure moved. */
   readonly reason?: string | null;
+  /** Required on a B bill movement: the bill it belongs to (local 143). */
+  readonly saleVoucherId?: string | null;
   /** Refuse below zero even where the type may go there: carton QR scanning is on (see CartonMove). */
   readonly refuseBelowZero?: boolean;
-  /** A Stock Transfer's movement names its transfer, line and step (local 141). */
+  /** A Stock Transfer's movement names its transfer, line and step (local 145). */
   readonly transfer?: {
     readonly transferId: string;
     readonly lineId: string;
@@ -158,7 +164,7 @@ export interface CartonStockMovement {
     readonly direction: string;
     readonly revision: number;
   } | null;
-  /** A showroom sale movement names its bill and item, and is at the showroom (local 142). */
+  /** A showroom sale movement names its bill and item, and is at the showroom (local 146). */
   readonly showroomSale?: ShowroomSaleRef | null;
 }
 
@@ -195,13 +201,14 @@ export function recordCartonStockMovement(sql: CartonSql, movement: CartonStockM
     .prepare(
       `INSERT INTO carton_stock_events (
          id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id,
-         created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
+         created_by, created_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason, sale_voucher_id,
          transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision${saleRef ? ", showroom_bill_id, showroom_bill_item_id" : ""}
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${saleRef ? ", ?, ?" : ""})`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${saleRef ? ", ?, ?" : ""})`
     )
     .run(
       id, movement.variantId, movement.eventType, movement.cartons, delta, locationType, movement.locationId,
       movement.createdBy, movement.createdAt, movement.manualProductionEntryId ?? null, movement.gatepassId ?? null, movement.gatepassLineId ?? null, movement.reason ?? null,
+      movement.saleVoucherId ?? null,
       transfer?.transferId ?? null, transfer?.lineId ?? null, transfer?.step ?? null, transfer?.direction ?? null, transfer?.revision ?? null,
       ...(saleRef ? [saleRef.billId, saleRef.itemId] : [])
     );
@@ -272,8 +279,10 @@ export interface CartonStockEventPayload {
   readonly reason: string | null;
   /** A Stock Transfer's movement names its transfer, line, step, direction and revision; every other movement null. */
   readonly transfer: CartonTransferRef | null;
-  /** A showroom sale movement names its bill and item; every other movement null (local 142). */
+  /** A showroom sale movement names its bill and item; every other movement null (local 146). */
   readonly showroomSale: ShowroomSaleRef | null;
+  /** The B bill a B_BILL_ISSUE or B_BILL_RETURN belongs to; null on every other movement. */
+  readonly saleVoucherId: string | null;
 }
 
 export interface ShowroomSaleRef {
@@ -318,7 +327,8 @@ function readTransferRef(payload: Record<string, unknown>): CartonTransferRef | 
 function movementPlaceOk(eventType: CartonStockEventType, payload: Record<string, unknown>, transfer: CartonTransferRef | null, saleRef: ShowroomSaleRef | null): boolean {
   const transferNamed = [payload.transferId, payload.transferLineId, payload.transferStep, payload.transferDirection, payload.transferRevision];
   const saleNamed = [payload.showroomBillId, payload.showroomBillItemId];
-  const othersNamed = [payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId];
+  // A B bill's movement names its bill (sale_voucher_id); a transfer or showroom sale never does.
+  const othersNamed = [payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.saleVoucherId];
   if (isCartonTransferMovement(eventType)) {
     return transfer !== null && TRANSFER_PLACES.has(payload.locationType) && [...othersNamed, ...saleNamed].every(isAbsent);
   }
@@ -348,7 +358,7 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
   const locationId = requiredText(payload.locationId);
   const createdAt = requiredText(payload.createdAt);
   const { eventType, quantity, balanceDelta } = payload;
-  const references = [payload.createdBy, payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.reason].map(optionalText);
+  const references = [payload.createdBy, payload.manualProductionEntryId, payload.gatepassId, payload.gatepassLineId, payload.reason, payload.saleVoucherId].map(optionalText);
   if (eventId === null || productVariantId === null || locationId === null || createdAt === null) return null;
   if (!isCartonStockEventType(eventType)) return null;
   const transfer = isCartonTransferMovement(eventType) ? readTransferRef(payload) : null;
@@ -357,8 +367,9 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) return null;
   if (balanceDelta !== cartonStockDelta(eventType, quantity)) return null;
   if (references.some((reference) => !reference.ok)) return null;
-  const [createdBy, manualProductionEntryId, gatepassId, gatepassLineId, reason] = references.map((reference) => reference.value);
+  const [createdBy, manualProductionEntryId, gatepassId, gatepassLineId, reason, saleVoucherId] = references.map((reference) => reference.value);
   if (isCartonAdjustment(eventType) && (!reason || !createdBy)) return null;
+  if (isBBillMovement(eventType) && !saleVoucherId) return null;
   return {
     eventId, productVariantId, eventType, quantity, balanceDelta, locationType: String(payload.locationType), locationId, createdAt,
     createdBy: createdBy ?? null,
@@ -368,6 +379,7 @@ export function readCartonStockEventPayload(payload: Record<string, unknown>): C
     reason: reason ?? null,
     transfer,
     showroomSale,
+    saleVoucherId: saleVoucherId ?? null,
   };
 }
 
@@ -394,6 +406,7 @@ export function cartonStockEventPayloadOf(row: Record<string, unknown>): CartonS
     transferRevision: row.transfer_revision == null ? null : Number(row.transfer_revision),
     showroomBillId: row.showroom_bill_id ?? null,
     showroomBillItemId: row.showroom_bill_item_id ?? null,
+    saleVoucherId: row.sale_voucher_id ?? null,
   });
 }
 

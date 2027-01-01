@@ -97,10 +97,11 @@ describe("Cash Customer Billing", () => {
     expect(api.saveShowroomBill.mock.calls[0][0]).toMatchObject({
       customerName: "Ali",
       billLessPerPairPaisa: 2_000,
-      items: [{ productVariantId: "v-red-46", cartons: 2 }, { productVariantId: "v-blue-710", cartons: 2 }, { productVariantId: "v-red-710", cartons: 4 }],
+      items: [{ productVariantId: "v-blue-710", cartons: 2 }, { productVariantId: "v-red-710", cartons: 4 }, { productVariantId: "v-red-46", cartons: 2 }],
       lines: [
-        { article: "SK6", size: "4/6", priceType: "NORMAL", pairRatePaisa: 50_000, lessPerPairPaisa: 1_500 },
+        // In the store's size order (compareSizes: 7/10 before 4/6), as the factory's bill.
         { article: "SK6", size: "7/10", priceType: "NORMAL", pairRatePaisa: 55_000, lessPerPairPaisa: 2_000 },
+        { article: "SK6", size: "4/6", priceType: "NORMAL", pairRatePaisa: 50_000, lessPerPairPaisa: 1_500 },
       ],
     });
     // Saved shows on the button for a moment (ProgressButton DONE_MS), then the saved bill opens.

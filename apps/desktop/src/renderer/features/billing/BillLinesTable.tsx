@@ -24,8 +24,24 @@ interface BillLinesTableProps {
   quantitySource?: QuantitySource | null;
   onFieldChange: (index: number, field: EditableLineField, value: number) => void;
   onPriceTypeChange: (index: number, priceType: PriceType) => void;
+  /** A B bill: every line is B-type, so a B after the article stands in for the type dropdown (owner, 29 Dec 2026). */
+  bBill?: boolean;
   onRemove: (index: number) => void;
 }
+
+/** A B line's A price or its set's 7/10 price, in a column of its own, so the B price can be checked against them. */
+const CheckRateCell: React.FC<{ value: number | null; testId: string }> = ({ value, testId }) => (
+  <td className="num" data-testid={testId}>
+    {value === null ? <span className="bill-figure bill-figure--muted">—</span> : <ComputedCell value={value} muted />}
+  </td>
+);
+
+/** The table's columns: a B bill swaps type, cartons and less for the two check rates. */
+const headersFor = (bBill: boolean): Array<{ label: string; numeric?: boolean }> => {
+  if (!bBill) return HEADERS;
+  const kept = HEADERS.filter((header) => !B_BILL_HIDDEN.has(header.label));
+  return [kept[0], ...B_CHECK_HEADERS, ...kept.slice(1)];
+};
 
 /** The words for locked quantities: the note above the table, its hint, and the line under each figure. */
 export interface QuantitySource {
@@ -37,11 +53,20 @@ export interface QuantitySource {
 const gatepassSource = (code: string | null | undefined): QuantitySource | null =>
   code ? { title: copy.billing.quantityFromGatepass(code), hint: copy.billing.quantityLockedHint, cell: copy.billing.quantityLockedCell(code) } : null;
 
+const TYPE_HEADER = copy.columns.type;
+const CARTONS_HEADER = copy.billing.cartons;
+/** A B bill has no type dropdown, no cartons and no less (owner, 29 Dec 2026). */
+const B_BILL_HIDDEN = new Set<string>([TYPE_HEADER, CARTONS_HEADER, copy.billing.pairLess, copy.billing.totalLess]);
+/** In their place, after the article: its A rate and its set's 7/10 rate, to check the B rate by. */
+const B_CHECK_HEADERS: Array<{ label: string; numeric?: boolean }> = [
+  { label: copy.billing.bNormalPrice, numeric: true },
+  { label: copy.billing.bBasePrice, numeric: true },
+];
 const HEADERS: Array<{ label: string; numeric?: boolean }> = [
   { label: copy.billing.articleSize },
-  { label: copy.columns.type },
+  { label: TYPE_HEADER },
   { label: copy.billing.dozens, numeric: true },
-  { label: copy.billing.cartons, numeric: true },
+  { label: CARTONS_HEADER, numeric: true },
   { label: copy.billing.pairRate, numeric: true },
   { label: copy.columns.amount, numeric: true },
   { label: copy.billing.pairLess, numeric: true },
@@ -52,7 +77,7 @@ const HEADERS: Array<{ label: string; numeric?: boolean }> = [
 
 const sourceLabel = (line: BillLine): string => (line.discSource ? copy.billing.discountSource[line.discSource] : "");
 
-export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled, gatepassCode, quantitySource, onFieldChange, onPriceTypeChange, onRemove }) => {
+export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled, gatepassCode, quantitySource, onFieldChange, onPriceTypeChange, bBill = false, onRemove }) => {
   if (lines.length === 0) {
     return <StateView kind="empty" compact title={copy.billing.noLinesOnBill} />;
   }
@@ -71,7 +96,7 @@ export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled,
       <table className="gp-table bill-lines" data-testid="bill-lines">
         <thead>
           <tr>
-            {HEADERS.map((header, index) => (
+            {headersFor(bBill).map((header, index) => (
               <th key={index} className={header.numeric ? "num" : undefined} scope="col">
                 {header.label}
               </th>
@@ -83,11 +108,18 @@ export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled,
             const name = `${line.article} ${line.size}`;
             const isBType = line.priceType === "B_TYPE";
             return (
-              <tr key={line.id ?? `${line.productVariantId}-${index}`} data-testid="bill-line">
+              // A line with no rate shows red until one is typed (owner, 28 Dec 2026).
+              <tr key={line.id ?? `${line.productVariantId}-${index}`} className={line.pairRate > 0 ? undefined : "is-no-rate"} data-testid="bill-line">
                 <td>
-                  <span className="bill-line-article">{line.article}</span>
+                  <span className="bill-line-article">
+                    {line.article}
+                    {bBill ? <span className="bill-line-b" title={copy.billing.priceTypeBType}>{copy.billing.bMark}</span> : null}
+                  </span>
                   <span className="bill-line-size">{line.size}</span>
                 </td>
+                {bBill ? <CheckRateCell value={line.normalRate} testId="bill-line-a-rate" /> : null}
+                {bBill ? <CheckRateCell value={line.bBaseRate ?? null} testId="bill-line-base-rate" /> : null}
+                {bBill ? null : (
                 <td>
                   <select
                     className="bill-type-select"
@@ -100,6 +132,7 @@ export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled,
                     <option value="B_TYPE">{copy.billing.priceTypeBType}</option>
                   </select>
                 </td>
+                )}
                 <td className="num">
                   {locked ? (
                     <>
@@ -110,12 +143,13 @@ export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled,
                     <LineNumberInput value={line.dznQty} onChange={(value) => onFieldChange(index, "dznQty", value)} label={`${copy.billing.dozens} ${name}`} disabled={disabled} />
                   )}
                 </td>
-                <td className="num"><ComputedCell value={line.unitQty} muted /></td>
+                {bBill ? null : <td className="num"><ComputedCell value={line.unitQty} muted /></td>}
                 <td className="num">
                   <LineNumberInput value={line.pairRate} onChange={(value) => onFieldChange(index, "pairRate", value)} label={`${copy.billing.pairRate} ${name}`} disabled={disabled} />
-                  <span className="bill-line-hint">{copy.billing.perDozen(formatFigure(line.dznRate))}</span>
+                  {line.pairRate > 0 ? <span className="bill-line-hint">{copy.billing.perDozen(formatFigure(line.dznRate))}</span> : <span className="bill-line-hint bill-line-no-rate">⚠ {copy.billing.noRate}</span>}
                 </td>
                 <td className="num"><ComputedCell value={line.amount} /></td>
+                {bBill ? null : (
                 <td className="num">
                   <LineNumberInput value={line.pairDisc} onChange={(value) => onFieldChange(index, "pairDisc", value)} label={`${copy.billing.pairLess} ${name}`} disabled={disabled || isBType} />
                   {!isBType && (
@@ -125,7 +159,8 @@ export const BillLinesTable: React.FC<BillLinesTableProps> = ({ lines, disabled,
                     </span>
                   )}
                 </td>
-                <td className="num"><ComputedCell value={line.totalDisc} muted /></td>
+                )}
+                {bBill ? null : <td className="num"><ComputedCell value={line.totalDisc} muted /></td>}
                 <td className="num"><ComputedCell value={line.total} strong /></td>
                 <td>
                   {locked ? null : (

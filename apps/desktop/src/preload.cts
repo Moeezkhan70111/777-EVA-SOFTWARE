@@ -82,7 +82,7 @@ contextBridge.exposeInMainWorld("desktop", {
     listWorkSections: () => ipcRenderer.invoke(IPC.listWorkSections),
     startRawMaterialReceivingSession: (partyId: string, opts?: Record<string, unknown>) =>
       ipcRenderer.invoke(IPC.startRawMaterialReceivingSession, partyId, opts),
-    getOpenRawMaterialReceivingSession: () => ipcRenderer.invoke(IPC.getOpenRawMaterialReceivingSession),
+    getOpenRawMaterialReceivingSession: (kind?: string) => ipcRenderer.invoke(IPC.getOpenRawMaterialReceivingSession, kind),
     closeRawMaterialReceivingSession: (sessionId: string) =>
       ipcRenderer.invoke(IPC.closeRawMaterialReceivingSession, sessionId),
     getRawMaterialReceivingSessionSummary: (sessionId: string) =>
@@ -93,7 +93,7 @@ contextBridge.exposeInMainWorld("desktop", {
       ipcRenderer.invoke(IPC.rawMaterialReceiptScan, rawScan, opts),
     startRawMaterialIssueSession: (opts?: Record<string, unknown>) =>
       ipcRenderer.invoke(IPC.startRawMaterialIssueSession, opts),
-    getOpenRawMaterialIssueSession: () => ipcRenderer.invoke(IPC.getOpenRawMaterialIssueSession),
+    getOpenRawMaterialIssueSession: (kind?: string) => ipcRenderer.invoke(IPC.getOpenRawMaterialIssueSession, kind),
     listRawMaterialIssueSessions: (filters?: Record<string, unknown>) => ipcRenderer.invoke(IPC.listRawMaterialIssueSessions, filters),
     closeRawMaterialIssueSession: (sessionId: string) =>
       ipcRenderer.invoke(IPC.closeRawMaterialIssueSession, sessionId),
@@ -159,7 +159,7 @@ contextBridge.exposeInMainWorld("desktop", {
     editHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editHandVoucher, input, opts),
     deleteHandVoucher: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.deleteHandVoucher, input, opts),
     reverseStoreScans: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.reverseStoreScans, input, opts),
-    getHandVoucher: (direction: string, voucherNumber: number | null, opts?: { token?: string }) => ipcRenderer.invoke(IPC.getHandVoucher, direction, voucherNumber, opts),
+    getHandVoucher: (direction: string, voucherNumber: number | null, opts?: { token?: string; purpose?: string }) => ipcRenderer.invoke(IPC.getHandVoucher, direction, voucherNumber, opts),
     saveCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.saveCustomerOrder, input, opts),
     editCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.editCustomerOrder, input, opts),
     cancelCustomerOrder: (input: Record<string, unknown>, opts?: { token?: string }) => ipcRenderer.invoke(IPC.cancelCustomerOrder, input, opts),
@@ -298,6 +298,8 @@ contextBridge.exposeInMainWorld("desktop", {
     adjustCartonStock: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.adjustCartonStock, input),
     getCartonStockReconciliation: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getCartonStockReconciliation, query),
     getCartonStockMatrix: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getCartonStockMatrix, query),
+    getBStock: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getBStock, query),
+    adjustBStock: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.adjustBStock, input),
     postCartonStockAdjustment: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.postCartonStockAdjustment, input),
     getCartonAdjustmentArticle: (article: string) => ipcRenderer.invoke(IPC.getCartonAdjustmentArticle, article),
     listCartonStockAdjustments: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.listCartonStockAdjustments, query),
@@ -331,7 +333,7 @@ contextBridge.exposeInMainWorld("desktop", {
     listManualProduction: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.listManualProduction, query),
     voidManualProduction: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.voidManualProduction, input),
     saveManualProduction: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.saveManualProduction, input),
-    completeProductionDay: () => ipcRenderer.invoke(IPC.completeProductionDay),
+    completeProductionDay: (input?: Record<string, unknown>) => ipcRenderer.invoke(IPC.completeProductionDay, input),
     getProductionDay: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getProductionDay, query),
     getProductionDayMark: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getProductionDayMark, query),
     getManualProductionArticle: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.getManualProductionArticle, query),
@@ -397,6 +399,7 @@ contextBridge.exposeInMainWorld("desktop", {
     getOwnSite: () => ipcRenderer.invoke(IPC.getOwnSite),
     setComputerHiddenScreens: (deviceId: string, screens: string[]) => ipcRenderer.invoke(IPC.setComputerHiddenScreens, deviceId, screens),
     setComputerSite: (deviceId: string, site: string) => ipcRenderer.invoke(IPC.setComputerSite, deviceId, site),
+    moveComputerLease: (move: { domain: string; deviceId: string; force: boolean }) => ipcRenderer.invoke(IPC.moveComputerLease, move),
     sendMasterRecordAgain: (recordKey: string) => ipcRenderer.invoke(IPC.sendMasterRecordAgain, recordKey),
     getBackfillPlan: () => ipcRenderer.invoke(IPC.getBackfillPlan),
     runBackfill: () => ipcRenderer.invoke(IPC.runBackfill),
@@ -525,6 +528,9 @@ contextBridge.exposeInMainWorld("desktop", {
     createEmployee: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.createEmployee, input),
     getEmployee: (employeeId: string) => ipcRenderer.invoke(IPC.getEmployee, employeeId),
     incrementEmployeeSalary: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.incrementEmployeeSalary, input),
+    fireEmployee: (employeeId: string) => ipcRenderer.invoke(IPC.fireEmployee, employeeId),
+    updateEmployee: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.updateEmployee, input),
+    deleteEmployee: (employeeId: string) => ipcRenderer.invoke(IPC.deleteEmployee, employeeId),
     getSalariesAccess: () => ipcRenderer.invoke(IPC.getSalariesAccess),
     unlockSalaries: (password: string) => ipcRenderer.invoke(IPC.unlockSalaries, password),
     lockSalaries: () => ipcRenderer.invoke(IPC.lockSalaries),

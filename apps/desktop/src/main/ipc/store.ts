@@ -8,8 +8,10 @@ import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
 import { rejection } from "../authorize";
+import { announceDataChanged } from "../dataChanged";
+import { DATA_KIND } from "../../shared/dataChange";
 import { parseReconciliationEntries } from "./reconciliationInput";
-import { ACCESS_STATUS, PERMISSION, QR_GENERATOR_ACCESS, STORE_DIRECTION, USER_ROLE, asOptionalNumber, asOptionalString, asString, asStringArray, isRecord, optionalOneOf } from "@erp/domain";
+import { ACCESS_STATUS, ISSUE_SESSION_KIND, PERMISSION, QR_GENERATOR_ACCESS, RECEIVING_SESSION_KIND, STORE_DIRECTION, USER_ROLE, asOptionalNumber, asOptionalString, asString, asStringArray, isIssueSessionKind, isRecord, optionalOneOf } from "@erp/domain";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -31,6 +33,19 @@ export function registerStoreHandlers(ctx: IpcContext): void {
       return { ok: false, reason: "Your account does not have Store Scanning access." };
     }
     return { ok: true, username: user.username };
+  };
+
+  // A scan that moved a packet or a carton tells every open screen (21 Dec 2026): the QR Journey,
+  // stock and label screens re-read at once instead of waiting for a refresh. A refused scan changed nothing.
+  const announceScan = <T extends { accepted: boolean }>(result: T): T => {
+    if (!result.accepted) return result;
+    // The scan is saved by now: a screen that cannot be told must never turn it into a failure.
+    try {
+      announceDataChanged([DATA_KIND.LABELS, DATA_KIND.CARTONS, DATA_KIND.STOCK]);
+    } catch (error) {
+      logger.log({ module: "store", severity: "WARNING", operation: "announce-failed", deviceId, message: error instanceof Error ? error.message : String(error) });
+    }
+    return result;
   };
 
   // ─── Raw Material Input ───────────────────────────────────────────────────────
@@ -56,7 +71,10 @@ export function registerStoreHandlers(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle(IPC.getOpenRawMaterialReceivingSession, () => db.getOpenRawMaterialReceivingSession(deviceId));
+  // Move In and Return each keep their own open session (owner, 21 Dec 2026): a return is asked for by name.
+  ipcMain.handle(IPC.getOpenRawMaterialReceivingSession, (_event, kind?: unknown) =>
+    db.getOpenRawMaterialReceivingSession(deviceId, kind === RECEIVING_SESSION_KIND.RETURN ? RECEIVING_SESSION_KIND.RETURN : RECEIVING_SESSION_KIND.DELIVERY)
+  );
 
   ipcMain.handle(IPC.closeRawMaterialReceivingSession, (_event, sessionId?: string) => {
     const session = db.closeRawMaterialReceivingSession(String(sessionId ?? ""));
@@ -108,6 +126,8 @@ export function registerStoreHandlers(ctx: IpcContext): void {
           rawScan: normalized,
           partyId: session.partyId,
           sessionId: session.id,
+          // A delivery or a return, from the stored session, never from the call.
+          kind: session.kind,
           actor: auth.username,
           context: scanContext,
         });
@@ -118,7 +138,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
           deviceId,
           message: JSON.stringify({ outcome: result.outcome, qrId: result.qrId ?? normalized, sessionId: session.id }),
         });
-        return result;
+        return announceScan(result);
       } catch (error) {
         logger.log({
           module: "raw-material-input", severity: "ERROR", operation: "scan-error", deviceId,
@@ -131,7 +151,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
 
   // ─── Raw Material Output ──────────────────────────────────────────────────────
 
-  ipcMain.handle(IPC.startRawMaterialIssueSession, (_event, opts?: { token?: string; startNew?: boolean }) => {
+  ipcMain.handle(IPC.startRawMaterialIssueSession, (_event, opts?: { token?: string; startNew?: boolean; kind?: unknown }) => {
     const auth = resolveStoreOperator(opts?.token);
     if (!auth.ok) return { accepted: false, reason: auth.reason };
     try {
@@ -139,6 +159,8 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         deviceId,
         startedBy: auth.username,
         startNew: Boolean(opts?.startNew),
+        // Move Out to contractors, or Return Move Out to a supplier (owner, 22 Dec 2026): each keeps its own session.
+        kind: isIssueSessionKind(opts?.kind) ? opts.kind : ISSUE_SESSION_KIND.ISSUE,
       });
       return { accepted: true, session };
     } catch (error) {
@@ -148,7 +170,9 @@ export function registerStoreHandlers(ctx: IpcContext): void {
 
   // Finds this terminal's open session without starting one: Move Out starts a session only when
   // the operator presses New session for a chosen party (0.3.8).
-  ipcMain.handle(IPC.getOpenRawMaterialIssueSession, () => db.getOpenRawMaterialIssueSession(deviceId));
+  ipcMain.handle(IPC.getOpenRawMaterialIssueSession, (_event, kind?: unknown) =>
+    db.getOpenRawMaterialIssueSession(deviceId, isIssueSessionKind(kind) ? kind : ISSUE_SESSION_KIND.ISSUE)
+  );
 
   // Issued today (every computer, as Receipts) and the last session this computer closed. The
   // screen never names a computer: "this computer" is resolved here.
@@ -205,6 +229,8 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         sessionId: session.id,
         // Judged by the use case, never trusted from the screen.
         issuedToPartyId,
+        // From the stored session, never from the screen: a supplier return counts no Machine Program.
+        kind: session.kind,
         actor: auth.username,
         context: scanContext,
       });
@@ -215,7 +241,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         deviceId,
         message: JSON.stringify({ outcome: result.outcome, qrId: result.qrId ?? normalized, sessionId: session.id }),
       });
-      return result;
+      return announceScan(result);
     } catch (error) {
       logger.log({
         module: "raw-material-output", severity: "ERROR", operation: "scan-error", deviceId,
@@ -443,7 +469,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         module: "machine-program-store-in", severity: result.accepted ? "INFO" : "WARNING", operation: "carton-in", deviceId,
         message: JSON.stringify({ outcome: result.outcome, qrId: result.qrId ?? null, producedNow: result.producedNow ?? false }),
       });
-      return result;
+      return announceScan(result);
     } catch (error) {
       logger.log({
         module: "machine-program-store-in", severity: "ERROR", operation: "carton-in-error", deviceId,
@@ -509,7 +535,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         module: "machine-program-store-in", severity: result.accepted ? "INFO" : "WARNING", operation: "return-upper", deviceId,
         message: JSON.stringify({ programId: asString(payload.programId), outcome: result.outcome, qrId: result.qrId }),
       });
-      return result;
+      return announceScan(result);
     } catch (error) {
       logger.log({ module: "machine-program-store-in", severity: "ERROR", operation: "return-upper", deviceId, message: error instanceof Error ? error.message : String(error) });
       return { accepted: false, outcome: "ERROR", reason: "The packet could not be returned. Nothing was changed." };
@@ -680,7 +706,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         message: JSON.stringify({ outcome: result.outcome, qrId: result.qrId ?? normalized, sessionId: sessionId ?? null }),
       });
 
-      return result;
+      return announceScan(result);
     } catch (error) {
       logger.log({
         module: "store-scanning",
@@ -767,7 +793,7 @@ export function registerStoreHandlers(ctx: IpcContext): void {
         }),
       });
 
-      return result;
+      return announceScan(result);
     } catch (error) {
       logger.log({
         module: "store-scanning",

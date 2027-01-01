@@ -27,6 +27,13 @@ import { IN_STORE_STOCK_SQL } from "./shared.js";
  * article in one product group. Read fresh each time, so a changed NORMAL price moves every B price of its set at once.
  */
 function bTypePriceIndex(db: SqliteDatabase): Map<string, number | null> {
+  const prices = new Map<string, number | null>();
+  for (const [id, entry] of bTypeIndex(db)) prices.set(id, entry.price);
+  return prices;
+}
+
+/** The B price and its set's base price (7/10, 6/9, 7/11, else highest; rupees) of every active size, by article size id. */
+function bTypeIndex(db: SqliteDatabase): Map<string, { price: number | null; base: number | null }> {
   const rows = db.db
     .prepare(`SELECT id, article, product_group_id, size, selling_price_paisa FROM article_sizes WHERE deleted_at IS NULL AND status = 'ACTIVE'`)
     .all() as Array<{ id: string; article: string; product_group_id: string | null; size: string; selling_price_paisa: number | null }>;
@@ -37,12 +44,12 @@ function bTypePriceIndex(db: SqliteDatabase): Map<string, number | null> {
     set.push(row);
     sets.set(key, set);
   }
-  const prices = new Map<string, number | null>();
+  const prices = new Map<string, { price: number | null; base: number | null }>();
   for (const set of sets.values()) {
     const base = bTypeBasePaisa(set.map((row) => ({ size: row.size, pricePaisa: row.selling_price_paisa })));
     for (const row of set) {
       const result = computeBTypePricePaisa(row.selling_price_paisa, base);
-      prices.set(row.id, result.ok ? fromPaisa(result.price) : null);
+      prices.set(row.id, { price: result.ok ? fromPaisa(result.price) : null, base: base === null ? null : fromPaisa(base) });
     }
   }
   return prices;
@@ -444,6 +451,7 @@ export const productsMethods = {
       .get(id) as Record<string, unknown> | undefined;
 
     if (!row) return null;
+    const bType = row.article_size_id ? bTypeIndex(this).get(String(row.article_size_id)) : undefined;
 
     return {
       id: String(row.id ?? ""),
@@ -452,7 +460,8 @@ export const productsMethods = {
       size: String(row.size ?? ""),
       color: String(row.color ?? ""),
       sellingPrice: fromPaisaOrNull(row.selling_price_paisa == null ? null : Number(row.selling_price_paisa)),
-      bTypePrice: row.article_size_id ? bTypePriceIndex(this).get(String(row.article_size_id)) ?? null : null,
+      bTypePrice: bType?.price ?? null,
+      bTypeBasePrice: bType?.base ?? null,
       stockQuantity: Number(row.stock_quantity ?? 0),
       articleSeriesId: row.article_series_id ? String(row.article_series_id) : null,
       productGroupId: row.product_group_id ? String(row.product_group_id) : null,

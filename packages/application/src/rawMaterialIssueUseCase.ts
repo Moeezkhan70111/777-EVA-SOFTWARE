@@ -1,7 +1,9 @@
 import {
   InvalidQrError,
+  ISSUE_SESSION_KIND,
   RAW_MATERIAL_QR_STATUS,
-  isRawMaterialIssuePartyType,
+  issueSessionPartyTypes,
+  type IssueSessionKind,
   STOCK_EVENT_NOTE,
   cartonsExpectedFromUppers,
   isValidRawMaterialQrId,
@@ -18,7 +20,7 @@ import type { EventPublisher, IdGenerator, ScanOperationalContext, TransactionCo
 //   IN_STORE  ──STORE_EXIT──▶  ISSUED (at the material's section)
 //
 // The mirror of Raw Material Input. Since 0.3.6 the generic Scan Out station also names WHO the
-// packet is moved out to — a supplier or a contractor (RAW_MATERIAL_ISSUE_PARTY_TYPES) — chosen
+// packet is moved out to — a contractor (RAW_MATERIAL_ISSUE_PARTY_TYPES), or on Return Move Out its own supplier — chosen
 // before scanning, the way Raw Material Input names its supplier. The party is judged here, not
 // trusted from the screen, and kept on the STORE_EXIT event. Machine Move Out and Upper Move Out
 // are untouched: the program or the machine already says what the material is for.
@@ -64,13 +66,17 @@ export type RawMaterialIssueOutcome =
    * Scan Out only: no party was chosen, or the one chosen is not an active supplier or
    * contractor. Nothing was read or written.
    */
-  | "NO_PARTY";
+  | "NO_PARTY"
+  /** Return Move Out only: the packet came from another supplier, so it goes back to that one. Nothing was moved. */
+  | "WRONG_SUPPLIER";
 
 export interface RawMaterialIssueInput {
   rawScan: string;
   sessionId: string;
-  /** Who the packet is being moved out to. Required, and must be an active supplier or contractor. */
+  /** Who the packet is being moved out to. Required: an active contractor, or on Return Move Out an active supplier. */
   issuedToPartyId: string;
+  /** The session's kind, read by main from the stored session: a run to contractors unless it is a supplier return. */
+  kind?: IssueSessionKind;
   context: ScanOperationalContext;
   actor?: string | null;
 }
@@ -89,7 +95,12 @@ export type IssueProgramBinding =
    * allocation is consumed — the retired programs' reservations are not this screen's to keep —
    * and the machine is stamped on the STORE_EXIT event (migration 079).
    */
-  | { mode: "MACHINE"; machineId: string };
+  | { mode: "MACHINE"; machineId: string }
+  /**
+   * Return Move Out (owner, 22 Dec 2026): the packet goes back to its supplier. Only the movement is recorded: no
+   * program allocation is consumed, and the packet must be going back to the supplier it came from.
+   */
+  | { mode: "SUPPLIER_RETURN"; supplierId: string };
 
 /** The generic store scanner: the packet finds its own program, or none. */
 export const AUTO_PROGRAM_BINDING: IssueProgramBinding = { mode: "AUTO" };
@@ -286,7 +297,14 @@ export const issueRawMaterialPacket = async (
   // one, because the operator named it and that is a stronger instruction than date order.
   let reservation: OutstandingProgramLine | null;
   let cartonTarget: MachineProgramCartonTarget | null = null;
-  if (input.binding.mode === "MACHINE") {
+  if (input.binding.mode === "SUPPLIER_RETURN" && unit.partyId !== input.binding.supplierId) {
+    throw new RawMaterialIssueRejectedError(
+      "WRONG_SUPPLIER",
+      `This packet came from ${unit.partyName ?? "another supplier"}. Return it to ${unit.partyName ?? "that supplier"}. Nothing was moved.`,
+      identity
+    );
+  }
+  if (input.binding.mode === "MACHINE" || input.binding.mode === "SUPPLIER_RETURN") {
     reservation = null;
   } else if (input.binding.mode === "PROGRAM") {
     const found = await repo.findOutstandingMachineProgramLineOfProgram(
@@ -424,22 +442,28 @@ export const issueRefusalResult = (
   sessionId: sessionId ?? undefined,
 });
 
-const NO_PARTY_REASON = "Choose who this is being moved out to — a supplier or a contractor — before scanning.";
+const NO_PARTY_REASON: Record<IssueSessionKind, string> = {
+  [ISSUE_SESSION_KIND.ISSUE]: "Choose the contractor this is being moved out to before scanning.",
+  [ISSUE_SESSION_KIND.SUPPLIER_RETURN]: "Choose the supplier this is going back to before scanning.",
+};
 
 /**
- * The party a Scan Out packet is moved out to, judged inside the transaction: it must exist, be
- * active, and be a supplier or a contractor. Throws NO_PARTY otherwise, so nothing is written.
+ * The party a Scan Out packet is moved out to, judged inside the transaction: it must exist, be active, and be a
+ * contractor (Move Out) or a supplier (Return Move Out). Throws NO_PARTY otherwise, so nothing is written.
  */
 const judgeIssueParty = (
   repo: RawMaterialMovementRepository,
   partyId: string,
+  kind: IssueSessionKind,
   tx: TransactionContext
 ): { id: string; partyName: string } => {
   const party = repo.getRawMaterialIssueParty(partyId, tx);
-  if (!party || party.status !== "ACTIVE" || !isRawMaterialIssuePartyType(party.partyType)) {
+  if (!party || party.status !== "ACTIVE" || !(issueSessionPartyTypes(kind) as readonly string[]).includes(party.partyType)) {
     throw new RawMaterialIssueRejectedError(
       "NO_PARTY",
-      "That party cannot receive raw material. Choose an active supplier or contractor."
+      kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN
+        ? "That party is not an active supplier. A packet goes back only to its supplier."
+        : "That party cannot receive raw material. Choose an active contractor."
     );
   }
   return party;
@@ -454,18 +478,21 @@ export class IssueRawMaterialScanUseCase {
     const badFormat = checkRawMaterialScanFormat(raw);
     if (badFormat) return badFormat;
 
+    const kind = input.kind ?? ISSUE_SESSION_KIND.ISSUE;
     const partyId = String(input.issuedToPartyId ?? "").trim();
-    if (!partyId) return { accepted: false, outcome: "NO_PARTY", qrId: raw, reason: NO_PARTY_REASON };
+    if (!partyId) return { accepted: false, outcome: "NO_PARTY", qrId: raw, reason: NO_PARTY_REASON[kind] };
 
     try {
       let issuedTo = { id: partyId, partyName: "" };
       const committed = await this.deps.txManager.runInTransaction((tx) => {
-        issuedTo = judgeIssueParty(this.deps.repo, partyId, tx);
+        issuedTo = judgeIssueParty(this.deps.repo, partyId, kind, tx);
+        // A supplier return never counts against a Machine Program (owner, 22 Dec 2026: only the movement is recorded).
+        const binding: IssueProgramBinding = kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN ? { mode: "SUPPLIER_RETURN", supplierId: issuedTo.id } : AUTO_PROGRAM_BINDING;
         return issueRawMaterialPacket(
           this.deps,
           {
             qrId: raw, sessionId: input.sessionId, context: input.context, actor: input.actor,
-            binding: AUTO_PROGRAM_BINDING, issuedToPartyId: issuedTo.id,
+            binding, issuedToPartyId: issuedTo.id,
           },
           tx
         );

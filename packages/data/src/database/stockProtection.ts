@@ -26,6 +26,7 @@
 
 import crypto from "node:crypto";
 import { IN_STORE_LOCATION_TYPE } from "@erp/application";
+import { B_STOCK_EVENT_TYPES } from "@erp/domain";
 import { SYNC_AGGREGATE } from "./syncEvents.js";
 import type { BuildHandle } from "./masterRecords.js";
 
@@ -334,6 +335,7 @@ export function testCartonsInStoreFigure(db: BuildHandle): number {
          SELECT product_variant_id, location_id, quantity_on_hand AS q FROM stock_projection_by_location WHERE location_type = ?
          UNION ALL
          SELECT product_variant_id, location_id, -balance_delta FROM carton_stock_events WHERE replicated_at IS NOT NULL AND location_type = ?
+           AND event_type NOT IN (${B_STOCK_EVENT_TYPES.map((type) => `'${type}'`).join(", ")})
        ) GROUP BY product_variant_id, location_id)`,
     IN_STORE_LOCATION_TYPE,
     IN_STORE_LOCATION_TYPE

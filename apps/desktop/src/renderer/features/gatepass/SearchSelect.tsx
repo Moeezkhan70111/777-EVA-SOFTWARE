@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 // Searchable single select: a text box that filters a list as the clerk types, with
 // keyboard navigation. Used for the party and the Add Article search on the Gatepass.
@@ -26,11 +26,18 @@ interface SearchSelectProps {
   autoOpen?: boolean;
   /** Called when the clerk dismisses the list without choosing (Escape or clicking away). */
   onDismiss?: () => void;
+  /** A short note shown inside the box at its right end while an option is chosen (the party's code and city). */
+  valueNote?: string;
+  valueNoteTestId?: string;
+  /** Also given the text box, for a caller that moves the focus to it (a "/" shortcut). */
+  inputRef?: React.MutableRefObject<HTMLInputElement | null>;
+  /** Draws an option's row in place of its label and sub (the B bill's article + size list). */
+  renderOption?: (option: SelectOption) => React.ReactNode;
 }
 
 const MAX_VISIBLE = 60;
 
-export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placeholder, options, value, onChange, disabled, loading, emptyText, autoFocus, hideLabel, autoOpen, onDismiss }) => {
+export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placeholder, options, value, onChange, disabled, loading, emptyText, autoFocus, hideLabel, autoOpen, onDismiss, valueNote, valueNoteTestId, inputRef: outerRef, renderOption }) => {
   const [open, setOpen] = useState(Boolean(autoOpen));
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -38,6 +45,11 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const selected = useMemo(() => options.find((o) => o.id === value) ?? null, [options, value]);
+  const noteRef = useRef<HTMLSpanElement | null>(null);
+  const [noteWidth, setNoteWidth] = useState(0);
+  const showNote = Boolean(selected && valueNote && !open);
+  // The chosen name stops before the note, however long the note is.
+  useLayoutEffect(() => setNoteWidth(showNote && noteRef.current ? noteRef.current.offsetWidth : 0), [showNote, valueNote]);
 
   const filtered = useMemo(() => {
     const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -94,7 +106,10 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
       <div className={`gp-select${selected ? " has-value" : ""}`}>
         <input
           id={id}
-          ref={inputRef}
+          ref={(element) => {
+            inputRef.current = element;
+            if (outerRef) outerRef.current = element;
+          }}
           className="form-input"
           type="text"
           role="combobox"
@@ -106,6 +121,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
           disabled={disabled}
           placeholder={loading ? "Loading…" : placeholder}
           value={open ? query : selected?.label ?? ""}
+          style={noteWidth ? { paddingRight: noteWidth + 52 } : undefined}
           // Opens on click, typing or ArrowDown — not on plain focus, so landing on the page
           // (the party field is focused on arrival) does not drop a list over the form.
           onClick={() => setOpen(true)}
@@ -141,6 +157,11 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
             }
           }}
         />
+        {showNote ? (
+          <span ref={noteRef} className={`gp-select-note${disabled ? " is-locked" : ""}`} data-testid={valueNoteTestId}>
+            {valueNote}
+          </span>
+        ) : null}
         {selected && !disabled && (
           <button type="button" className="gp-select-clear" aria-label={`Clear ${label}`} onClick={clear}>
             ×
@@ -163,8 +184,12 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({ id, label, placehold
                   }}
                   onMouseEnter={() => setCursor(idx)}
                 >
-                  <span className="gp-select-option-label">{option.label}</span>
-                  {option.sub && <span className="gp-select-option-sub">{option.sub}</span>}
+                  {renderOption ? renderOption(option) : (
+                    <>
+                      <span className="gp-select-option-label">{option.label}</span>
+                      {option.sub && <span className="gp-select-option-sub">{option.sub}</span>}
+                    </>
+                  )}
                 </li>
               ))
             )}

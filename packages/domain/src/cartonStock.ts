@@ -1,4 +1,4 @@
-// Carton stock movements — the eight ways the carton figure moves (docs/42).
+// Carton stock movements — the ways the carton figure moves (docs/42), a Stock Transfer's and a showroom sale's (docs/65), and B maal's four (local 143).
 //
 //   MANUAL_PRODUCE          Manual Production stocks cartons              +cartons
 //   GATEPASS_ISSUE          a gatepass takes them out when it is made     -cartons
@@ -11,6 +11,13 @@
 //
 // A transfer's movements name their place (WAREHOUSE, SHOWROOM, TRANSIT) and their step (stockTransfer.ts);
 // every other movement is the store's, WAREHOUSE.
+//
+// B MAAL (owner, 29 Dec 2026) has a figure of its own per article + size, with no colour. Its movements sit in the
+// same table and travel the same way, but never move a colour's figure (moveCartonStock skips them):
+//   B_ADJUST_IN             B maal recorded in, with a reason             +cartons
+//   B_ADJUST_OUT            B maal taken out to correct the count         -cartons
+//   B_BILL_ISSUE            a B bill takes its B maal out                 -cartons
+//   B_BILL_RETURN           a B bill gives back what it no longer bills   +cartons
 //
 // The quantity is always the number of cartons, positive. The type alone decides the sign, and every
 // event also carries the result (balance_delta) so a receiving computer applies exactly what the
@@ -28,7 +35,20 @@ export const CARTON_STOCK_EVENT_TYPE = {
   /** A cash bill's cartons, out of the showroom (docs/65 phase 4), and back in when the bill is cancelled. */
   SHOWROOM_SALE: "SHOWROOM_SALE",
   SHOWROOM_SALE_CANCEL: "SHOWROOM_SALE_CANCEL",
+  B_ADJUST_IN: "B_ADJUST_IN",
+  B_ADJUST_OUT: "B_ADJUST_OUT",
+  B_BILL_ISSUE: "B_BILL_ISSUE",
+  B_BILL_RETURN: "B_BILL_RETURN",
 } as const;
+
+const B_BILL_TYPES: ReadonlySet<string> = new Set(["B_BILL_ISSUE", "B_BILL_RETURN"]);
+const B_ADJUST_TYPES: ReadonlySet<string> = new Set(["B_ADJUST_IN", "B_ADJUST_OUT"]);
+/** A B bill's movement: it names its bill (sale_voucher_id). */
+export const isBBillMovement = (eventType: string): boolean => B_BILL_TYPES.has(eventType);
+/** A B maal movement of any kind: B maal's own figure, never a colour's. It may go below zero (owner, 29 Dec 2026). */
+export const isBStockMovement = (eventType: string): boolean => B_BILL_TYPES.has(eventType) || B_ADJUST_TYPES.has(eventType);
+/** The B maal types, for SQL that keeps them apart from the colour figure. */
+export const B_STOCK_EVENT_TYPES: readonly string[] = ["B_ADJUST_IN", "B_ADJUST_OUT", "B_BILL_ISSUE", "B_BILL_RETURN"];
 
 export type CartonStockEventType = (typeof CARTON_STOCK_EVENT_TYPE)[keyof typeof CARTON_STOCK_EVENT_TYPE];
 
@@ -39,12 +59,13 @@ const TAKES_OUT: ReadonlySet<string> = new Set([
   CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_OUT,
   CARTON_STOCK_EVENT_TYPE.TRANSFER_OUT,
   CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE,
+  CARTON_STOCK_EVENT_TYPE.B_ADJUST_OUT,
+  CARTON_STOCK_EVENT_TYPE.B_BILL_ISSUE,
 ]);
 const TRANSFERS: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYPE.TRANSFER_OUT, CARTON_STOCK_EVENT_TYPE.TRANSFER_IN]);
 
 /** A Stock Transfer's movement: it names its transfer, line and step, and may be at any place. */
 export const isCartonTransferMovement = (eventType: string): boolean => TRANSFERS.has(eventType);
-const ADJUSTMENTS: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_IN, CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_OUT]);
 
 const SHOWROOM_SALE_MOVES: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE, CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE_CANCEL]);
 
@@ -54,7 +75,12 @@ const SHOWROOM_SALE_MOVES: ReadonlySet<string> = new Set([CARTON_STOCK_EVENT_TYP
  */
 export const isShowroomSaleMovement = (eventType: string): boolean => SHOWROOM_SALE_MOVES.has(eventType);
 
-/** An adjustment must say why and who: nothing else explains it. */
+const ADJUSTMENTS: ReadonlySet<string> = new Set([
+  CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_IN, CARTON_STOCK_EVENT_TYPE.CARTON_ADJUST_OUT,
+  CARTON_STOCK_EVENT_TYPE.B_ADJUST_IN, CARTON_STOCK_EVENT_TYPE.B_ADJUST_OUT,
+]);
+
+/** An adjustment, a colour's or B maal's, must say why and who: nothing else explains it. */
 export const isCartonAdjustment = (eventType: string): boolean => ADJUSTMENTS.has(eventType);
 
 /**

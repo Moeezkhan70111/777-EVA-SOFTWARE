@@ -54,6 +54,8 @@ export { createIpcContext } from "./context";
 export function registerIpcHandlers(ctx: IpcContext): void {
   // Before any handler exists: a leased channel called before this would be refused (fails closed).
   installLeaseGate({ db: ctx.db, deviceId: ctx.deviceId, dataRoot: ctx.paths.dataRoot });
+  // Every B maal movement names this computer's store (bStock.ts).
+  ctx.db.cartonStoreLocationId = ctx.scanContext.factoryId;
   registerSessionHandlers(ctx);
   registerUsersHandlers(ctx);
   registerWorkspaceHandlers(ctx);

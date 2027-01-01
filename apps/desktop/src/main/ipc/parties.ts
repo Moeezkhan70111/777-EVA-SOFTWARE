@@ -170,7 +170,7 @@ export function registerPartiesHandlers(ctx: IpcContext): void {
         remarks: typeof input?.remarks === "string" ? input.remarks : undefined,
         status: typeof input?.status === "string" ? input.status : "ACTIVE",
         balanceLimit: typeof input?.balanceLimit === "number" ? input.balanceLimit : (input?.balanceLimit == null ? null : undefined),
-        // Left out when nobody chose on the form: the party's group decides (local 144).
+        // Left out when nobody chose on the form: the party's group decides (local 148).
         showroomAllowed: typeof input?.showroomAllowed === "boolean" ? input.showroomAllowed : undefined,
       });
 

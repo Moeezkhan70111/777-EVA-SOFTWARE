@@ -1,5 +1,5 @@
 // THE PICTURES PAGE (owner, 29 Nov 2026), local 128. A picture's record: its name, kind and file facts, written on the
-// computer that writes Product Master (MASTER_DATA) and travelling as the PICTURE leased record. The files are not here:
+// computer holding the PICTURES lease (MASTER_DATA until cloud 066) and travelling as the PICTURE leased record. The files are not here:
 // the desktop keeps them in the data folder and moves them through the cloud's picture store (pictureFiles.ts). This
 // module says which pictures this computer still has to upload, and keeps that note (picture_uploads, never travels).
 //

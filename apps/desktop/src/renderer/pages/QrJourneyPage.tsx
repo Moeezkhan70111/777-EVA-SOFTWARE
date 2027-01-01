@@ -6,6 +6,11 @@ import { qrStageMeta } from "../utils/qrLifecycle";
 import { formatDateTime as formatDateTimeCentral } from "../utils/dates";
 import { QrDetailDrawer } from "./QrManagementPage";
 import { copy } from "../config/copy";
+import { useDataChanged } from "../hooks/useDataChanged";
+import { DATA_KIND } from "../../shared/dataChange";
+
+// What a journey is made of: packets and their labels, cartons, and stock moving.
+const JOURNEY_CHANGES = [DATA_KIND.LABELS, DATA_KIND.CARTONS, DATA_KIND.STOCK] as const;
 
 // QR Journey — the whole path one code has taken, hop by hop.
 //
@@ -383,6 +388,18 @@ export const QrJourneyPage: React.FC<QrJourneyPageProps> = ({ username }) => {
     setSuggestOpen(false);
     setNotFound(q);
   };
+
+  // ── Live (21 Dec 2026) ──
+  // A scan here or a sync from another computer re-reads the code on screen, quietly: no spinner, and
+  // the focus stays where it is, so a scanner box beside this page keeps its cursor.
+  const shownQrId = journey?.qrId ?? null;
+  useDataChanged(JOURNEY_CHANGES, () => {
+    if (shownQrId === null) return;
+    api.getQrJourney(shownQrId).then((found) => {
+      if (found) setJourney((current) => (current?.qrId === found.qrId ? found : current));
+    }).catch(() => undefined);
+    if (detailOpen) api.getQrDetail(shownQrId).then((found) => setDetail(found)).catch(() => undefined);
+  });
 
   // ── Details drawer (the QR Management one, read-only) ──
   const openDetail = useCallback(async () => {

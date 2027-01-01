@@ -297,11 +297,11 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
   // own; what was received and settled is read from them, never from here. Its store is the factory's own row id.
   [SYNC_AGGREGATE.STOCK_TRANSFER]: STOCK_TRANSFER_RECORD,
   [SYNC_AGGREGATE.STOCK_RETURN]: STOCK_TRANSFER_RECORD,
-  // A showroom cash bill (local 142): its lines, then its items, each item naming its line. Its movements travel on
+  // A showroom cash bill (local 146): its lines, then its items, each item naming its line. Its movements travel on
   // their own, as SHOWROOM_STOCK_EVENT.
   [SYNC_AGGREGATE.SHOWROOM_BILL]: {
     table: "showroom_bills",
-    // A bill to a Showroom-allowed party (local 143) names it: the party lands first.
+    // A bill to a Showroom-allowed party (local 147) names it: the party lands first.
     references: [partyRef("party_id")],
     children: [
       { table: "showroom_bill_lines", parentColumn: "bill_id", references: [variantRef] },
@@ -310,7 +310,7 @@ export const MASTER_RECORDS: Readonly<Record<MasterRecordType, RecordTableSpec>>
       { table: "showroom_bill_payments", parentColumn: "bill_id" },
     ],
   },
-  // The showroom's day closed (local 142): one row, referring to nothing.
+  // The showroom's day closed (local 146): one row, referring to nothing.
   [SYNC_AGGREGATE.SHOWROOM_DAY_CLOSE]: { table: "showroom_day_closings" },
   // An online payment confirmed (owner, 18 Dec 2026): one row named by the payment, from the showroom or from PC1.
   [SYNC_AGGREGATE.SHOWROOM_PAYMENT_CONFIRM]: PAYMENT_CONFIRMATION_RECORD,

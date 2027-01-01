@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StoreDirection } from "@erp/domain";
+import { STORE_PURPOSE, type StoreDirection, type StorePurpose } from "@erp/domain";
 import { useDesktopApi } from "../../../hooks/useDesktopApi";
 import { useNotifications } from "../../../state/NotificationsContext";
 import { copy } from "../../../config/copy";
@@ -27,7 +27,7 @@ const NO_NEIGHBOURS: Neighbours = { previousNumber: null, nextNumber: null, late
 /** What a write answered: the voucher, or the reason nothing changed. */
 export type VoucherWriteResult = { ok: true; voucher: HandVoucher } | { ok: false; reason: string };
 
-export const useHandVoucher = (token: string, direction: StoreDirection) => {
+export const useHandVoucher = (token: string, direction: StoreDirection, purpose: StorePurpose = STORE_PURPOSE.MOVE) => {
   const api = useDesktopApi();
   const { push } = useNotifications();
   const [mode, setMode] = useState<VoucherMode>("new");
@@ -43,7 +43,7 @@ export const useHandVoucher = (token: string, direction: StoreDirection) => {
     async (voucherNumber: number | null): Promise<HandVoucherView | null> => {
       let answer: unknown = null;
       try {
-        answer = await api.getHandVoucher(direction, voucherNumber, { token });
+        answer = await api.getHandVoucher(direction, voucherNumber, { token, purpose });
       } catch {
         // Read as a failure below: the screen says so and offers Retry.
       }
@@ -56,7 +56,7 @@ export const useHandVoucher = (token: string, direction: StoreDirection) => {
       setNeighbours({ previousNumber: reply.view.previousNumber, nextNumber: reply.view.nextNumber, latestNumber: reply.view.latestNumber });
       return reply.view;
     },
-    [api, direction, token]
+    [api, direction, purpose, token]
   );
 
   /** Back to a new, empty voucher. The newest number is read again so ◄ knows where to go. */

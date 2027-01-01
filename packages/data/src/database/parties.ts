@@ -9,7 +9,7 @@ import { orderBy } from "./shared.js";
 import { SHOWROOM_DEFAULT_GROUP, fromPaisaOrNull, toPaisaOrNull } from "@erp/domain";
 
 /**
- * May the showroom have this party (local 144, owner 21 Dec 2026)? The form's choice when one was made (showroom_set),
+ * May the showroom have this party (local 148, owner 21 Dec 2026)? The form's choice when one was made (showroom_set),
  * else a party of the LOCAL group, or one ticked before the choice was kept. The one SQL form of showroomAllowedOf, used
  * by every read that lists, checks or shows it, so the party list, the showroom's bill and its ledgers agree.
  */
@@ -223,7 +223,7 @@ export const partiesMethods = {
       values.push(toPaisaOrNull(input.balanceLimit));
     }
     if (input.showroomAllowed !== undefined) {
-      // Chosen on the form, on or off: the choice wins over the group from now on (local 144).
+      // Chosen on the form, on or off: the choice wins over the group from now on (local 148).
       updates.push("showroom_allowed = ?", "showroom_set = 1");
       values.push(input.showroomAllowed ? 1 : 0);
     }
@@ -407,7 +407,7 @@ export const partiesMethods = {
         mobileNumber: row.mobile_number ? String(row.mobile_number) : null,
         status: String(row.status ?? "ACTIVE"),
         balanceLimit: fromPaisaOrNull(row.balance_limit_paisa == null ? null : Number(row.balance_limit_paisa)),
-        // Ticked Showroom allowed (local 143): a showroom computer lists only these on its ledgers (owner, 21 Dec 2026).
+        // Ticked Showroom allowed (local 147): a showroom computer lists only these on its ledgers (owner, 21 Dec 2026).
         showroomAllowed: Number(row.showroom_effective ?? 0) === 1,
         createdAt: String(row.created_at ?? ""),
       })),
@@ -417,7 +417,7 @@ export const partiesMethods = {
     };
   },
 
-  /** The parties the showroom may bill (local 143): active, ticked Showroom allowed on PC1, by name. */
+  /** The parties the showroom may bill (local 147): active, ticked Showroom allowed on PC1, by name. */
   listShowroomParties(this: SqliteDatabase): Array<{ id: string; partyCode: string; partyName: string; partyNameUrdu: string; city: string | null }> {
     const rows = this.db.prepare(
       `SELECT id, party_code, party_name, party_name_urdu, city FROM parties

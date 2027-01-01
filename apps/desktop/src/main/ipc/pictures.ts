@@ -3,7 +3,7 @@
 //
 //   listPictures     anyone given Pictures (PERMISSION.PICTURES), on any computer. Reads only.
 //   getPictureImage  one picture's thumbnail or full file as a data URL, or null while it is still on its way here.
-//   addPicture       the same permission, where Product Master is written (the MASTER_DATA lease, PC1,
+//   addPicture       the same permission, where the PICTURES lease is held (its own since 21 Dec 2026, cloud 066,
 //                    leaseChannels.ts). The file and its thumbnail are checked, kept in the data folder, and the record
 //                    written; the files go up to the cloud's picture store at the next sync pass (pictureFiles.ts).
 //   renamePicture,   the same permission and lease. A removed picture is marked, never deleted.

@@ -7,9 +7,11 @@ import { copy } from "../../config/copy";
 interface GatepassBillPickerProps {
   busy: boolean;
   onPick: (gatepassNumber: number) => void;
+  /** Make B Bill: B maal needs no gatepass (owner, 28 Dec 2026). Absent where it is not offered. */
+  onMakeBBill?: () => void;
 }
 
-export const GatepassBillPicker: React.FC<GatepassBillPickerProps> = ({ busy, onPick }) => {
+export const GatepassBillPicker: React.FC<GatepassBillPickerProps> = ({ busy, onPick, onMakeBBill }) => {
   const [text, setText] = useState("");
   const number = Number(text.trim());
   const valid = text.trim() !== "" && Number.isInteger(number) && number >= 1;
@@ -49,6 +51,11 @@ export const GatepassBillPicker: React.FC<GatepassBillPickerProps> = ({ busy, on
           {copy.billing.billGatepass}
         </button>
       </div>
+      {onMakeBBill ? (
+        <button type="button" className="btn bill-make-b" disabled={busy} onClick={onMakeBBill} data-testid="bill-make-b">
+          {copy.billing.makeBBill}
+        </button>
+      ) : null}
     </div>
   );
 };

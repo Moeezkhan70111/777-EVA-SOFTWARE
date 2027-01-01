@@ -55,7 +55,7 @@ const SHOWROOM_WRITES_MOVEMENT = (() => {
     const steps = Object.values(TRANSFER_STEP).filter((step) => writerSite(direction, step) === SITE.SHOWROOM);
     pairs.push(`(${ROW}.transfer_direction = '${direction}' AND ${ROW}.transfer_step IN (${steps.map((step) => `'${step}'`).join(", ")}))`);
   }
-  // A showroom cash bill's movements are the showroom's own too (local 142).
+  // A showroom cash bill's movements are the showroom's own too (local 146).
   pairs.push(`(${ROW}.event_type IN ('${CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE}', '${CARTON_STOCK_EVENT_TYPE.SHOWROOM_SALE_CANCEL}'))`);
   return `(${pairs.join(" OR ")})`;
 })();
@@ -157,7 +157,7 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
   // A Raw Material Input session and its first-time packets (local 138): opened, received into and closed at the store.
   { table: "raw_material_receiving_sessions", record: SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION, recordId: `${ROW}.id` },
   { table: "raw_material_receipt_lines", record: SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION, recordId: `${ROW}.session_id` },
-  // A Stock Transfer and its lines (local 141, docs/65): the sender's document. The factory's under its carton lease, a
+  // A Stock Transfer and its lines (local 145, docs/65): the sender's document. The factory's under its carton lease, a
   // return from the showroom under the showroom's.
   {
     table: "stock_transfers",
@@ -171,7 +171,7 @@ export const MASTER_CAPTURE: readonly MasterTableCapture[] = [
     recordId: `${ROW}.transfer_id`,
     split: { record: SYNC_AGGREGATE.STOCK_RETURN, when: RETURN_DOCUMENT(`${ROW}.transfer_id`) },
   },
-  // A showroom cash bill with its lines and items (local 142, docs/65 phase 4): the showroom's alone, under its
+  // A showroom cash bill with its lines and items (local 146, docs/65 phase 4): the showroom's alone, under its
   // lease.
     { table: "showroom_bills", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.id` },
   { table: "showroom_bill_lines", record: SYNC_AGGREGATE.SHOWROOM_BILL, recordId: `${ROW}.bill_id` },
@@ -205,7 +205,7 @@ export const EVENT_CAPTURE: readonly MasterTableCapture[] = [
     table: "carton_stock_events",
     record: SYNC_AGGREGATE.CARTON_STOCK_EVENT,
     recordId: `${ROW}.id`,
-    // A database from before local 141 has no transfer columns: its movements are all the factory's, unsplit.
+    // A database from before local 145 has no transfer columns: its movements are all the factory's, unsplit.
     split: { record: SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT, when: SHOWROOM_WRITES_MOVEMENT, needsColumn: "transfer_direction" },
   },
 ];

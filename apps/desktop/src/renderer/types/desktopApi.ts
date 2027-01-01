@@ -1,6 +1,6 @@
 import type { PrinterRole } from "../../shared/printerRole";
 import type { DataChangeTrace } from "../../shared/dataChange";
-import type { ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait, StockView, ShowroomPaymentDetails } from "@erp/domain";
+import type { IssueSessionKind, StorePurpose, ClaimPartyRole, ContractorLedger, ContractorRole, LeaseDomain, ReceiveProductionOutcome, StoreDailyReport, StoreDirection, HandVoucherStatus, CustomerOrderStatus, OrderProgress, PendingOrderFilter, UpperIssueOutcome, UpperProductionComparison, UpperReconciliation, SupplierBillSourceKind, SupplierBillWait, StockView, ShowroomPaymentDetails } from "@erp/domain";
 
 export type SortOrder = "ASC" | "DESC";
 
@@ -119,8 +119,10 @@ export interface ConnectedComputer {
   signedIn: Array<{ username: string; active: boolean; screens?: string[] }> | null;
   /** The pages hidden on it from PC1 (cloud 062); null when the cloud has no lists yet. */
   hiddenScreens: string[] | null;
-  /** Its site, FACTORY or SHOWROOM (cloud 063); null when the cloud has no sites yet. */
+  /** Its site, FACTORY or SHOWROOM (cloud 071); null when the cloud has no sites yet. */
   site: string | null;
+  /** Changes it still had to send when it last reported (cloud 068); null when not known. */
+  outboxPending: number | null;
 }
 
 /** The Computers tab's answer: every computer, and whether this one may hide their pages. */
@@ -128,8 +130,19 @@ export interface ConnectedComputers {
   computers: ConnectedComputer[];
   /** This computer is the factory's controller (PC1), so it may hide pages on any computer. */
   canHideScreens: boolean;
-  /** This computer is the controller and the cloud keeps sites (063), so it may change any computer's site. */
+  /** This computer is the controller and the cloud keeps sites (071), so it may change any computer's site. */
   canChangeSites: boolean;
+  /** The same controller may move write leases (cloud 068). False before 068 or on any other computer. */
+  canMoveLeases: boolean;
+  /** Every lease the cloud knows and who holds it now, in LEASE_DOMAIN order. */
+  leases: Array<{ domain: LeaseDomain; holderDeviceId: string | null; holderLabel: string | null }>;
+}
+
+/** The answer to moving one lease. canForce: the holder has not proved it sent everything, and moving anyway is allowed. */
+export interface LeaseMoveReply {
+  accepted: boolean;
+  reason?: string;
+  canForce?: boolean;
 }
 
 /** Another computer's last report (cloud migration 014). Mirrors DeviceSyncHealth in @erp/sync. */
@@ -298,6 +311,8 @@ export interface SaleableVariant {
   sellingPrice: number | null;
   /** The B-TYPE price (rupees) the domain's rule gives this size within its article's set; null when none can be made. */
   bTypePrice: number | null;
+  /** The set's base price the B deduction is picked by (its 7/10, 6/9 or 7/11, else its highest; rupees). */
+  bTypeBasePrice: number | null;
   /** Current Stock: cartons In Store right now (Store Move In / Store Move Out). */
   stockQuantity: number;
   articleSeriesId: string | null;
@@ -1344,6 +1359,8 @@ export interface Gatepass {
   partyCity: string | null;
   gatepassDate: string;
   status: GatepassStatus;
+  /** The bill-book number typed on it (local 142); missing or null when none. */
+  bookNumber?: string | null;
   /** Transporter's receipt number (بلٹی نمبر), when known at creation. */
   biltyNumber: string | null;
   /** Carrier / vehicle (بزریعہ), when known at creation. */
@@ -1436,6 +1453,7 @@ export interface EditGatepassInput {
   partyId: string;
   /** Cartons per colour, as Create sends them. */
   lines: GatepassLineInput[];
+  bookNumber?: string | null;
   biltyNumber?: string | null;
   transportVia?: string | null;
   remarks?: string | null;
@@ -2011,9 +2029,9 @@ export interface Party {
   remarks?: string;
   status: string;
   balanceLimit?: number | null;
-  /** PC1 ticked it (local 143): the showroom may bill it on credit, on its one ledger. */
+  /** PC1 ticked it (local 147): the showroom may bill it on credit, on its one ledger. */
   showroomAllowed?: boolean;
-  /** The form's own Showroom choice (local 144), or null when the LOCAL group decides. */
+  /** The form's own Showroom choice (local 148), or null when the LOCAL group decides. */
   showroomChoice?: boolean | null;
   createdAt: string;
   updatedAt?: string;
@@ -2274,7 +2292,8 @@ export interface DesktopApi {
     partyId: string,
     opts?: { token?: string }
   ): Promise<{ accepted: boolean; session?: RawMaterialReceivingSession; reason?: string }>;
-  getOpenRawMaterialReceivingSession(): Promise<RawMaterialReceivingSession | null>;
+  /** The open delivery session on this computer, or the open return session when kind is RETURN. */
+  getOpenRawMaterialReceivingSession(kind?: "DELIVERY" | "RETURN"): Promise<RawMaterialReceivingSession | null>;
   closeRawMaterialReceivingSession(sessionId: string): Promise<RawMaterialReceivingSession | null>;
   getRawMaterialReceivingSessionSummary(sessionId: string): Promise<RawMaterialReceivingSessionSummary | null>;
   listRawMaterialReceivingSessions(filters?: {
@@ -2289,10 +2308,10 @@ export interface DesktopApi {
     opts?: { token?: string; sessionId?: string }
   ): Promise<RawMaterialReceiptResult>;
   startRawMaterialIssueSession(
-    opts?: { token?: string; startNew?: boolean }
+    opts?: { token?: string; startNew?: boolean; kind?: IssueSessionKind }
   ): Promise<{ accepted: boolean; session?: RawMaterialIssueSession; reason?: string }>;
   /** This terminal's open issue session from today, or null. Never starts one. */
-  getOpenRawMaterialIssueSession(): Promise<RawMaterialIssueSession | null>;
+  getOpenRawMaterialIssueSession(kind?: IssueSessionKind): Promise<RawMaterialIssueSession | null>;
   /**
    * Issue sessions, newest first, with their party and packet count. thisComputerOnly limits them
    * to this computer's (the last session it closed); otherwise every computer's (Issued today).
@@ -2480,7 +2499,7 @@ export interface DesktopApi {
    */
   reverseStoreScans(input: { direction: StoreDirection; sessionId: string; eventIds: string[] | null }, opts?: { token?: string }): Promise<unknown>;
   /** One voucher of a direction by number, or the newest when null, with its neighbours. Replies are read by handVoucherReply.ts. */
-  getHandVoucher(direction: StoreDirection, voucherNumber: number | null, opts?: { token?: string }): Promise<unknown>;
+  getHandVoucher(direction: StoreDirection, voucherNumber: number | null, opts?: { token?: string; purpose?: StorePurpose }): Promise<unknown>;
   // Customer orders and Pending Orders (docs/52). Every reply is read by features/orders/orderReply.ts (R25).
   /** A new order: every line, or none. `requestId` makes a retried Save safe. */
   saveCustomerOrder(input: CustomerOrderBodyInput & { requestId: string }, opts?: { token?: string }): Promise<unknown>;
@@ -2720,6 +2739,9 @@ export interface DesktopApi {
   /** The first `shown` articles matching the search and series: the page asks for more as it scrolls. */
   /** view: whose cartons (docs/65): ALL, FACTORY (the default) or SHOWROOM. */
   getCartonStockMatrix(query: { search: string; series: string; shown: number; view?: StockView }): Promise<unknown>;
+  /** B maal's cartons by article + size (owner, 29 Dec 2026). Checked on arrival (bStockReply.ts). */
+  getBStock(query: { search: string }): Promise<unknown>;
+  adjustBStock(input: { requestId: string; productVariantId: string; dozens: number; direction: "IN" | "OUT"; reason: string }): Promise<{ accepted: boolean; reason?: string; duplicate?: boolean }>;
   /** Stock Adjustment (docs/46): one document, all lines or none, under the carton lease. Administrators only. Checked by the page. */
   postCartonStockAdjustment(input: CartonAdjustmentPostDraft): Promise<unknown>;
   /** One article's colours and sizes with their figure in store and whether each has opening stock. Checked by the page. */
@@ -2739,7 +2761,7 @@ export interface DesktopApi {
   /** The showroom's cash bills (docs/65 phase 4 step 4.2): a page, newest first. */
   listShowroomBills(query: { page: number; pageSize: number; search?: string; from?: string; to?: string; due?: boolean; unconfirmed?: boolean; sale?: "ALL" | "CASH" | "CREDIT" }): Promise<unknown>;
   getShowroomBill(billId: string): Promise<unknown>;
-  /** The parties PC1 ticked Showroom allowed (local 143), checked by showroomPartiesReply. */
+  /** The parties PC1 ticked Showroom allowed (local 147), checked by showroomPartiesReply. */
   listShowroomParties(): Promise<unknown>;
   /** A walk-in's cash bill: its cartons leave the showroom as it is saved. */
   saveShowroomBill(input: ShowroomBillToSave): Promise<unknown>;
@@ -2782,11 +2804,12 @@ export interface DesktopApi {
   /** The Manual Production page's Save: every line recorded, or none (docs/48). Checked by the page. */
   saveManualProduction(input: { date?: string; lines: ReadonlyArray<{ requestId: string; machineId: string; articleSizeId: string; color: string; dozens: string }> }): Promise<unknown>;
   /** Marks today's production complete, once. Checked by the page. */
-  completeProductionDay(): Promise<unknown>;
+  /** Marks the day complete: today, or the earlier `date` the page shows. */
+  completeProductionDay(input?: { date?: string; countsForToday?: boolean }): Promise<unknown>;
   /** One business day's production (YYYY-MM-DD), per machine and together. Checked by the page. */
   getProductionDay(query: { date: string }): Promise<unknown>;
   /** Whether a business day (YYYY-MM-DD) is marked complete. Checked by the page. */
-  getProductionDayMark(query: { date: string }): Promise<unknown>;
+  getProductionDayMark(query: { date: string; today?: boolean }): Promise<unknown>;
   /** Today's live figures of one article on one machine: what the edit grid starts from. Checked by the page. */
   getManualProductionArticle(query: { machineName: string; article: string; date?: string }): Promise<unknown>;
   /** Sets one article's figures on one machine today; each changed one is reversed and recorded again. Checked by the page. */
@@ -2833,7 +2856,7 @@ export interface DesktopApi {
   /** Every colour + size In Store, across all articles — the whole grid in one read. */
   listGatepassStoreStock(opts?: { token?: string }): Promise<{ accepted: boolean; rows: GatepassStockRow[]; reason?: string }>;
   createGatepass(
-    input: { requestId: string; partyId: string; lines: GatepassLineInput[]; biltyNumber?: string | null; transportVia?: string | null; remarks?: string | null },
+    input: { requestId: string; partyId: string; lines: GatepassLineInput[]; bookNumber?: string | null; biltyNumber?: string | null; transportVia?: string | null; remarks?: string | null },
     opts?: { token?: string }
   ): Promise<CreateGatepassResult>;
   findGatepassByRequest(requestId: string, opts?: { token?: string }): Promise<SavedRequestAnswer>;
@@ -2904,6 +2927,8 @@ export interface DesktopApi {
   setComputerHiddenScreens(deviceId: string, screens: string[]): Promise<{ accepted: boolean; reason?: string }>;
   /** Sets one computer's site (FACTORY or SHOWROOM). PC1 only: the cloud refuses any other computer. Administrators. */
   setComputerSite(deviceId: string, site: string): Promise<{ accepted: boolean; reason?: string }>;
+  /** Moves one write lease to one computer. PC1 only: the cloud refuses any other computer (068). Administrators. */
+  moveComputerLease(move: { domain: LeaseDomain; deviceId: string; force: boolean }): Promise<LeaseMoveReply>;
   /** Tells this computer which screens the account on screen can open (route ids), for its sync report. */
   reportVisibleScreens(screens: string[]): Promise<{ accepted: boolean }>;
   /** Marks one master record ("TYPE:id") to be sent again on the next pass. Leased: holder only. */
@@ -3060,12 +3085,18 @@ export interface DesktopApi {
   /** Every employee with their monthly salary (Salaries page). Checked by the page. */
   listEmployees(): Promise<unknown>;
   /** Adds an employee (ACCOUNTS lease). The draft as typed; the main process checks it. Checked by the page. */
-  createEmployee(input: { name: string; work: string; phone: string; monthlySalary: string; joinedOn: string }): Promise<unknown>;
+  createEmployee(input: { name: string; work: string; phone: string; monthlySalary: string; joinedOn: string; salaryFrom?: string }): Promise<unknown>;
+  /** Marks a working employee as fired (SALARIES lease): kept with their history, no longer working. Checked by the page. */
+  fireEmployee(employeeId: string): Promise<unknown>;
+  /** Puts an employee's details right (SALARIES lease); the salary only while never raised. Checked by the page. */
+  updateEmployee(input: { employeeId: string; name: string; work: string; phone: string; monthlySalary: string; joinedOn: string; salaryFrom: string; expectedSalaryPaisa: number }): Promise<unknown>;
+  /** Deletes an employee and their salary history for good, on every computer (SALARIES lease). Checked by the page. */
+  deleteEmployee(employeeId: string): Promise<unknown>;
   /** One employee with their salary history (the card opened from a row). Checked by the page. */
   getEmployee(employeeId: string): Promise<unknown>;
   /** Raises a salary by a percentage or a fixed amount, on the salary seen (ACCOUNTS lease). Checked by the page. */
   incrementEmployeeSalary(input: { employeeId: string; kind: "PERCENT" | "FIXED"; value: string; effectiveOn: string; note: string; expectedSalaryPaisa: number }): Promise<unknown>;
-  /** Whether Salaries show on this computer (OPEN, PASSWORD on PC1, HIDDEN elsewhere), and whether it is unlocked. Checked by the page. */
+  /** Whether Salaries show on this computer (PASSWORD on every PC since 24 Dec 2026), and whether it is unlocked. Checked by the page. */
   getSalariesAccess(): Promise<unknown>;
   /** Unlocks Salaries on PC1 with the Salaries password. Checked by the page. */
   unlockSalaries(password: string): Promise<unknown>;
@@ -3110,6 +3141,8 @@ export interface DesktopApi {
         color: string;
         size: string;
         groupName: string | null;
+        /** B-TYPE marks a B maal line. */
+        priceType?: string;
         quantity: number;
         unitPrice: number;
         discount: number;
@@ -3586,6 +3619,8 @@ export interface RawMaterialReceivingSession {
   sessionNumber: number;
   partyId: string;
   partyName: string;
+  /** A supplier's DELIVERY, or a contractor's RETURN (owner, 21 Dec 2026). Absent from an older main: a delivery. */
+  kind?: "DELIVERY" | "RETURN";
   deviceId: string;
   startedBy: string | null;
   status: "OPEN" | "CLOSED";
@@ -3616,6 +3651,8 @@ export type RawMaterialReceiptOutcome =
   | "RECEIVED"
   | "ALREADY_IN_STORE"
   | "WRONG_PARTY"
+  /** Return: the packet was never moved out (owner, 21 Dec 2026). */
+  | "NOT_ISSUED"
   | "UNKNOWN_QR"
   | "NOT_ELIGIBLE"
   | "NOT_CONFIGURED"
@@ -3659,6 +3696,8 @@ export interface RawMaterialIssueSession {
   status: "OPEN" | "CLOSED";
   startedAt: string;
   closedAt: string | null;
+  /** A run to contractors, or packets going back to their supplier (Return Move Out). */
+  kind?: IssueSessionKind;
 }
 
 /** One issue session in a list: who its packets went to and how many (Issued today, last session). */
@@ -3701,6 +3740,8 @@ export interface RawMaterialIssueSessionSummary {
 
 export type RawMaterialIssueOutcome =
   | "ISSUED"
+  /** Return Move Out: the packet came from another supplier. Nothing was moved. */
+  | "WRONG_SUPPLIER"
   | "NOT_IN_STORE"
   | "UNKNOWN_QR"
   | "NOT_ELIGIBLE"

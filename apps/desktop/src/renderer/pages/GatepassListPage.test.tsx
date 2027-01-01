@@ -161,8 +161,8 @@ describe("GatepassListPage", () => {
     expect(within(grid).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Article", "Size", "BLUE", "RED", "Total (DZN)"]);
     const bodyRows = within(grid).getAllByRole("row").slice(1, 3);
     expect(bodyRows.map((r) => [within(r).getByRole("rowheader").textContent, ...within(r).getAllByRole("cell").map((c) => c.textContent)])).toEqual([
-      ["SK6", "4/6", "", "5", "5"],
       ["SK6", "7/10", "10", "25", "35"],
+      ["SK6", "4/6", "", "5", "5"],
     ]);
     const foot = within(grid).getAllByRole("row").at(-1)!;
     expect(within(foot).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Total", "10", "30", "40"]);

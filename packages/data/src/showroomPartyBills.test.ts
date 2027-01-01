@@ -7,7 +7,7 @@ import path from "node:path";
 import { AddMachineUseCase, InMemoryEventBus } from "@erp/application";
 import { SqliteDatabase } from "./sqliteDatabase.js";
 
-// SHOWROOM BILLS TO LEDGER PARTIES (owner, 20 Dec 2026, local 143), against a real database: only a party PC1 ticked
+// SHOWROOM BILLS TO LEDGER PARTIES (owner, 20 Dec 2026, local 147), against a real database: only a party PC1 ticked
 // Showroom allowed may buy; its bill is on credit, takes no money at the counter, and lands on its one ledger as a sale
 // with a Showroom badge, in its balance and the balance list; over its limit nothing is saved; a cancel takes it off.
 

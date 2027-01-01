@@ -27,7 +27,7 @@
 //
 // These methods are merged onto SqliteDatabase (see sqliteDatabase.ts, "Feature modules").
 
-import { STOCK_EVENT_NOTE, convertOnLadder, isRawMaterialReceiptPartyType, unitsForCount, type UnitLadderStep } from "@erp/domain";
+import { STOCK_EVENT_NOTE, convertOnLadder, isHandVoucherPartyType, unitsForCount, type UnitLadderStep } from "@erp/domain";
 import type { SqliteDatabase } from "../sqliteDatabase.js";
 import type { HandMoveDirection, RawMaterialHandMoveInput, RawMaterialHandMoveOptions, RawMaterialHandMoveResult } from "./types.js";
 
@@ -172,8 +172,8 @@ export const rawMaterialHandMoveMethods = {
     const stockUnitId = options.stockUnitId;
     if (!stockUnit || !stockUnitId) return no("NOT_ELIGIBLE", "This material has no stock unit yet, so nothing can be moved on it.");
 
-    // Receiving is supplier-at-a-time, the same rule a scanning session follows: material that
-    // arrives has to name whoever delivered it, label or no label.
+    // Material that arrives names whoever brought it, label or no label: a supplier's delivery (Move In) or a contractor
+    // bringing it back (Return Move In by hand, owner 22 Dec 2026). Only a supplier's waits for a supplier bill.
     let partyId: string | null = null;
     if (direction === "IN") {
       partyId = String(input.partyId ?? "").trim() || null;
@@ -182,8 +182,8 @@ export const rawMaterialHandMoveMethods = {
         .prepare("SELECT id, party_name, party_type FROM parties WHERE id = ? AND deleted_at IS NULL LIMIT 1")
         .get(partyId) as { id: string; party_name: string; party_type: string } | undefined;
       if (!party) return no("NO_SUPPLIER", "That supplier is not in the Party Master.");
-      if (!isRawMaterialReceiptPartyType(party.party_type)) {
-        return no("NO_SUPPLIER", `Only a supplier's delivery is moved in, and ${party.party_name} is not a supplier. Nothing was moved.`);
+      if (!isHandVoucherPartyType(party.party_type)) {
+        return no("NO_SUPPLIER", `Material comes in only from a supplier or a contractor, and ${party.party_name} is neither. Nothing was moved.`);
       }
     }
 

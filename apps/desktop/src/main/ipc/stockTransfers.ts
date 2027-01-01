@@ -15,7 +15,7 @@
 // WHICH LEASE. A step has one writer (@erp/domain writerSite): the sender sends, edits and cancels, the receiver
 // receives, the factory settles. Which lease that is depends on the transfer's direction, so these channels are not
 // in leaseChannels.ts's fixed list: each checks its own step's lease here (transferStepLease, requireLeases) before
-// it writes. The cloud checks the same again (064).
+// it writes. The cloud checks the same again (072).
 //
 // WHO AND WHERE (docs/65 phase 4). The page opens for an administrator or a person given Showroom. A step needs its
 // writer's permission (transferStepPermission: the showroom's steps Showroom, the factory's an administrator) and must

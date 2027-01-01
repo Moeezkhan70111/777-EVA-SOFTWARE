@@ -30,11 +30,17 @@ let writeAnswer: unknown = { accepted: true };
 let sites: unknown = "NOT_SUPPORTED";
 let sitesWritten: Array<[string, string]> = [];
 let siteAnswer: unknown = { accepted: true };
+let moves: Array<{ domain: string; deviceId: string; by: string; force: boolean }> = [];
+let moveAnswer: unknown = { accepted: true, unchanged: false };
 vi.mock("../cloudSyncPass", () => ({
   readDeviceSites: () => Promise.resolve(sites),
   writeDeviceSite: (deviceId: string, site: string) => {
     sitesWritten.push([deviceId, site]);
     return Promise.resolve(siteAnswer);
+  },
+  moveLease: (_db: unknown, move: { domain: string; deviceId: string; by: string; force: boolean }) => {
+    moves.push(move);
+    return Promise.resolve(moveAnswer);
   },
   readFactorySyncHealth: () => Promise.resolve(factoryHealth),
   readScreenPolicies: () => Promise.resolve(policies),
@@ -113,6 +119,8 @@ beforeEach(() => {
   policies = "NOT_SUPPORTED";
   written = [];
   writeAnswer = { accepted: true };
+  moves = [];
+  moveAnswer = { accepted: true, unchanged: false };
   keptList = [];
   sites = "NOT_SUPPORTED";
   sitesWritten = [];
@@ -145,22 +153,59 @@ describe("waits at the process boundary", () => {
   it("lists every connected computer with its leases, for an administrator only", async () => {
     await expect(invoke(IPC.getConnectedComputers)).resolves.toMatchObject({ accepted: false });
     signedIn = ADMIN;
-    factoryHealth = [{ deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z", signedIn: [{ username: "Boss", active: true }] }];
+    factoryHealth = [{ deviceId: "pc3", label: "PC3", reportedAt: "2026-12-16T08:00:00.000Z", signedIn: [{ username: "Boss", active: true }], outboxPending: 0 }];
     const reply = await invoke(IPC.getConnectedComputers);
     expect(reply.value).toEqual({
       computers: [
-        { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"], signedIn: null, hiddenScreens: null, site: null },
-        { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"], signedIn: [{ username: "Boss", active: true }], hiddenScreens: null, site: null },
+        { deviceId: "device-under-test", label: "PC1", lastSeenAt: null, thisComputer: true, domains: ["ACCOUNTS"], signedIn: null, hiddenScreens: null, outboxPending: null, site: null },
+        { deviceId: "pc3", label: "PC3", lastSeenAt: "2026-12-16T08:00:00.000Z", thisComputer: false, domains: ["ORDERS"], signedIn: [{ username: "Boss", active: true }], hiddenScreens: null, outboxPending: 0, site: null },
       ],
       canHideScreens: false,
+      canMoveLeases: false,
       canChangeSites: false,
+      leases: [
+        { domain: "ACCOUNTS", holderDeviceId: "device-under-test", holderLabel: "PC1" },
+        { domain: "ORDERS", holderDeviceId: "pc3", holderLabel: "PC3" },
+      ],
     });
     policies = { controllerDeviceId: "device-under-test", policies: [{ deviceId: "pc3", hiddenScreens: ["pictures"], changedAt: "2026-12-16T08:00:00.000Z" }] };
     const withLists = (await invoke(IPC.getConnectedComputers)).value as { computers: Array<{ hiddenScreens: string[] }>; canHideScreens: boolean };
     expect(withLists.canHideScreens).toBe(true);
+    expect((withLists as unknown as { canMoveLeases: boolean }).canMoveLeases).toBe(true);
     expect(withLists.computers.map((computer) => computer.hiddenScreens)).toEqual([[], ["pictures"]]);
     factoryHealth = null;
     await expect(invoke(IPC.getConnectedComputers)).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Sync once") });
+  });
+
+  it("moves a write right for an administrator only, through the cloud, with who asked", async () => {
+    const request = { domain: "ACCOUNTS", deviceId: "pc3", force: false };
+    await expect(invoke(IPC.moveComputerLease, request)).resolves.toMatchObject({ accepted: false });
+    expect(moves).toEqual([]);
+    signedIn = ADMIN;
+    for (const bad of [null, { ...request, domain: "EVERYTHING" }, { ...request, deviceId: " " }, { ...request, force: "yes" }]) {
+      await expect(invoke(IPC.moveComputerLease, bad)).resolves.toMatchObject({ accepted: false });
+    }
+    expect(moves).toEqual([]);
+    await expect(invoke(IPC.moveComputerLease, request)).resolves.toEqual({ accepted: true });
+    expect(moves).toEqual([{ domain: "ACCOUNTS", deviceId: "pc3", by: "owner", force: false }]);
+    expect(logged.at(-1)).toContain("owner moved ACCOUNTS to pc3");
+  });
+
+  it("says why a move was refused, and offers moving anyway only when the holder has not proved it sent everything", async () => {
+    signedIn = ADMIN;
+    const request = { domain: "ACCOUNTS", deviceId: "pc3", force: false };
+    moveAnswer = { accepted: false, reason: "HOLDER_HAS_UNSENT", pending: 3 };
+    await expect(invoke(IPC.moveComputerLease, request)).resolves.toEqual({ accepted: false, reason: expect.stringContaining("3 change(s)"), canForce: true });
+    moveAnswer = { accepted: false, reason: "HOLDER_NOT_REPORTED" };
+    await expect(invoke(IPC.moveComputerLease, request)).resolves.toMatchObject({ accepted: false, canForce: true });
+    moveAnswer = { accepted: false, reason: "NOT_CONTROLLER" };
+    await expect(invoke(IPC.moveComputerLease, request)).resolves.toEqual({ accepted: false, reason: expect.stringContaining("Only PC1"), canForce: false });
+    moveAnswer = null;
+    await expect(invoke(IPC.moveComputerLease, request)).resolves.toMatchObject({ accepted: false, reason: expect.stringContaining("Sync once") });
+    moveAnswer = { accepted: true, unchanged: false };
+    await expect(invoke(IPC.moveComputerLease, { ...request, force: true })).resolves.toEqual({ accepted: true });
+    expect(moves.at(-1)).toEqual({ ...request, by: "owner", force: true });
+    expect(logged.at(-1)).toContain("forced");
   });
 
   it("hides screens on a computer for an administrator, through the cloud, and follows its own list at once", async () => {

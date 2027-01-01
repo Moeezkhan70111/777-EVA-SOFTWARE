@@ -1,3 +1,4 @@
+import { copy } from "../config/copy";
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -260,6 +261,24 @@ describe("CustomerLedgerPage with an archived ledger", () => {
     expect(dialog).toHaveTextContent("Factory sale");
     expect(within(dialog).getByTestId("payment-term")).toHaveTextContent("Credit");
     expect(dialog).toHaveTextContent("SK6");
+  });
+
+  it("a B bill is on the ledger as B: a B after the article, and its window has no less (owner, 29 Dec 2026)", async () => {
+    const { view, api } = renderPage();
+    const entry = { voucherId: "sv9", voucherNumber: "FAC-9", voucherDate: "2026-10-13", voucherType: "SALE", description: "2@0", site: "FACTORY", debitAmount: 9_120, creditAmount: 0, balance: -4_404,
+      lineItems: [{ id: "l9", article: "SK12", size: "7/10", color: "MIX", groupName: "EVR GENTS", priceType: "B_TYPE", quantity: 2, unitPrice: 380, discount: 0, totalPrice: 9_120 }] };
+    api.getCustomerLedgerWithCash.mockResolvedValue({ ...LIVE, entries: [...LIVE.entries, entry] });
+    api.getSaleVoucher.mockResolvedValue({ id: "sv9", voucherNumber: "9", partyId: "p1", partyName: "Behraam Shoes Karachi", voucherDate: "2026-10-13", bookNo: "", remarks: null,
+      totalQuantity: 2, totalAmount: 9_120, status: "SAVED", createdAt: "2026-10-13T10:00:00Z", updatedAt: "2026-10-13T10:00:00Z",
+      lineItems: [{ id: "l9", productVariantId: "v9", quantity: 2, priceType: "B_TYPE", unitPrice: 380, discount: 0, discountPerPair: 0, discountSource: "NONE", totalPrice: 9_120, article: "SK12", color: "MIX", size: "7/10", groupName: "EVR GENTS" }] });
+    await chooseBehraam(view, api);
+    expect(screen.getAllByTestId("ledger-line-b")).toHaveLength(1);
+    expect(screen.getByTestId("ledger-line-b")).toHaveTextContent("B");
+    fireEvent.click(screen.getByRole("button", { name: "Open FAC-9" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTitle(copy.billing.priceTypeBType)).toHaveTextContent("B");
+    expect(within(dialog).queryByRole("columnheader", { name: "Ctn" })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(copy.savedBill.less)).not.toBeInTheDocument();
   });
 
   it("finds a voucher typed loosely, and Escape clears the search", async () => {

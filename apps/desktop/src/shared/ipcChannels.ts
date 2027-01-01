@@ -297,6 +297,8 @@ export const IPC = {
   adjustCartonStock: "erp:adjust-carton-stock",
   getCartonStockReconciliation: "erp:get-carton-stock-reconciliation",
   getCartonStockMatrix: "erp:get-carton-stock-matrix",
+  getBStock: "erp:get-b-stock",
+  adjustBStock: "erp:adjust-b-stock",
   // Stock Adjustment documents: Opening Stock and Stock Adjustment (docs/46).
   postCartonStockAdjustment: "erp:post-carton-stock-adjustment",
   getCartonAdjustmentArticle: "erp:get-carton-adjustment-article",
@@ -396,6 +398,7 @@ export const IPC = {
   getOwnSite: "erp:get-own-site",
   setComputerHiddenScreens: "erp:set-computer-hidden-screens",
   setComputerSite: "erp:set-computer-site",
+  moveComputerLease: "erp:move-computer-lease",
   sendMasterRecordAgain: "erp:send-master-record-again",
 
   // Main to renderer, not a request: what kind of data a sync just changed (shared/dataChange.ts).
@@ -464,6 +467,9 @@ export const IPC = {
   createEmployee: "erp:create-employee",
   getEmployee: "erp:get-employee",
   incrementEmployeeSalary: "erp:increment-employee-salary",
+  fireEmployee: "erp:fire-employee",
+  updateEmployee: "erp:update-employee",
+  deleteEmployee: "erp:delete-employee",
   // Which computers show Salaries, and PC1's Salaries password (8 Dec 2026, main/salariesAccess.ts).
   getSalariesAccess: "erp:get-salaries-access",
   unlockSalaries: "erp:unlock-salaries",

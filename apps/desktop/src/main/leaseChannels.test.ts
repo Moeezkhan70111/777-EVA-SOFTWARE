@@ -116,7 +116,7 @@ const READS = new Set([
   // customerOrders
   "getCustomerOrder", "getCustomerOrderArticle", "listPendingOrderParties", "listPendingOrderLines",
   // manualProduction
-  "getCartonStockReconciliation", "getCartonStockMatrix",
+  "getCartonStockReconciliation", "getCartonStockMatrix", "getBStock",
   // syncWaiting
   "getSyncWaiting", "getFactorySyncHealth", "getConnectedComputers", "getHiddenScreens", "getOwnSite",
   // backfill
@@ -207,7 +207,21 @@ describe("lease classification", () => {
 
   it("the domains that replicate are enforced, and the two that do not yet are not", () => {
     const domains = new Set(Object.values(LEASED_CHANNELS).flat());
-    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALES_DISPATCH, LEASE_DOMAIN.SHOWROOM_STOCK]);
+    expect([...domains].sort()).toEqual([LEASE_DOMAIN.ACCOUNTS, LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.ORDERS, LEASE_DOMAIN.PARTIES, LEASE_DOMAIN.PICTURES, LEASE_DOMAIN.RAW_MATERIAL_STORE, LEASE_DOMAIN.SALARIES, LEASE_DOMAIN.SALES_DISPATCH, LEASE_DOMAIN.SHOWROOM_STOCK]);
+  });
+
+  // Owner, 22 Dec 2026 (cloud 067): salaries are written under their own lease, so PC1 writes them while PC4 keeps ACCOUNTS.
+  it("employees and salary increments are written under their own lease, apart from the accounts (cloud 067)", () => {
+    for (const channel of [IPC.createEmployee, IPC.incrementEmployeeSalary, IPC.fireEmployee, IPC.updateEmployee, IPC.deleteEmployee]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SALARIES]);
+    }
+  });
+
+  // Owner, 21 Dec 2026 (cloud 066): pictures are written under their own lease, so another computer than PC4 can hold them.
+  it("pictures are written under their own lease, apart from Product Master (cloud 066)", () => {
+    for (const channel of [IPC.addPicture, IPC.renamePicture, IPC.removePicture, IPC.setPictureArticle, IPC.setPictureThumbnail]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.PICTURES]);
+    }
   });
 
   it("a showroom cash bill is saved and cancelled only by the showroom's lease holder (docs/65 phase 4)", () => {
@@ -242,8 +256,12 @@ describe("lease classification", () => {
   });
 
   it("the production-to-cash workflow writes only under the lease of what it writes (docs/43)", () => {
-    for (const channel of [IPC.createSaleVoucher, IPC.enterGatepassBill, IPC.updateSaleVoucher, IPC.addVoucherLineItem, IPC.updateVoucherLineItem, IPC.deleteVoucherLineItem, IPC.deleteSaleVoucher]) {
+    for (const channel of [IPC.createSaleVoucher, IPC.enterGatepassBill, IPC.updateSaleVoucher]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.SALES_DISPATCH]);
+    }
+    // A B bill takes B cartons out (local 143, owner 29 Dec 2026): what writes its lines, or deletes it, moves the carton figure too.
+    for (const channel of [IPC.createManualSaleVoucher, IPC.addVoucherLineItem, IPC.updateVoucherLineItem, IPC.deleteVoucherLineItem, IPC.deleteSaleVoucher]) {
+      expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.CARTON_STOCK, LEASE_DOMAIN.SALES_DISPATCH]);
     }
     for (const channel of [IPC.createCashVoucher, IPC.updateCashVoucher, IPC.deleteCashVoucher]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.ACCOUNTS]);
@@ -254,7 +272,7 @@ describe("lease classification", () => {
   });
 
   it("every movement of the carton figure needs the carton lease, and nothing else does (docs/42)", () => {
-    for (const channel of [IPC.recordManualProduction, IPC.voidManualProduction, IPC.adjustCartonStock, IPC.saveManualProduction, IPC.completeProductionDay, IPC.editManualProduction]) {
+    for (const channel of [IPC.recordManualProduction, IPC.voidManualProduction, IPC.adjustCartonStock, IPC.adjustBStock, IPC.saveManualProduction, IPC.completeProductionDay, IPC.editManualProduction]) {
       expect(leasesFor(channel)).toEqual([LEASE_DOMAIN.CARTON_STOCK]);
     }
     expect(leasesFor(IPC.getProductionDay)).toEqual([]);
@@ -267,6 +285,7 @@ describe("lease classification", () => {
     expect(leasesFor(IPC.listManualProduction)).toEqual([]);
     expect(leasesFor(IPC.getCartonStockReconciliation)).toEqual([]);
     expect(leasesFor(IPC.getCartonStockMatrix)).toEqual([]);
+    expect(leasesFor(IPC.getBStock)).toEqual([]);
     expect(leasesFor(IPC.listGatepassStoreStock)).toEqual([]);
   });
 });

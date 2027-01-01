@@ -71,7 +71,7 @@ export interface ShowroomBill {
   readonly code: string;
   readonly status: ShowroomBillStatus;
   readonly businessDate: string;
-  /** The ledger party it was sold to on credit (local 143); null for a walk-in, whose name is customerName. */
+  /** The ledger party it was sold to on credit (local 147); null for a walk-in, whose name is customerName. */
   readonly partyId: string | null;
   readonly customerName: string | null;
   readonly customerPhone: string | null;
@@ -209,7 +209,7 @@ export interface ShowroomBillTotals {
   readonly receivedPaisa: number;
   readonly pendingPaisa: number;
   readonly duePaisa: number;
-  /** Sold on credit to ledger parties (local 143): on their ledgers, not owed at the counter. */
+  /** Sold on credit to ledger parties (local 147): on their ledgers, not owed at the counter. */
   readonly onAccountPaisa: number;
 }
 
@@ -318,7 +318,7 @@ export function parseClosingReply(reply: unknown): Checked<ShowroomDayClosing> {
   return closing ? { ok: true, value: closing } : { ok: false, reason: copy.showroomBill.unreadable };
 }
 
-/** A party the showroom may bill on credit (local 143): ticked Showroom allowed on PC1. */
+/** A party the showroom may bill on credit (local 147): ticked Showroom allowed on PC1. */
 export interface ShowroomPartyOption {
   readonly id: string;
   readonly partyCode: string;

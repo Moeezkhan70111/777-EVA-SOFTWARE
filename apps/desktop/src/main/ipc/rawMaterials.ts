@@ -355,19 +355,19 @@ export function registerRawMaterialsHandlers(ctx: IpcContext): void {
   });
 
   // ─── Stock corrections ────────────────────────────────────────────────────────
-  // A manual correction is a claim that the shelf disagrees with the system, so it needs an
-  // administrator's approval before it touches stock. Applying one directly is therefore an
-  // ADMIN action — the renderer hides the button for everyone else, but hiding a button is
-  // not authorisation, so the boundary enforces it too.
+  // A manual correction is a claim that the shelf disagrees with the system. Since 24 Dec 2026 (owner: "in Store ->
+  // Stock don't make it ask for approval, make it a direct change; keep the reason mandatory") it applies at once for
+  // anyone with the Stock permission, where the store is kept (the STORE lease, leaseChannels.ts). The reason is checked
+  // by the data layer, the change is recorded as SCR-n with who made it, and the administrator is told.
 
   ipcMain.handle(IPC.adjustInventoryStock, (event, input?: Record<string, unknown>) => {
     try {
-      const user = authorizer.requireAdmin(event);
-      db.applyAdminStockCorrection({
+      const user = authorizer.requirePermission(event, PERMISSION.STOCK);
+      db.applyStockCorrection({
         itemId: asString(input?.itemId),
         quantity: asNumber(input?.quantity),
         reason: asString(input?.note),
-        adminId: user.id,
+        actorId: user.id,
       });
       return { accepted: true };
     } catch (error) {

@@ -9,7 +9,8 @@ import { sheetColourName, type SheetSection, type SheetTable, type SheetTotal, t
 // THE DANA STOCK SHEET ON PAPER, after the store's own sheet (owner, 2 Dec 2026: the company logo, centred headings, a
 // big heading per article and under it EVA and EVR side by side, each with its own table; no size column; 3 Dec 2026:
 // TWO articles side by side, narrow colour columns, in the logo's blue, COMPOUND COLOR a plain table at the end),
-// A4 portrait. Drawn here one article wide for clarity; on paper two articles share each row:
+// A4 portrait. Since 17 Dec 2026 the Dana Stock page draws the same sheet on screen (StockSheetView.tsx, with these
+// figures) and prints this page from the in-app preview. Drawn here one article wide for clarity; on paper two articles share each row:
 //
 //                                  [ 777 logo ]                                  repeated on every page
 //   ────────────────────────────────────────────────────────────────────────────
@@ -37,8 +38,6 @@ const STYLES = `
   @page { size: A4 portrait; margin: 10mm 9mm 12mm; }
   html, body { margin: 0; }
   body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: ${C.ink}; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .print-actions { text-align: center; margin: 14px 0; }
-  .print-actions button { padding: 10px 26px; font-size: 13px; font-weight: 600; background: ${C.deep}; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
   .page { width: 100%; border-collapse: collapse; }
   .page > thead > tr > td, .page > tbody > tr > td { padding: 0; border: 0; }
   .head { padding-bottom: 8px; text-align: center; }
@@ -86,20 +85,20 @@ const STYLES = `
   .grand .figure { min-width: 110px; padding: 9px 18px; font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: ${C.deep}; }
   .grand .label { padding: 9px 22px; background: ${C.blue}; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .14em; }
   .empty { padding: 24px; text-align: center; color: #555; border: 1px dashed ${C.line}; margin-top: 14px; }
-  @media print { .print-actions { display: none; } }
 `;
 
 /** "40", "1,200.5"; blank for nothing in store, so the sheet can still be written on. */
-const figure = (quantity: number): string => (quantity === 0 ? "" : Number(formatQuantity(quantity)).toLocaleString("en-US"));
+export const sheetFigure = (quantity: number): string => (quantity === 0 ? "" : Number(formatQuantity(quantity)).toLocaleString("en-US"));
 
 /** A count, with its unit only when the sheet holds more than one unit (they are never added together). */
-const countLabel = (quantity: number, unitCode: string, showUnit: boolean): string => {
-  const shown = figure(quantity);
+export const sheetCount = (quantity: number, unitCode: string, showUnit: boolean): string => {
+  const shown = sheetFigure(quantity);
   return showUnit && shown ? `${shown} ${unitCode}` : shown;
 };
 
-const totalLabel = (totals: readonly SheetTotal[], showUnit: boolean): string =>
-  totals.length === 0 ? "0" : totals.map((total) => countLabel(total.quantity, total.unitCode, showUnit) || "0").join(" + ");
+/** A table's, article's or sheet's total: "0" for nothing, each unit on its own ("40 BAG + 12 KG"). */
+export const sheetTotalText = (totals: readonly SheetTotal[], showUnit: boolean): string =>
+  totals.length === 0 ? "0" : totals.map((total) => sheetCount(total.quantity, total.unitCode, showUnit) || "0").join(" + ");
 
 const words = copy.kindStock;
 
@@ -112,7 +111,7 @@ const rowHtml = (row: StockSheetRow, colours: ColorDictionary, showUnit: boolean
   // A part of the article (REDUCER, EXPANDER) is English, left to right.
   const cellClass = row.part ? "colour part" : "colour ur";
   const colourCell = colour ? `<td class="${cellClass}">${wrapAtSlash(e(colour))}${size}</td>` : `<td class="colour blank">—${size}</td>`;
-  return `<tr>${colourCell}<td class="qty">${e(countLabel(row.quantity, row.unitCode, showUnit))}</td></tr>`;
+  return `<tr>${colourCell}<td class="qty">${e(sheetCount(row.quantity, row.unitCode, showUnit))}</td></tr>`;
 };
 
 /** Rows past this run over a page anyway: such a table starts where it is and goes on over the page, its head repeated. */
@@ -126,7 +125,7 @@ const kindHtml = (table: SheetTable, colours: ColorDictionary, showUnit: boolean
       <colgroup><col class="colour" /><col class="qty" /></colgroup>
       <thead><tr><th class="col ur">${e(words.sheetColour)}</th><th class="col ur">${e(words.sheetQuantity)}</th></tr></thead>
       <tbody>${table.rows.map((row) => rowHtml(row, colours, showUnit)).join("")}
-        <tr class="total"><td class="label">${e(words.sheetTotalLabel)}</td><td class="qty">${e(totalLabel(table.totals, showUnit))}</td></tr>
+        <tr class="total"><td class="label">${e(words.sheetTotalLabel)}</td><td class="qty">${e(sheetTotalText(table.totals, showUnit))}</td></tr>
       </tbody>
     </table>
   </div>`;
@@ -177,8 +176,8 @@ const rowsHtml = (sheet: StockSheet, colours: ColorDictionary, showUnit: boolean
 /** Each kind across every article, then the grand total: the last thing on the sheet. */
 const footHtml = (sheet: StockSheet, showUnit: boolean): string => `
   <div class="foot">
-    <table class="kinds-summary"><tbody>${sheet.kindTotals.map((kind) => `<tr><th>${e(kind.title)}</th><td>${e(totalLabel(kind.totals, showUnit))}</td></tr>`).join("")}</tbody></table>
-    <div class="grand"><div class="figure">${e(totalLabel(sheet.totals, showUnit))}</div><div class="label">${e(words.sheetTotalLabel)}</div></div>
+    <table class="kinds-summary"><tbody>${sheet.kindTotals.map((kind) => `<tr><th>${e(kind.title)}</th><td>${e(sheetTotalText(kind.totals, showUnit))}</td></tr>`).join("")}</tbody></table>
+    <div class="grand"><div class="figure">${e(sheetTotalText(sheet.totals, showUnit))}</div><div class="label">${e(words.sheetTotalLabel)}</div></div>
   </div>`;
 
 /** The company logo (its name in words when the logo cannot be read), then the sheet's title and date, all centred. */
@@ -205,25 +204,18 @@ export interface StockSheetDocument {
   logoDataUrl?: string;
   /** The app's bundled Nastaliq (urduFontFaceCss); "" falls back to the computer's Urdu font. */
   urduFontCss?: string;
-  /** The print window's own Print button; none in a PDF. */
-  printButton?: boolean;
 }
 
 /**
  * The sheet as one page of HTML: the header in a table head, so the browser draws it again at the top of every page,
  * and the sheet in its body.
  */
-export const buildStockSheetHtml = ({ sheet, colours, takenAt, logoDataUrl = "", urduFontCss = "", printButton = false }: StockSheetDocument): string => `<!DOCTYPE html>
+export const buildStockSheetHtml = ({ sheet, colours, takenAt, logoDataUrl = "", urduFontCss = "" }: StockSheetDocument): string => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8" /><title>${e(words.sheetTitle)}</title><style>${urduFontCss}${STYLES}</style></head>
 <body>
-  ${printButton ? `<div class="print-actions"><button onclick="window.print()">${e(copy.reports.printOrSave)}</button></div>` : ""}
   <table class="page">
     <thead><tr><td>${headHtml(takenAt, logoDataUrl)}</td></tr></thead>
     <tbody><tr><td>${bodyHtml(sheet, colours)}</td></tr></tbody>
   </table>
 </body></html>`;
 
-/** What the print window says when the stock could not be read: the reason, never a blank or partial sheet. */
-export const buildStockSheetFailureHtml = (reason: string): string => `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8" /><title>${e(words.sheetTitle)}</title><style>${STYLES}</style></head>
-<body><div class="empty" role="alert"><b>${e(words.failedTitle)}</b><br />${e(reason)}</div></body></html>`;

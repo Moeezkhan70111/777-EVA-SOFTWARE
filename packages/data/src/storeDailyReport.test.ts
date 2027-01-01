@@ -45,6 +45,8 @@ function createFixture() {
   const dozen = db.createInventoryUnit({ code: "DOZEN", name: "Dozen", unitFamily: "COUNT" });
   const inch = db.createInventoryUnit({ code: "INCH", name: "Inch" });
   const supplier = db.createParty({ partyName: "ABC UPPER", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-3333333", status: "ACTIVE" });
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = db.createParty({ partyName: "STORE OUT CONTRACTOR", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-5555555", status: "ACTIVE" });
 
   const category = db.createInventoryCategory({ name: "UPPER" });
   db.addInventoryCategoryField({ categoryId: category, fieldKey: "article", label: "ARTICLE", fieldType: "TEXT", required: true });
@@ -69,7 +71,7 @@ function createFixture() {
     },
     issuePacket: async (qrId: string) => {
       const session = db.startOrResumeRawMaterialIssueSession({ deviceId: "device-1", startedBy: ACTOR });
-      const result = await new IssueRawMaterialScanUseCase(deps).execute({ rawScan: qrId, sessionId: session.id, issuedToPartyId: supplier, context: CONTEXT, actor: ACTOR });
+      const result = await new IssueRawMaterialScanUseCase(deps).execute({ rawScan: qrId, sessionId: session.id, issuedToPartyId: outContractor, context: CONTEXT, actor: ACTOR });
       assert.equal(result.accepted, true, result.reason);
     },
     cartons: async (count: number): Promise<string[]> => {

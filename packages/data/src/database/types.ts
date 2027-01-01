@@ -2,7 +2,7 @@
 // \@erp/data\ keeps the same exports; feature modules import from here to avoid cycles.
 
 import type { GatepassStatus } from "@erp/application";
-import type { CartonGrade, DiscountSource, PriceType, UpperProductionComparison } from "@erp/domain";
+import type { CartonGrade, DiscountSource, IssueSessionKind, PriceType, ReceivingSessionKind, UpperProductionComparison } from "@erp/domain";
 
 export interface SqliteDatabaseOptions {
   dbPath: string;
@@ -272,9 +272,9 @@ export interface PartyRecord {
   remarks: string | null;
   status: string;
   balanceLimit: number | null;
-  /** PC1 ticked it (local 143): the showroom may bill it on credit, on its one ledger. */
+  /** PC1 ticked it (local 147): the showroom may bill it on credit, on its one ledger. */
   showroomAllowed: boolean;
-  /** The form's own choice (local 144), or null when none was made and the LOCAL group decides. */
+  /** The form's own choice (local 148), or null when none was made and the LOCAL group decides. */
   showroomChoice: boolean | null;
   createdAt: string;
   updatedAt: string;
@@ -292,7 +292,7 @@ export interface PartyListRow {
   mobileNumber: string | null;
   status: string;
   balanceLimit: number | null;
-  /** Ticked Showroom allowed (local 143). */
+  /** Ticked Showroom allowed (local 147). */
   showroomAllowed: boolean;
   createdAt: string;
 }
@@ -592,6 +592,8 @@ export interface GatepassRecord {
   partyCity: string | null;
   gatepassDate: string;
   status: GatepassStatus;
+  /** The bill-book number typed on it (local 142), or null. */
+  bookNumber: string | null;
   /** Transporter's receipt number (بلٹی نمبر), when known at creation. */
   biltyNumber: string | null;
   /** Carrier / vehicle (بزریعہ), when known at creation. */
@@ -629,6 +631,7 @@ export interface GatepassVersionRecord {
   versionNo: number;
   partyId: string;
   partyName: string;
+  bookNumber: string | null;
   biltyNumber: string | null;
   transportVia: string | null;
   remarks: string | null;
@@ -761,6 +764,8 @@ export interface SaleableVariant {
   sellingPrice: number | null;
   /** The B-TYPE price (rupees) the domain's rule gives this size within its article's set; null when none can be made. */
   bTypePrice: number | null;
+  /** The set's base price the B deduction is picked by (its 7/10, 6/9 or 7/11, else its highest; rupees). */
+  bTypeBasePrice: number | null;
   /** Current Stock: cartons In Store right now (Store Move In / Store Move Out). */
   stockQuantity: number;
   articleSeriesId: string | null;
@@ -1387,6 +1392,8 @@ export interface UpperStockRow {
   /** Labelled packets of it in the store now. */
   packetsInStore: number;
   packName: string | null;
+  /** False for an upper under UPPER (NOT READY); only listUpperStock({ withNotReady }) returns those. */
+  ready: boolean;
 }
 
 /** A machine program that can be reconciled: one machine on one business day. */
@@ -1675,6 +1682,8 @@ export interface RawMaterialReceivingSession {
   sessionNumber: number;
   partyId: string;
   partyName: string;
+  /** A supplier's DELIVERY, or a contractor's RETURN (owner, 21 Dec 2026): read off the party's type. */
+  kind: ReceivingSessionKind;
   deviceId: string;
   startedBy: string | null;
   status: "OPEN" | "CLOSED";
@@ -1713,6 +1722,8 @@ export interface RawMaterialIssueSession {
   status: "OPEN" | "CLOSED";
   startedAt: string;
   closedAt: string | null;
+  /** A run to contractors, or packets going back to their supplier (Return Move Out, local 140). */
+  kind: IssueSessionKind;
 }
 
 /** One issue session in a list: who its packets went to and how many (Issued today, last session). */

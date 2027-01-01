@@ -14,7 +14,7 @@ import type { ShowroomBill } from "./showroomBillReply";
 //
 // A saved bill is edited the same way (owner, 17 Dec 2026): its sizes and cartons stay as saved, its prices load here.
 //
-// A LEDGER PARTY'S BILL (owner, 20 Dec 2026, local 143): each line's less comes from the party's discount rules, read
+// A LEDGER PARTY'S BILL (owner, 20 Dec 2026, local 147): each line's less comes from the party's discount rules, read
 // through the factory's own resolver at the Product List's rate, instead of the bill's typed less. A line may still be
 // changed by hand.
 //

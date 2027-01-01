@@ -5,7 +5,6 @@ import type { StockGrid } from "../../utils/gatepassGrid";
 import { ArticleGridCard } from "../gatepass/ArticleGridCard";
 import { ArticlePicker } from "../gatepass/ArticlePicker";
 import { groupArticles, listArticleOptions, type DraftArticle } from "../gatepass/gatepassDraft";
-import { useArticleImages } from "../gatepass/useArticleImages";
 import type { ShowroomStockState } from "./useShowroomBills";
 import type { BillLine, EditableLineField } from "../billing/billLines";
 import { formatMoney } from "../../app/format";
@@ -36,7 +35,6 @@ export const CashBillArticles: React.FC<CashBillArticlesProps> = (props) => {
   const { stock, grid, articles, expandedArticle } = props;
   const groups = useMemo(() => groupArticles(articles), [articles]);
   const options = useMemo(() => listArticleOptions(grid), [grid]);
-  const images = useArticleImages(articles.map((entry) => entry.article));
 
   const body = () => {
     if (stock.loading && grid.rows.length === 0) return <StateView kind="loading" compact />;
@@ -48,7 +46,7 @@ export const CashBillArticles: React.FC<CashBillArticlesProps> = (props) => {
         {groups.map((group) => {
           const price = sizePriceColumns(props, group.sizes.map((entry) => entry.key));
           return (
-            <ArticleGridCard key={group.article} group={group} grid={grid} expanded={expandedArticle === group.article} image={images[group.article]}
+            <ArticleGridCard key={group.article} group={group} grid={grid} expanded={expandedArticle === group.article}
               canAddColour={false} onToggle={() => props.onToggle(group.article)} onRemove={() => props.onRemove(group.article)}
               onQuantityChange={props.onQuantityChange} onColourAdded={props.onRetry} trailing={price.trailing}
               metaExtra={price.total > 0 ? text.articleAmount(formatMoney(price.total)) : undefined} />

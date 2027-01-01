@@ -19,6 +19,7 @@ import { DeletedGatepassBanner, GatepassDeletePanel } from "../features/gatepass
 import { DeletedGatepassLog } from "../features/gatepass/DeletedGatepassLog";
 import { StateView } from "../components/shared/StateView";
 import { useDataChanged } from "../hooks/useDataChanged";
+import { useSlashToSearch } from "../hooks/useSlashToSearch";
 import { DATA_KIND } from "../../shared/dataChange";
 
 const BILL_CHANGES = [DATA_KIND.BILLING];
@@ -85,10 +86,12 @@ interface GatepassListPageProps {
   onEdit?: (gatepassId: string) => void;
   /** Open this document straight away (e.g. right after creating it). */
   initialGatepassId?: string;
+  /** The tab to open on (e.g. Pending Billing from the Gatepass screen's not-billed badge). */
+  initialStatus?: StageFilter;
   onNavigate: (route: AppRoute, id?: string) => void;
 }
 
-export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, username, canCancel, canDelete = false, onEdit, permissions = [], isAdmin = false, initialGatepassId, onNavigate }) => {
+export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, username, canCancel, canDelete = false, onEdit, permissions = [], isAdmin = false, initialGatepassId, initialStatus, onNavigate }) => {
   const api = useDesktopApi();
   const { push } = useNotifications();
 
@@ -97,7 +100,7 @@ export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, usern
   const [article, setArticle] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [status, setStatus] = useState<StageFilter>(() => (initialGatepassId ? "ALL" : defaultStageFor(permissions, isAdmin)));
+  const [status, setStatus] = useState<StageFilter>(() => (initialGatepassId ? "ALL" : initialStatus ?? defaultStageFor(permissions, isAdmin)));
   const [page, setPage] = useState(1);
 
   const [rows, setRows] = useState<GatepassListRow[]>([]);
@@ -116,6 +119,9 @@ export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, usern
   const [articles, setArticles] = useState<string[]>([]);
 
   const [selectedId, setSelectedId] = useState<string | undefined>(initialGatepassId);
+  // Ctrl+F or "/" goes to the search (owner, 21 Dec 2026).
+  const searchRef = useRef<HTMLInputElement>(null);
+  useSlashToSearch(searchRef);
   // The QR on a printed sale voucher, scanned into the search, opens its gatepass (owner, 26 Nov 2026; gatepassQr.ts).
   const searchOrScan = (value: string) => {
     const scanned = parseGatepassQr(value);
@@ -487,6 +493,10 @@ export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, usern
                   </span>
                 </div>
                 <div>
+                  <span className="card-eyebrow">{copy.gatepass.bookNumber}</span>
+                  <strong data-testid="gatepass-detail-book">{detail.bookNumber ?? "—"}</strong>
+                </div>
+                <div>
                   <span className="card-eyebrow">Bilty No.</span>
                   <strong data-testid="gatepass-detail-bilty">{detail.biltyNumber ?? "—"}</strong>
                 </div>
@@ -681,7 +691,7 @@ export const GatepassListPage: React.FC<GatepassListPageProps> = ({ token, usern
       <section className="card gp-card gp-filters">
         <div className="gp-field gp-filter-search">
           <label className="input-label" htmlFor="gp-search">{copy.actions.search}</label>
-          <input id="gp-search" className="form-input" type="search" value={search} onChange={(e) => searchOrScan(e.target.value)} placeholder={copy.gatepassList.searchPlaceholder} />
+          <input ref={searchRef} id="gp-search" className="form-input" type="search" aria-keyshortcuts="/ Control+F" title={copy.gatepassList.searchShortcut} value={search} onChange={(e) => searchOrScan(e.target.value)} placeholder={copy.gatepassList.searchPlaceholder} />
         </div>
         <div className="gp-field">
           <label className="input-label" htmlFor="gp-filter-party">{copy.columns.party}</label>

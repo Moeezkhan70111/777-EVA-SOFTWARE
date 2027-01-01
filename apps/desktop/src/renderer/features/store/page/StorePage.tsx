@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { AppRoute } from "../../../app/routes";
 import { copy } from "../../../config/copy";
 import { PageHeader } from "../../../components/layout/PageHeader";
@@ -6,11 +6,14 @@ import { HOME_ROUTE } from "../../auth/session";
 import { SplitHandle, splitWidth, useSplitFraction } from "../../../components/shared/SplitHandle";
 import { useRawMaterialLookups } from "../../rawMaterial/useRawMaterialLookups";
 import { SCAN_STATION_CSS } from "../../scanStation/scanStation";
+import { loadSlipLogoDataUrl } from "../../../platform/print";
 import { IssuingWorkArea } from "./IssuingWorkArea";
 import { MachineProgramsDialog } from "./MachineProgramsDialog";
 import { ModeSwitch } from "./ModeSwitch";
 import { ProgramRail, ProgramWork } from "./ProgramSlot";
 import { ReceivingWorkArea } from "./ReceivingWorkArea";
+import { ReturnWorkArea } from "./ReturnWorkArea";
+import { ISSUE_SESSION_KIND, RECEIVING_SESSION_KIND, STORE_DIRECTION } from "@erp/domain";
 import { ScanInRail } from "./ScanInRail";
 import { ScanOutRail } from "./ScanOutRail";
 import type { StoreAccess, StoreMode } from "./storeTabs";
@@ -67,10 +70,15 @@ interface StorePageProps {
 
 export const StorePage: React.FC<StorePageProps> = (props) => {
   const { mode, token, username, isAdmin, access, onModeChange, onNavigate } = props;
+  // The slip's logo is drawn once and kept (platform/print.ts): drawn as the page opens, the first Print does not wait for
+  // it (owner, 24 Dec 2026: "prints are taking too long").
+  useEffect(() => { void loadSlipLogoDataUrl(); }, []);
   // Each panel reports where its session stands; the switch shows both, and program batches ride
   // Issuing's open session onto its slip.
   const [receivingStatus, setReceivingStatus] = useState<StationStatus>(NO_SESSION);
   const [issuingStatus, setIssuingStatus] = useState<StationStatus>(NO_SESSION);
+  const [returningStatus, setReturningStatus] = useState<StationStatus>(NO_SESSION);
+  const [returningOutStatus, setReturningOutStatus] = useState<StationStatus>(NO_SESSION);
   const programs = useStoreProgram({ token, issueSessionId: issuingStatus.sessionId, initialProgramId: props.initialProgramId, onInitialProgramConsumed: props.onInitialProgramConsumed });
   // A panel may take the scanner's focus only while its mode is on screen and nothing else has the
   // page — a machine program, or the pick-list. When that ends, it takes the focus back by itself.
@@ -113,6 +121,8 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
         mode={mode}
         receiving={receivingStatus}
         issuing={issuingStatus}
+        returning={returningStatus}
+        returningOut={returningOutStatus}
         onSelect={onModeChange}
       />
 
@@ -122,6 +132,12 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
         </div>
         <div hidden={!showing("issuing")} className="sp-work-slot">
           <IssuingWorkArea {...shared} sessionKey={issuingKey} />
+        </div>
+        <div hidden={!showing("returning")} className="sp-work-slot">
+          <ReturnWorkArea {...shared} direction={STORE_DIRECTION.IN} />
+        </div>
+        <div hidden={!showing("returningOut")} className="sp-work-slot">
+          <ReturnWorkArea {...shared} direction={STORE_DIRECTION.OUT} />
         </div>
         {programs.isOpen ? <ProgramWork store={programs} mode={mode} /> : null}
         <SplitHandle
@@ -150,6 +166,25 @@ export const StorePage: React.FC<StorePageProps> = (props) => {
           status={issuingStatus}
           onStatus={setIssuingStatus}
           onMachineProgramScan={programs.openProgram}
+        />
+        <ScanInRail
+          token={token}
+          username={username}
+          hidden={!showing("returning")}
+          active={mode === "returning" && free}
+          status={returningStatus}
+          onStatus={setReturningStatus}
+          kind={RECEIVING_SESSION_KIND.RETURN}
+        />
+        {/* Return Move Out (owner, 22 Dec 2026): a supplier's own packets going back. No Machine Program opens here. */}
+        <ScanOutRail
+          token={token}
+          username={username}
+          hidden={!showing("returningOut")}
+          active={mode === "returningOut" && free}
+          status={returningOutStatus}
+          onStatus={setReturningOutStatus}
+          kind={ISSUE_SESSION_KIND.SUPPLIER_RETURN}
         />
         {programs.isOpen ? <ProgramRail store={programs} mode={mode} token={token} /> : null}
       </div>

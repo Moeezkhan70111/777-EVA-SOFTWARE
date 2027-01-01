@@ -139,7 +139,7 @@ export const SUPABASE_PUSHABLE_AGGREGATES: readonly string[] = [
   ...MASTER_RECORD_TYPES,
   // Raw-material stock movements (cloud migration 015), after the materials they move.
   SYNC_AGGREGATE.STOCK_EVENT,
-  // Carton stock movements (cloud migration 026), after the products they move, and the showroom's (cloud 064).
+  // Carton stock movements (cloud migration 026), after the products they move, and the showroom's (cloud 072).
   SYNC_AGGREGATE.CARTON_STOCK_EVENT,
   SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT,
 ];
@@ -156,6 +156,8 @@ export interface SyncHealthReport {
   readonly unsentMarks: number;
   /** Who is signed in on this computer (cloud 061). A cloud before 061 ignores it. */
   readonly signedIn?: ReadonlyArray<SignedInAccount>;
+  /** Changes this computer still has to send (cloud 068), so a lease is never moved off it before they go. */
+  readonly outboxPending?: number;
 }
 
 /** One account signed in on a computer: its name, and whether it is the one on screen. */
@@ -173,13 +175,33 @@ const SCREEN_ID = /^[a-z0-9-]{1,60}$/;
 export const MOST_SCREENS = 80;
 
 /** One computer's last report, as another computer of the factory reads it. */
-export interface DeviceSyncHealth extends Omit<SyncHealthReport, "signedIn"> {
+export interface DeviceSyncHealth extends Omit<SyncHealthReport, "signedIn" | "outboxPending"> {
   readonly deviceId: string;
   readonly label: string;
   readonly reportedAt: string;
   /** Null when the cloud keeps no list (before cloud 061). */
   readonly signedIn: SignedInAccount[] | null;
+  /** Changes it still had to send at that report; null when not known (cloud before 068, or an older version there). */
+  readonly outboxPending: number | null;
 }
+
+/** Why the cloud refused to move a lease (cloud 068); NOT_SUPPORTED on a project without it. */
+export type LeaseMoveRefusal =
+  | "NOT_CONTROLLER"
+  | "NOT_AN_ACTIVE_DEVICE"
+  | "UNKNOWN_DOMAIN"
+  | "HOLDER_HAS_UNSENT"
+  | "HOLDER_NOT_REPORTED"
+  | "NOT_SUPPORTED"
+  | "REFUSED";
+
+export type LeaseMoveAnswer =
+  | { readonly accepted: true; readonly unchanged: boolean }
+  | { readonly accepted: false; readonly reason: LeaseMoveRefusal; readonly pending?: number };
+
+const LEASE_MOVE_REFUSALS: ReadonlySet<string> = new Set([
+  "NOT_CONTROLLER", "NOT_AN_ACTIVE_DEVICE", "UNKNOWN_DOMAIN", "HOLDER_HAS_UNSENT", "HOLDER_NOT_REPORTED",
+]);
 
 /** What fetchLeases learned. Not knowing is an answer too: the cache then keeps what it had. */
 export type LeaseFetch =
@@ -390,7 +412,7 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
       } else if (envelope.aggregateType === SYNC_AGGREGATE.STOCK_EVENT) {
         movements.push(envelope);
       } else if (envelope.aggregateType === SYNC_AGGREGATE.CARTON_STOCK_EVENT || envelope.aggregateType === SYNC_AGGREGATE.SHOWROOM_STOCK_EVENT) {
-        // The showroom's carton movements go the same way, under its own lease (cloud 064, docs/65).
+        // The showroom's carton movements go the same way, under its own lease (cloud 072, docs/65).
         cartonMovements.push(envelope);
       } else {
         acks.push({
@@ -706,13 +728,14 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
         gatepass_id: event.gatepassId,
         gatepass_line_id: event.gatepassLineId,
         reason: event.reason,
-        // A Stock Transfer's step (cloud 064): the cloud keeps each transfer's steps in order, and knows the writer by them.
+        sale_voucher_id: event.saleVoucherId,
+        // A Stock Transfer's step (cloud 072): the cloud keeps each transfer's steps in order, and knows the writer by them.
         transfer_id: event.transfer?.transferId ?? null,
         transfer_line_id: event.transfer?.lineId ?? null,
         transfer_step: event.transfer?.step ?? null,
         transfer_direction: event.transfer?.direction ?? null,
         transfer_revision: event.transfer?.revision ?? null,
-        // A showroom sale movement, out or back (cloud 065): at the showroom, under the showroom's lease.
+        // A showroom sale movement, out or back (cloud 073): at the showroom, under the showroom's lease.
         showroom_bill_id: event.showroomSale?.billId ?? null,
         showroom_bill_item_id: event.showroomSale?.itemId ?? null,
         lease_epoch: leaseEpoch,
@@ -966,8 +989,8 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
   }
 
   /**
-   * Every computer's site that was set (cloud 063), validated row by row (R25); a computer without a
-   * row is a factory computer. "NOT_SUPPORTED" on a project without 063.
+   * Every computer's site that was set (cloud 071), validated row by row (R25); a computer without a
+   * row is a factory computer. "NOT_SUPPORTED" on a project without 071.
    */
   async fetchDeviceSites(): Promise<DeviceSite[] | "NOT_SUPPORTED"> {
     const rows = await this.readTable("device_sites", "device_id,site_id,changed_at");
@@ -976,15 +999,15 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
   }
 
   /**
-   * Sets one computer's site (cloud 063). Only the factory's controller is accepted; any other
-   * refusal is said by its reason. "NOT_SUPPORTED" on a project without 063.
+   * Sets one computer's site (cloud 071). Only the factory's controller is accepted; any other
+   * refusal is said by its reason. "NOT_SUPPORTED" on a project without 071.
    */
   async setDeviceSite(deviceId: string, siteId: string): Promise<{ accepted: true } | { accepted: false; reason: string }> {
     return this.controllerChange("set_device_site", { p_device_id: deviceId, p_site_id: siteId }, "the site answer was not readable");
   }
 
   /**
-   * Calls one of the controller's change functions (062, 063) as this computer's claim. The answer is
+   * Calls one of the controller's change functions (062, 071) as this computer's claim. The answer is
    * { accepted } or a refusal reason; "NOT_SUPPORTED" when the project lacks the function.
    */
   private async controllerChange(
@@ -1012,6 +1035,36 @@ export class SupabaseSyncTransport implements SyncTransport, SyncPullTransport {
     }
     const answer = parseJsonObject(response.text, unreadable);
     return answer.accepted === true ? { accepted: true } : { accepted: false, reason: typeof answer.reason === "string" ? answer.reason : "REFUSED" };
+  }
+
+  /**
+   * Moves one domain's lease to one computer (cloud 068). Only the factory's controller is accepted, and only
+   * when the current holder has proved it has nothing left to send, unless forced. "NOT_SUPPORTED" without 068.
+   */
+  async moveDomainLease(domain: string, deviceId: string, by: string, force: boolean): Promise<LeaseMoveAnswer> {
+    const held = this.held;
+    if (held === null) throw new SyncTransportError("this computer has not claimed its device identity");
+    let response;
+    try {
+      response = await this.authedRequest((headers) => ({
+        url: `${this.base()}/rest/v1/rpc/move_domain_lease`,
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_epoch: held.epoch, p_holder: held.holder, p_domain: domain, p_device_id: deviceId, p_by: by, p_force: force }),
+        timeoutMs: this.options.timeoutMs,
+      }));
+    } catch (error) {
+      throw asTransportError(error);
+    }
+    if (response.status === 404) return { accepted: false, reason: "NOT_SUPPORTED" };
+    if (response.status < 200 || response.status >= 300) {
+      throw asTransportError(readServiceError(response.status, response.text));
+    }
+    const answer = parseJsonObject(response.text, "the lease move answer was not readable");
+    if (answer.accepted === true) return { accepted: true, unchanged: answer.unchanged === true };
+    const reason = typeof answer.reason === "string" && LEASE_MOVE_REFUSALS.has(answer.reason) ? (answer.reason as LeaseMoveRefusal) : "REFUSED";
+    const pending = wholeCount(answer.pending);
+    return pending === null ? { accepted: false, reason } : { accepted: false, reason, pending };
   }
 
   /** Every row of a table this computer may read, or null when the project has no such table (404). */
@@ -1248,6 +1301,7 @@ function readDeviceSyncHealth(value: unknown): DeviceSyncHealth | null {
     oldestWaitingSince: typeof row.oldest_waiting_since === "string" ? row.oldest_waiting_since : null,
     sample,
     signedIn: readSignedIn(row.signed_in),
+    outboxPending: wholeCount(row.outbox_pending),
   };
 }
 

@@ -17,7 +17,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import { ipcMain } from "../leaseGuard";
 import { IPC } from "../../shared/ipcChannels";
 import type { IpcContext } from "./context";
-import { PERMISSION, STORE_DIRECTION, STORE_HAND_VOUCHER_MAX_LINES, asRecord, asString } from "@erp/domain";
+import { PERMISSION, STORE_DIRECTION, STORE_HAND_VOUCHER_MAX_LINES, STORE_PURPOSE, asRecord, asString, isStorePurpose, type StorePurpose } from "@erp/domain";
 import { rejection } from "../authorize";
 import { refusalReason } from "../writeRefusal";
 
@@ -108,7 +108,9 @@ export function registerHandVoucherHandlers(ctx: IpcContext): void {
     if (!who.ok) return { accepted: false, reason: who.reason };
     try {
       const side = direction === STORE_DIRECTION.OUT ? STORE_DIRECTION.OUT : STORE_DIRECTION.IN;
-      return { accepted: true, view: db.handVoucherView(side, numberOf(voucherNumber)) };
+      // A move or a return (owner, 22 Dec 2026): the same numbers, told apart by the voucher's party.
+      const purpose = isStorePurpose(asRecord(opts).purpose) ? (asRecord(opts).purpose as StorePurpose) : STORE_PURPOSE.MOVE;
+      return { accepted: true, view: db.handVoucherView(side, numberOf(voucherNumber), purpose) };
     } catch (error) {
       log("ERROR", "read", error instanceof Error ? error.message : String(error), who.user.id);
       return { accepted: false, reason: STORE_HAND_VOUCHER_MESSAGES.NOT_LOADED };

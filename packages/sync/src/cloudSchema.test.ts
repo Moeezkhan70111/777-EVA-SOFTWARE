@@ -1556,12 +1556,12 @@ const declarationOf = (sql: string, name: string): string => {
 };
 
 test("011: the cloud's lease domains are exactly this computer's", () => {
-  // 011 seeds the first six; 026 adds CARTON_STOCK, 035 PARTIES and 042 ORDERS, each read from its lease_domains insert alone.
+  // 011 seeds the first six; 026 adds CARTON_STOCK, 035 PARTIES, 042 ORDERS, 066 PICTURES and 067 SALARIES, each read from its lease_domains insert alone.
   const insertOf = (sql: string): string => {
     const from = sql.slice(sql.indexOf("insert into public.lease_domains"));
     return from.slice(0, from.indexOf(";"));
   };
-  const seeded = [LEASES, insertOf(CARTON_STOCK_EVENTS), insertOf(PARTIES_LEASE), insertOf(ORDERS_LEASE), insertOf(STOCK_TRANSFERS)].flatMap((sql) =>
+  const seeded = [LEASES, insertOf(CARTON_STOCK_EVENTS), insertOf(PARTIES_LEASE), insertOf(ORDERS_LEASE), insertOf(PICTURES_LEASE), insertOf(SALARIES_LEASE), insertOf(STOCK_TRANSFERS)].flatMap((sql) =>
     [...sql.matchAll(/^\s+\('([A-Z_]+)', '/gm)].map((match) => match[1])
   );
   assert.deepEqual([...seeded].sort(), Object.values(LEASE_DOMAIN).sort());
@@ -1766,14 +1766,18 @@ const ARCHIVE_PAGES = read("migrations/supabase/041_ledger_archive_page_records.
 const PARTIES_LEASE = read("migrations/supabase/035_parties_lease.up.sql");
 const PARTIES_LEASE_DOWN = read("migrations/supabase/035_parties_lease.down.sql");
 const ORDERS_LEASE = read("migrations/supabase/042_orders_lease.up.sql");
+const PICTURES_LEASE = read("migrations/supabase/066_pictures_lease.up.sql");
+const PICTURES_LEASE_DOWN = read("migrations/supabase/066_pictures_lease.down.sql");
+const SALARIES_LEASE = read("migrations/supabase/067_salaries_lease.up.sql");
+const SALARIES_LEASE_DOWN = read("migrations/supabase/067_salaries_lease.down.sql");
 const CUSTOMER_ORDERS = read("migrations/supabase/036_customer_order_records.up.sql");
 const COLOUR_REQUESTS = read("migrations/supabase/043_article_color_request_records.up.sql");
 const EMPLOYEES = read("migrations/supabase/044_employee_records.up.sql");
 const PICTURES = read("migrations/supabase/045_pictures.up.sql");
 const RECEIVING_SESSIONS = read("migrations/supabase/060_receiving_session_records.up.sql");
-const STOCK_TRANSFERS = read("migrations/supabase/064_stock_transfers.up.sql");
-const SHOWROOM_BILLS = read("migrations/supabase/065_showroom_cash_bills.up.sql");
-const SHOWROOM_BILLS_DOWN = read("migrations/supabase/065_showroom_cash_bills.down.sql");
+const STOCK_TRANSFERS = read("migrations/supabase/072_stock_transfers.up.sql");
+const SHOWROOM_BILLS = read("migrations/supabase/073_showroom_cash_bills.up.sql");
+const SHOWROOM_BILLS_DOWN = read("migrations/supabase/073_showroom_cash_bills.down.sql");
 const LEASED_RECORDS_DOWN = read("migrations/supabase/013_leased_records.down.sql");
 
 /** The (type, lease domain) rows 013 seeds into leased_record_types. */
@@ -1785,9 +1789,9 @@ const leasedRecordTypes = (): Map<string, string> => {
       types.set(match[1] ?? "", match[2] ?? "");
     }
   }
-  // 031 moves the raw-material taxonomy to the store's lease, 035 parties to their own, 042 customer orders to theirs:
-  // applied as the cloud applies them, in order, after the inserts.
-  for (const [name, migration] of [["031", RAW_MATERIAL_MASTER], ["035", PARTIES_LEASE], ["042", ORDERS_LEASE]] as const) {
+  // 031 moves the raw-material taxonomy to the store's lease, 035 parties to their own, 042 customer orders to theirs,
+  // 066 pictures to theirs, 067 employees to theirs: applied as the cloud applies them, in order, after the inserts.
+  for (const [name, migration] of [["031", RAW_MATERIAL_MASTER], ["035", PARTIES_LEASE], ["042", ORDERS_LEASE], ["066", PICTURES_LEASE], ["067", SALARIES_LEASE]] as const) {
     const moved = /set lease_domain = '([A-Z_]+)'\s+where aggregate_type in \(([^)]*)\)/.exec(migration);
     assert.ok(moved, `${name} says which types move, and to which lease`);
     for (const type of [...(moved[2] ?? "").matchAll(/'([A-Z_]+)'/g)].map((match) => match[1] ?? "")) {
@@ -1800,7 +1804,7 @@ const leasedRecordTypes = (): Map<string, string> => {
 
 test("013: every record type is a log type, unscoped, under a lease this computer knows", () => {
   const types = leasedRecordTypes();
-  assert.equal(types.size, 42, "013's eight master-data record types of docs/37 W.1, 028's ten, 029's colour list, 030's Stock Adjustment documents, 032's completed production days, 033's Move In vouchers, 034's ledger archive statements, 036's customer orders and allocations, 037's opening balances, 038's purchase bills, 039's claim requests, claims and rejections, 040's sale returns, 041's ledger archive pages, 043's colour requests, 044's employees, 045's pictures, 060's receiving sessions, 064's stock transfers and returns, and 065's showroom cash bills, closed days and the two kinds of payment confirmation");
+  assert.equal(types.size, 42, "013's eight master-data record types of docs/37 W.1, 028's ten, 029's colour list, 030's Stock Adjustment documents, 032's completed production days, 033's Move In vouchers, 034's ledger archive statements, 036's customer orders and allocations, 037's opening balances, 038's purchase bills, 039's claim requests, claims and rejections, 040's sale returns, 041's ledger archive pages, 043's colour requests, 044's employees, 045's pictures, 060's receiving sessions, 072's stock transfers and returns, and 073's showroom cash bills, closed days and the two kinds of payment confirmation");
   const logTypes = [LEASED_RECORDS, PRODUCTION_TO_CASH, COLOR_TRANSLATIONS, ADJUSTMENT_DOCUMENTS, PRODUCTION_DAYS, STORE_HAND_VOUCHERS, LEDGER_ARCHIVE, CUSTOMER_ORDERS, OPENING_BALANCES, PURCHASE_VOUCHERS, PARTY_CLAIMS, SALE_RETURNS, ARCHIVE_PAGES, COLOUR_REQUESTS, EMPLOYEES, PICTURES, RECEIVING_SESSIONS, STOCK_TRANSFERS, SHOWROOM_BILLS].map((migration) => migration.slice(migration.indexOf("insert into public.sync_aggregate_types"))).join("\n");
   for (const [type, domain] of types) {
     assert.match(logTypes, new RegExp(String.raw`\('${type}', false, '`), `${type} is seeded into the log's types, unscoped`);
@@ -2048,7 +2052,7 @@ test("026: the cloud log's payload is one the receiving computer accepts, field 
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", issue, CARTON_STOCK_EVENTS)), {
     eventId: "ce-1", productVariantId: "v-1", eventType: "GATEPASS_ISSUE", quantity: 5, balanceDelta: -5, locationType: "WAREHOUSE",
     locationId: "factory-777", createdBy: "clerk", createdAt: "2026-11-03T05:00:00.000Z",
-    manualProductionEntryId: null, gatepassId: "g-1", gatepassLineId: "gl-1", reason: null, transfer: null, showroomSale: null,
+    manualProductionEntryId: null, gatepassId: "g-1", gatepassLineId: "gl-1", reason: null, saleVoucherId: null, transfer: null, showroomSale: null,
   });
 });
 
@@ -2063,13 +2067,12 @@ test("027: an adjustment in the cloud's log is one the receiving computer accept
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", adjustment, CARTON_ADJUSTMENTS)), {
     eventId: "ce-2", productVariantId: "v-1", eventType: "CARTON_ADJUST_OUT", quantity: 3, balanceDelta: -3, locationType: "WAREHOUSE",
     locationId: "factory-777", createdBy: "owner", createdAt: "2026-11-06T05:00:00.000Z",
-    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: "counted", transfer: null, showroomSale: null,
+    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: "counted", saleVoucherId: null, transfer: null, showroomSale: null,
   });
 });
 
-test("027: the cloud knows every movement type the computers do, by the same sign, and stores the reason it is sent", () => {
-  // 027 is history: a Stock Transfer's movements came with 064 (tested below).
-  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE).filter((known) => !isCartonTransferMovement(known) && !isShowroomSaleMovement(known))) {
+test("027: the cloud knows the adjustment types, by the same sign, and stores the reason it is sent", () => {
+  for (const type of ["MANUAL_PRODUCE", "GATEPASS_ISSUE", "GATEPASS_CANCEL", "MANUAL_PRODUCTION_VOID", "CARTON_ADJUST_IN", "CARTON_ADJUST_OUT"]) {
     const listed = CARTON_ADJUSTMENTS.match(new RegExp(`'${type}'`, "g")) ?? [];
     assert.ok(listed.length >= 2, `${type} is in the table's check and the push's`);
   }
@@ -2077,6 +2080,47 @@ test("027: the cloud knows every movement type the computers do, by the same sig
   assert.match(CARTON_ADJUSTMENTS, /'GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT'\) then -v_quantity/);
   assert.ok(CARTON_ADJUSTMENTS.includes("item->>'reason', account.device_id"), "the push stores the reason");
   assert.ok(!/\brevoke\b/i.test(sqlOnly(CARTON_ADJUSTMENTS)), "create or replace keeps the grants, so it needs none");
+});
+
+const B_STOCK = read("migrations/supabase/070_b_stock.up.sql");
+
+test("070: the cloud knows every movement type the computers do, B bills included, by the same sign, and stores the bill", () => {
+  // 070 is history for the showroom's movements: 072 and 073 add them on top of it (tested below).
+  for (const type of Object.values(CARTON_STOCK_EVENT_TYPE).filter((known) => !isCartonTransferMovement(known) && !isShowroomSaleMovement(known))) {
+    const listed = B_STOCK.match(new RegExp(`'${type}'`, "g")) ?? [];
+    assert.ok(listed.length >= 2, `${type} is in the table's check and the push's`);
+  }
+  assert.match(B_STOCK, /'GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT', 'B_ADJUST_OUT', 'B_BILL_ISSUE'\) then -v_quantity/);
+  assert.match(B_STOCK, /'GATEPASS_ISSUE', 'MANUAL_PRODUCTION_VOID', 'CARTON_ADJUST_OUT', 'B_ADJUST_OUT', 'B_BILL_ISSUE'\) then -quantity/);
+  assert.ok(B_STOCK.includes("item->>'reason', item->>'sale_voucher_id', account.device_id"), "the push stores the bill");
+  assert.ok(!/\brevoke\b/i.test(sqlOnly(B_STOCK)), "create or replace keeps the grants, so it needs none");
+});
+
+test("070: a B bill movement in the cloud's log is one the receiving computer accepts, with its bill", () => {
+  const out = {
+    id: "ce-3", product_variant_id: "v-b", event_type: "B_BILL_ISSUE", quantity: 4, balance_delta: -4, location_type: "WAREHOUSE",
+    location_id: "factory-777", created_by: null, created_at: "2026-12-29T05:00:00.000Z",
+    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null, sale_voucher_id: "sv-1",
+  };
+  assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", out, B_STOCK)), {
+    eventId: "ce-3", productVariantId: "v-b", eventType: "B_BILL_ISSUE", quantity: 4, balanceDelta: -4, locationType: "WAREHOUSE",
+    locationId: "factory-777", createdBy: null, createdAt: "2026-12-29T05:00:00.000Z",
+    manualProductionEntryId: null, gatepassId: null, gatepassLineId: null, reason: null, saleVoucherId: "sv-1", transfer: null, showroomSale: null,
+  });
+  assert.equal(readCartonStockEventPayload({ ...payloadFromTrigger("log_carton_stock_event_insert", out, B_STOCK), saleVoucherId: null }), null, "a B movement must name its bill");
+});
+
+test("072 and 073 keep 070's B maal, and 072's way back puts back exactly 070's carton functions", () => {
+  const down = read("migrations/supabase/072_stock_transfers.down.sql");
+  const lines = (sql: string, name: string): string =>
+    functionBody(sql, name).split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("--")).join("\n");
+  for (const name of ["log_carton_stock_event_insert", "carton_stock_event_problem", "push_carton_stock_event"]) {
+    assert.equal(lines(down, name), lines(B_STOCK, name), `072's down restores 070's ${name}`);
+    for (const sql of [STOCK_TRANSFERS, SHOWROOM_BILLS]) assert.ok(functionBody(sql, name).includes("sale_voucher_id"), `${name} keeps the B bill`);
+  }
+  for (const type of ["B_ADJUST_IN", "B_ADJUST_OUT", "B_BILL_ISSUE", "B_BILL_RETURN"]) {
+    assert.ok(STOCK_TRANSFERS.includes(`'${type}'`) && SHOWROOM_BILLS.includes(`'${type}'`), `${type} stays allowed`);
+  }
 });
 
 test("026: the cloud builds the local dedupe key, unscoped, under the log's one ordering lock, and the type is under the carton lease", () => {
@@ -2127,6 +2171,82 @@ test("026: the movements are closed to every client, only the push is callable, 
   assert.match(down, /raise exception 'CARTON_STOCK is held by a computer/, "a held lease is released first, never dropped");
 });
 
+test("066: pictures move to their own lease, granted to nobody; the bucket's writes follow; MASTER_DATA keeps the rest", () => {
+  const sql = sqlOnly(PICTURES_LEASE);
+  const types = leasedRecordTypes();
+  assert.equal(types.get("PICTURE"), LEASE_DOMAIN.PICTURES);
+  for (const stays of ["MACHINE", "ARTICLE_SIZE", "PRODUCT_GROUP", "COLOR_TRANSLATION"]) assert.equal(types.get(stays), LEASE_DOMAIN.MASTER_DATA, `${stays} stays under MASTER_DATA`);
+  // This computer pushes pictures under the same lease the cloud now checks.
+  assert.equal(LEASED_AGGREGATE_DOMAIN.PICTURE, LEASE_DOMAIN.PICTURES);
+  // Held by nobody, made once, its barrier at the last picture already in the log.
+  assert.doesNotMatch(sql, /grant_domain_lease|release_domain_lease|domain_lease_events|holder_device_id = '/);
+  assert.match(sql, /insert into public\.domain_leases \(domain, barrier_seq\)/);
+  assert.match(sql, /coalesce\(max\(l\.seq\), 0\)\s+from public\.sync_event_log l\s+where l\.aggregate_type = 'PICTURE'/);
+  assert.match(sql, /on conflict \(domain\) do nothing;\s*update public\.leased_record_types/);
+  // The picture store's writes go with the lease: both write policies name PICTURES, none still names MASTER_DATA.
+  assert.equal([...sql.matchAll(/l\.domain = 'PICTURES'/g)].length, 2);
+  assert.doesNotMatch(sql, /l\.domain = 'MASTER_DATA'/);
+  assert.doesNotMatch(sql, /revoke\s|grant\s+execute|create\s+(table|function)/i);
+  // The way back returns pictures and the bucket to MASTER_DATA and removes the unheld domain.
+  const down = sqlOnly(PICTURES_LEASE_DOWN);
+  assert.match(down, /set lease_domain = 'MASTER_DATA'\s+where aggregate_type in \('PICTURE'\)/);
+  assert.equal([...down.matchAll(/l\.domain = 'MASTER_DATA'/g)].length, 2);
+  assert.match(down, /delete from public\.lease_domains where domain = 'PICTURES'/);
+});
+
+test("067: employees move to their own lease, granted to nobody; ACCOUNTS keeps the rest", () => {
+  const sql = sqlOnly(SALARIES_LEASE);
+  const types = leasedRecordTypes();
+  assert.equal(types.get("EMPLOYEE"), LEASE_DOMAIN.SALARIES);
+  for (const stays of ["CASH_VOUCHER", "PARTY_CLAIM", "PURCHASE_VOUCHER"]) {
+    if (types.has(stays)) assert.equal(types.get(stays), LEASE_DOMAIN.ACCOUNTS, `${stays} stays under ACCOUNTS`);
+  }
+  // This computer pushes employees under the same lease the cloud now checks.
+  assert.equal(LEASED_AGGREGATE_DOMAIN.EMPLOYEE, LEASE_DOMAIN.SALARIES);
+  // Held by nobody, made once, its barrier at the last employee already in the log.
+  assert.doesNotMatch(sql, /grant_domain_lease|release_domain_lease|domain_lease_events|holder_device_id = '/);
+  assert.match(sql, /insert into public\.domain_leases \(domain, barrier_seq\)/);
+  assert.match(sql, /coalesce\(max\(l\.seq\), 0\)\s+from public\.sync_event_log l\s+where l\.aggregate_type = 'EMPLOYEE'/);
+  assert.match(sql, /on conflict \(domain\) do nothing;\s*update public\.leased_record_types/);
+  assert.doesNotMatch(sql, /revoke\s|grant\s+execute|create\s+(table|function|policy)/i);
+  // The way back returns employees to ACCOUNTS and removes the unheld domain.
+  const down = sqlOnly(SALARIES_LEASE_DOWN);
+  assert.match(down, /set lease_domain = 'ACCOUNTS'\s+where aggregate_type in \('EMPLOYEE'\)/);
+  assert.match(down, /delete from public\.lease_domains where domain = 'SALARIES'/);
+});
+
+test("068: PC1 moves a lease only off a holder that proved it has nothing left to send, unless forced; the report is 061's plus the count", () => {
+  const up = read("migrations/supabase/068_move_domain_lease.up.sql").replace(/\r\n/g, "\n");
+  const down = read("migrations/supabase/068_move_domain_lease.down.sql").replace(/\r\n/g, "\n");
+  const report061 = read("migrations/supabase/061_device_signed_in.up.sql").replace(/\r\n/g, "\n");
+  const fnOf = (text: string): string => {
+    const start = text.indexOf("create or replace function public.report_sync_health");
+    return text.slice(start, text.indexOf("$$;", start) + 3);
+  };
+  // The report is 061's, line for line, with only the outbox count added; the way back is 061's exactly.
+  const added = fnOf(up).split("\n").filter((line) => !fnOf(report061).split("\n").includes(line));
+  assert.ok(added.every((line) => /outbox/i.test(line) || /^\s*(end if;|return jsonb_build_object\('accepted', false, 'reason', 'REPORT_UNREADABLE'\);|-- .*)$/.test(line)), added.join("\n"));
+  assert.equal(fnOf(down), fnOf(report061));
+  assert.match(sqlOnly(down), /drop function if exists public\.move_domain_lease\(bigint, uuid, text, text, text, boolean\)/);
+
+  const move = sqlOnly(up.slice(up.indexOf("create or replace function public.move_domain_lease")));
+  // Proves the caller (claim), then that it is the factory's controller (062's table), before anything else.
+  assert.ok(move.indexOf("claim_is_current") < move.indexOf("screen_policy_controllers"));
+  assert.ok(move.indexOf("NOT_CONTROLLER") < move.indexOf("for update"));
+  // The target is an active, bound computer of the same factory.
+  assert.match(move, /d\.factory_id = account\.factory_id\s+and d\.is_active and d\.revoked_at is null and d\.workstation_id is not null/);
+  // A held lease moves only after a fresh report of nothing to send, unless forced; a released one moves with no check.
+  assert.match(move, /if lease\.holder_device_id is not null and p_force is not true then/);
+  assert.match(move, /health\.outbox_pending is null or health\.reported_at < now\(\) - interval '20 minutes'/);
+  assert.match(move, /if health\.outbox_pending > 0 then/);
+  // The barrier and the log are grant_domain_lease's own.
+  assert.match(move, /else public\.last_seq_written_by\(lease\.holder_device_id\)/);
+  assert.match(move, /insert into public\.domain_lease_events/);
+  // Granted to signed-in computers; grant_domain_lease stays owner-only.
+  assert.match(up, /grant execute on function public\.move_domain_lease\(bigint, uuid, text, text, text, boolean\) to authenticated;/);
+  assert.doesNotMatch(sqlOnly(up), /grant execute on function public\.grant_domain_lease/);
+});
+
 test("035: parties move to their own lease, granted to nobody, with every other lease untouched", () => {
   const sql = sqlOnly(PARTIES_LEASE);
   // Exactly the two party types move, to PARTIES. Products, sizes, machines and colours stay MASTER_DATA.
@@ -2158,13 +2278,13 @@ test("035: parties move to their own lease, granted to nobody, with every other 
   assert.match(down, /delete from public\.domain_leases where domain = 'PARTIES'/);
 });
 
-test("064: the cloud knows a Stock Transfer's movements, by the same sign, and stores and sends their transfer", () => {
+test("072: the cloud knows a Stock Transfer's movements, by the same sign, and stores and sends their transfer", () => {
   const body = sqlOnly(STOCK_TRANSFERS);
-  // The showroom's sale movements came with 065 (tested below).
+  // The showroom's sale movements came with 073 (tested below).
   for (const type of Object.values(CARTON_STOCK_EVENT_TYPE).filter((type) => !type.startsWith("SHOWROOM_SALE"))) {
     assert.ok((body.match(new RegExp(`'${type}'`, "g")) ?? []).length >= 2, `${type} is in the table's check and the push's`);
   }
-  assert.match(body, /'CARTON_ADJUST_OUT', 'TRANSFER_OUT'\) then -v_quantity/, "a transfer out takes, as here");
+  assert.match(body, /'CARTON_ADJUST_OUT', 'B_ADJUST_OUT', 'B_BILL_ISSUE', 'TRANSFER_OUT'\) then -v_quantity/, "a transfer out takes, as here, and B maal's as 070");
   for (const step of Object.values(TRANSFER_STEP)) assert.ok(body.includes(`'${step}'`), `the cloud knows the step ${step}`);
   // Sent down under the keys every receiver's reader reads (readCartonStockEventPayload).
   for (const key of ["transferId", "transferLineId", "transferStep", "transferDirection", "transferRevision"]) {
@@ -2174,7 +2294,7 @@ test("064: the cloud knows a Stock Transfer's movements, by the same sign, and s
   assert.ok(!/\brevoke\b[^;]*push_carton_stock_event/i.test(body), "create or replace keeps the push's grants");
 });
 
-test("064: each step is checked against its one writer's lease, as this computer captures it", () => {
+test("072: each step is checked against its one writer's lease, as this computer captures it", () => {
   const lease = functionBody(STOCK_TRANSFERS, "carton_movement_lease");
   for (const direction of Object.values(STOCK_TRANSFER_DIRECTION)) {
     for (const step of Object.values(TRANSFER_STEP)) {
@@ -2190,7 +2310,7 @@ test("064: each step is checked against its one writer's lease, as this computer
   for (const answer of ["UNKNOWN_TRANSFER", "STALE_REVISION", "TRANSFER_CLOSED", "ALREADY_RECEIVED"]) assert.ok(order.includes(`'${answer}'`), answer);
 });
 
-test("065: the cloud knows every carton movement there is, a showroom sale movement by the same sign, and stores and sends its bill", () => {
+test("073: the cloud knows every carton movement there is, a showroom sale movement by the same sign, and stores and sends its bill", () => {
   const body = sqlOnly(SHOWROOM_BILLS);
   for (const type of Object.values(CARTON_STOCK_EVENT_TYPE)) {
     assert.ok((body.match(new RegExp(`'${type}'`, "g")) ?? []).length >= 2, `${type} is in the table's check and the push's`);
@@ -2203,7 +2323,7 @@ test("065: the cloud knows every carton movement there is, a showroom sale movem
   assert.ok(!/\brevoke\b[^;]*push_carton_stock_event/i.test(body), "create or replace keeps the push's grants");
   // A showroom sale movement is the showroom's own: checked against its lease, as this computer captures it.
   assert.match(functionBody(SHOWROOM_BILLS, "carton_movement_lease"), /item->>'event_type' in \('SHOWROOM_SALE', 'SHOWROOM_SALE_CANCEL'\)\s+then 'SHOWROOM_STOCK'/);
-  // Every transfer step keeps its writer's lease, as in 064.
+  // Every transfer step keeps its writer's lease, as in 072.
   const lease = functionBody(SHOWROOM_BILLS, "carton_movement_lease");
   for (const direction of Object.values(STOCK_TRANSFER_DIRECTION)) {
     for (const step of Object.values(TRANSFER_STEP)) {
@@ -2215,11 +2335,11 @@ test("065: the cloud knows every carton movement there is, a showroom sale movem
   assert.match(sqlOnly(SHOWROOM_BILLS_DOWN), /raise exception 'SHOWROOM_BILLS_EXIST/);
 });
 
-test("065: a showroom sale movement in the cloud's log is one the receiving computer accepts, with its bill", () => {
+test("073: a showroom sale movement in the cloud's log is one the receiving computer accepts, with its bill", () => {
   const sale = {
     id: "ce-9", product_variant_id: "v-1", event_type: "SHOWROOM_SALE", quantity: 4, balance_delta: -4, location_type: "SHOWROOM",
     location_id: "SHOWROOM", created_by: "showroom", created_at: "2026-12-17T05:00:00.000Z",
-    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null,
+    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null, sale_voucher_id: null,
     transfer_id: null, transfer_line_id: null, transfer_step: null, transfer_direction: null, transfer_revision: null,
     showroom_bill_id: "sb-1", showroom_bill_item_id: "sbi-1",
   };
@@ -2228,11 +2348,11 @@ test("065: a showroom sale movement in the cloud's log is one the receiving comp
   });
 });
 
-test("064: a transfer's movement in the cloud's log is one the receiving computer accepts, with its transfer", () => {
+test("072: a transfer's movement in the cloud's log is one the receiving computer accepts, with its transfer", () => {
   const receipt = {
     id: "ce-3", product_variant_id: "v-1", event_type: "TRANSFER_IN", quantity: 4, balance_delta: 4, location_type: "SHOWROOM",
     location_id: "SHOWROOM", created_by: "showroom", created_at: "2026-12-17T05:00:00.000Z",
-    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null,
+    manual_production_entry_id: null, gatepass_id: null, gatepass_line_id: null, reason: null, sale_voucher_id: null,
     transfer_id: "st-1", transfer_line_id: "stl-1", transfer_step: "RECEIVE", transfer_direction: "TO_SHOWROOM", transfer_revision: 2,
   };
   assert.deepEqual(readCartonStockEventPayload(payloadFromTrigger("log_carton_stock_event_insert", receipt, STOCK_TRANSFERS))?.transfer, {

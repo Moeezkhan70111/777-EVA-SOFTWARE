@@ -1,4 +1,4 @@
-// THIS COMPUTER'S SITE (docs/65 phase 4): the factory, or the showroom. PC1 sets it in the Computers tab (cloud 063);
+// THIS COMPUTER'S SITE (docs/65 phase 4): the factory, or the showroom. PC1 sets it in the Computers tab (cloud 071);
 // each pass keeps it locally (cloudSyncPass refreshDeviceSite), so it holds offline too. A computer never given one is
 // a factory computer. A showroom computer opens with the showroom's screens only, and writes only the showroom's
 // steps of a Stock Transfer.

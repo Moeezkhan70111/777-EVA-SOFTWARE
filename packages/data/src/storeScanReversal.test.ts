@@ -32,6 +32,8 @@ function createFixture() {
 
   const unitId = db.createInventoryUnit({ code: "DOZ", name: "Dozen", unitFamily: "COUNT" }) as unknown as string;
   const supplier = db.createParty({ partyName: "SHEHZAD RUBBER", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-1111111", status: "ACTIVE" });
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = db.createParty({ partyName: "STORE OUT CONTRACTOR", partyType: "CONTRACTOR", city: "Lahore", mobileNumber: "0300-5555555", status: "ACTIVE" });
   const categoryId = db.createInventoryCategory({ name: "RUBBER UPPER" });
   db.addInventoryCategoryField({ categoryId, fieldKey: "size", label: "Size", fieldType: "TEXT", required: true, sortOrder: 1 });
   const item = db.createInventoryItem({ categoryId, values: { size: "7/10" }, unitId }).id;
@@ -41,7 +43,7 @@ function createFixture() {
   const session = db.startRawMaterialReceivingSession({ partyId: supplier, deviceId: "device-1", startedBy: "aslam" });
   const issueSession = db.startOrResumeRawMaterialIssueSession({ deviceId: "device-1", startedBy: "aslam" });
   const scanIn = async (qrId: string) => assert.equal((await receive.execute({ rawScan: qrId, partyId: supplier, sessionId: session.id, context: CONTEXT, actor: "store" })).accepted, true);
-  const scanOut = async (qrId: string) => assert.equal((await issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: supplier, context: CONTEXT, actor: "store" })).accepted, true);
+  const scanOut = async (qrId: string) => assert.equal((await issue.execute({ rawScan: qrId, sessionId: issueSession.id, issuedToPartyId: outContractor, context: CONTEXT, actor: "store" })).accepted, true);
   const raw = db.db;
   const stock = () => Number((raw.prepare("SELECT quantity_on_hand AS q FROM inventory_stock_balances WHERE item_id = ?").get(item) as { q: number } | undefined)?.q ?? 0);
   const status = (qrId: string) => (raw.prepare("SELECT current_status AS s FROM raw_material_qrs WHERE id = ?").get(qrId) as { s: string }).s;

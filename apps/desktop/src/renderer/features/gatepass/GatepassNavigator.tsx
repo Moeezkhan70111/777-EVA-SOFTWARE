@@ -7,6 +7,9 @@ import { DocumentNavigator, type DocumentNavigatorLabels } from "../../component
 //   ◄  [ GP- 42   of 57 ]  ►  Load        a stored document
 //   ◄  [ GP- 58   new    ]  ►  Load        the one being written now
 //
+// Drawn as the arc selector (owner, 26 Dec 2026): a dark glass plate with a curved top, "NEW" or "OF 57" as a pill
+// on its crown, the arrows inside it and a violet glow along its foot (.gp-arc-nav in theme.css).
+//
 // Gatepass numbers are assigned in order and never reused, so ◄ ► step by one and the new one is latest + 1.
 
 const LABELS: DocumentNavigatorLabels = {
@@ -34,5 +37,7 @@ interface GatepassNavigatorProps {
 }
 
 export const GatepassNavigator: React.FC<GatepassNavigatorProps> = ({ current, latest, busy, onGo, onNew, onScanGatepass }) => (
+  <div className="gp-arc-nav">
   <DocumentNavigator prefix="GP -" labels={LABELS} current={current} latest={latest} busy={busy} onGo={onGo} onNew={onNew} testIdPrefix="gatepass" compact onScanGatepass={onScanGatepass} />
+  </div>
 );

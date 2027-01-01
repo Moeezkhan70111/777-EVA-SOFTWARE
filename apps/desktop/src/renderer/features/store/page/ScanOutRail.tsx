@@ -1,7 +1,9 @@
 import React, { useCallback, useState } from "react";
+import { ISSUE_SESSION_KIND, type IssueSessionKind } from "@erp/domain";
 import { copy } from "../../../config/copy";
 import { RawMaterialOutputPage } from "../../../pages/RawMaterialOutputPage";
 import { ScanRailHeader } from "./ScanRailHeader";
+import { StorePrintButton } from "../StorePrintButton";
 import type { StationStatus } from "./stationStatus";
 
 // ISSUING's scan panel — Scan Out (0.3.7, with the 0.3.8 party badges and the party-locked session;
@@ -18,25 +20,27 @@ interface ScanOutRailProps {
   /** Where its session stands, as it last reported it. */
   status: StationStatus;
   onStatus: (status: StationStatus) => void;
-  onMachineProgramScan: (code: string) => void;
+  /** Move Out only: a scanned program sheet opens the program. Return Move Out has none. */
+  onMachineProgramScan?: (code: string) => void;
+  /** Move Out to a contractor (the default), or Return Move Out to a supplier (owner, 22 Dec 2026). */
+  kind?: IssueSessionKind;
 }
 
-export const ScanOutRail: React.FC<ScanOutRailProps> = ({ token, username, hidden, active, status, onStatus, onMachineProgramScan }) => {
+export const ScanOutRail: React.FC<ScanOutRailProps> = ({ token, username, hidden, active, status, onStatus, onMachineProgramScan, kind = ISSUE_SESSION_KIND.ISSUE }) => {
+  const title = kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN ? copy.supplierReturn.railTitle : copy.moveOut.scanTitle;
   // The station's own print action, while it has a slip to print; it prints, the head shows the button.
-  const [printSlip, setPrintSlip] = useState<(() => void) | null>(null);
+  const [printSlip, setPrintSlip] = useState<(() => Promise<boolean>) | null>(null);
   // Wrapped, because handing setState a function would run it as an updater instead of storing it.
-  const onPrintSlip = useCallback((print: (() => void) | null) => setPrintSlip(() => print), []);
+  const onPrintSlip = useCallback((print: (() => Promise<boolean>) | null) => setPrintSlip(() => print), []);
 
   return (
-    <aside className="sp-rail sp-rail--out si-scan mo-scan" aria-label={copy.moveOut.scanTitle} hidden={hidden}>
+    <aside className="sp-rail sp-rail--out si-scan mo-scan" aria-label={title} hidden={hidden}>
       <ScanRailHeader
-        title={copy.moveOut.scanTitle}
+        title={title}
         ready={status.open}
         actions={
           printSlip ? (
-            <button type="button" className="btn btn-primary si-scan-print" onClick={printSlip}>
-              {copy.store.printReceipt}
-            </button>
+            <StorePrintButton className="btn btn-primary si-scan-print" onPrint={printSlip} label={copy.store.printReceipt} />
           ) : null
         }
       />
@@ -48,6 +52,7 @@ export const ScanOutRail: React.FC<ScanOutRailProps> = ({ token, username, hidde
         onStatus={onStatus}
         onMachineProgramScan={onMachineProgramScan}
         onPrintSlip={onPrintSlip}
+        kind={kind}
       />
     </aside>
   );

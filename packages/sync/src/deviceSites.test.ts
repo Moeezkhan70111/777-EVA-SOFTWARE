@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { DEFAULT_SITE_ID, keepDeviceSite, keptDeviceSite, readDeviceSite } from "./deviceSites.js";
 import type { SyncSqlHandle } from "./sqlPort.js";
 
-// EACH COMPUTER'S SITE (cloud 063). A row from the cloud is read strictly, and each computer keeps its
+// EACH COMPUTER'S SITE (cloud 071). A row from the cloud is read strictly, and each computer keeps its
 // own site locally so it knows it offline; a computer the cloud names no site for is a factory one.
 
 function settings(): SyncSqlHandle {

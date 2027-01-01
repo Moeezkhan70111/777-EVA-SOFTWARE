@@ -52,7 +52,7 @@ const makeDocument = (gatepassNumber: number, input: any, stock: GatepassStockRo
   const party = PARTIES.find((p) => p.id === input.partyId)!;
   return {
     id: `gp-${gatepassNumber}`, code: `GP-${String(gatepassNumber).padStart(6, "0")}`, gatepassNumber, partyId: party.id, partyName: party.partyName, partyCode: party.partyCode, partyCity: party.city ?? null,
-    gatepassDate: "2026-09-16", status, biltyNumber: input.biltyNumber ?? null, transportVia: input.transportVia ?? null, remarks: input.remarks ?? null,
+    gatepassDate: "2026-09-16", status, bookNumber: input.bookNumber ?? null, biltyNumber: input.biltyNumber ?? null, transportVia: input.transportVia ?? null, remarks: input.remarks ?? null,
     totalQuantity: lines.reduce((s: number, l: any) => s + l.quantity, 0), dispatchedFromStoreQuantity: 0, issuedDirectlyQuantity: 0, outstandingQuantity: lines.reduce((s: number, l: any) => s + l.quantity, 0), lineCount: lines.length,
     createdBy: "clerk", createdAt: "2026-09-16T10:00:00.000Z", updatedAt: "2026-09-16T10:00:00.000Z",
     cancelledAt: status === "CANCELLED" ? "2026-09-17T08:00:00.000Z" : null, cancelledBy: status === "CANCELLED" ? "owner" : null, cancelReason: status === "CANCELLED" ? "Wrong party" : null, revisionNo: 1, editedAt: null, editedBy: null, deletedAt: null, deletedBy: null, deleteReason: null, versions: [], lines,
@@ -209,10 +209,14 @@ describe("GatepassPage", () => {
     await chooseParty("abc");
 
     const partyCard = await screen.findByTestId("party-card");
-    expect(partyCard).toHaveTextContent("ABC TRADERS");
+    // The compact line under the search (owner, 26 Dec 2026): the name is in the search box itself, not repeated.
+    expect(screen.getByRole("combobox", { name: copy.gatepass.partyLabel })).toHaveValue("ABC TRADERS");
     expect(partyCard).toHaveTextContent("P-0001 · Lahore");
-    expect(partyCard).toHaveTextContent("Current Balance");
+    // Beside the search: Book No., Current Balance and Limit (owner, 26 Dec 2026).
+    expect(screen.getByText("Current Balance")).toBeInTheDocument();
+    expect(screen.getByLabelText("Book No.")).toHaveValue("");
     await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 185,000"));
+    expect(screen.getByTestId("party-limit")).toHaveTextContent(copy.gatepass.noLimit);
     expect(api.getCurrentPartyBalance).toHaveBeenCalledWith("p-abc");
     expect(screen.getByTestId("gatepass-summary-party")).toHaveTextContent("ABC TRADERS · Lahore");
     expect(screen.getByTestId("gatepass-blocker")).toHaveTextContent("Add an article and enter at least one quantity.");
@@ -220,6 +224,15 @@ describe("GatepassPage", () => {
     // A party that has paid ahead is shown as a credit, not as a bare number.
     await chooseParty("xyz");
     await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 2,500 Cr"));
+  });
+
+  it("shows the current balance on a computer that does not hold Accounts too (owner, 26 Dec 2026)", async () => {
+    const { api } = createFakeBackend();
+    api.getHeldLeases.mockImplementation(async () => ["SALES_DISPATCH"]);
+    renderPage();
+    await screen.findByTestId("gatepass-articles-section");
+    await chooseParty("abc");
+    await waitFor(() => expect(screen.getByTestId("party-balance")).toHaveTextContent("Rs 185,000"));
   });
 
   // Owner, 25 Nov 2026: as Opening Stock and Stock Adjustment, an article comes on with every size at once.
@@ -234,7 +247,7 @@ describe("GatepassPage", () => {
     const table = within(sk6).getByRole("table");
     // Every colour of any size across, natural order; every size down, natural order.
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Size", "BLUE", "NAVY", "RED"]);
-    expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["4/6", "7/10", "Total"]);
+    expect(within(table).getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["7/10", "4/6", "Total"]);
     // A box for every colour the size is made in, with what is In Store in dozens (80 and 120 cartons).
     expect(qty("SK6", "BLUE", "7/10")).toBeInTheDocument();
     expect(qty("SK6", "NAVY", "4/6")).toBeInTheDocument();
@@ -280,7 +293,9 @@ describe("GatepassPage", () => {
     expect(screen.getByTestId("gatepass-article-meta-SK6")).toHaveTextContent("2 colors selected · Total Qty: 70");
     const summary = screen.getByTestId("gatepass-summary");
     const sk6Summary = within(summary).getByTestId("gatepass-summary-SK6-7/10");
-    expect(sk6Summary).toHaveTextContent("SK6 EVR GENTS · 7/10");
+    expect(within(sk6Summary).getByText("SK6")).toBeInTheDocument();
+    expect(within(sk6Summary).getByText("EVR GENTS")).toBeInTheDocument();
+    expect(within(sk6Summary).getByText("7/10")).toBeInTheDocument();
     expect(sk6Summary).toHaveTextContent("Total 70");
     expect(within(sk6Summary).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["BLUE20", "RED50"]);
     expect(within(summary).getByTestId("gatepass-summary-SK12-4/6")).toHaveTextContent("Total 5");
@@ -316,7 +331,9 @@ describe("GatepassPage", () => {
     expect(screen.queryByTestId("below-zero-SK6-NAVY-4/6")).not.toBeInTheDocument();
     // Owner, 12 Nov 2026: past what the store holds is allowed; the box says where the figure goes.
     await typeQty("SK6", "NAVY", "4/6", "8");
-    expect(screen.getByTestId("below-zero-SK6-NAVY-4/6")).toHaveTextContent("⚠ Stock goes to -0.5 DZN. Add the production later to balance it.");
+    expect(screen.getByTestId("below-zero-SK6-NAVY-4/6")).toHaveTextContent("-0.5");
+    // Owner, 26 Dec 2026: no sentence, just the stock it goes to.
+    expect(screen.getByTestId("current-SK6-NAVY-4/6").parentElement).toHaveTextContent("In stock 7.5 → -0.5");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("23");
   });
 
@@ -343,7 +360,7 @@ describe("GatepassPage", () => {
     // 3 dozen is 6 cartons, one more than the 5 In Store.
     await typeQty("SK6", "RED", "7/10", "3");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("Stock goes to -0.5 DZN");
+    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("-0.5");
     expect(qty("SK6", "RED", "7/10")).toHaveAttribute("aria-invalid", "false");
     expect(screen.getByTestId("gatepass-create")).toBeEnabled();
 
@@ -395,7 +412,7 @@ describe("GatepassPage", () => {
     // 65 dozen is 130 cartons against the 120 In Store: 10 cartons, 5 dozen, short.
     await typeQty("SK6", "RED", "7/10", "65");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("Stock goes to -5 DZN");
+    expect(screen.getByTestId("below-zero-SK6-RED-7/10")).toHaveTextContent("-5");
     expect(qty("SK6", "RED", "7/10")).toHaveAttribute("aria-describedby", "gp-qty-warning-v-sk6-red-710");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("65");
     expect(screen.getByTestId("gatepass-create")).toBeEnabled();
@@ -446,25 +463,52 @@ describe("GatepassPage", () => {
     expect(qty("SK6", "RED", "7/10").value).toBe("");
   });
 
-  it("shows the article's image from the product image store, and says so when there is none", async () => {
-    const { api } = createFakeBackend();
+  it("shows no picture in an article's bar while the gatepass is written (owner, 26 Dec 2026)", async () => {
+    createFakeBackend();
     renderPage();
     await screen.findByTestId("gatepass-articles-section");
     await addArticle("sk6 7/10");
     await addArticle("sk12");
 
-    await waitFor(() => expect(api.getProductImage).toHaveBeenCalledWith("SK6"));
-    const image = await within(card("SK6")).findByRole("img");
-    expect(image).toHaveAttribute("src", SK6_IMAGE);
-    expect(image).toHaveAttribute("alt", "SK6 product");
-    expect(await within(card("SK12")).findByText("Image not found")).toBeInTheDocument();
-    expect(within(card("SK12")).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(card("SK6")).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(card("SK12")).queryByText("Image not found")).not.toBeInTheDocument();
   });
 
-  it("creates the document with every line in document order, bilty, via and remarks; no rate, discount or amount is ever sent", async () => {
-    const { api, created } = createFakeBackend();
+  it("goes straight to the new gatepass's bill for someone who may bill (owner, 28 Dec 2026)", async () => {
+    const { api } = createFakeBackend();
     const onMakeBill = vi.fn();
-    const { onNavigate } = renderPage(vi.fn(), onMakeBill);
+    renderPage(vi.fn(), onMakeBill);
+    await screen.findByTestId("gatepass-articles-section");
+    await chooseParty("abc");
+    await addArticle("sk12");
+    await typeQty("SK12", "BLACK", "4/6", "15");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("gatepass-create"));
+    });
+    await waitFor(() => expect(api.createGatepass).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onMakeBill).toHaveBeenCalledWith("gp-1"));
+    expect(onMakeBill).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows how many gatepasses have no bill yet, and opens them", async () => {
+    const { api } = createFakeBackend();
+    Object.assign(api, { countGatepassesByStage: vi.fn(async () => ({ CREATED: 3, BILLED: 5 })) });
+    const onOpenNotBilled = vi.fn();
+    render(
+      <NotificationsProvider>
+        <GatepassPage token="token-1" username="clerk" onNavigate={vi.fn()} onMakeBill={vi.fn()} onOpenNotBilled={onOpenNotBilled} />
+      </NotificationsProvider>
+    );
+    const badge = await screen.findByTestId("gatepass-not-billed");
+    expect(badge).toHaveTextContent("3 not billed");
+    fireEvent.click(badge);
+    expect(onOpenNotBilled).toHaveBeenCalledTimes(1);
+  });
+
+  it("creates the document with every line in document order and its book number; no rate, discount or amount is ever sent", async () => {
+    const { api, created } = createFakeBackend();
+    // No billing here, so the new document stays on screen (one who may bill goes straight to its bill: see above).
+    const { onNavigate } = renderPage();
     await screen.findByTestId("gatepass-articles-section");
     await chooseParty("abc");
 
@@ -475,9 +519,8 @@ describe("GatepassPage", () => {
     await typeQty("SK6", "RED", "7/10", "25");
     await typeQty("SK6", "BLUE", "7/10", "10");
     await act(async () => {
-      fireEvent.change(screen.getByLabelText("Bilty No."), { target: { value: " B-4471 " } });
-      fireEvent.change(screen.getByLabelText("Via"), { target: { value: "Daewoo Cargo" } });
-      fireEvent.change(screen.getByLabelText("Remarks"), { target: { value: "Vehicle LEA-1234" } });
+      // Book No. in place of Bilty No., Via and Remarks (owner, 26 Dec 2026).
+      fireEvent.change(screen.getByLabelText("Book No."), { target: { value: " 4471 " } });
     });
     expect(screen.getByTestId("gatepass-summary").textContent).not.toMatch(/rate|discount|amount/i);
 
@@ -490,14 +533,16 @@ describe("GatepassPage", () => {
       // One press of Create, one request id (migration 105).
       requestId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/),
       partyId: "p-abc",
+      // In the order the articles were entered: SK12, then SK6 (owner, 23 Dec 2026).
       lines: [
+        { productVariantId: "v-sk12-black-46", quantity: 30, reflectedStockSeen: 40 },
         { productVariantId: "v-sk6-blue-710", quantity: 20, reflectedStockSeen: 80 },
         { productVariantId: "v-sk6-red-710", quantity: 50, reflectedStockSeen: 120 },
-        { productVariantId: "v-sk12-black-46", quantity: 30, reflectedStockSeen: 40 },
       ],
-      biltyNumber: "B-4471",
-      transportVia: "Daewoo Cargo",
-      remarks: "Vehicle LEA-1234",
+      bookNumber: "4471",
+      biltyNumber: null,
+      transportVia: null,
+      remarks: null,
     });
     expect(api.createGatepass.mock.calls[0][1]).toEqual({ token: "token-1" });
     expect(JSON.stringify(created[0])).not.toMatch(/rate|discount|amount|qrId/i);
@@ -510,17 +555,14 @@ describe("GatepassPage", () => {
     const facts = within(document).getByTestId("gatepass-document-facts");
     expect(facts).toHaveTextContent(/16 Sept? 2026/);
     expect(facts).toHaveTextContent("clerk");
-    expect(facts).toHaveTextContent("B-4471");
-    expect(facts).toHaveTextContent("Daewoo Cargo");
-    expect(facts).toHaveTextContent("Vehicle LEA-1234");
-    // Cards in document order, the first open with its quantities and no way to change them.
-    expect(screen.getAllByTestId(/^gatepass-article-SK/).map((el) => el.getAttribute("data-testid"))).toEqual(["gatepass-article-SK6-7/10", "gatepass-article-SK12-4/6"]);
-    expect(screen.getByTestId("qty-SK6-BLUE-7/10")).toHaveTextContent("10");
-    expect(screen.getByTestId("qty-SK6-RED-7/10")).toHaveTextContent("25");
-    expect(screen.getByTestId("available-SK6-RED-7/10")).toHaveTextContent("60");
+    expect(facts).toHaveTextContent("Book No.4471");
+    // Cards in document order (as entered: SK12, then SK6), the first open with its quantities and no way to change them.
+    expect(screen.getAllByTestId(/^gatepass-article-SK/).map((el) => el.getAttribute("data-testid"))).toEqual(["gatepass-article-SK12-4/6", "gatepass-article-SK6-7/10"]);
+    expect(screen.getByTestId("qty-SK12-BLACK-4/6")).toHaveTextContent("15");
+    expect(screen.getByTestId("available-SK12-BLACK-4/6")).toHaveTextContent("20");
     expect(screen.queryByLabelText(/^Quantity for/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/^Remove/)).not.toBeInTheDocument();
-    expect(screen.getByTestId("gatepass-article-meta-SK12-4/6")).toHaveTextContent("1 color selected · Total Qty: 15 DZN");
+    expect(screen.getByTestId("gatepass-article-meta-SK6-7/10")).toHaveTextContent("2 colors selected · Total Qty: 35 DZN");
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("50");
     expect(screen.getByTestId("gatepass-summary-counts")).toHaveTextContent("2 Articles · 3 Colors");
     expect(screen.getByTestId("gatepass-summary-party")).toHaveTextContent("ABC TRADERS · Lahore");
@@ -535,20 +577,6 @@ describe("GatepassPage", () => {
     });
     expect(onNavigate).toHaveBeenCalledWith("gatepass-list", "gp-1");
 
-    // Make Bill: straight from the new gatepass into Sale Voucher, for this gatepass. The created notice offers it too
-    // (its next step on the island, 26 Nov 2026), so there are two, and both bill this gatepass.
-    const makeBills = screen.getAllByRole("button", { name: "Make Bill" });
-    expect(makeBills).toHaveLength(2);
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("gatepass-make-bill"));
-    });
-    expect(onMakeBill).toHaveBeenCalledWith("gp-1");
-    onMakeBill.mockClear();
-    await act(async () => {
-      fireEvent.click(makeBills.find((button) => button !== screen.getByTestId("gatepass-make-bill")) as HTMLElement);
-    });
-    expect(onMakeBill).toHaveBeenCalledWith("gp-1");
-
     // New Gatepass: a clean page, stock re-read from the store.
     const stockCalls = api.listGatepassStoreStock.mock.calls.length;
     await act(async () => {
@@ -559,7 +587,7 @@ describe("GatepassPage", () => {
     expect(screen.getByTestId("gatepass-summary-total")).toHaveTextContent("0");
     expect(screen.getByTestId("gatepass-summary-party")).toHaveTextContent("No party selected");
     expect(screen.getByTestId("gatepass-create")).toBeDisabled();
-    expect((screen.getByLabelText("Bilty No.") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Book No.") as HTMLInputElement).value).toBe("");
     // The number box is never blank: on a new document it shows the number that document
     // will get, which is what the desk writes on the paper before anything is saved.
     expect((screen.getByTestId("gatepass-number-input") as HTMLInputElement).value).toBe("2");
@@ -911,7 +939,7 @@ describe("GatepassPage edit", () => {
     expect(api.editGatepass.mock.calls[0][0]).toEqual({
       gatepassId: "gp-1", revisionNo: 1, partyId: "p-abc", reason: "typed cartons, meant dozens",
       lines: [{ productVariantId: "v-sk6-red-710", quantity: 14, reflectedStockSeen: 120 }],
-      biltyNumber: null, transportVia: null, remarks: null,
+      bookNumber: null, biltyNumber: null, transportVia: null, remarks: null,
     });
     // The edited document is shown again, read-only, under the same number.
     await screen.findByTestId("gatepass-document");

@@ -78,6 +78,8 @@ function createFixture() {
   const contractorA = party("CONTRACTOR A", "CONTRACTOR", "0300-1111111");
   const contractorB = party("CONTRACTOR B", "CONTRACTOR", "0300-2222222");
   const supplierA = party("ABC UPPER", "SUPPLIER", "0300-3333333");
+  // Move Out goes to contractors only (owner, 22 Dec 2026): what leaves the store here goes to this one.
+  const outContractor = party("STORE OUT CONTRACTOR", "CONTRACTOR", "0300-5555555");
 
   const articleSize = (article: string, size: string): string => {
     db.createProduct({ article, size, sellingPrice: 550, status: "ACTIVE" });
@@ -145,7 +147,7 @@ function createFixture() {
 
   /** A plain Raw Material Output scan — the storekeeper names no program (the generic station). */
   const plainIssue = (qrId: string) =>
-    useCases.issue.execute({ rawScan: qrId, sessionId: openSession().id, issuedToPartyId: supplierA, context: CONTEXT, actor: ACTOR });
+    useCases.issue.execute({ rawScan: qrId, sessionId: openSession().id, issuedToPartyId: outContractor, context: CONTEXT, actor: ACTOR });
 
   const saveBatch = (input: { programId: string; qrIds: string[]; batchKey?: string; sessionId?: string | null }) =>
     useCases.saveBatch.execute({

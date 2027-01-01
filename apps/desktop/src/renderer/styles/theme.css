@@ -342,6 +342,17 @@
   --sp-blue-soft:          #EAF3FF;      /* icon tiles */
   --sp-blue-wash:          #F3F8FF;      /* the scan panel's ground */
   --sp-blue-line:          #C9DDFB;      /* the scan panel's and icon tiles' outline */
+  --sp-print-busy:         #FFF4D6;      /* a print button while it prints: soft amber ground */
+  --sp-print-busy-edge:    #F3D27A;      /* its outline */
+  --sp-print-busy-ink:     #8A4B08;      /* its words: 6.6:1 on the ground */
+  --sp-print-busy-bar:     #E8A317;      /* the bar running along its foot */
+  /* The logo's blues, as the printed sheets have them (config/branding.ts BRAND_PRINT_COLOURS): the Dana Stock Sheet on
+     screen matches its paper. White on --sheet-blue is 3:1, so only large bold text goes on it; on --sheet-deep, 5.2:1. */
+  --sheet-blue:            #0098FB;
+  --sheet-deep:            #0070BA;
+  --sheet-tint:            #E2F2FE;
+  --sheet-line:            #7DB9E3;
+  --sheet-ink:             #0B2A40;
   --sp-ready:              #16A34A;      /* the Ready dot; the word beside it says it too */
   /* The Stock tab's category colours (1 Nov 2026): a category's pill and its names' second part.
      Each carries white bold 11px text at 4.5:1 or more. */
@@ -350,6 +361,10 @@
   --sp-cat-3:              #0F766E;      /* teal,   5.4:1 */
   --sp-cat-4:              #9D174D;      /* rose,   7.9:1 */
   --sp-cat-5:              #B45309;      /* amber,  5.0:1 */
+  /* Where a sale was made, on the Customer Ledger (owner, 21 Dec 2026): warm for the factory, blue for the showroom. */
+  --site-factory:          var(--sp-cat-5);
+  --site-showroom:         var(--sp-mode-on-start);
+  --sp-field-edge:         #7F8FAD;      /* an input box's edge you can see: 3.3:1 on white (WCAG non-text 3:1) */
   --sp-cat-6:              #6D28D9;      /* violet, 7.1:1 */
   --sp-radius-panel:       16px;
   --sp-control-height-lg:  56px;
@@ -1007,6 +1022,7 @@ html, body { margin: 0; height: 100%; overflow-x: hidden; background: var(--bg);
 .member-permission-toggle input:focus-visible + .member-toggle-track { outline: 2px solid var(--primary-blue-light); outline-offset: 2px; }
 .member-modal-actions { display: flex; align-items: center; gap: 8px; margin-top: 22px; }
 .member-modal-actions > span { flex: 1; }
+.member-modal-actions > .modal-footer-start { display: flex; flex: 1; gap: 8px; }
 
 @media (max-width: 700px) {
 }
@@ -6039,11 +6055,20 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .gp-summary-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: .8rem; color: var(--text-3); }
 .gp-summary-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .gp-summary-article { padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-md); background: var(--surface-1); }
-.gp-summary-article-head { display: flex; align-items: center; gap: 10px; }
-.gp-summary-article-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; font-weight: 800; color: var(--text); }
-.gp-summary-article-total { margin-left: auto; white-space: nowrap; }
+.gp-summary-article-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+.gp-summary-article-head .gp-summary-article-tags { grid-column: 1 / -1; }
+.gp-summary-article-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.gp-summary-article-name { overflow-wrap: anywhere; font-size: 1rem; font-weight: 800; line-height: 1.2; color: var(--text); }
+.gp-summary-article-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.gp-summary-tag { padding: 1px 7px; border-radius: 6px; background: var(--white); border: 1px solid var(--border-soft); color: var(--text-3);
+  font-size: .72rem; font-weight: 700; letter-spacing: .02em; line-height: 1.5; white-space: nowrap; }
+/* The size stands out (owner, 24 Dec 2026: "size should be prominent"): filled, bigger and bold. */
+.gp-summary-article-tags { align-items: center; }
+.gp-summary-tag--size { padding: 2px 10px; border-color: var(--primary); background: var(--primary); color: var(--white);
+  font-size: .9rem; font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.gp-summary-article-total { white-space: nowrap; }
 .gp-summary-article-total strong { font-size: 1rem; color: var(--text); font-variant-numeric: tabular-nums; }
-.gp-summary-colours { list-style: none; margin: 8px 0 0; padding: 0 0 0 50px; display: flex; flex-direction: column; gap: 4px; }
+.gp-summary-colours { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--border-soft); display: flex; flex-direction: column; gap: 4px; }
 .gp-summary-colours li { display: flex; align-items: center; justify-content: space-between; font-size: .84rem; }
 .gp-summary-colours .num { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .gp-summary-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--primary-blue);box-shadow: 0px 4px 7px rgba(195, 195, 195, 60); }
@@ -6173,6 +6198,39 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .bill-lines-scroll { flex: 1; min-height: 0; overflow: auto; margin: 0 -18px; padding: 0 18px; }
 .bill-lines th { position: sticky; top: 0; z-index: 1; }
 .bill-lines td { padding: 4px 6px; }
+/* Make B Bill under the gatepass box, and the B bill's party + article row (owner, 28 Dec 2026). */
+.bill-make-b { margin-top: 14px; min-height: 44px; padding: 0 18px; border: 1px solid var(--sp-navy); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-navy); font-weight: 700; }
+.bill-make-b:hover:not(:disabled) { background: var(--sp-navy); color: var(--white); }
+.bill-make-b:focus-visible { outline: 2px solid var(--sp-blue); outline-offset: 2px; }
+.b-bill-composer { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--surface-1); }
+.b-bill-composer .b-bill-tag { margin-top: 22px; }
+.b-bill-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.b-bill-field--party { flex: 1 1 260px; }
+.b-bill-field--article { flex: 1.4 1 320px; }
+.b-bill-label { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 700; color: var(--text-2); }
+.b-bill-step { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--sp-navy); color: var(--white); font-size: .68rem; font-weight: 800; }
+.b-bill-hint { font-size: .7rem; color: var(--text-3); }
+/* The article list: article, size chip, group, and a tick for lines already on the bill. */
+.b-option { display: grid; grid-template-columns: minmax(70px, auto) auto 1fr auto auto; align-items: center; gap: 10px; width: 100%; }
+.b-option-stock { color: var(--text-2); font-size: .74rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b-option-stock.is-minus { color: var(--err); }
+.b-option-article { font-weight: 800; color: var(--text); white-space: nowrap; }
+.b-option-size { padding: 1px 8px; border-radius: 6px; background: var(--sp-navy-2); color: var(--white); font-size: .76rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.b-option-group { color: var(--text-3); font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-option-on-bill { color: var(--ok); font-size: .72rem; font-weight: 700; white-space: nowrap; }
+.b-bill-tag { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--sp-navy); border-radius: var(--sp-radius-control); color: var(--sp-navy); font-weight: 800; font-size: 1.1rem; }
+/* No rate on this line yet: red until one is typed (owner, 28 Dec 2026). */
+.bill-lines tr.is-no-rate td { background: var(--err-bg); }
+/* A B bill line: B after the article instead of the type dropdown (owner, 29 Dec 2026). */
+/* Carton Stock's B Maal tab (owner, 29 Dec 2026): article, size chip, dozens, cartons. A minus reads red, with its sign. */
+.cs-tabs { margin-bottom: 10px; }
+.b-stock-table td, .b-stock-table th { padding: 10px 12px; }
+.b-stock-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.b-stock-article { font-weight: 800; color: var(--text); }
+.b-stock-figure { font-weight: 800; color: var(--sp-navy); }
+.b-stock-table tr.is-minus .b-stock-figure, .b-stock-table tr.is-minus td.num { color: var(--err); }
+.bill-line-b { display: inline-grid; place-items: center; margin-left: 6px; min-width: 20px; height: 20px; padding: 0 4px; border: 2px solid var(--sp-navy); border-radius: 4px; color: var(--sp-navy); font-size: .78rem; font-weight: 800; vertical-align: middle; }
+.bill-lines .bill-line-no-rate { color: var(--err); font-weight: 700; }
 .bill-lines td:first-child, .bill-lines th:first-child { padding-left: 0; }
 .bill-lines td:last-child, .bill-lines th:last-child { padding-right: 0; }
 .bill-line-article { display: block; font-size: .92rem; font-weight: 800; color: var(--text); white-space: nowrap; }
@@ -7830,9 +7888,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .feature-card--ocean [data-badge="balanceCard"] { color: var(--feature-green); }
 
 /* With no sidebar (a store operator) the page area is a full-screen one that does not scroll: these
-   two pages scroll themselves, and clear the floating profile pill. */
+   pages scroll themselves (a scrollbar only when they are taller than the window), and clear the floating
+   profile pill. Pictures joined 17 Dec 2026: its article cards ran off the bottom with no way down. */
 .page-content--fullscreen > .nav-page,
-.page-content--fullscreen > .kind-stock-page {
+.page-content--fullscreen > .kind-stock-page,
+.page-content--fullscreen > .pic-page {
   box-sizing: border-box; flex: 1; width: 100%; max-width: none; min-height: 0; overflow-y: auto; padding: 64px 28px 28px;
 }
 
@@ -8280,7 +8340,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
    names and icons cross-fade between navy and white, so the switch moves rather than blinks. */
 .sp-modes {
   --sp-mode-slide: var(--sp-slide);
-  position: relative; align-self: center; flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 460px);
+  position: relative; align-self: center; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, 1fr); width: min(100%, 760px);
   border-radius: 999px; background: var(--white); box-shadow: var(--sp-mode-shadow);
 }
 .sp-modes::before {
@@ -8288,12 +8348,42 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   background: linear-gradient(90deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
   transition: transform var(--sp-mode-slide);
 }
-.sp-modes[data-mode="issuing"]::before { transform: translateX(100%); }
-/* Room for "Open · 3/50 KG + 1 BUNDLE": wider only while a session is open on either half. */
-.sp-modes:has(.sp-mode-chip) { width: min(100%, 760px); }
+/* Two halves (owner, 24 Dec 2026): the thumb sits behind Move in's side or Move out's, its return included. */
+.sp-modes[data-side="out"]::before { transform: translateX(100%); }
+/* Room for "Open · 3/50 KG + 1 BUNDLE": wider only while a session is open. */
+.sp-modes:has(.sp-mode-chip) { width: min(100%, 980px); }
+.sp-mode-half { position: relative; z-index: 1; display: flex; align-items: center; min-width: 0; padding-right: 9px; color: var(--sp-mode-off-text); }
+.sp-mode-half .sp-mode { flex: 1; min-width: 0; }
+.sp-mode-half[data-on] { color: var(--white); }
+.sp-mode-half[data-on] .sp-mode { color: var(--white); }
+.sp-mode-half[data-on] .sp-mode-icon { color: var(--white); }
+.sp-mode-half[data-on] .sp-mode-chip { background: rgba(255, 255, 255, 0.2); color: var(--white); }
+.sp-mode-half[data-on] .sp-mode:hover { background: transparent; }
+/* The side's return, round on the right of its half. Off the thumb it is a soft sky circle; on it, a glassy white ring;
+   pressed, solid white with the icon in the blue, so its mode being on reads at a glance (and in aria-pressed). */
+.sp-mode-return { position: relative; flex: 0 0 auto; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
+  border-radius: 50%; background: var(--sp-sky-top); color: var(--sp-mode-off-icon); cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 120ms ease; }
+.sp-mode-return svg { width: 22px; height: 22px; }
+.sp-mode-return:hover { background: var(--sp-sky-bottom); color: var(--sp-navy-2); }
+.sp-mode-return:active { transform: scale(.94); }
+.sp-mode-half[data-on] .sp-mode-return { background: rgba(255, 255, 255, 0.18); color: var(--white); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.sp-mode-half[data-on] .sp-mode-return:hover { background: rgba(255, 255, 255, 0.28); }
+.sp-mode-return[aria-pressed="true"], .sp-mode-half[data-on] .sp-mode-return[aria-pressed="true"] { background: var(--white); color: var(--sp-mode-on-start);
+  box-shadow: 0 2px 8px rgba(12, 27, 56, 0.18); }
+.sp-mode-return:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+/* A return that is on opens into a named white pill, and the Move in / Move out beside it fades back (ModeSwitch). */
+.sp-mode-return[aria-pressed="true"] { display: inline-flex; gap: 8px; width: auto; padding: 0 18px 0 13px; border-radius: 999px; }
+.sp-mode-return-name { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; }
+.sp-mode-half[data-on] .sp-mode[aria-pressed="false"] { opacity: .55; }
+.sp-mode-half[data-on] .sp-mode[aria-pressed="false"]:hover { opacity: .85; }
+.sp-mode-name { overflow: hidden; text-overflow: ellipsis; }
+/* A return session left open: a small amber dot on its icon (said in words for a screen reader). */
+.sp-mode-return-dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn);
+  box-shadow: 0 0 0 2px var(--white); }
 .sp-mode {
   position: relative; z-index: 1;
-  display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; padding: 0 20px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; padding: 0 14px;
   border: 0; border-radius: 999px; background: transparent; color: var(--sp-mode-off-text); cursor: pointer;
   transition: background 160ms ease, color var(--sp-mode-slide);
 }
@@ -8305,13 +8395,23 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   padding: 3px 9px; border-radius: 999px; background: var(--sp-sky-top); color: var(--sp-mode-off-text);
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.sp-mode:not([aria-pressed="true"]):hover { background: var(--sp-sky-bottom); }
+.sp-mode-half:not([data-on]) .sp-mode:hover { background: var(--sp-sky-bottom); }
 .sp-mode[aria-pressed="true"] { color: var(--white); }
 .sp-mode[aria-pressed="true"] .sp-mode-icon { color: var(--white); }
 .sp-mode[aria-pressed="true"] .sp-mode-chip { background: rgba(255, 255, 255, 0.2); color: var(--white); }
 .sp-mode:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .sp-modes::before, .sp-mode, .sp-mode-icon, .sp-mode-chip { transition: none; }
+  .sp-modes::before, .sp-mode, .sp-mode-icon, .sp-mode-chip, .sp-mode-return { transition: none; }
+}
+/* Four modes on a narrow window: the names get smaller before they wrap, and the icons step aside last. */
+@media (max-width: 1100px) {
+  .sp-mode { gap: 8px; padding: 0 10px; }
+  .sp-mode-name { font-size: 16px; }
+  .sp-mode-icon svg { width: 22px; height: 22px; }
+}
+@media (max-width: 760px) {
+  .sp-mode-icon { display: none; }
+  .sp-mode-name { font-size: 14px; white-space: normal; text-align: center; }
 }
 
 /* Work area | handle | scan rail (0.4.1). The rail's width is --sp-rail-width: this default (half, 1 Nov 2026), or the
@@ -9697,6 +9797,32 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .read-only-notice-title { font-weight: 800; font-size: 0.9rem; }
 .read-only-notice-body { font-size: 0.85rem; color: var(--text-2); }
 
+/* ── The read-only badge beside the bell (owner, 23 Dec 2026: a badge, not a bar; ReadOnlyBadge.tsx). A 44 px target
+   around a small amber pill with a lock and words (never colour alone, R18); hover, focus or a tap shows why. ── */
+.ro-badge { position: relative; display: inline-flex; }
+.ro-badge-trigger { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ro-badge-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px;
+  border: 1px solid var(--warning-line); border-radius: 999px; background: var(--warning-soft);
+  color: var(--warning-strong); font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.ro-badge-trigger:hover .ro-badge-pill, .ro-badge-trigger[aria-expanded="true"] .ro-badge-pill { background: var(--warning-tint); border-color: var(--warn); }
+.ro-badge-trigger:focus-visible { outline: none; }
+.ro-badge-trigger:focus-visible .ro-badge-pill { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+.ro-badge-icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.ro-badge-tip {
+  position: absolute; top: calc(100% + 2px); right: 0; z-index: 60; width: max-content; max-width: min(340px, calc(100vw - 24px));
+  padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 12px; background: var(--white);
+  box-shadow: var(--shadow-md), 0 12px 32px oklch(0.2 0.03 260 / 0.14); color: var(--sp-navy);
+  transform-origin: top right; animation: ro-badge-in .16s ease-out;
+}
+.ro-badge-tip-title { display: block; margin-bottom: 6px; color: var(--warning-strong); font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; }
+.ro-badge-tip ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ro-badge-tip li { font-size: 13.5px; line-height: 1.45; text-wrap: pretty; }
+@keyframes ro-badge-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ro-badge-tip { animation: none; } }
+
 /* ── Waiting on this computer (features/sync): a record sent here that has not arrived ── */
 .sync-notice {
   display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start;
@@ -10126,6 +10252,14 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .mnp-complete-btn.btn:hover:not(:disabled) { background: var(--success-strong); }
 .mnp-complete-btn.btn:disabled { background: var(--neutral-300); color: var(--neutral-600); box-shadow: none; }
 .mnp-complete .mnp-note { flex: none; max-width: 300px; text-align: right; }
+/* "Count as today's production" under an earlier day's Complete button (owner, 26 Dec 2026): a whole-row target. */
+.mnp-counts-today {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer;
+  color: var(--sp-navy); font-size: 14px; font-weight: 700;
+}
+.mnp-counts-today-btn.btn { min-height: 44px; }
+.mnp-counts-today-note { flex: none; color: var(--sp-ready); font-weight: 700; }
+.mnp-counts-today input { inline-size: 18px; block-size: 18px; accent-color: var(--sp-ready); cursor: pointer; }
 
 .mnp-card { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; }
 .mnp-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
@@ -10338,7 +10472,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   --us-band-blue:      linear-gradient(100deg, #5B2DB4 0%, #6D3DCC 60%, #7E50DC 100%);
 }
 
-.app-main[data-page-tone="dana"] {
+.app-main[data-page-tone="dana"], .sal-lock-stage {
   --sp-title-top:      #0E8A47;
   --sp-title-bottom:   #075A2D;
   --sp-title-rule:     #6FDCA5;
@@ -10719,6 +10853,45 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-transport .form-input { height: 44px; border-color: var(--sp-line); border-radius: var(--sp-radius-control); font-size: 0.9rem; }
 .doc-themed .gp-transport .form-input:focus { border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
 .doc-themed .gp-transport-label { color: var(--sp-muted); font-size: 0.78rem; }
+/* THE COMPACT PARTY ROW (owner, 26 Dec 2026: "make it more compact", then Book No., current balance and limit in place
+   of Bilty No., Via and Remarks): the search, then three tiles of one height, each a small label over its value. The
+   party's code and city a thin line under the search. Below 900 px the tiles go under the party. */
+.gp-party-row { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); gap: 10px; align-items: start; }
+.gp-party-field { min-width: 0; }
+.gp-party-facts { display: grid; grid-template-columns: repeat(3, minmax(120px, 1fr)); gap: 10px; }
+.gp-fact {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; height: 52px; padding: 0 14px;
+  border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--sp-blue-soft);
+}
+.gp-fact-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); }
+.gp-fact-value { overflow: hidden; color: var(--sp-navy); font-size: 1rem; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+/* Book No.: the party search's box (same height, edge and shadow), its name inside while empty, small at the top once
+   it is in use or holds a number (the showroom bill's fields). */
+.gp-book { position: relative; min-width: 0; }
+.gp-book > .form-input {
+  width: 100%; height: 52px; padding: 22px 16px 6px; border: 1px solid var(--us-field-line); border-radius: var(--sp-radius-control);
+  background: var(--white); box-shadow: var(--us-field-shadow); color: var(--sp-navy); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.gp-book > .form-input:focus { outline: none; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.gp-book > label {
+  position: absolute; left: 17px; top: 8px; max-width: calc(100% - 34px); overflow: hidden; pointer-events: none; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--sp-muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1;
+  transition: top .15s ease, font-size .15s ease, color .15s ease;
+}
+.gp-book > .form-input:placeholder-shown:not(:focus) + label { top: 17px; font-size: 1rem; font-weight: 500; letter-spacing: 0; }
+.gp-book > .form-input:focus + label { color: var(--sp-mode-on-start); }
+@media (prefers-reduced-motion: reduce) { .gp-book > label { transition: none; } }
+/* The party's code and city inside the search box, at its right end, before the × (owner, 26 Dec 2026). */
+.gp-select-note {
+  position: absolute; top: 50%; right: 44px; max-width: 45%; overflow: hidden; transform: translateY(-50%); pointer-events: none;
+  white-space: nowrap; text-overflow: ellipsis; color: var(--sp-muted); font-size: 0.7rem; font-weight: 600;
+}
+.gp-select-note.is-locked { right: 16px; }
+.doc-themed .gp-section:has(.gp-party-row) { padding-block: 14px; }
+@media (max-width: 900px) {
+  .gp-party-row { grid-template-columns: 1fr; }
+}
+
 .doc-themed .gp-doc-facts dt { color: var(--sp-muted); }
 .doc-themed .gp-doc-facts dd { color: var(--sp-navy); }
 
@@ -10762,6 +10935,23 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-article-head .gp-icon-btn:hover { background: var(--danger-soft); border-color: var(--err); }
 .doc-themed .gp-article-head .gp-icon-btn:focus-visible { outline: 3px solid var(--sp-blue); }
 .doc-themed .gp-article-body { padding: 12px 0 0; border-top: 0; }
+/* The "Colours" button in the article bar and its panel of New, Rename and Remove colour (owner, 26 Dec 2026). */
+.doc-themed .gp-article--grid { overflow: visible; }
+.gp-colour-tools { position: relative; flex-shrink: 0; }
+.gp-colour-tools-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16); color: var(--white); font-size: 0.84rem; font-weight: 700; cursor: pointer;
+}
+.gp-colour-tools-btn svg { width: 16px; height: 16px; transition: transform .15s ease; }
+.gp-colour-tools-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.gp-colour-tools-btn:hover { background: rgba(255, 255, 255, 0.26); }
+.gp-colour-tools-btn:focus-visible { outline: 2px solid var(--white); }
+.gp-colour-tools-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  min-width: 220px; padding: 8px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); box-shadow: var(--sp-card-shadow);
+}
+.gp-colour-tools-panel > .btn, .gp-colour-tools-panel .rc-open { justify-content: flex-start; width: 100%; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .gp-colour-tools-btn svg { transition: none; } }
 
 /* The colour table: Upper Stock's ruled matrix, tinted head, the free figure and the chosen rows in the blue. */
 .doc-themed .gp-colour-table { border-collapse: separate; border-spacing: 0; overflow: hidden; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); font-size: 0.95rem; }
@@ -10793,6 +10983,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-summary-empty { padding: 28px 12px; border: 1px dashed var(--sp-line); border-radius: 14px; background: var(--sp-ground); color: var(--sp-muted); }
 .doc-themed .gp-summary-article { padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 14px; background: var(--sp-ground); }
 .doc-themed .gp-summary-article-name { color: var(--sp-navy); }
+.doc-themed .gp-summary-tag { border-color: var(--sp-line); color: var(--sp-navy-2); }
+.doc-themed .gp-summary-tag--size { border-color: var(--sp-navy-2); background: var(--sp-navy-2); color: var(--white); }
 .doc-themed .gp-summary-article-total { padding: 2px 10px; border-radius: 8px; background: var(--white); }
 .doc-themed .gp-summary-article-total strong { color: var(--sp-navy-2); }
 .doc-themed .gp-summary-colours li { color: var(--sp-navy); }
@@ -10804,6 +10996,56 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-summary-foot-label { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; }
 .doc-themed .gp-summary-foot-meta { color: rgba(255, 255, 255, 0.88); }
 .doc-themed .gp-summary-grand strong { font-size: 2.2rem; }
+/* THE TOTALS CARD, steady at any summary width (owner, 26 Dec 2026: "fix the total quantity box"): the counts on the
+   left and the total on the right, on one baseline; when the summary is too narrow for both, the total goes under
+   the counts, still to the right, rather than squeezing either. Nothing in it ever wraps a word. */
+.doc-themed .gp-summary-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 14px; }
+.doc-themed .gp-summary-foot > div:first-child { flex: 1 0 auto; }
+.doc-themed .gp-summary-foot .gp-summary-foot-meta { display: block; margin-top: 4px; }
+.doc-themed .gp-summary-grand { display: flex; flex: 1 0 auto; flex-direction: column; align-items: flex-end; }
+.doc-themed .gp-summary-grand strong { margin-top: 2px; line-height: 1; white-space: nowrap; }
+.doc-themed .gp-summary-foot .gp-summary-action { flex: 1 0 100%; margin-top: 4px; }
+
+/* THE SUMMARY'S DIVIDER AND HIDE ARROW (owner, 26 Dec 2026). The divider is the shared .split-handle. */
+.doc-themed .gp-workspace--split { grid-template-columns: minmax(0, 1fr) 12px var(--gp-summary-width, 340px); gap: 4px; }
+.doc-themed .gp-workspace--split.is-summary-hidden { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.gp-summary-slot { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.gp-summary-slot > .gp-summary { flex: 1; }
+.doc-themed .gp-summary-slot .gp-summary-head { padding-right: 40px; }
+.gp-summary-hide {
+  position: absolute; top: 12px; right: 12px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; border: 1px solid var(--sp-line); border-radius: 10px; background: var(--white);
+  color: var(--sp-navy-2); cursor: pointer;
+}
+.gp-summary-hide svg, .gp-summary-tab svg { width: 18px; height: 18px; }
+.gp-summary-hide:hover { border-color: var(--sp-blue-line); background: var(--sp-blue-soft); color: var(--sp-blue); }
+.gp-summary-hide:focus-visible, .gp-summary-tab:focus-visible { outline: 2px solid var(--sp-blue); outline-offset: 2px; }
+/* Hidden: a slim tab on the right edge, the total on it, a click brings the summary back. */
+.gp-summary-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; width: 48px; padding: 14px 0; border: 0;
+  border-radius: 14px; background: linear-gradient(180deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
+  color: var(--white); cursor: pointer; align-self: start;
+}
+.gp-summary-tab:hover { filter: brightness(1.06); }
+.gp-summary-tab-label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.gp-summary-tab-total { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 1100px) {
+  .doc-themed .gp-workspace--split, .doc-themed .gp-workspace--split.is-summary-hidden { grid-template-columns: 1fr; }
+  .gp-summary-split { display: none; }
+  .gp-summary-tab { flex-direction: row; width: auto; padding: 10px 16px; }
+  .gp-summary-tab-label { writing-mode: horizontal-tb; transform: none; }
+}
+
+/* Create Gatepass across the foot of the totals card, white on its blue (owner, 26 Dec 2026). */
+.gp-summary-action { flex: 1 0 100%; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.28); }
+.doc-themed .gp-summary-create {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 48px; border: 0; border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-blue);
+  font-size: 1rem; font-weight: 800; letter-spacing: 0.01em; box-shadow: 0 6px 16px color-mix(in srgb, var(--sp-navy) 18%, transparent);
+}
+.doc-themed .gp-summary-create:hover:not(:disabled) { background: var(--sp-blue-soft); color: var(--sp-navy); }
+.doc-themed .gp-summary-create:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.doc-themed .gp-summary-create:disabled { background: rgba(255, 255, 255, 0.22); color: var(--white); box-shadow: none; opacity: 0.8; cursor: not-allowed; }
 .doc-themed .gp-summary-hint { color: var(--sp-muted); }
 
 @media (prefers-reduced-motion: reduce) { .doc-themed .btn-primary:hover:not(:disabled) { filter: none; } }
@@ -10828,6 +11070,75 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-nav--compact .gp-nav-input:focus { outline: none; }
 .doc-themed .gp-nav--compact .gp-nav-load { min-height: 0; border-right: 1px solid var(--sp-line); }
 
+/* THE GATEPASS ARC SELECTOR (owner, 26 Dec 2026, from his picture): the pager as a dark glass plate, its top edge
+   curved up, the "NEW" / "OF 57" pill on the crown, ‹ › inside, a glow along the foot. In the app's own look
+   (owner, 26 Dec 2026): the article bar's navy band and sheen, the Start blue for the pill, the arc and the glow. */
+.gp-arc-nav {
+  --arc-accent: var(--sp-mode-on-start); --arc-accent-2: var(--sp-mode-on-end);
+  --arc-glow: color-mix(in srgb, var(--sp-mode-on-start) 50%, transparent);
+  position: relative; /* No room kept for the pill and the arc: they hang over the top, so neighbours align on the plate alone. */
+}
+.doc-themed .gp-arc-nav .gp-nav--compact {
+  position: relative; height: 54px; padding: 0 6px; overflow: visible; border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 26px 26px 18px 18px / 18px 18px 14px 14px;
+  background: var(--us-band-sheen), var(--us-band-navy);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), var(--sp-card-shadow), 0 10px 24px color-mix(in srgb, var(--sp-navy) 22%, transparent);
+}
+/* The arc over the crown. */
+.doc-themed .gp-arc-nav .gp-nav--compact::before {
+  content: ""; position: absolute; left: 10%; right: 10%; top: -14px; height: 28px; pointer-events: none;
+  border-top: 2px solid var(--sp-blue-line); border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+}
+/* The glow along the foot. */
+.doc-themed .gp-arc-nav .gp-nav--compact::after {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: -2px; height: 3px; border-radius: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--arc-accent-2), var(--arc-accent), var(--arc-accent-2), transparent);
+  box-shadow: 0 0 12px 2px var(--arc-glow);
+}
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-btn { width: 36px; height: 100%; background: transparent; color: rgba(255, 255, 255, 0.85); }
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-btn:hover:not(:disabled) { background: transparent; color: var(--white); }
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-btn:disabled { opacity: 0.3; }
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-btn:focus-visible { outline: 2px solid var(--arc-accent-2); outline-offset: -6px; border-radius: 12px; }
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field {
+  justify-content: center; height: 100%; padding: 0 4px; border: 0; background: transparent; box-shadow: none;
+}
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field:focus-within { box-shadow: none; }
+.doc-themed .gp-arc-nav .gp-nav-prefix,
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-input {
+  font-family: inherit; color: var(--white); font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em;
+}
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-input { width: 4.5rem; text-align: left; caret-color: var(--arc-accent-2); }
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-input:focus { border-radius: 8px; background: rgba(255, 255, 255, 0.08); }
+/* "NEW" / "OF 57": the pill on the crown. */
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-total {
+  position: absolute; top: -12px; left: 50%; z-index: 1; margin: 0; padding: 3px 12px; transform: translateX(-50%);
+  border-radius: 999px; background: var(--sp-blue);
+  box-shadow: 0 4px 12px var(--arc-glow); color: var(--white);
+  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase;
+}
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-field .gp-nav-total:empty { display: none; }
+.doc-themed .gp-arc-nav .gp-nav--compact .gp-nav-load {
+  align-self: center; height: 34px; margin: 0 4px; border: 0; border-radius: 10px;
+  background: var(--white); color: var(--sp-navy); font-weight: 700;
+}
+
+/* + New Gatepass: the Start blue, white text (owner, 26 Dec 2026). */
+.doc-themed .gp-new-btn {
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--sp-radius-control);
+  background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow);
+  color: var(--white); font-weight: 700;
+}
+.doc-themed .gp-new-btn:hover:not(:disabled) { filter: brightness(1.06); color: var(--white); }
+.doc-themed .gp-new-btn:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
+
+/* Gatepasses with no bill yet (owner, 28 Dec 2026): amber pill beside + New Gatepass, opens Pending Billing. */
+.doc-themed .gp-not-billed {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--warn); border-radius: 999px;
+  background: var(--warn-bg); color: var(--warn); font-weight: 700; white-space: nowrap;
+}
+.doc-themed .gp-not-billed:hover { filter: brightness(0.97); color: var(--warn); }
+.doc-themed .gp-not-billed:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
+
 /* More: the shared ActionMenu in this page's look. */
 .doc-themed .rm-action-menu-panel { width: 220px; border-color: var(--sp-line); border-radius: 14px; box-shadow: var(--sp-card-shadow), 0 18px 40px rgba(12, 27, 56, 0.12); }
 .doc-themed .rm-action-menu-heading { color: var(--sp-muted); }
@@ -10842,6 +11153,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .bill-topbar-no .gp-nav-prefix { color: var(--sp-muted); }
 .doc-themed .bill-topbar-no strong { color: var(--sp-navy); font-size: 2rem; }
 .doc-themed .bill-topbar-tag { padding: 3px 10px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.74rem; font-weight: 700; }
+/* Open Gatepass sits inside the chip, white on the chip's blue (owner, 28 Dec 2026). */
+.billing-gatepass-chip { display: inline-flex; align-items: center; gap: 10px; }
+.doc-themed .billing-open-gatepass { min-height: 32px; padding: 0 12px; border: 1px solid var(--sp-blue-line); border-radius: 999px; background: var(--white); color: var(--sp-blue); font-weight: 700; font-size: 0.8rem; }
+.doc-themed .billing-open-gatepass:hover { background: var(--sp-blue); color: var(--white); }
+.doc-themed .billing-open-gatepass:focus-visible { outline: 2px solid var(--sp-navy); outline-offset: 2px; }
 .doc-themed .billing-gatepass-chip { padding: 6px 14px; border: 1px solid var(--sp-blue-line); border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-blue); font-size: 0.84rem; }
 
 /* The lines: Upper Stock's ruled table, tinted head; rate and less in white boxes with the blue focus. */
@@ -11577,9 +11893,20 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .doc-themed .gp-grid-cell.has-error .gp-grid-input { border-color: var(--danger-strong); }
 .doc-themed .gp-grid-figures { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; color: var(--sp-muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .doc-themed .gp-grid-figures b { color: var(--sp-navy-2); font-weight: 700; }
+.doc-themed .gp-grid-figures b.is-below-zero { color: var(--warning-strong); }
 .doc-themed .gp-grid-cell :is(.gp-qty-error, .gp-qty-warning) { display: block; max-width: 12rem; margin-top: 4px; font-size: 0.72rem; white-space: normal; text-wrap: pretty; }
 .doc-themed .gp-grid-total { padding: 8px 10px; color: var(--sp-navy); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .doc-themed .gp-article--grid .gp-article-meta { margin-inline-start: auto; }
+/* THE COLOURS STAY IN SIGHT (owner, 26 Dec 2026: "make color header sticky so if I scroll I can still see the colors").
+   The grid scrolls sideways, and a sideways scroller is also where a sticky header sticks, so it cannot stick to the
+   page. Instead an article's grid is never taller than the screen leaves room for: past that it scrolls inside itself,
+   and its colour row stays at its top (the size column already stays at its left). */
+.gp-article--grid .sideways-scroll { max-height: max(260px, calc(100vh - 340px)); overflow-y: auto; }
+/* Colours in Urdu: each heading centred over its column (owner, 26 Dec 2026). */
+.gp-article--grid .sa-grid-colour, .gp-colour-cell { text-align: center; }
+.gp-article--grid .sa-grid-colour .sa-grid-colour-name { justify-content: center; }
+.gp-article--grid .sa-grid thead th { position: sticky; top: 0; z-index: 3; box-shadow: inset 0 -2px 0 var(--sp-line); }
+.gp-article--grid .sa-grid thead .sa-grid-size { z-index: 4; }
 @media (prefers-reduced-motion: reduce) { .doc-themed .gp-grid-input { transition: none; } }
 
 /* ── Manual Production: the UI/UX pass (owner, 25 Nov 2026) ─────────────────────────────────────────────────────────
@@ -11843,13 +12170,45 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 @media (prefers-reduced-motion: reduce) { .doc-table tbody tr { animation: none; } .doc-row, .doc-table-wrap.card { transition: none; } }
 
 /* DANA STOCK (26 Nov 2026, docs/56): the total in the blue beside the search, then the themed table (doc-table). */
-.ks-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-4); }
-.ks-top .cl-hero { flex: 0 1 auto; min-width: 260px; }
-.ks-top .ord-search { flex: 1 1 320px; max-width: 520px; }
-.ks-name { display: block; color: var(--sp-navy); font-weight: 700; }
-.ks-code { display: block; color: var(--sp-muted); font-size: 0.85rem; font-family: var(--font-mono); }
-.ks-type { display: inline-block; padding: 2px 8px; border: 1px solid var(--sp-blue-line); border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.85rem; font-weight: 700; }
-.ks-quantity strong { color: var(--sp-navy); font-size: 1.2rem; font-weight: 800; white-space: nowrap; letter-spacing: -0.01em; }
+/* Dana Stock's Print sits in the stock toolbar, as tall as the search beside it. */
+.kind-stock-page .stock-toolbar .pd-pdf-button { min-height: 48px; }
+
+/* THE DANA STOCK SHEET ON SCREEN (features/kindStock/StockSheetView, 17 Dec 2026): the printed sheet's layout. A blue
+   heading per article, its kinds side by side, each a small right-to-left table of colour and quantity with a TOTAL row;
+   two articles to a row from 1100 px, one below; the plain stocks at the end; each kind's total and the grand total last.
+   The headings are .dss-sheet-scoped so .page h3 / h4 (colour, size, tracking) do not win. */
+.dss-sheet { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); color: var(--sheet-ink); }
+.dss-sheet.is-refreshing { opacity: 0.85; }
+.dss-articles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+@media (min-width: 1100px) { .dss-articles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dss-article { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.dss-sheet .dss-article-head { margin: 0; padding: 8px 12px; border-radius: var(--sp-radius-tab); background: var(--sheet-blue); color: var(--white); text-align: center; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; overflow-wrap: anywhere; }
+.dss-kinds { display: grid; grid-template-columns: repeat(var(--dss-kinds, 2), minmax(0, 1fr)); gap: var(--space-2); align-items: start; }
+.dss-kind { min-width: 0; }
+.dss-sheet .dss-kind-head { margin: 0; padding: 4px 8px; border-radius: 6px 6px 0 0; background: var(--sheet-deep); color: var(--white); text-align: center; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.12em; overflow-wrap: anywhere; }
+.dss-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.95rem; }
+.dss-table th, .dss-table td { padding: 3px 8px; border: 1px solid var(--sheet-line); text-align: center; }
+.dss-table th:first-child, .dss-table td:first-child { width: 62%; }
+.dss-table thead th { background: var(--sheet-tint); color: var(--sheet-deep); font-family: var(--font-urdu); font-size: 0.9rem; font-weight: 700; line-height: 1.9; }
+.dss-colour { font-family: var(--font-urdu); line-height: 1.9; overflow-wrap: anywhere; }
+.dss-table .dss-colour { text-align: right; }
+.dss-table .dss-part { text-align: left; font-family: var(--sp-font); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; }
+.dss-size { margin-inline-start: 6px; font-family: var(--sp-font); font-size: 0.8rem; direction: ltr; unicode-bidi: isolate; }
+.dss-qty { font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
+.dss-muted { color: var(--sp-faint); }
+.dss-total th, .dss-total td { background: var(--sheet-tint); font-weight: 800; }
+.dss-total th { background: var(--sheet-deep); color: var(--white); font-size: 0.75rem; letter-spacing: 0.1em; }
+.dss-end { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-4); align-items: start; }
+.dss-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
+.dss-kind-totals { border-collapse: collapse; }
+.dss-kind-totals th, .dss-kind-totals td { padding: 6px 14px; border: 1px solid var(--sheet-line); }
+.dss-kind-totals th { background: var(--sheet-tint); color: var(--sheet-deep); font-weight: 800; letter-spacing: 0.06em; text-align: left; }
+.dss-kind-totals td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dss-grand { display: flex; overflow: hidden; border: 2px solid var(--sheet-deep); border-radius: var(--sp-radius-control); }
+.dss-grand-figure { min-width: 120px; padding: 10px 20px; color: var(--sheet-deep); font-size: 1.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.dss-grand-label { display: flex; align-items: center; padding: 10px 22px; background: var(--sheet-deep); color: var(--white); font-size: 1.3rem; font-weight: 800; letter-spacing: 0.14em; }
+.dss-bone-head { display: block; height: 40px; border-radius: var(--sp-radius-tab); }
+.dss-bone-table { display: block; height: 260px; border-radius: var(--sp-radius-tab); }
 
 /* UPPER AND CARTON STOCK (26 Nov 2026, docs/56): one row of controls each, the shared search drawn as these pages'
    own field, how many articles match, the side-by-side button at the row's end, and a re-read that dims the cards
@@ -11905,18 +12264,67 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 
 /* ─── Salaries (27 Nov 2026): employees and their monthly salaries. The Customer Balance page's look (cl-page,
    doc-table), every value from the theme's tokens (R3). Mobile first: the figures stack, then sit side by side. ─── */
-.sal-figures { display: grid; grid-template-columns: 1fr; gap: var(--space-3); margin: 0; }
-.sal-figures > div { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); box-shadow: var(--sp-card-shadow); }
-.sal-figures dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.sal-figures dd { margin: 0; color: var(--sp-navy); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.sal-figures .sal-figure-main dd { color: var(--sp-navy-2); font-size: 1.5rem; }
-@media (min-width: 768px) { .sal-figures { grid-template-columns: repeat(2, minmax(0, 320px)); } }
 .sal-row { cursor: pointer; }
 .sal-row .sal-name { min-height: 32px; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-weight: 700; color: var(--sp-navy); cursor: pointer; }
 .sal-row:hover .sal-name { text-decoration: underline; }
 .sal-row .sal-name:focus-visible { outline: 3px solid var(--sp-blue); outline-offset: 2px; border-radius: 4px; }
-.sal-status { margin-top: 2px; }
-.sal-left .sal-name, .sal-left strong { color: var(--sp-muted); }
+
+/* The page's figures and Add tile in one row (owner, 23 Dec 2026; SalarySummary.tsx): the month's total the one blue
+   answer, the people beside it, the Add tile filling the rest, so no side of the page is left empty. */
+.sal-page { display: grid; gap: 18px; align-content: start; }
+.sal-toolbar { display: flex; align-items: center; gap: var(--space-3); }
+.sal-toolbar .ord-search { width: min(100%, 420px); }
+.sal-head { padding-bottom: 0; border-bottom: 0; }
+.sal-summary { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 768px) { .sal-summary { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.9fr); } }
+.sal-sum-card { display: grid; align-content: space-between; gap: 6px; min-height: 118px; padding: 18px 20px; border: 1px solid var(--sp-line);
+  border-radius: var(--dash-card-radius); background: var(--white); box-shadow: var(--sp-card-shadow); }
+.sal-sum-label { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.sal-sum-figure { display: block; color: var(--sp-navy); font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sal-sum-figure small { color: var(--sp-muted); font-size: 0.55em; font-weight: 700; letter-spacing: 0; }
+.sal-sum-hint { color: var(--sp-muted); font-size: 0.82rem; font-weight: 600; }
+.sal-sum-bone { display: inline-block; width: 140px; height: 28px; vertical-align: middle; }
+.sal-sum-hero { border: 0; color: var(--white); background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow); }
+.sal-sum-hero .sal-sum-label, .sal-sum-hero .sal-sum-hint, .sal-sum-hero .sal-sum-figure small { color: oklch(1 0 0 / 0.82); }
+.sal-sum-hero .sal-sum-figure { color: var(--white); font-size: 2.25rem; }
+.sal-sum-people { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sal-faces { display: inline-flex; flex: none; }
+.sal-face { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--white); border-radius: 50%;
+  background: var(--sp-blue-soft); color: var(--sp-navy-2); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.02em; }
+.sal-faces .sal-face + .sal-face { margin-left: -9px; }
+.sal-face--more { background: var(--sp-ground); color: var(--sp-muted); }
+.sal-add-tile { display: flex; align-items: center; gap: 14px; min-height: 118px; padding: 18px 20px; border: 1.5px dashed var(--sp-blue-line);
+  border-radius: var(--dash-card-radius); background: var(--sp-blue-wash); color: var(--sp-navy); text-align: left; font: inherit; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
+.sal-add-tile:hover:not(:disabled) { border-color: var(--sp-mode-on-start); background: var(--sp-blue-soft); }
+.sal-add-tile:active:not(:disabled) { transform: scale(.985); }
+.sal-add-tile:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+.sal-add-tile:disabled { cursor: not-allowed; opacity: .55; }
+.sal-add-plus { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%; color: var(--white); font-size: 1.6rem; font-weight: 700; line-height: 1;
+  background: linear-gradient(135deg, var(--sp-mode-on-start), var(--sp-mode-on-end)); box-shadow: var(--sp-mode-on-shadow); }
+.sal-add-words { display: grid; gap: 2px; }
+.sal-add-words strong { font-size: 1.05rem; font-weight: 800; }
+.sal-add-words small { color: var(--sp-muted); font-size: 0.82rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .sal-add-tile { transition: none; } }
+
+/* The table (EmployeeTable.tsx): the person leads, the salary closes the row, the rest steps back. */
+.sal-table .doc-table td { vertical-align: middle; }
+.sal-row:hover td { background: var(--sp-blue-wash); }
+.sal-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sal-face--row { flex: none; width: 38px; height: 38px; border: 0; font-size: 0.78rem; }
+.sal-who-words { display: grid; gap: 1px; min-width: 0; }
+.sal-who-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sal-work { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; }
+.sal-quiet { color: var(--sp-muted); font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-next { color: var(--sp-navy); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-pay { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sal-pay small { color: var(--sp-muted); font-size: 0.78rem; font-weight: 700; }
+.sal-pay strong { color: var(--sp-navy); font-size: 1.08rem; font-weight: 800; }
+.sal-group-row th { padding: 10px 16px; border-top: 1px solid var(--sp-line); background: var(--sp-ground); color: var(--sp-muted);
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.07em; text-align: left; text-transform: uppercase; }
+.sal-left .sal-name, .sal-left .sal-pay strong { color: var(--sp-muted); }
+.sal-left .sal-face--row { background: var(--sp-ground); color: var(--sp-muted); }
+.sal-status { font-size: 0.68rem; }
 
 /* ─── THE THEMED POP-UP (Modal themed, 27 Nov 2026: "the ui ux of pop is not according to theme"). The dialog is
    portalled out of the page, so the card pages' look is put on the dialog itself: a white card with the dashboard's
@@ -11957,17 +12365,77 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .rm-modal.doc-themed .sal-input-wrap .form-input { border: 0; border-radius: 0; box-shadow: none; }
 .sal-unit { display: grid; place-items: center; min-width: 48px; padding: 0 12px; background: var(--sp-ground); color: var(--sp-field-label); font-weight: 700; }
 .rm-modal.doc-themed .sal-figure-input { text-align: right; font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.sal-optional { display: grid; gap: 12px; margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--sp-line); }
-.sal-optional legend { float: left; width: 100%; margin-bottom: 4px; color: var(--sp-navy); font-size: 0.9rem; font-weight: 800; }
-.sal-optional-hint { margin-left: 6px; color: var(--sp-muted); font-size: 0.78rem; font-weight: 600; }
 .sal-problem { margin: 6px 0 0; color: var(--danger-strong); font-size: 0.82rem; font-weight: 600; }
 .sal-refusal { padding: 10px 12px; border-radius: var(--sp-radius-control); background: var(--err-bg); }
 .sal-hint { margin: -6px 0 0; color: var(--sp-muted); font-size: 0.82rem; }
-/* The Salaries lock on PC1 (8 Dec 2026): one narrow card, the password and Open Salaries. */
-.sal-lock { width: 100%; max-width: 420px; padding: var(--space-4); border: 1px solid var(--sp-line); border-radius: var(--dash-card-radius); box-shadow: var(--sp-card-shadow); }
-.sal-lock-title { margin: 0; color: var(--sp-navy); font-size: 1.15rem; font-weight: 800; }
-.sal-lock-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
-.sal-lock-actions .btn { min-height: 44px; }
+/* Add Employee in two halves (owner, 23 Dec 2026): who they are on the left, their salary in its own tinted panel. */
+.sal-add { grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 768px) { .sal-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; } }
+.sal-add-half { display: grid; gap: 14px; min-width: 0; }
+.sal-add-pay { padding: 16px 18px 18px; border: 1px solid var(--sp-blue-line); border-radius: 14px; background: var(--sp-blue-wash); }
+.sal-add-title { margin: 0; color: var(--sp-navy); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
+.sal-add-dates { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 560px) { .sal-add-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sal-add .sal-refusal { grid-column: 1 / -1; }
+.sal-date-field .gp-field > label { color: var(--sp-field-label); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.sal-date-field .dp-trigger { min-height: 44px; background: var(--white); }
+.sal-field-hint { margin: 6px 0 0; color: var(--sp-muted); font-size: 0.78rem; line-height: 1.4; }
+.sal-work-field .pv-item-combobox .form-input { min-height: 44px; }
+.sal-fire { min-height: 40px; }
+/* The Salaries lock on PC1 (8 Dec 2026; redesigned 24 Dec): one card centred under the Salaries title, its head the
+   blue band of the summary's first card with the lock in a round white tile, then the field and one wide Open. */
+/* Close under the title, not floating in an empty page (owner, 24 Dec 2026: "too much empty space"). */
+/* The page keeps its own background (owner, 24 Dec 2026: "don't change the background colour"), with a light green
+   glowing out from behind the card and fading to nothing ("radial, coming from the back of the card"), and the faint key. */
+.sal-lock-stage { position: relative; display: grid; place-items: center; min-height: calc(100vh - 210px); overflow: hidden;
+  background: radial-gradient(closest-side ellipse at 50% 50%, color-mix(in srgb, var(--sp-mode-on-start) 20%, transparent), transparent 100%); } /* closest-side: gone before any edge, so no rectangle shows */
+.sal-lock-front { position: relative; z-index: 1; display: grid; justify-items: center; width: 100%; padding: 40px 16px; }
+/* The large faint key in the panel, tilted, off to the left. */
+.sal-lock-watermark { position: absolute; left: 6%; top: -4%; height: 92%; width: auto; color: var(--sp-mode-on-start); opacity: .1;
+  transform: rotate(-18deg); transform-origin: 50% 0; pointer-events: none; }
+/* Its partner, a padlock as faint, in the bottom right corner. */
+.sal-lock-watermark--lock { left: auto; top: auto; right: 5%; bottom: 4%; height: 46%; transform: rotate(12deg); transform-origin: 50% 50%; }
+.sal-lock { position: relative; width: min(100%, 600px); overflow: hidden; border: 1px solid var(--sp-blue-line); border-radius: var(--dash-card-radius);
+  background: var(--white); box-shadow: 0 14px 40px rgba(9, 59, 32, 0.12); }
+.sal-lock-head { display: grid; justify-items: center; gap: 6px; padding: 40px 88px 34px; text-align: center; color: var(--white);
+  background: var(--us-band-navy); } /* the deep green: white on it reads at 7:1 or more, end to end */
+/* The key hangs on its cord from the card's top right corner and sways a little; still with reduced motion. */
+.sal-lock-key { position: absolute; z-index: 1; top: 0; right: 34px; width: 30px; height: 84px; color: var(--white);
+  filter: drop-shadow(0 4px 6px rgba(9, 59, 32, 0.35)); transform-origin: 50% 0; animation: sal-key-sway 3.2s ease-in-out infinite; }
+@keyframes sal-key-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@media (prefers-reduced-motion: reduce) { .sal-lock-key { animation: none; } }
+/* Beats ".page h2", which had made it small and dark. */
+.sal-lock .sal-lock-title { margin: 0; color: var(--white); font-size: 1.8rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+.sal-lock-hint { max-width: 40ch; margin: 0; color: oklch(1 0 0 / 0.9); font-size: 0.92rem; font-weight: 500; line-height: 1.5; }
+.sal-lock-body { padding: 28px 36px 30px; }
+.sal-lock .sal-form { gap: 14px; }
+.sal-lock-actions { display: grid; justify-items: center; gap: 8px; margin-top: 6px; }
+.sal-lock .sal-lock-go { width: 100%; min-height: 52px; justify-content: center; border: 0; font-size: 1rem; font-weight: 700; letter-spacing: 0;
+  background: var(--us-band-navy); box-shadow: 0 6px 16px rgba(9, 59, 32, 0.28); }
+.sal-lock .sal-lock-go:hover:not(:disabled) { background: var(--sp-navy-2); }
+/* Its three states (ProgressButton): working stays on the deep green with the ring, done is the app's green with the tick. */
+.sal-lock .sal-lock-go.pb.pb--busy:disabled { background: var(--us-band-navy); color: var(--white); box-shadow: none; }
+.sal-lock .sal-lock-go.pb.pb--done:disabled { background: var(--success-strong); color: var(--white); box-shadow: none; }
+.sal-lock-link { min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--sp-radius-control); background: none;
+  color: var(--sp-navy-2); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.sal-lock-link:hover { background: var(--sp-blue-soft); }
+.sal-lock-link:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+/* The lock's boxes are the showroom bill's (19 Dec 2026): the label sits in the empty box and moves up small once the box
+   is in use or holds something; its problem stays written under it. */
+.sal-lock .sal-field { position: relative; gap: 0; margin: 0; }
+.sal-lock .sal-field > .input-label { position: absolute; z-index: 1; left: 15px; top: 8px; max-width: calc(100% - 30px); margin: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; line-height: 1.1; text-transform: none;
+  font-size: 0.74rem; font-weight: 700; letter-spacing: 0.02em; color: var(--sp-navy-2); transition: top .15s ease, font-size .15s ease, color .15s ease; }
+.sal-lock .sal-field:has(> .form-input:placeholder-shown):not(:focus-within) > .input-label {
+  top: 19px; font-size: 0.98rem; font-weight: 500; letter-spacing: 0; color: var(--sp-muted); }
+.sal-lock .sal-field:focus-within > .input-label { color: var(--sp-mode-on-start); }
+.sal-lock .sal-field > .form-input { height: 56px; padding: 23px 14px 7px; border: 1px solid var(--sp-field-edge); border-radius: var(--sp-radius-control);
+  color: var(--sp-navy); font-size: 1rem; font-weight: 600; letter-spacing: 0.08em; }
+.sal-lock .sal-field > .form-input:focus { outline: none; border-color: var(--sp-mode-on-start); box-shadow: 0 0 0 3px var(--sp-blue-soft); }
+.sal-lock .sal-field > .form-input[aria-invalid="true"] { border-color: var(--danger-strong); }
+.sal-lock .sal-problem { margin: 6px 2px 0; }
+@media (prefers-reduced-motion: reduce) { .sal-lock .sal-field > .input-label { transition: none; } }
 
 /* The employee's card: the salary in the Store blue (the Customer Ledger's hero), the rest as labelled pairs. */
 .sal-card { display: grid; gap: 18px; }
@@ -11979,7 +12447,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sal-card-details dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .sal-card-details dd { margin: 0; overflow-wrap: anywhere; color: var(--sp-navy); font-weight: 700; }
 .sal-section-title { margin: 0 0 10px; color: var(--sp-navy); font-size: 0.95rem; font-weight: 800; }
-.sal-history .doc-table-wrap { max-height: 280px; }
+.sal-history .sal-journey { max-height: 300px; overflow-y: auto; }
 .sal-history-date { color: var(--sp-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sal-history-step { display: block; font-weight: 700; color: var(--sp-navy); }
 
@@ -12044,46 +12512,22 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .dp-remove { min-width: 44px; min-height: 48px; padding: 0; font-size: 1.3rem; }
 @media (prefers-reduced-motion: reduce) { .dp-page .sa-toggle-btn, .dp-card { transition: none; } }
 
-/* Claim Voucher (features/claimVoucher, owner 28 Nov 2026: "in the style of cash voucher"): the Cash Voucher's top bar,
-   cards and table (.cash-voucher-*, .cash-party-table), with numbers right-aligned in tabular figures and one primary
-   action, Save, on the right of the bar. */
-.claim-page { display: flex; flex-direction: column; min-height: 100%; background: var(--surface-2); }
-.claim-topbar { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; flex-shrink: 0; }
-.claim-crumb { font-size: 0.8rem; }
-.claim-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--chrome-ink); }
-.claim-topbar-gap { flex: 1; }
-.claim-open { display: flex; align-items: center; gap: var(--space-2); }
-.claim-open input { width: 7rem; min-height: 40px; padding: 0 10px; border-radius: var(--radius-md); font-variant-numeric: tabular-nums; }
-.claim-bar-btn { min-height: 40px; padding: 0 14px; border-radius: var(--radius-md); font-weight: 700; cursor: pointer; }
-.cash-voucher-topbar .claim-bar-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.cash-voucher-topbar .claim-bar-danger { background: var(--white) !important; color: var(--err) !important; border-color: var(--err) !important; }
-.claim-body { display: flex; flex-direction: column; }
-.claim-head-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
-.claim-field { display: grid; gap: var(--space-1); min-width: 0; }
-.claim-field label, .claim-label { font-size: 0.75rem; font-weight: 700; color: var(--neutral-600); }
-.claim-field--wide { grid-column: span 2; }
-.claim-balance { font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.claim-table th:nth-child(1) { width: 3rem; }
-.claim-table th:nth-child(3) { width: 6.5rem; }
-.claim-table th:nth-child(4), .claim-table th:nth-child(5) { width: 9rem; }
-.claim-table th:nth-child(6) { width: 9rem; text-align: right; }
-.claim-table th:nth-child(7) { width: 3.5rem; }
-.claim-table td:nth-child(n+3) input { text-align: right; font-variant-numeric: tabular-nums; }
-.claim-table td.claim-amount, .claim-table td.claim-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-.claim-total td:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
-.claim-line.has-error input { border-color: var(--err) !important; }
-.claim-line-problem td { padding-top: 0; color: var(--err); font-size: 0.78rem; font-weight: 600; }
-.claim-formula { margin: var(--space-3) 0 0; }
-/* A claim in words (owner, 3 Dec 2026): the two add buttons together, the words across the article columns. */
-.claim-add-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.claim-table td.claim-description input { width: 100%; }
-.claim-blocker { margin: var(--space-2) 0 0; color: var(--warning-strong); font-size: 0.85rem; font-weight: 700; }
-.claim-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 var(--space-3); }
-.claim-facts dt { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
-.claim-facts dd { margin: var(--space-1) 0 0; font-weight: 700; color: var(--chrome-ink); }
-/* Several customers on one claim (9 Dec 2026): each with their part; each line names its customer. */
-.claim-customers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+/* Claim Voucher (features/claimVoucher): since 18 Dec 2026 the Cash Voucher's own page (.cv-*, docs/56). Only what a
+   claim has more of: three fields in its details card, two add buttons, the formula, and its customers. */
+.claim-details-card { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.cv-field-label { font-size: 0.8rem; font-weight: 700; color: var(--sp-navy-2); }
+.claim-details-hint { grid-column: 1 / -1; margin: 0; }
+.claim-table { min-width: 900px; }
 .claim-table td.claim-customer { min-width: 180px; }
+.claim-table td.claim-description input { width: 100%; }
+.claim-table td.cv-num { padding-top: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.claim-add-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.claim-formula { margin: var(--space-3) 0 0; }
+.claim-facts { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-4); margin: 0 0 var(--space-3); }
+.claim-facts dt { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); }
+.claim-facts dd { margin: var(--space-1) 0 0; font-weight: 700; color: var(--sp-navy); font-variant-numeric: tabular-nums; }
+/* Several customers on one claim (9 Dec 2026): each with their part. */
+.claim-customers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); font-variant-numeric: tabular-nums; }
 /* Claim Vouchers (9 Dec 2026): the search beside how many claims match and what they come to. */
 .claim-list-toolbar, .cash-bill-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 /* CASH BILLS (17 Dec 2026, docs/56): Customer Balance's look. The cash taken is the hero; each day is a band with its own
@@ -12250,14 +12694,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   .sb-lines { min-width: 40rem; }
 }
 @media (max-width: 768px) {
-  .claim-head-grid, .claim-facts { grid-template-columns: 1fr; }
-  .claim-field--wide { grid-column: auto; }
-  .claim-table-wrap { overflow-x: auto; }
-  .claim-table { min-width: 44rem; }
+  .claim-details-card, .claim-facts { grid-template-columns: 1fr; }
 }
-/* Only Save is the bar's primary: Open and + New are plain (Von Restorff), and the number box has a visible edge. */
-.cash-voucher-topbar .claim-bar-btn:not(.claim-bar-primary):not(.claim-bar-danger) { background: var(--white) !important; color: var(--chrome-ink) !important; border-color: var(--line-grey-60) !important; }
-.cash-voucher-topbar .claim-open input { border-color: var(--line-grey-60) !important; }
 
 /* ── Pictures (features/pictures, owner 29 Nov 2026) ─────────────────────────
    Search and the kind filters on one row, then the thumbnails in a grid that fits from 360px up. A tile is one big
@@ -12267,6 +12705,8 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pic-head { align-items: center; margin-bottom: var(--space-3); }
 .pic-head .pic-tools { flex: 1 1 30rem; margin: 0; }
 .pic-head .cl-head-actions .btn { min-height: 44px; }
+/* The search takes the room the row has (owner, 22 Dec 2026: "increase search bar length"). */
+.pic-head .ord-search { flex: 1 1 26rem; max-width: 44rem; }
 .pic-search { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 18rem; min-height: 44px; padding: 0 var(--space-3);
   border: 1px solid var(--sp-line); border-radius: var(--sp-radius-control); background: var(--white); color: var(--sp-muted); }
 .pic-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--sp-navy); }
@@ -12741,9 +13181,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .pp-warning { margin: 12px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--danger-strong); }
 .pp-page .cl-head-actions .btn { min-height: 44px; }
 
-/* Party Parcha's print preview (15 Dec 2026): the page as an A4 sheet on a grey stage, scrolled inside the dialog. */
-.pp-preview-stage { display: flex; justify-content: center; max-height: min(72vh, 900px); overflow: auto; padding: 20px; border-radius: var(--radius-lg); background: var(--surface-2); }
-.pp-preview-sheet { flex: none; width: 210mm; height: 297mm; border: 0; background: var(--white); box-shadow: var(--shadow-md); }
+/* The in-app print preview (components/shared/PrintPreviewModal: Party Parcha 15 Dec, Dana Stock Sheet 17 Dec 2026):
+   the page as an A4 sheet on a grey stage; a longer document scrolls inside the sheet. */
+.print-preview-warning { margin: 0 0 12px; font-size: 0.85rem; font-weight: 700; color: var(--danger-strong); }
+.print-preview-stage { display: flex; justify-content: center; max-height: min(72vh, 900px); overflow: auto; padding: 20px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.print-preview-sheet { flex: none; width: 210mm; height: 297mm; border: 0; background: var(--white); box-shadow: var(--shadow-md); }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    PROFILE PAGE  ·  features/auth/ProfilePage (16 Dec 2026, docs/56)
@@ -13138,6 +13580,15 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* The cash bill across the page (CashBillBars, owner 18 Dec 2026): the boxes in a bar above the articles, the totals and
    Save in a bar under them, so the articles have the whole width. Only the articles scroll. */
 
+/* A wide field across the bill panel, with its one-line hint. */
+.bill-fields .bill-field-wide { grid-column: 1 / -1; }
+.bill-field-hint { margin: 0; font-size: .72rem; color: var(--text-3); }
+/* A saved bill's figures under its lines (SavedBillDialog), the net last and strongest. */
+.cbl-dialog-figures { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2) var(--space-6); margin: var(--space-4) 0 0; }
+.cbl-dialog-figures div { display: grid; gap: 2px; text-align: right; }
+.cbl-dialog-figures dt { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.cbl-dialog-figures dd { margin: 0; color: var(--sp-navy); font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cbl-dialog-figures .is-net dd { font-size: 1.3rem; font-weight: 800; }
 /* THE DATE PICKER (components/shared/DatePicker.tsx, owner 19 Dec 2026: the browser's calendar looked cheap). A button
    that reads the date and a month that opens under it in 140 ms: Monday first, today ringed, the chosen day filled.
    Every day is a 36px target inside a 44px row grid; tokens only. */
@@ -13196,7 +13647,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
   .pb-tick { animation: none; stroke-dashoffset: 0; }
 }
 
-/* The party form's Showroom tick (features/parties/ShowroomAllowedField.tsx, local 143). A 44px row with a box that
+/* The party form's Showroom tick (features/parties/ShowroomAllowedField.tsx, local 147). A 44px row with a box that
    says ✓ in words as well as colour. */
 .party-showroom-field { display: grid; gap: 6px; }
 .party-showroom-title { font-size: 0.82rem; font-weight: 700; color: var(--text-2); }
@@ -13217,7 +13668,7 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .sr-bill-panel .sr-credit-note { font-weight: 700; }
 .sr-inline-link { min-height: 32px; padding: 0 6px; border: 0; background: none; color: var(--primary-blue); font-weight: 800; text-decoration: underline; cursor: pointer; }
 
-/* Where a ledger sale was made (features/customerLedger/LedgerRows.tsx, local 143): Factory navy, Showroom teal-blue,
+/* Where a ledger sale was made (features/customerLedger/LedgerRows.tsx, local 147): Factory navy, Showroom teal-blue,
    each with its word. */
 /* One saved bill window for factory and showroom (owner, 21 Dec 2026). */
 .sbd-badges { display: inline-flex; align-items: center; gap: 10px; margin-right: 6px; }
@@ -13299,3 +13750,102 @@ tr.cl-row-site .customer-ledger-voucher { color: color-mix(in srgb, var(--site) 
 .cl-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--white); box-shadow: var(--sp-card-shadow); transition: transform 160ms var(--ease-out-expo); }
 .cl-switch-btn[aria-pressed="true"] .cl-switch { background: var(--sp-blue); }
 .cl-switch-btn[aria-pressed="true"] .cl-switch::after { transform: translateX(16px); }
+
+/* Moving write rights from PC1 (cloud 068): a right ticked to move here reads as given, one held here as fixed. */
+.prf-move-option { align-items: flex-start; }
+.prf-move-option input { margin-top: 2px; accent-color: var(--success-strong); }
+.prf-move-option.is-given { background: var(--success-tint); border-color: var(--success-line); color: var(--success-deep); }
+.prf-move-option.is-held { cursor: default; background: var(--sp-ground); }
+.prf-move-from { display: block; margin-top: 2px; color: var(--sp-muted); font-size: 12px; font-weight: 600; }
+.prf-move-refused { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--warning-line); border-radius: 10px; background: var(--warning-tint); color: var(--warning-deep); font-size: 14px; }
+.prf-move-refused ul { margin: 0; padding-left: 18px; }
+.prf-move-refused p { margin: 0; }
+/* Delete for good on the employee card (23 Dec 2026): a quiet red word, apart from Fired and the everyday actions. */
+.sal-delete { min-height: 40px; color: var(--err); }
+.sal-delete:hover { color: var(--err); background: var(--err-bg); }
+/* The date picker's month and year wheels (owner, 24 Dec 2026: "make it something like iOS"; DateWheels.tsx). The
+   title is a button with a chevron that turns down while the wheels show; the arrows sit together on the right, as on
+   iOS. Each wheel snaps a row (36px, kept with ROW in DateWheels.tsx) into the band across the middle; the rows above
+   and below fade out. */
+.dp-title-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 8px 0 4px; border: 0; border-radius: 10px;
+  background: none; color: var(--sp-navy); font: inherit; font-size: 0.98rem; font-weight: 800; cursor: pointer; transition: background .12s ease, color .12s ease; }
+.dp-title-btn:hover { background: var(--sp-ground); }
+.dp-title-btn.is-open { color: var(--sp-mode-on-start); }
+.dp-title-btn:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: 2px; }
+.dp-title-chev { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  color: var(--sp-mode-on-start); transition: transform .18s ease; }
+.dp-title-btn.is-open .dp-title-chev { transform: rotate(90deg); }
+.dp-navs { display: inline-flex; gap: 6px; }
+.dp-wheels { position: relative; display: grid; grid-template-columns: 1.4fr 1fr; gap: 4px; height: 180px; margin: 4px 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); animation: dp-month .14s ease-out; }
+.dp-wheel-band { position: absolute; inset: 72px 0 auto; height: 36px; border-radius: 10px; background: var(--sp-ground); pointer-events: none; }
+.dp-wheel { position: relative; overflow-y: auto; padding: 72px 0; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; border-radius: 10px; }
+.dp-wheel::-webkit-scrollbar { display: none; }
+.dp-wheel:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: -2px; }
+.dp-wheel-row { height: 36px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; color: var(--sp-muted);
+  font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; transition: color .12s ease; }
+.dp-wheel-row.is-chosen { color: var(--sp-navy); font-size: 1.08rem; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .dp-wheels, .dp-title-chev { animation: none; transition: none; } }
+/* The salary journey (owner, 24 Dec 2026: "make this like a journey ... avoid heavy sub texts"; SalaryJourney.tsx). A
+   line down the left joins the steps; each step is one row: dot, salary, the step as a chip, the day. The last step is
+   Now: its dot filled in the Store blue, its salary the strongest figure. */
+.sal-journey { display: grid; margin: 0; padding: 4px 4px 4px 0; list-style: none; }
+.sal-step { position: relative; display: grid; grid-template-columns: 28px minmax(0, auto) auto 1fr auto; align-items: center; gap: 12px;
+  min-height: 48px; padding: 4px 0; }
+.sal-step + .sal-step::before { content: ""; position: absolute; left: 13px; top: -20px; height: 40px; width: 2px; border-radius: 2px; background: var(--sp-line); }
+.sal-step-dot { position: relative; z-index: 1; width: 14px; height: 14px; margin-left: 7px; border: 2px solid var(--sp-field-edge); border-radius: 50%; background: var(--white); }
+.sal-step-pay { color: var(--sp-navy); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-step-pay small { color: var(--sp-muted); font-size: 0.75rem; font-weight: 700; }
+.sal-step-chip { justify-self: start; padding: 3px 10px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 0.8rem; font-weight: 800;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-step-chip.is-start { background: var(--sp-ground); color: var(--sp-muted); }
+.sal-step-date { grid-column: 4; justify-self: end; color: var(--sp-muted); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-step-now { grid-column: 5; padding: 3px 10px; border-radius: 999px; background: var(--sp-blue-soft); color: var(--sp-mode-on-start); font-size: 0.75rem; font-weight: 800;
+  letter-spacing: 0.04em; text-transform: uppercase; }
+.sal-step:not(.is-now) .sal-step-date { grid-column: 4 / 6; }
+.sal-step.is-now .sal-step-dot { width: 18px; height: 18px; margin-left: 5px; border-color: var(--sp-mode-on-start); background: var(--sp-mode-on-start);
+  box-shadow: 0 0 0 4px var(--sp-blue-soft); }
+.sal-step.is-now .sal-step-pay { font-size: 1.15rem; }
+/* Increment by: Percentage | Fixed amount (owner, 24 Dec 2026: "improve these buttons, perfect formatting"). The
+   Pictures segmented control's tray (.pic-filters), across the form, each half the same width: its unit in a round
+   badge, then its name. The chosen half lifts out white, its badge in the Store blue. */
+.sal-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 4px; border-radius: var(--sp-radius-control); background: var(--sp-line); }
+.sal-kind { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 var(--space-4); border: 0;
+  border-radius: calc(var(--sp-radius-control) - 3px); background: transparent; color: var(--sp-muted); font: inherit; font-size: 0.95rem; font-weight: 600;
+  cursor: pointer; transition: background-color 140ms ease, color 140ms ease, box-shadow 160ms ease; }
+.sal-kind:hover:not(.is-on) { color: var(--sp-navy); background: color-mix(in oklch, var(--white) 45%, transparent); }
+.sal-kind.is-on { background: var(--white); color: var(--sp-navy); font-weight: 800; box-shadow: var(--shadow-sm); }
+.sal-kind:focus-visible { outline: 2px solid var(--sp-mode-on-start); outline-offset: 1px; }
+.sal-kind-glyph { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; background: var(--white);
+  color: var(--sp-muted); font-size: 0.8rem; font-weight: 800; font-variant-numeric: tabular-nums; transition: background-color 140ms ease, color 140ms ease; }
+.sal-kind.is-on .sal-kind-glyph { background: var(--sp-mode-on-start); color: var(--white); }
+@media (prefers-reduced-motion: reduce) { .sal-kind, .sal-kind-glyph { transition: none; } }
+/* The Store's Print buttons (owner, 24 Dec 2026; StorePrintButton.tsx) on the ProgressButton: on a light button the ring
+   turns in the navy, and the scan stations' own buttons (ssn-btn) go green with the tick when the slip was printed. */
+.btn-secondary.pb .pb-ring, .btn-ghost.pb .pb-ring, .ssn-btn.pb .pb-ring { border-color: color-mix(in oklch, var(--sp-navy) 22%, transparent); border-top-color: var(--sp-navy); }
+.ssn-btn.pb { display: inline-flex; align-items: center; gap: 8px; }
+.ssn-btn.pb--busy:disabled, .ssn-btn.pb--done:disabled { opacity: 1; cursor: default; }
+.ssn-btn.pb--done { background: var(--success-strong); border-color: var(--success-strong); color: var(--white); box-shadow: none; animation: pb-pop .3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ssn-btn.pb--done { animation: none; } }
+
+/* STORE PRINT BUTTONS (StorePrintButton): blue to press, yellow while printing with a bar running along the foot instead
+   of a spinning ring, green with a tick when printed. Doubled class beats every button style it sits on. */
+.spb.spb.pb--idle { background: var(--sp-blue); border-color: var(--sp-blue); color: var(--white); box-shadow: var(--sp-mode-on-shadow); }
+.spb.spb.pb--idle:hover:not(:disabled) { background: var(--sp-navy-2); border-color: var(--sp-navy-2); color: var(--white); }
+.spb.spb.pb--idle:disabled { background: var(--sp-line); border-color: var(--sp-line); color: var(--sp-muted); box-shadow: none; }
+.spb.spb.pb--busy, .spb.spb.pb--busy:disabled { background: var(--sp-print-busy); border-color: var(--sp-print-busy-edge); color: var(--sp-print-busy-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sp-print-busy-bar) 14%, transparent); overflow: hidden; }
+.spb.pb--busy .pb-mark { width: 0; }
+.spb.pb--busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 38%; border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--sp-print-busy-bar) 30%, var(--sp-print-busy-bar) 70%, transparent); animation: spb-run 1s ease-in-out infinite; }
+@keyframes spb-run { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
+@media (prefers-reduced-motion: reduce) { .spb.pb--busy::after { animation: none; width: 100%; opacity: .5; } }
+/* Add B on the B Maal tab (owner, 29 Dec 2026): article + size, dozens, in or out, and a reason. */
+.cs-add-b { min-height: 44px; white-space: nowrap; }
+.add-b-form { display: flex; flex-direction: column; gap: 14px; min-width: min(460px, 100%); }
+.add-b-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.add-b-row .b-bill-field { flex: 1 1 140px; }
+.add-b-direction { display: flex; gap: 8px; }
+.add-b-direction .btn { min-height: 44px; }
+.add-b-problem { margin: 0; color: var(--err); font-weight: 700; }

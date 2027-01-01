@@ -1,4 +1,4 @@
-import { STORE_DIRECTION, convertOnLadder, handQuantityProblem, handVoucherNeedsNote, type StoreDirection, type UnitLadderStep } from "@erp/domain";
+import { STORE_DIRECTION, convertOnLadder, handQuantityProblem, handVoucherNeedsNote, type StoreDirection, type StorePurpose, type UnitLadderStep } from "@erp/domain";
 import { copy } from "../../../config/copy";
 import type { RawMaterialHandMoveOptions, HandVoucher, HandVoucherBodyInput } from "../../../types/desktopApi";
 
@@ -29,7 +29,7 @@ const newKey = (): string => {
 
 export const blankLine = (): DraftLine => ({ key: newKey(), itemId: "", quantity: "", unitCode: "" });
 
-export const emptyDraft = (): VoucherDraft => ({ partyId: "", note: "", lines: [blankLine()] });
+export const emptyDraft = (note = ""): VoucherDraft => ({ partyId: "", note, lines: [blankLine()] });
 
 /** A stored voucher as a draft to edit. */
 export const draftOf = (voucher: HandVoucher): VoucherDraft => ({
@@ -66,6 +66,8 @@ export const inStockUnit = (options: RawMaterialHandMoveOptions | undefined, lin
  */
 export interface LineContext {
   direction: StoreDirection;
+  /** A move, or a return (owner, 22 Dec 2026): only the words and the parties differ. */
+  purpose?: StorePurpose;
   /** Item id → quantity (stock unit) this voucher already took out. Empty for a new voucher or a Move In one. */
   heldBack: ReadonlyMap<string, number>;
 }

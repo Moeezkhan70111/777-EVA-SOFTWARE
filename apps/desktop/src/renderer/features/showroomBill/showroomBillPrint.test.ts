@@ -20,7 +20,7 @@ const bill: ShowroomBill = {
 
 describe("the printed showroom bill", () => {
   it("hands the factory print each line at its rate, in dozens, its less as the line's discount", () => {
-    expect(showroomBillPrintable(bill).lineItems).toEqual([{ quantity: 2, unitPrice: 1000, discount: 408, article: "SK30", size: "4/6", groupName: null }]);
+    expect(showroomBillPrintable(bill).lineItems).toEqual([{ quantity: 2, priceType: "NORMAL", unitPrice: 1000, discount: 408, article: "SK30", size: "4/6", groupName: null }]);
   });
 
   it("names the walk-in and the bill's code, never a colour, and totals before the less", () => {

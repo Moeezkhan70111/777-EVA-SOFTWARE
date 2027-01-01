@@ -1,11 +1,14 @@
+import { ISSUE_SESSION_KIND } from "@erp/domain";
+import { copy } from "../../config/copy";
 import type { RawMaterialIssueSessionSummary } from "../../types/desktopApi";
 import { printStoreVoucher, renderStoreVoucherHtml, type StoreVoucher, type StoreVoucherOptions, type VoucherPrintOutcome } from "./storeVoucher";
 
 // The printed slip for one Move Out session — the same store voucher as the Move In receipt
 // (storeVoucher.ts), filled in for what left the store and the party it went to (0.3.8).
 
+// A Return Move Out session (owner, 22 Dec 2026) prints as a return to the supplier, not an issue.
 const issueVoucher = (summary: RawMaterialIssueSessionSummary): StoreVoucher => ({
-  title: "Raw Material Issued",
+  title: summary.session.kind === ISSUE_SESSION_KIND.SUPPLIER_RETURN ? copy.handVoucher.RETURN.OUT.slipTitle : "Raw Material Issued",
   partyName: summary.partyName,
   session: summary.session,
   totalPackets: summary.totalPackets,

@@ -13,11 +13,14 @@ import { isAppRoute, type AppRoute } from "../../app/routes";
 
 const KEY = "erp.resume-route";
 
+/** Forms that open fine with no record passed in: the Sale Voucher opens on its new bill (owner, 29 Dec 2026). */
+const RESUMED_FORMS: ReadonlySet<AppRoute> = new Set<AppRoute>(["sale-voucher-form"]);
+
 /**
  * Screens a reload does NOT resume: forms opened for one record, whose record is passed in memory
  * and is gone after a reload. Resuming one would show an empty form, or the wrong one.
  */
-const NOT_RESUMED = (route: AppRoute): boolean => route.endsWith("-form") || route === "change-password";
+const NOT_RESUMED = (route: AppRoute): boolean => (route.endsWith("-form") && !RESUMED_FORMS.has(route)) || route === "change-password";
 
 const readStored = (): AppRoute | null => {
   try {

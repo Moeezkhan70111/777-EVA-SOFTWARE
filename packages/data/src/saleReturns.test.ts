@@ -546,7 +546,7 @@ test("the return appears on the customer's ledger as a credit, valued at the rat
     await moveOutAndDispatch(f.db, qrIds[0], bill.sessionId);
     await returner(f.db).execute({ rawScan: qrIds[0], context: CONTEXT });
 
-    const ledger = f.db.getCustomerLedgerWithCash(bill.partyId, { fromDate: "2026-01-01", toDate: "2026-12-31" });
+    const ledger = f.db.getCustomerLedgerWithCash(bill.partyId, { fromDate: "2026-01-01", toDate: "2099-12-31" });
 
     const sale = ledger.entries.find((e) => e.voucherType === "SALE")!;
     const credit = ledger.entries.find((e) => e.voucherType === "SALE_RETURN")!;
@@ -562,7 +562,7 @@ test("the return appears on the customer's ledger as a credit, valued at the rat
 
     // Every reader of the balance must agree with the ledger screen.
     assert.equal(f.db.getCurrentPartyBalance(bill.partyId), 900);
-    const balances = f.db.listCustomerBalances({ asOfDate: "2026-12-31" });
+    const balances = f.db.listCustomerBalances({ asOfDate: "2099-12-31" });
     const row = balances.rows.find((r) => r.partyId === bill.partyId)!;
     assert.equal(row.balance, 900);
     assert.equal(row.totalReturns, 900);
@@ -582,7 +582,7 @@ test("a return dated before the ledger window lands in the opening balance, not 
     const returnedOnBillDay = new ReturnScanUseCase({ txManager: f.db, qrLookupRepo: f.db, attributionRepo: f.db, qrMasterRepo: f.db, saleReturnsRepo: f.db, returnEventsRepo: f.db, outboxRepo: f.db, eventPublisher: bus(), idGenerator: ids(), localDate: () => "2026-09-22" });
     await returnedOnBillDay.execute({ rawScan: qrIds[0], context: CONTEXT });
 
-    const later = f.db.getCustomerLedgerWithCash(bill.partyId, { fromDate: "2026-10-01", toDate: "2026-12-31" });
+    const later = f.db.getCustomerLedgerWithCash(bill.partyId, { fromDate: "2026-10-01", toDate: "2099-12-31" });
 
     assert.equal(later.entries.length, 0, "nothing falls inside the window");
     assert.equal(later.openingBalance, 0, "the sale and its credit cancel out in the opening balance");
@@ -749,7 +749,7 @@ test("cancelling a bill cancels the carton credits it created, so no credit outl
     // Both sides went together: the customer is not left in pocket for a sale that no
     // longer exists, and is not billed for one either.
     assert.equal(f.db.getCurrentPartyBalance(bill.partyId), 0);
-    const ledger = f.db.getCustomerLedgerWithCash(bill.partyId, { fromDate: "2026-01-01", toDate: "2026-12-31" });
+    const ledger = f.db.getCustomerLedgerWithCash(bill.partyId, { fromDate: "2026-01-01", toDate: "2099-12-31" });
     assert.equal(ledger.entries.length, 0, "neither the sale nor its credit remains on the ledger");
 
     // The row is kept for audit, and the carton is untouched — it is still physically at the

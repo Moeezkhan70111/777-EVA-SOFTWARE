@@ -57,6 +57,20 @@ function createFixture(label: string): Fixture {
   };
 }
 
+/**
+ * A party written as a plain row, with only the columns every schema level has: these databases stop one migration short
+ * of the build (the withheld one), so the build's own createParty, which writes the newest columns, cannot be used.
+ */
+function plainParty(db: SqliteDatabase, input: { name: string; code: string; mobile: string }): string {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.db.prepare(
+    `INSERT INTO parties (id, party_code, party_name, party_type, city, mobile_number, status, created_at, updated_at)
+     VALUES (?, ?, ?, 'SUPPLIER', 'Lahore', ?, 'ACTIVE', ?, ?)`
+  ).run(id, input.code, input.name, input.mobile, now, now);
+  return id;
+}
+
 const open = (fixture: Fixture): SqliteDatabase =>
   new SqliteDatabase({ dbPath: fixture.dbPath, schemaPath: SCHEMA_PATH, migrationsDir: fixture.migrationsDir });
 
@@ -164,9 +178,7 @@ test("the copy carries the business rows that existed before the upgrade", () =>
     workstationId: "workstation-1", workstationCode: "WS001", workstationName: "WS",
     deviceId: "device-1", deviceName: "Device", appVersion: "1.0.0",
   });
-  const partyId = before.createParty({
-    partyName: "ABID", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-1111111", status: "ACTIVE",
-  });
+  const partyId = plainParty(before, { name: "ABID", code: "P-TEST-1", mobile: "0300-1111111" });
   before.close();
 
   shipWithheldMigration(fixture);
@@ -285,7 +297,7 @@ test("restoring a backup at the SAME schema level needs no confirmation — it i
       deviceId: "device-1", deviceName: "Device", appVersion: "1.0.0",
     });
     const manual = db.createBackup(fixture.backupsDir, "MANUAL");
-    db.createParty({ partyName: "LATER", partyType: "SUPPLIER", city: "Lahore", mobileNumber: "0300-2222222", status: "ACTIVE" });
+    plainParty(db, { name: "LATER", code: "P-TEST-2", mobile: "0300-2222222" });
 
     // Restoring yesterday's data onto today's build is the normal reason to have backups, and
     // must not be buried under a warning about version rollback.

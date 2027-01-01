@@ -19,7 +19,7 @@
 // sender's document travels besides: its lines, its revision and whether it was cancelled.
 //
 // EACH STEP HAS ONE WRITER (writerSite), and the cloud keeps each transfer's steps in order (transferOrderProblem,
-// the same rule as cloud 064): a receipt of a revision that was since edited or cancelled is refused, and so is
+// the same rule as cloud 072): a receipt of a revision that was since edited or cancelled is refused, and so is
 // an edit or cancel once a receipt reached the cloud. Whichever step reaches the cloud first stands.
 
 import { SITE, SITE_STOCK_LOCATION_TYPE, TRANSIT_LOCATION_TYPE, type Site } from "./sites.js";
@@ -175,7 +175,7 @@ export function settlementFrom(direction: StockTransferDirection, settledInto: s
   return settledInto === placeOf(to) ? TRANSFER_SETTLEMENT.RECEIVED_LATE : TRANSFER_SETTLEMENT.BACK_TO_SENDER;
 }
 
-/** Where a transfer stands in its order of steps, as the cloud keeps it (064). */
+/** Where a transfer stands in its order of steps, as the cloud keeps it (072). */
 export interface TransferOrderState {
   readonly revision: number;
   /** SENT: open. REVERSED: an edit has begun putting the revision back. RECEIVED, CANCELLED: final. */

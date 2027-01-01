@@ -305,8 +305,8 @@ export const gatepassMethods = {
       .prepare(
         `INSERT INTO gatepasses (
           id, gatepass_number, party_id, gatepass_date, status, bilty_number, transport_via, remarks, total_quantity,
-          created_by, created_at, updated_at, cancelled_at, cancelled_by, cancel_reason, request_id, request_fingerprint
-        ) VALUES (?, ?, ?, ?, 'CREATED', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?)`
+          created_by, created_at, updated_at, cancelled_at, cancelled_by, cancel_reason, request_id, request_fingerprint, book_number
+        ) VALUES (?, ?, ?, ?, 'CREATED', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?)`
       )
       .run(
         payload.id,
@@ -321,7 +321,8 @@ export const gatepassMethods = {
         payload.createdAt,
         payload.createdAt,
         payload.requestId ?? null,
-        payload.requestFingerprint ?? null
+        payload.requestFingerprint ?? null,
+        payload.bookNumber ?? null
       );
   },
 
@@ -352,6 +353,8 @@ export const gatepassMethods = {
   fingerprintRequest(this: SqliteDatabase, summary: GatepassRequestSummary): string {
     return requestFingerprint({
       partyId: summary.partyId,
+      // Only when typed, so a request without one hashes as it did before local 142.
+      ...(summary.bookNumber ? { bookNumber: fingerprintText(summary.bookNumber) } : {}),
       biltyNumber: fingerprintText(summary.biltyNumber),
       transportVia: fingerprintText(summary.transportVia),
       remarks: fingerprintText(summary.remarks),
@@ -390,7 +393,7 @@ export const gatepassMethods = {
   },
 
   /** The gatepass's one bill, in the create transaction (docs/43). */
-  async generateGatepassBill(this: SqliteDatabase, payload: { gatepassId: string; partyId: string; voucherDate: string }, tx: TransactionContext): Promise<{ id: string; voucherNumber: string }> {
+  async generateGatepassBill(this: SqliteDatabase, payload: { gatepassId: string; partyId: string; voucherDate: string; bookNumber?: string | null }, tx: TransactionContext): Promise<{ id: string; voucherNumber: string }> {
     return this.createBillForGatepassInTransaction({ ...payload, nowIso: (tx as MutableTransactionContext).nowIso });
   },
 
@@ -882,7 +885,7 @@ export const gatepassMethods = {
   getGatepass(this: SqliteDatabase, gatepassId: string): GatepassRecord | null {
     const row = this.db
       .prepare(
-        `SELECT g.id, g.gatepass_number, g.party_id, g.gatepass_date, g.status, g.bilty_number, g.transport_via, g.remarks, g.total_quantity,
+        `SELECT g.id, g.gatepass_number, g.party_id, g.gatepass_date, g.status, g.book_number, g.bilty_number, g.transport_via, g.remarks, g.total_quantity,
                 g.created_by, g.created_at, g.updated_at, g.cancelled_at, g.cancelled_by, g.cancel_reason,
                 g.revision_no, g.edited_at, g.edited_by, g.deleted_at, g.deleted_by, g.delete_reason,
                 p.party_name, p.party_code, p.city
@@ -909,6 +912,7 @@ export const gatepassMethods = {
       partyCity: row.city ? String(row.city) : null,
       gatepassDate: String(row.gatepass_date ?? ""),
       status: this.mapGatepassStatus(row.status),
+      bookNumber: row.book_number ? String(row.book_number) : null,
       biltyNumber: row.bilty_number ? String(row.bilty_number) : null,
       transportVia: row.transport_via ? String(row.transport_via) : null,
       remarks: row.remarks ? String(row.remarks) : null,

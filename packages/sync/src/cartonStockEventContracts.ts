@@ -53,14 +53,15 @@ function writeCartonStockEvent(sql: SyncSqlHandle, event: CartonStockEventPayloa
         .prepare(
           `INSERT INTO carton_stock_events (
              id, product_variant_id, event_type, quantity, balance_delta, location_type, location_id, created_by, created_at,
-             origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason,
+             origin_device_id, replicated_at, manual_production_entry_id, gatepass_id, gatepass_line_id, reason, sale_voucher_id,
              transfer_id, transfer_line_id, transfer_step, transfer_direction, transfer_revision, showroom_bill_id, showroom_bill_item_id
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO NOTHING`
         )
         .run(
           event.eventId, event.productVariantId, event.eventType, event.quantity, event.balanceDelta, event.locationType, event.locationId,
           event.createdBy, event.createdAt, sender, replicatedAt, event.manualProductionEntryId, event.gatepassId, event.gatepassLineId, event.reason,
+          event.saleVoucherId,
           event.transfer?.transferId ?? null, event.transfer?.lineId ?? null, event.transfer?.step ?? null,
           event.transfer?.direction ?? null, event.transfer?.revision ?? null,
           event.showroomSale?.billId ?? null, event.showroomSale?.itemId ?? null

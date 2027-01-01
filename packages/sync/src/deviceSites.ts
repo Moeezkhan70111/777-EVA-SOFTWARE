@@ -1,4 +1,4 @@
-// Each computer's site, set from the controller (PC1) (cloud migration 063; docs/65).
+// Each computer's site, set from the controller (PC1) (cloud migration 071; docs/65).
 //
 // The cloud holds one row per computer whose site was set; a computer without one is a factory
 // computer. Every computer reads the rows after each pass and keeps its own site here, so it knows

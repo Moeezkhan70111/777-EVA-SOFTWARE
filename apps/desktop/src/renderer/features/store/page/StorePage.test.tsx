@@ -1,9 +1,13 @@
 import React, { useState } from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NotificationsProvider } from "../../../state/NotificationsContext";
 import { StorePage } from "./StorePage";
 import type { StoreAccess, StoreMode } from "./storeTabs";
+
+// The page mounts five stations (Return Move Out, 22 Dec 2026), each waiting on its lease answer: under the whole
+// suite that can outlast the default second, so every wait here gets longer.
+configure({ asyncUtilTimeout: 4000 });
 
 // THE STORE PAGE (0.3.9): Receiving | Issuing on one page. The sections in the work area are existing
 // screens with their own tests, so they are stand-ins here; the stations, the switch, the rails and
@@ -18,7 +22,7 @@ vi.mock("../../rawMaterial/useRawMaterialLookups", () => ({
 }));
 vi.mock("../sections/NewMaterialForm", () => ({ NewMaterialForm: () => <div data-testid="new-material">new material form</div> }));
 vi.mock("../HandMovePanel", () => ({ HandMovePanel: ({ direction }: { direction: string }) => <div data-testid={`hand-${direction}`}>by hand</div> }));
-vi.mock("../handVoucher/HandVoucherPanel", () => ({ HandVoucherPanel: ({ direction }: { direction: string }) => <div data-testid={`hand-${direction}`}>by hand</div> }));
+vi.mock("../handVoucher/HandVoucherPanel", () => ({ HandVoucherPanel: ({ direction, purpose }: { direction: string; purpose?: string }) => <div data-testid={`hand-${direction}${purpose === "RETURN" ? "-return" : ""}`}>by hand</div> }));
 vi.mock("../dailyReport/StoreDailyReport", () => ({
   StoreDailyReport: ({ direction }: { direction: string }) => <div data-testid="daily-report">{`report:${direction}`}</div>,
 }));
@@ -37,7 +41,7 @@ const ISSUE_ROW = {
 function installApi({ receivingOpen = true, receivedPackets = 2 } = {}) {
   const api = {
     listParties: vi.fn(async () => ({ rows: [SUPPLIER, CONTRACTOR], total: 2, page: 1, pageSize: 1000 })),
-    getOpenRawMaterialReceivingSession: vi.fn(async () => (receivingOpen ? RECEIVING : null)),
+    getOpenRawMaterialReceivingSession: vi.fn(async (kind?: string) => (receivingOpen && kind !== "RETURN" ? RECEIVING : null)),
     getRawMaterialReceivingSessionSummary: vi.fn(async () => ({
       session: RECEIVING, totalPackets: receivedPackets,
       byMaterial: receivedPackets ? [{ itemDisplayName: "DANA — EVA — RED", packets: receivedPackets, quantity: receivedPackets * 25, unitCode: "KG" }] : [],
@@ -177,7 +181,61 @@ describe("Store page — the two modes", () => {
     fireEvent.click(modeButton(/Move in/));
     expect(screen.getByRole("complementary", { name: "Scan Material" })).toBeVisible();
     expect(modeButton(/Move in/)).toHaveTextContent("Session open · 2 packets");
-    expect(api.getOpenRawMaterialReceivingSession).toHaveBeenCalledTimes(1);
+    expect(api.getOpenRawMaterialReceivingSession.mock.calls.filter(([kind]) => kind !== "RETURN")).toHaveLength(1);
+  });
+
+  // Owner, 24 Dec 2026: "keep just two buttons, move in and move out; inside them, on the right side, the Return Move In
+  // icon and the Return Move Out icon respectively".
+  it("has two halves, Move in and Move out, each with its return as a round icon on its right", async () => {
+    installApi();
+    renderPage();
+    const group = screen.getByRole("group", { name: "What the store is doing" });
+    const halves = Array.from(group.querySelectorAll(".sp-mode-half"));
+    expect(halves).toHaveLength(2);
+    const names = (half: Element) => within(half as HTMLElement).getAllByRole("button").map((button) => button.querySelector(".sp-mode-name")?.textContent ?? button.getAttribute("title"));
+    expect(names(halves[0]!)).toEqual(["Move in", "Return Move In"]);
+    expect(names(halves[1]!)).toEqual(["Move out", "Return Move Out"]);
+    fireEvent.click(modeButton(/Return Move Out/));
+    expect(group).toHaveAttribute("data-side", "out");
+    expect(modeButton(/Return Move Out/)).toHaveAttribute("aria-pressed", "true");
+    expect(modeButton(/^Move out/)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  // Owner, 21 Dec 2026: Return is the third mode — its own scanner, opened for a contractor, never a supplier.
+  it("switches to Return Move In: Scan Return In on the right, contractors only, and Move in's session kept", async () => {
+    const api = installApi();
+    renderPage();
+    await waitFor(() => expect(modeButton(/Move in/)).toHaveTextContent("Session open"));
+
+    fireEvent.click(modeButton(/Return Move In/));
+    expect(modeButton(/Return Move In/)).toHaveAttribute("aria-pressed", "true");
+    const rail = screen.getByRole("complementary", { name: "Scan Return In" });
+    expect(rail).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Scan Material" })).toBeNull();
+    expect(api.getOpenRawMaterialReceivingSession).toHaveBeenCalledWith("RETURN");
+
+    fireEvent.click(within(rail).getByRole("combobox", { name: "Contractor" }));
+    expect(within(rail).getByRole("option", { name: /DANIYAL/ })).toBeInTheDocument();
+    expect(within(rail).queryByRole("option", { name: /SHEHZAD RUBBER/ })).toBeNull();
+    expect(modeButton(/Move in/)).toHaveTextContent("Session open · 2 packets");
+  });
+
+  it("switches to Return Move Out: Scan Return Out on the right, suppliers only, with By hand, Stock and QR Journey", async () => {
+    const api = installApi();
+    renderPage();
+    fireEvent.click(modeButton(/Return Move Out/));
+    expect(modeButton(/Return Move Out/)).toHaveAttribute("aria-pressed", "true");
+    const rail = screen.getByRole("complementary", { name: "Scan Return Out" });
+    expect(rail).toBeVisible();
+    await waitFor(() => expect(api.getOpenRawMaterialIssueSession).toHaveBeenCalledWith("SUPPLIER_RETURN"));
+
+    fireEvent.click(await within(rail).findByRole("combobox", { name: "Supplier" }));
+    expect(within(rail).getByRole("option", { name: /SHEHZAD RUBBER/ })).toBeInTheDocument();
+    expect(within(rail).queryByRole("option", { name: /DANIYAL/ })).toBeNull();
+
+    const tabs = within(screen.getByRole("tablist", { name: "Return Move Out sections" })).getAllByRole("tab").map((tab) => tab.textContent);
+    expect(tabs).toEqual(["By hand", "Stock", "QR Journey"]);
+    expect(screen.getByTestId("hand-OUT-return")).toBeInTheDocument();
   });
 
   it("opens the Daily report for the mode on screen as its tab, and leaves it for another tab", async () => {

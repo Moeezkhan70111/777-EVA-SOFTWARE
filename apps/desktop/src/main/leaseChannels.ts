@@ -25,6 +25,10 @@ const STORE: readonly LeaseDomain[] = [LEASE_DOMAIN.RAW_MATERIAL_STORE];
 const MASTER: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA];
 /** Parties and party groups: their own lease, held by the accounts computer, PC1 (cloud 035, docs/51, docs/55). */
 const PARTIES: readonly LeaseDomain[] = [LEASE_DOMAIN.PARTIES];
+/** The Pictures page, on a computer of its own (21 Dec 2026, cloud 066). */
+const PICTURES: readonly LeaseDomain[] = [LEASE_DOMAIN.PICTURES];
+/** The Salaries page, on a computer of its own (22 Dec 2026, cloud 067). */
+const SALARIES: readonly LeaseDomain[] = [LEASE_DOMAIN.SALARIES];
 const BOTH: readonly LeaseDomain[] = [LEASE_DOMAIN.MASTER_DATA, LEASE_DOMAIN.RAW_MATERIAL_STORE];
 const CARTONS: readonly LeaseDomain[] = [LEASE_DOMAIN.CARTON_STOCK];
 /** The showroom's own writes (docs/65 phase 4): its cash bills, under the showroom's lease. */
@@ -135,6 +139,7 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   // Editing today's production reverses entries and records new ones: the same writes as Void and Save.
   [IPC.editManualProduction]: CARTONS,
   [IPC.adjustCartonStock]: CARTONS,
+  [IPC.adjustBStock]: CARTONS,
   [IPC.postCartonStockAdjustment]: CARTONS,
   [IPC.saveShowroomBill]: SHOWROOM,
   [IPC.editShowroomBill]: SHOWROOM,
@@ -149,9 +154,12 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.renameArticleColor]: MASTER,
   // Asked for from Enter Orders on the orders computer, added by the Product Master computer by itself (27 Nov 2026).
   [IPC.requestArticleColor]: ORDERS,
-  // An employee and their salary: accounts work, written where cash vouchers are (27 Nov 2026).
-  [IPC.createEmployee]: ACCOUNTS,
-  [IPC.incrementEmployeeSalary]: ACCOUNTS,
+  // An employee and their salary: under their own lease since 22 Dec 2026 (cloud 067), no longer where cash vouchers are.
+  [IPC.createEmployee]: SALARIES,
+  [IPC.incrementEmployeeSalary]: SALARIES,
+  [IPC.fireEmployee]: SALARIES,
+  [IPC.updateEmployee]: SALARIES,
+  [IPC.deleteEmployee]: SALARIES,
   [IPC.createGatepass]: CARTONS_AND_SALES,
   [IPC.cancelGatepass]: CARTONS_AND_SALES,
   // An edit puts back and takes cartons and changes the bill; a delete changes only the gatepass record.
@@ -174,13 +182,14 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
 
   // ── Bills: they replicate now, so one computer writes them (docs/43) ──
   [IPC.createSaleVoucher]: SALES,
-  [IPC.createManualSaleVoucher]: SALES,
+  // A B bill takes B cartons out (local 143), so bill writes move the carton figure too.
+  [IPC.createManualSaleVoucher]: CARTONS_AND_SALES,
   [IPC.enterGatepassBill]: SALES,
   [IPC.updateSaleVoucher]: SALES,
-  [IPC.addVoucherLineItem]: SALES,
-  [IPC.updateVoucherLineItem]: SALES,
-  [IPC.deleteVoucherLineItem]: SALES,
-  [IPC.deleteSaleVoucher]: SALES,
+  [IPC.addVoucherLineItem]: CARTONS_AND_SALES,
+  [IPC.updateVoucherLineItem]: CARTONS_AND_SALES,
+  [IPC.deleteVoucherLineItem]: CARTONS_AND_SALES,
+  [IPC.deleteSaleVoucher]: CARTONS_AND_SALES,
   [IPC.saveGatepassDeliveryProof]: SALES,
   // Customer orders travel under the gatepass's lease: written where gatepasses are made, so a gatepass allocates
   // against every order there is (docs/52).
@@ -196,12 +205,12 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.createCashVoucher]: ACCOUNTS,
   [IPC.createClaimVoucher]: ACCOUNTS,
   [IPC.updateClaimVoucher]: ACCOUNTS,
-  // Pictures are added where Product Master is written (29 Nov 2026).
-  [IPC.addPicture]: MASTER,
-  [IPC.renamePicture]: MASTER,
-  [IPC.removePicture]: MASTER,
-  [IPC.setPictureArticle]: MASTER,
-  [IPC.setPictureThumbnail]: MASTER,
+  // Pictures under their own lease (21 Dec 2026, cloud 066), no longer where Product Master is written.
+  [IPC.addPicture]: PICTURES,
+  [IPC.renamePicture]: PICTURES,
+  [IPC.removePicture]: PICTURES,
+  [IPC.setPictureArticle]: PICTURES,
+  [IPC.setPictureThumbnail]: PICTURES,
   [IPC.updateCashVoucher]: ACCOUNTS,
   [IPC.deleteCashVoucher]: ACCOUNTS,
   // An imported old ledger is accounts work, and travels under the accounts lease (docs/50). It is never accounting.
@@ -258,14 +267,16 @@ export const UNLEASED_WRITE_CHANNELS: Readonly<Record<string, string>> = {
   // Screens hidden from PC1 (cloud 062): a view setting the cloud itself guards, by computer, not by lease.
   [IPC.setComputerHiddenScreens]: "Hides pages on a computer, from PC1: the cloud accepts it from the factory's named controller only (062), and no ERP record changes.",
   // Stock Transfers (docs/65 phase 3): which lease depends on the transfer's direction, so each handler checks its own
-  // step's lease itself before it writes (ipc/stockTransfers.ts, transferStepLease), and the cloud again (064).
+  // step's lease itself before it writes (ipc/stockTransfers.ts, transferStepLease), and the cloud again (072).
   [IPC.sendStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), the carton lease or the showroom's.",
   [IPC.confirmShowroomPayment]: "Checks its own lease inside: the showroom's on the showroom's computer, the accounts lease on PC1 (ipc/showroomBills.ts).",
   [IPC.editStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), by the stored transfer's direction.",
   [IPC.cancelStockTransfer]: "Checks its step's own lease inside: the sender's (transferStepLease), by the stored transfer's direction.",
   [IPC.receiveStockTransfer]: "Checks its step's own lease inside: the receiver's (transferStepLease), by the stored transfer's direction.",
   [IPC.settleStockTransferLine]: "Checks its step's own lease inside: always the factory's carton lease (transferStepLease).",
-  [IPC.setComputerSite]: "Sets a computer's site (factory or showroom), from PC1: the cloud accepts it from the factory's named controller only (063), and no ERP record changes.",
+  [IPC.setComputerSite]: "Sets a computer's site (factory or showroom), from PC1: the cloud accepts it from the factory's named controller only (071), and no ERP record changes.",
+  // Moving a lease from PC1 (cloud 068): who may write, guarded by the cloud by computer, not by a lease; no ERP record changes.
+  [IPC.moveComputerLease]: "Moves a write lease to a computer, from PC1: the cloud accepts it from the factory's named controller only (068), refuses it while the holder has changes unsent, and no ERP record changes.",
   [IPC.storeEntryScan]: "Carton QR flow: multi-writer by the owner's decision (docs/37 W.1).",
   [IPC.processScan]: "Carton QR production scan: on the carton QR hold in this release (CARTON_QR_HOLD_CHANNELS); its lease is decided when QR resumes.",
   [IPC.receiveProduction]: "Carton QR receiving: on the carton QR hold in this release; its lease is decided when QR resumes.",

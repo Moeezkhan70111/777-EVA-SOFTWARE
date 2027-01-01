@@ -6,6 +6,7 @@ import { REQUEST_STORAGE_KEY, useRequestId } from "../../hooks/useRequestId";
 import { useNotifications } from "../../state/NotificationsContext";
 import type { ClaimVoucher } from "../../types/desktopApi";
 import { toIsoDate } from "../../utils/dates";
+import { printClaimVoucher } from "../../utils/claimVoucherPrint";
 import { CLAIM_STEP, checkClaimDraft, draftLinesOf, newClaimLine, type ClaimDraftLine, type ClaimStep } from "./claimDraft";
 
 // THE CLAIM VOUCHER ON SCREEN (owner, 28 Nov 2026): a new claim being written, a saved one opened by its number, or
@@ -33,6 +34,7 @@ export const useClaimVoucher = (voucherId?: string) => {
   const [remarks, setRemarks] = useState("");
   const [lines, setLines] = useState<ClaimDraftLine[]>([newClaimLine()]);
   const [saving, setSaving] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const pricesAsked = useRef(new Map<string, number>());
   const check = useMemo(() => checkClaimDraft(lines), [lines]);
 
@@ -169,16 +171,31 @@ export const useClaimVoucher = (voucherId?: string) => {
     }
   };
 
-  const cancelOpened = async () => {
-    if (!opened || !window.confirm(words.confirmCancel(opened.voucherNumber))) return;
-    const reply = await api.deleteCashVoucher(opened.id);
-    if (!reply.accepted) { push("error", words.cancelFailed, reply.reason ?? words.cancelFailed); return; }
+  /** Cancels the opened claim, once the dialog is confirmed: why it was refused, or null when done. */
+  const cancelOpened = async (): Promise<string | null> => {
+    if (!opened) return null;
+    const reply = await api.deleteCashVoucher(opened.id).catch(() => ({ accepted: false, reason: words.cancelFailed }));
+    if (!reply.accepted) return reply.reason ?? words.cancelFailed;
     push("success", words.cancelledTitle(opened.voucherNumber), words.cancelledBody);
     startNew();
+    return null;
+  };
+
+  /** The opened claim, straight to the default printer, A5 portrait (owner, 18 Dec 2026). */
+  const print = async () => {
+    if (!opened || printing) return;
+    setPrinting(true);
+    try {
+      const result = await printClaimVoucher(opened);
+      if (result.printed) push("success", words.print, words.printSent(opened.voucherNumber));
+      else push("error", words.print, words.printFailed(result.reason));
+    } finally {
+      setPrinting(false);
+    }
   };
 
   return {
-    opened, editing, partyId, voucherDate, remarks, lines, check, saving,
+    opened, editing, partyId, voucherDate, remarks, lines, check, saving, printing, print,
     setVoucherDate, setRemarks, chooseCustomer, chooseLineCustomer, chooseSize, update,
     /** A new line, for the header's customer: an article and its pairs, or a claim in words (owner, 3 Dec 2026). */
     addLine: (kind?: ClaimLineKind) => setLines((current) => [...current, newClaimLine(kind, partyId)]),

@@ -10,6 +10,7 @@ export interface GatepassChanges {
   partyId: string;
   /** Cartons per colour, from the draft (the operator typed dozens). */
   lines: GatepassLineInput[];
+  bookNumber: string;
   biltyNumber: string;
   transportVia: string;
   remarks: string;
@@ -43,6 +44,7 @@ export const useGatepassEdit = (token: string) => {
             revisionNo: editing.revisionNo,
             partyId: changes.partyId,
             lines: changes.lines,
+            bookNumber: changes.bookNumber.trim() || null,
             biltyNumber: changes.biltyNumber.trim() || null,
             transportVia: changes.transportVia.trim() || null,
             remarks: changes.remarks.trim() || null,

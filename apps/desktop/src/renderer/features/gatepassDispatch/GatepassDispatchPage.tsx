@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { formatDozens } from "../../app/format";
+import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
 import { loadLogoDataUrl, openPrintDocumentAsync } from "../../platform/print";
@@ -7,7 +8,7 @@ import { useNotifications } from "../../state/NotificationsContext";
 import { formatReportDate, renderDailyReportHtml } from "../reports/dailyReport";
 import { toIsoDate } from "../../utils/dates";
 import { ArticleTable, GatepassTable } from "./DispatchTables";
-import { groupsOf, shiftDay, totalsOf } from "./dispatchDay";
+import { groupsOf, searchDay, shiftDay, totalsOf } from "./dispatchDay";
 import { useGatepassDispatchDay } from "./useGatepassDispatchDay";
 
 // GATEPASS DISPATCH (owner, 30 Nov 2026: "make a page where I can see daily dispatch done through gatepasses"):
@@ -46,13 +47,32 @@ export const GatepassDispatchPage: React.FC<GatepassDispatchPageProps> = ({ toke
   const [date, setDate] = useState(() => toIsoDate());
   const state = useGatepassDispatchDay(token, date);
   const { push } = useNotifications();
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const shown = useMemo(() => (state.day ? searchDay(state.day, search) : null), [state.day, search]);
   const groups = useMemo(() => groupsOf(state.day?.lines ?? []), [state.day]);
+  const shownGroups = useMemo(() => groupsOf(shown?.lines ?? []), [shown]);
   const totals = useMemo(() => (state.day ? totalsOf(state.day) : null), [state.day]);
 
   const print = () => {
     const opened = openPrintDocumentAsync(loadLogoDataUrl().then((logoDataUrl) =>
       renderDailyReportHtml({ title: words.sheetTitle, dateLabel: words.sheetDateLabel, date, groups, emptyText: words.emptyTitle(formatReportDate(date)), logoDataUrl })));
     if (!opened) push("error", copy.toast.popupBlocked, copy.common.popupBlocked);
+  };
+
+  // The tables, narrowed by the search; a table with nothing left is not drawn.
+  const results = () => {
+    if (!shown) return null;
+    if (shown.gatepasses.length === 0 && shownGroups.length === 0) {
+      return <StateView kind="empty" title={words.noMatchTitle(search.trim())} hint={words.noMatchHint} />;
+    }
+    const shownCartons = totalsOf(shown).cartons;
+    return (
+      <>
+        {shown.gatepasses.length > 0 ? <GatepassTable gatepasses={shown.gatepasses} totalCartons={shownCartons} onOpen={onOpenGatepass} /> : null}
+        {shownGroups.length > 0 ? <ArticleTable groups={shownGroups} /> : null}
+      </>
+    );
   };
 
   const body = () => {
@@ -67,8 +87,9 @@ export const GatepassDispatchPage: React.FC<GatepassDispatchPageProps> = ({ toke
           <div className="card gd-figure"><dt>{words.parties}</dt><dd>{totals.parties}</dd></div>
           <div className="card gd-figure"><dt>{words.billedLabel}</dt><dd>{words.billedOf(totals.billed, totals.gatepasses)}</dd></div>
         </dl>
-        <GatepassTable gatepasses={state.day.gatepasses} totalCartons={totals.cartons} onOpen={onOpenGatepass} />
-        <ArticleTable groups={groups} />
+        <SearchField value={search} onChange={setSearch} label={words.searchLabel} placeholder={words.searchPlaceholder} clearLabel={words.searchClear}
+          shortcutHint={words.searchShortcut} inputRef={searchRef} />
+        {results()}
       </>
     );
   };

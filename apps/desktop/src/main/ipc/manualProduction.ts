@@ -159,6 +159,40 @@ export function registerManualProductionHandlers(ctx: IpcContext): void {
     }
   });
 
+  // B maal (owner, 29 Dec 2026): Add B on Carton Stock's B Maal tab, dozens of one article + size in or out, with a reason.
+  ipcMain.handle(IPC.adjustBStock, (event, input?: unknown) => {
+    const who = administrator(event);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    const fields = asRecord(input);
+    try {
+      const result = db.adjustBStock({
+        requestId: asString(fields.requestId),
+        productVariantId: asString(fields.productVariantId),
+        dozens: Number(fields.dozens),
+        direction: asString(fields.direction) === "OUT" ? "OUT" : "IN",
+        reason: asString(fields.reason),
+        actor: who.user.username,
+      });
+      log("INFO", "b-stock-adjust", JSON.stringify({ request: asString(fields.requestId), cartons: result.cartons, repeated: result.repeated, direction: asString(fields.direction) }), who.user.id);
+      return { accepted: true, duplicate: result.repeated };
+    } catch (error) {
+      log("WARNING", "b-stock-adjust-refused", error instanceof Error ? error.message : String(error), who.user.id);
+      return { accepted: false, reason: error instanceof Error ? error.message : "This was not saved. Try again." };
+    }
+  });
+
+  // B maal (owner, 29 Dec 2026): B maal by article + size, for Carton Stock's B Maal tab.
+  ipcMain.handle(IPC.getBStock, (event, query?: unknown) => {
+    const who = administrator(event);
+    if (!who.ok) return { accepted: false, reason: who.reason };
+    try {
+      return { accepted: true, ...db.bStockList({ search: asString(asRecord(query).search) }) };
+    } catch (error) {
+      log("WARNING", "b-stock", error instanceof Error ? error.message : String(error));
+      return { accepted: false, reason: "This could not be loaded. Try again." };
+    }
+  });
+
   ipcMain.handle(IPC.getCartonStockReconciliation, (event, query?: unknown) => {
     const who = administrator(event);
     if (!who.ok) return { accepted: false, reason: who.reason, reconciliation: null };

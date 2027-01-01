@@ -153,21 +153,21 @@ export const SYNC_AGGREGATE = {
   /**
    * A carton movement the SHOWROOM writes (docs/65 phase 3): receiving a transfer, or sending cartons back. The same
    * movement as CARTON_STOCK_EVENT, under the showroom's lease. The cloud stores it with every other carton movement and
-   * sends it down as CARTON_STOCK_EVENT (cloud 064), so a receiver has one kind of movement to apply.
+   * sends it down as CARTON_STOCK_EVENT (cloud 072), so a receiver has one kind of movement to apply.
    */
   SHOWROOM_STOCK_EVENT: "SHOWROOM_STOCK_EVENT",
-  /** A Stock Transfer the factory sent to the showroom, with its lines (local 141, cloud 064, docs/65). Its cartons move by
+  /** A Stock Transfer the factory sent to the showroom, with its lines (local 145, cloud 072, docs/65). Its cartons move by
    * transfer movements; what was received and how a short was settled are read from them. */
   STOCK_TRANSFER: "STOCK_TRANSFER",
   /** The same document, sent by the showroom back to the factory: written under the showroom's lease. */
   STOCK_RETURN: "STOCK_RETURN",
-  /** A showroom cash bill with its lines and items (local 142, docs/65 phase 4). Its cartons leave the showroom by
+  /** A showroom cash bill with its lines and items (local 146, docs/65 phase 4). Its cartons leave the showroom by
    * SHOWROOM_SALE movements, which travel as SHOWROOM_STOCK_EVENT. Written only by the showroom, under its lease. */
   SHOWROOM_BILL: "SHOWROOM_BILL",
-  /** The showroom's day closed (local 142): the cash counted against the cash its payments say is there. Written only by
+  /** The showroom's day closed (local 146): the cash counted against the cash its payments say is there. Written only by
    * the showroom, under its lease. */
   SHOWROOM_DAY_CLOSE: "SHOWROOM_DAY_CLOSE",
-  /** An online showroom payment confirmed (local 142, owner 18 Dec 2026): on the showroom's computer, under its lease ... */
+  /** An online showroom payment confirmed (local 146, owner 18 Dec 2026): on the showroom's computer, under its lease ... */
   SHOWROOM_PAYMENT_CONFIRM: "SHOWROOM_PAYMENT_CONFIRM",
   /** ... or at the factory, by PC1, under the accounts lease. The same row, named by the payment. */
   OFFICE_PAYMENT_CONFIRM: "OFFICE_PAYMENT_CONFIRM",
@@ -235,10 +235,12 @@ export const LEASED_AGGREGATE_DOMAIN: Readonly<Partial<Record<SyncAggregateType,
   // Asked where orders are entered (owner, 27 Nov 2026: the boss's computer adds colours in Enter Orders), and added to
   // Product Master by the computer that writes it.
   [SYNC_AGGREGATE.ARTICLE_COLOR_REQUEST]: LEASE_DOMAIN.ORDERS,
-  // Salaries are accounts work, written where cash vouchers are (owner, 27 Nov 2026).
-  [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.ACCOUNTS,
+  // Salaries were accounts work, written where cash vouchers are (owner, 27 Nov 2026); their own lease since 22 Dec 2026
+  // (cloud 067), so PC1 writes them while another computer holds ACCOUNTS.
+  [SYNC_AGGREGATE.EMPLOYEE]: LEASE_DOMAIN.SALARIES,
   // Added where Product Master is written (owner, 29 Nov 2026: the Pictures page), and seen everywhere.
-  [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.MASTER_DATA,
+  // Its own lease since 21 Dec 2026 (cloud 066): pictures may be written on another computer than products.
+  [SYNC_AGGREGATE.PICTURE]: LEASE_DOMAIN.PICTURES,
   // Received where the store is, like its hand vouchers, and billed where the accounts are (Pending Supplier Bills).
   [SYNC_AGGREGATE.RAW_MATERIAL_RECEIVING_SESSION]: LEASE_DOMAIN.RAW_MATERIAL_STORE,
   [SYNC_AGGREGATE.CASH_VOUCHER]: LEASE_DOMAIN.ACCOUNTS,

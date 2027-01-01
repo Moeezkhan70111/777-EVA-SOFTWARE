@@ -73,7 +73,7 @@ const count = (pc: Pc, sql: string): number => Number((pc.db.db.prepare(sql).get
 /** What all three must agree on: each request's number and status, and the supplier's balance and claim lines. */
 const view = (pc: Pc, supplier: string) => ({
   requests: pc.db.listPartyClaimRequests({ filter: "ALL" }).rows.map((row) => [row.requestNumber, row.status, row.posted?.claimNumber ?? null, row.posted?.amountPaisa ?? null, row.reversed.length]),
-  balance: pc.db.listSupplierBalances({ asOfDate: "2026-12-31" }).rows.find((row) => row.partyId === supplier)?.balance ?? null,
+  balance: pc.db.listSupplierBalances({ asOfDate: "2099-12-31" }).rows.find((row) => row.partyId === supplier)?.balance ?? null,
   claimLines: pc.db.getSupplierLedger(supplier).entries.filter((entry) => entry.voucherType === "CLAIM").map((entry) => [entry.voucherNumber, entry.debitAmount, entry.description]),
 });
 

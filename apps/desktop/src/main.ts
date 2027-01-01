@@ -31,6 +31,7 @@ import {
 } from "./main/updater";
 import { isCloudSyncConfigured, runCloudSyncPass } from "./main/cloudSyncPass";
 import { keepTypingFocus } from "./main/typingFocus";
+import { watchMainThread } from "./main/passTiming";
 import type { SyncScheduler } from "@erp/sync";
 
 // Electron main process: filesystem locations, application-service composition, IPC
@@ -543,6 +544,12 @@ async function initializeServices({ paths, dataMigration }: Bootstrap): Promise<
   // ERP that will not open because it cannot reach Supabase would be a far worse failure than
   // three computers whose events are a few minutes apart.
   const syncScheduler = await startSyncScheduler({ db, logger, paths, scanContext });
+
+  // MEASURING THE JITTER (passTiming.ts): a minute in which this thread answered late is written to
+  // app.log, whatever held it. Measurement only; it changes nothing. Its timer does not hold the app open.
+  watchMainThread((message) =>
+    logger.log({ module: "performance", severity: "INFO", operation: "main-thread", deviceId: scanContext.deviceId, message })
+  );
 
   registerIpcHandlers(
     createIpcContext({

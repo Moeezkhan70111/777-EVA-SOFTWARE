@@ -4,7 +4,7 @@
 // IDENTITY flows are deliberately absent: they stay multi-writer, because their identities are
 // deduplicated by construction. The carton stock FIGURE is not an identity, and is leased (docs/42).
 //
-// Must match the rows cloud migrations 011, 026, 035, 042 and 064 seed into lease_domains. cloudSchema.test.ts checks it.
+// Must match the rows cloud migrations 011, 026, 035, 042 and 072 seed into lease_domains. cloudSchema.test.ts checks it.
 
 export const LEASE_DOMAIN = {
   RAW_MATERIAL_STORE: "RAW_MATERIAL_STORE",
@@ -35,7 +35,19 @@ export const LEASE_DOMAIN = {
    */
   ORDERS: "ORDERS",
   /**
-   * The showroom's own carton steps (docs/65 phase 3, cloud 064): receiving what the factory sent, and sending cartons
+   * The Pictures page (owner, 21 Dec 2026: "make picture lease separate, I want it on another computer, not PC4";
+   * cloud 066): taken out of MASTER_DATA, so pictures are added, renamed and removed on a computer of their own
+   * while products, sizes, machines and colours stay with MASTER_DATA. Every computer still shows every picture.
+   */
+  PICTURES: "PICTURES",
+  /**
+   * The Salaries page (owner, 22 Dec 2026: "make salaries page separate permission lease and PC1 as writer"; cloud
+   * 067): employees and their salary changes taken out of ACCOUNTS, so they are written on PC1 while cash vouchers,
+   * bills and the ledgers stay with ACCOUNTS' holder.
+   */
+  SALARIES: "SALARIES",
+  /**
+   * The showroom's own carton steps (docs/65 phase 3, cloud 072): receiving what the factory sent, and sending cartons
    * back. Held by one showroom computer. Its movements are the same carton movements as the factory's, in other places.
    */
   SHOWROOM_STOCK: "SHOWROOM_STOCK",

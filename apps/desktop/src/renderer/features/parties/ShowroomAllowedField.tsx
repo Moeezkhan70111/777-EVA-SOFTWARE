@@ -1,9 +1,9 @@
 import React from "react";
 import { copy } from "../../config/copy";
 
-// THE SHOWROOM TICK ON A PARTY (owner, 20 Dec 2026, local 143). Written where PARTIES is held (PC1); a ticked customer
+// THE SHOWROOM TICK ON A PARTY (owner, 20 Dec 2026, local 147). Written where PARTIES is held (PC1); a ticked customer
 // shows in the showroom's Billing and its ledgers, and may buy there on credit, on its one ledger. A party of the LOCAL
-// group is ticked by default (owner, 21 Dec 2026, local 144): byGroup says so, and switching it off is kept.
+// group is ticked by default (owner, 21 Dec 2026, local 148): byGroup says so, and switching it off is kept.
 
 const text = copy.partyShowroom;
 

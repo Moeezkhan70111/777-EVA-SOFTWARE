@@ -11,6 +11,7 @@ import { formatGatepassCode } from "@erp/application";
 import { BillDoesNotMatchGatepassError, DiscountExceedsAllowedError, GatepassBillingError, PartyBalanceLimitExceededError } from "./types.js";
 import type { DeleteSaleVoucherResult, PagedResult, SaleVoucherListRow, SaleVoucherRecord } from "./types.js";
 import { allocateNumberInRange } from "./numberRange.js";
+import { inBillWrite } from "./bStock.js";
 import { customerOldLedgerPaisaSql, openingBalancePaisaSql } from "./partyOpeningBalances.js";
 import { showroomPartyBillsPaisaSql } from "./showroomPartyBills.js";
 import { RequestConflictError, fingerprintText, isRequestId, requestFingerprint } from "./requestFingerprint.js";
@@ -79,7 +80,7 @@ const parseDiscountSource = (value: unknown): DiscountSource =>
   typeof value === "string" && DISCOUNT_SOURCES.has(value) ? (value as DiscountSource) : DISCOUNT_SOURCE.NONE;
 
 // A party's totals as of a date (?1), for the balance list. Exact integer arithmetic over *_paisa columns.
-// Its sales at both sites: the factory's sale vouchers and the showroom's bills on credit (local 143).
+// Its sales at both sites: the factory's sale vouchers and the showroom's bills on credit (local 147).
 const SALES_PAISA_SQL = `((SELECT COALESCE(SUM(sv.total_amount_paisa), 0) FROM live_sale_vouchers sv
   WHERE sv.party_id = p.id AND sv.deleted_at IS NULL AND sv.voucher_date <= ?1)
   + ${showroomPartyBillsPaisaSql("p.id", "b.business_date <= ?1")})`;
@@ -647,15 +648,16 @@ export const salesMethods = {
    * no lines and so no money. The balance limit is checked when the bill is entered and has an amount. The
    * unique index on a live bill per gatepass is what makes a second one impossible.
    */
-  createBillForGatepassInTransaction(this: SqliteDatabase, input: { gatepassId: string; partyId: string; voucherDate: string; nowIso: string }): { id: string; voucherNumber: string } {
+  createBillForGatepassInTransaction(this: SqliteDatabase, input: { gatepassId: string; partyId: string; voucherDate: string; nowIso: string; bookNumber?: string | null }): { id: string; voucherNumber: string } {
     const id = crypto.randomUUID();
     const voucherNumber = String(allocateNumberInRange(this, "saleVoucher"));
     this.db
       .prepare(
         `INSERT INTO sale_vouchers (id, voucher_number, party_id, voucher_date, book_no, total_quantity, total_amount_paisa, status, created_at, updated_at, gatepass_id)
-         VALUES (?, ?, ?, ?, '', 0, 0, 'DRAFT', ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, 0, 0, 'DRAFT', ?, ?, ?)`
       )
-      .run(id, voucherNumber, input.partyId, input.voucherDate, input.nowIso, input.nowIso, input.gatepassId);
+      // The gatepass's book number is the bill's Bill book no. (local 142); none is '' as before.
+      .run(id, voucherNumber, input.partyId, input.voucherDate, input.bookNumber ?? "", input.nowIso, input.nowIso, input.gatepassId);
     this.createDispatchSession(id);
     return { id, voucherNumber };
   },
@@ -780,7 +782,7 @@ export const salesMethods = {
          JOIN product_variants pv ON pv.id = svli.product_variant_id
          LEFT JOIN product_groups pg ON pg.id = pv.product_group_id
          WHERE svli.voucher_id = ? AND svli.deleted_at IS NULL
-         ORDER BY svli.created_at ASC`
+         ORDER BY svli.created_at ASC, svli.rowid ASC`
       )
       .all(voucherId) as Array<Record<string, unknown>>;
 
@@ -1092,6 +1094,12 @@ export const salesMethods = {
    * different content, or on another bill, is a RequestConflictError. Without one, a new id is made.
    */
   addVoucherLineItem(this: SqliteDatabase, voucherId: string, input: SaleLineInput): { id: string; duplicate?: boolean } {
+    // With its B cartons (bStock.ts): the line and the figure, or neither.
+    return inBillWrite(this, () => this.addVoucherLineItemNow(voucherId, input));
+  },
+
+  /** @internal addVoucherLineItem, inside its transaction. */
+  addVoucherLineItemNow(this: SqliteDatabase, voucherId: string, input: SaleLineInput): { id: string; duplicate?: boolean } {
     refuseTestFinancialDocument(this.db, "sale_vouchers", voucherId, "This bill");
     const repeated = input.lineId === undefined ? null : this.repeatedVoucherLine(voucherId, input);
     if (repeated) return repeated;
@@ -1171,6 +1179,11 @@ export const salesMethods = {
   },
 
   deleteVoucherLineItem(this: SqliteDatabase, itemId: string): void {
+    inBillWrite(this, () => this.deleteVoucherLineItemNow(itemId));
+  },
+
+  /** @internal deleteVoucherLineItem, inside its transaction. */
+  deleteVoucherLineItemNow(this: SqliteDatabase, itemId: string): void {
     const item = this.db
       .prepare(`SELECT voucher_id, product_variant_id FROM sale_voucher_line_items WHERE id = ?`)
       .get(itemId) as { voucher_id: string; product_variant_id: string } | undefined;
@@ -1199,6 +1212,11 @@ export const salesMethods = {
   },
 
   updateVoucherLineItem(this: SqliteDatabase, itemId: string, input: { quantity: number; unitPrice: number; discount: number; priceType?: "NORMAL" | "B_TYPE" }): void {
+    inBillWrite(this, () => this.updateVoucherLineItemNow(itemId, input));
+  },
+
+  /** @internal updateVoucherLineItem, inside its transaction. */
+  updateVoucherLineItemNow(this: SqliteDatabase, itemId: string, input: { quantity: number; unitPrice: number; discount: number; priceType?: "NORMAL" | "B_TYPE" }): void {
     const item = this.db
       .prepare(`SELECT voucher_id, product_variant_id FROM sale_voucher_line_items WHERE id = ? AND deleted_at IS NULL`)
       .get(itemId) as { voucher_id: string; product_variant_id: string } | undefined;
@@ -1315,6 +1333,8 @@ export const salesMethods = {
         .run(now, reason, now, voucherId);
 
       this.db.prepare("UPDATE sale_vouchers SET deleted_at = ?, delete_reason = ?, status = 'CANCELLED', updated_at = ? WHERE id = ?").run(now, reason, now, voucherId);
+      // A deleted B bill bills nothing, so every B carton it took goes back (bStock.ts).
+      this.settleBBillStock(voucherId);
 
       // Deleting the bill is how a BILLED Gatepass is unwound, so it goes back to waiting for
       // one. Only from BILLED: once its cartons have left the store the document is AT_GATE or
@@ -1435,7 +1455,7 @@ export const salesMethods = {
              JOIN product_variants pv ON pv.id = svli.product_variant_id
              LEFT JOIN product_groups pg ON pg.id = pv.product_group_id
              WHERE svli.voucher_id = ? AND svli.deleted_at IS NULL
-             ORDER BY svli.created_at ASC`
+             ORDER BY svli.created_at ASC, svli.rowid ASC`
           )
           .all(String(row.id ?? "")) as Array<Record<string, unknown>>,
       });
@@ -1630,6 +1650,8 @@ export const salesMethods = {
     this.db
       .prepare("UPDATE sale_vouchers SET total_quantity = ?, total_amount_paisa = ?, updated_at = ? WHERE id = ?")
       .run(totals.total_qty, totals.total_amt_paisa, now, voucherId);
+    // Every change to a bill's lines comes through here: its B cartons follow its B lines (bStock.ts).
+    this.settleBBillStock(voucherId);
   },
 };
 

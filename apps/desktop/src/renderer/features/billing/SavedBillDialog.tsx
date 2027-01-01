@@ -3,7 +3,7 @@ import { formatMoney } from "../../app/format";
 import { Modal } from "../../components/shared/Modal";
 import { copy } from "../../config/copy";
 import { formatDate } from "../../utils/dates";
-import { billTotals, type BillLine } from "./billLines";
+import { billTotals, isBBillLines, type BillLine } from "./billLines";
 import { BillLinesTable } from "./BillLinesTable";
 
 // One saved sale bill, read only (owner, 21 Dec 2026: "make factory and showroom popup same ui"): a factory sale
@@ -57,6 +57,8 @@ const Facts: React.FC<Pick<SavedBillDialogProps, "bookNo" | "subParty" | "remark
 
 export const SavedBillDialog: React.FC<SavedBillDialogProps> = (props) => {
   const totals = billTotals(props.lines);
+  // A B bill keeps its own look here too: B after the article, no type, Ctn or less (owner, 29 Dec 2026).
+  const bBill = isBBillLines(props.lines);
   const subtitle = [formatDate(props.date, props.date), props.buyer].filter(Boolean).join(" · ");
   const footer = (
     <>
@@ -70,11 +72,11 @@ export const SavedBillDialog: React.FC<SavedBillDialogProps> = (props) => {
       headerAction={<span className="sbd-badges"><SiteChip site={props.site} />{props.badges}</span>}>
       {props.notice}
       <Facts bookNo={props.bookNo} subParty={props.subParty} remarks={props.remarks} />
-      <BillLinesTable lines={props.lines} disabled quantitySource={text.quantities} onFieldChange={NOTHING} onPriceTypeChange={NOTHING} onRemove={NOTHING} />
+      <BillLinesTable lines={props.lines} disabled bBill={bBill} quantitySource={text.quantities} onFieldChange={NOTHING} onPriceTypeChange={NOTHING} onRemove={NOTHING} />
       <dl className="cbl-dialog-figures">
         <div><dt>{text.dozens}</dt><dd>{totals.dzn.toLocaleString()}</dd></div>
         <div><dt>{text.gross}</dt><dd>Rs. {formatMoney(totals.gross)}</dd></div>
-        <div><dt>{text.less}</dt><dd>− Rs. {formatMoney(totals.disc)}</dd></div>
+        {bBill ? null : <div><dt>{text.less}</dt><dd>− Rs. {formatMoney(totals.disc)}</dd></div>}
         <div className="is-net"><dt>{text.net}</dt><dd>Rs. {formatMoney(totals.net)}</dd></div>
       </dl>
       {props.children}

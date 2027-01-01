@@ -115,6 +115,7 @@ export function registerGatepassHandlers(ctx: IpcContext): void {
       const result = await createGatepassUseCase.execute({
         partyId: typeof input?.partyId === "string" ? input.partyId : "",
         lines,
+        bookNumber: typeof input?.bookNumber === "string" ? input.bookNumber : null,
         biltyNumber: typeof input?.biltyNumber === "string" ? input.biltyNumber : null,
         transportVia: typeof input?.transportVia === "string" ? input.transportVia : null,
         remarks: typeof input?.remarks === "string" ? input.remarks : null,
@@ -425,6 +426,8 @@ function editInput(input: Record<string, unknown> | undefined) {
     revisionNo: Number.isInteger(input?.revisionNo) ? Number(input?.revisionNo) : 0,
     partyId: typeof input?.partyId === "string" ? input.partyId : "",
     reason: typeof input?.reason === "string" ? input.reason : "",
+    // Left out, the gatepass keeps its book number (local 142).
+    bookNumber: input && "bookNumber" in input ? textOrNull(input.bookNumber) : undefined,
     biltyNumber: textOrNull(input?.biltyNumber),
     transportVia: textOrNull(input?.transportVia),
     remarks: textOrNull(input?.remarks),

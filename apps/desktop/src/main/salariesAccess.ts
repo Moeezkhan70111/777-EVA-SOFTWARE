@@ -1,14 +1,15 @@
 // WHERE SALARIES MAY BE SEEN (owner, 8 Dec 2026): "keep the salaries tab hidden in every PC except PC1 and PC3. Also put
 // a password on PC1 salaries card (not on PC3). All other PCs should not be able to see salaries."
 //
-//   PC3 (the boss)   OPEN       the page opens like any other.
-//   PC1              PASSWORD   the page asks for the Salaries password every time it is opened.
-//   every other PC   HIDDEN     no card, and the main process refuses every salary read and write.
+// CHANGED (owner, 24 Dec 2026: "make the password mandatory for every PC", Salaries on every PC, the boss sets PC3's):
 //
-// A computer is known by its device id (device-identity.json), the same id the cloud enrols. The rule is enforced HERE,
-// in the main process, before any salary handler reads the database: hiding the card is not the boundary (R9).
+//   every PC   PASSWORD   the card shows, and the page asks for that computer's Salaries password every time.
 //
-// THE PASSWORD is PC1's own, never synced: a PBKDF2 hash (the users' hashing, db.hashPassword) in salaries-lock.json in
+// OPEN and HIDDEN stay in the shared type (the page still handles them) but no computer is given them now. The rule is
+// enforced HERE, in the main process, before any salary handler reads the database: hiding the card is not the boundary
+// (R9).
+//
+// THE PASSWORD is each computer's own, never synced: a PBKDF2 hash (the users' hashing, db.hashPassword) in salaries-lock.json in
 // the data folder, outside app_settings so the Settings screen neither shows nor overwrites it. An administrator sets it
 // the first time the page is opened, and may change it by giving the current one. An unlock is for the signed-in user
 // only and lasts until the page is left, the user signs out or the app closes. Five wrong tries wait a minute.
@@ -20,13 +21,6 @@ import { SALARIES_ACCESS, SALARIES_PASSWORD_MIN_LENGTH, type SalariesAccess } fr
 
 export { SALARIES_ACCESS, type SalariesAccess };
 
-/** The computers that may see Salaries, by device id. Every other computer: HIDDEN. */
-export const SALARIES_COMPUTERS: Readonly<Record<string, SalariesAccess>> = {
-  // PC1 - writer (MOEEZKHAN), block 3.
-  "fd435526-69ba-45f9-bfa0-c1f5933433cd": SALARIES_ACCESS.PASSWORD,
-  // PC3 - boss (DESKTOP-SQL0), block 2.
-  "d223d895-8d9b-4b90-ab16-4b6d60728819": SALARIES_ACCESS.OPEN,
-};
 
 export const SALARIES_LOCK_FILE = "salaries-lock.json";
 const WRONG_TRIES_BEFORE_WAIT = 5;
@@ -63,8 +57,9 @@ export interface SalariesGateDeps {
 
 export interface SalariesStatus { access: SalariesAccess; passwordSet: boolean; unlocked: boolean }
 
-export function accessForDevice(deviceId: string): SalariesAccess {
-  return SALARIES_COMPUTERS[deviceId] ?? SALARIES_ACCESS.HIDDEN;
+/** Every computer asks for its Salaries password (24 Dec 2026). The device id is kept for the day that changes. */
+export function accessForDevice(_deviceId: string): SalariesAccess {
+  return SALARIES_ACCESS.PASSWORD;
 }
 
 export function createSalariesGate(deps: SalariesGateDeps) {

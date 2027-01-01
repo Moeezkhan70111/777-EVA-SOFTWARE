@@ -8,7 +8,7 @@ import type { ConnectedComputer } from "../../types/desktopApi";
 import { PROFILE_ICONS } from "../auth/ProfileIcons";
 import { SiteBadge } from "./SiteBadge";
 
-// The chosen computer's site, and on PC1 the one button that moves it to the other site (cloud 063,
+// The chosen computer's site, and on PC1 the one button that moves it to the other site (cloud 071,
 // docs/65 phase 1). The cloud refuses anyone but the controller, the controller itself, and a computer
 // still holding factory work; the dialog shows that refusal in words.
 
