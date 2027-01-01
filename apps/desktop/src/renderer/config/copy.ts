@@ -3298,6 +3298,22 @@ export const copy = {
   },
 
   // The Carton Stock and Upper Stock PDFs (owner, 2 Dec 2026; features/kindStock/stockMatrixReport.ts).
+  // Excel downloads of Dana Stock, Khaali Carton and Carton Stock (owner, 1 Jan 2027): a CSV Excel opens (utils/exportFile.ts).
+  stockExport: {
+    button: "Export Excel",
+    buttonLabel: (page: string) => `Export ${page} as Excel`,
+    article: "Article",
+    kind: "Kind",
+    colour: "Colour",
+    colourUrdu: "Colour (Urdu)",
+    size: "Size",
+    quantity: "Quantity",
+    unit: "Unit",
+    dozens: "Dozens",
+    total: "TOTAL",
+    done: "Excel file saved",
+  },
+
   stockPdf: {
     button: "Export PDF",
     size: "Size",

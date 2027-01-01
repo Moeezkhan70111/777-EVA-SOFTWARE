@@ -22,6 +22,10 @@ const asReportArticle = (article: CartonMatrixArticle): StockReportArticle => ({
   footer: { cells: article.colourTotals.map(dozenCell), total: dozenCell(article.total) },
 });
 
+/** What the download holds, said on it: the view, the series and the search (the PDF's and the Excel file's alike). */
+export const cartonShownLines = (search: string, series: string, view: StockView): string[] =>
+  [text.carton.site(copy.cartonStock.views[view]), series ? text.carton.series(series) : "", search.trim() ? text.search(search.trim()) : ""].filter(Boolean);
+
 export const useCartonStockPdf = () => {
   const api = useDesktopApi();
   const { save, making } = useSavePdf(text);
@@ -33,7 +37,7 @@ export const useCartonStockPdf = () => {
         if (!reply.ok) throw new Error(reply.reason);
         const { articles, articleCount, totalCartons } = reply.data;
         const printedAt = new Date();
-        const shown = [text.carton.site(copy.cartonStock.views[view]), series ? text.carton.series(series) : "", search.trim() ? text.search(search.trim()) : ""].filter(Boolean);
+        const shown = cartonShownLines(search, series, view);
         const html = stockReportHtml({
           title: text.carton.title,
           shown,

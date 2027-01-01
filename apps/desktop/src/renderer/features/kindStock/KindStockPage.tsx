@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import type { StockKind } from "@erp/domain";
+import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
 import { SearchField } from "../../components/shared/SearchField";
 import { StateView } from "../../components/shared/StateView";
 import { copy } from "../../config/copy";
@@ -8,6 +9,8 @@ import { ArticlePicker } from "./ArticlePicker";
 import { KIND_STOCK_TEXT, buildKindSheet } from "./kindStock";
 import { filterSheetByArticle, filterSheetRows } from "./stockSheet";
 import { StockSheetPreview } from "./StockSheetPreview";
+import { stockSheetCsv } from "./stockSheetExport";
+import { downloadCsv, exportFileName } from "../../utils/exportFile";
 import { StockSheetSkeleton, StockSheetView } from "./StockSheetView";
 import { StockTotalCards } from "./StockTotalCards";
 import { useStockSheet } from "./useStockSheet";
@@ -55,6 +58,12 @@ export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
     [rows, article, search, colours, words]
   );
   const refreshing = stock.loading && rows !== null;
+  // Excel, like Print, is the whole store of the kind, whatever the search (stockSheetExport.ts).
+  const exportExcel = () => {
+    if (!whole) return;
+    const takenAt = new Date();
+    downloadCsv(exportFileName(words.sheetTitle.toLowerCase().replace(/\s+/g, "-"), takenAt), stockSheetCsv(whole, words, colours, takenAt));
+  };
 
   const body = () => {
     if (stock.error && !rows) return <StateView kind="error" title={text.failedTitle} message={stock.error} onRetry={stock.retry} />;
@@ -77,6 +86,8 @@ export const KindStockPage: React.FC<{ kind: StockKind }> = ({ kind }) => {
             <PrintIcon />
             {text.print}
           </button>
+          <PdfDownloadButton className="btn" label={copy.stockExport.button} ariaLabel={copy.stockExport.buttonLabel(words.title)} busy={false}
+            disabled={!rows || rows.length === 0} onClick={exportExcel} />
         </div>
         {stock.error && rows ? <StateView kind="error" compact message={stock.error} onRetry={stock.retry} /> : null}
         {body()}

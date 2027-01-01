@@ -16,6 +16,7 @@ import { CartonCardsSkeleton, CartonStockSkeleton } from "./CartonStockSkeleton"
 import { parseCartonMatrixReply } from "./cartonMatrixReply";
 import { dozenFigure } from "./CartonMatrix";
 import { SeriesPicker } from "./SeriesPicker";
+import { useCartonStockExcel } from "./useCartonStockExcel";
 import { useCartonStockPdf } from "./useCartonStockPdf";
 import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
 import { useSession } from "../auth/SessionContext";
@@ -93,6 +94,7 @@ const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> =
   );
   const stock = useStockList(read, CARTON_CHANGES);
   const pdf = useCartonStockPdf();
+  const excel = useCartonStockExcel();
   // Grey until today's production is completed on the Manual Production page, then green (owner, 14 Nov 2026).
   const today = useTodayMark();
   const chooseSeries = (value: string) => {
@@ -138,6 +140,8 @@ const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> =
           <SeriesPicker value={series} options={stock.data?.seriesOptions ?? []} allSeries={stock.data?.allSeries ?? NOTHING_HELD} onChange={chooseSeries} />
           <PdfDownloadButton label={copy.stockPdf.button} ariaLabel={copy.stockPdf.carton.buttonLabel} busy={pdf.making}
             disabled={pdf.making || !stock.data || stock.data.articleCount === 0} onClick={() => void pdf.download(stock.search, series, view)} />
+          <PdfDownloadButton label={copy.stockExport.button} ariaLabel={copy.stockExport.buttonLabel(copy.stockPdf.carton.title)} busy={excel.making}
+            disabled={excel.making || !stock.data || stock.data.articleCount === 0} onClick={() => void excel.download(stock.search, series, view)} />
           {toolbarEnd}
         </div>
         {body()}
