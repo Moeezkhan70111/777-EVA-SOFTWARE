@@ -791,6 +791,20 @@ export function registerRawMaterialsHandlers(ctx: IpcContext): void {
     }
   });
 
+  // Renaming a material (owner, 2 Jan 2027): the data layer refuses one with QR labels, a duplicate, an empty answer.
+  ipcMain.handle(IPC.renameInventoryItem, (event, itemId?: unknown, values?: unknown) => {
+    try {
+      const user = authorizer.requirePermission(event, PERMISSION.STOCK);
+      if (typeof itemId !== "string" || !itemId.trim()) return { accepted: false, reason: "Item ID is required" };
+      if (typeof values !== "object" || values === null || Array.isArray(values)) return { accepted: false, reason: "Say the new name" };
+      const typed = Object.fromEntries(Object.entries(values).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+      const renamed = db.renameInventoryItem({ itemId, values: typed, renamedBy: user.username });
+      return { accepted: true, displayName: renamed.displayName };
+    } catch (error) {
+      return rejection(error, "The name could not be changed");
+    }
+  });
+
   ipcMain.handle(IPC.updateInventoryItemPrice, (event, itemId?: string, costPrice?: number | null) => {
     try {
       authorizer.requirePermission(event, PERMISSION.STOCK);

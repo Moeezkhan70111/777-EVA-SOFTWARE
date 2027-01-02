@@ -437,7 +437,8 @@ export const rawMaterialsMethods = {
     }
     const rows = this.db.prepare(`SELECT ii.*, ic.name as category_name, ic.parent_id as category_parent_id,
         parent.name as parent_category_name,
-        iu.code as unit_code, iu.symbol as unit_symbol, COALESCE(isb.quantity_on_hand, 0) as quantity_on_hand
+        iu.code as unit_code, iu.symbol as unit_symbol, COALESCE(isb.quantity_on_hand, 0) as quantity_on_hand,
+        EXISTS (SELECT 1 FROM raw_material_qrs q WHERE q.item_id = ii.id) as has_labels
       FROM inventory_items ii
       JOIN inventory_categories ic ON ic.id = ii.category_id
       LEFT JOIN inventory_categories parent ON parent.id = ic.parent_id

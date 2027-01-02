@@ -353,6 +353,11 @@
   --sheet-tint:            #E2F2FE;
   --sheet-line:            #7DB9E3;
   --sheet-ink:             #0B2A40;
+  /* The store's own stock PDFs (owner, 2 Jan 2027; BRAND_PRINT_COLOURS navy/head/grid/text): white on navy is 7.4:1. */
+  --sheet-navy:            #245A8E;
+  --sheet-head:            #EAF1F8;
+  --sheet-grid:            #C9D6E3;
+  --sheet-text:            #243447;
   --sp-ready:              #16A34A;      /* the Ready dot; the word beside it says it too */
   /* The Stock tab's category colours (1 Nov 2026): a category's pill and its names' second part.
      Each carries white bold 11px text at 4.5:1 or more. */
@@ -6229,6 +6234,9 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .b-stock-article { font-weight: 800; color: var(--text); }
 .b-stock-figure { font-weight: 800; color: var(--sp-navy); }
 .b-stock-table tr.is-minus .b-stock-figure, .b-stock-table tr.is-minus td.num { color: var(--err); }
+/* Grouped by article (owner, 1 Jan 2027): the article's row carries its name and total on the sheet tint, its sizes under it. */
+.b-stock-table .b-stock-group-head th, .b-stock-table .b-stock-group-head td { background: var(--sheet-tint); border-top: 2px solid var(--sp-line); text-align: left; }
+.b-stock-table .b-stock-group-head td.num { text-align: right; }
 .bill-line-b { display: inline-grid; place-items: center; margin-left: 6px; min-width: 20px; height: 20px; padding: 0 4px; border: 2px solid var(--sp-navy); border-radius: 4px; color: var(--sp-navy); font-size: .78rem; font-weight: 800; vertical-align: middle; }
 .bill-lines .bill-line-no-rate { color: var(--err); font-weight: 700; }
 .bill-lines td:first-child, .bill-lines th:first-child { padding-left: 0; }
@@ -6633,6 +6641,11 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 .rm-drawer-footnote { padding-top: 12px; }
 
 .rm-attr-list { margin: 0; }
+/* Renaming a material (MaterialRename.tsx, 2 Jan 2027): its answers, the new name, Save and Cancel. */
+.rm-rename { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
+.rm-rename-preview { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.rm-rename-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.rm-rename-actions .btn { min-height: 44px; }
 .rm-attr-row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--border-soft); }
 .rm-attr-row:last-child { border-bottom: 0; }
 .rm-attr-row dt { color: var(--text-3); font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -8562,32 +8575,39 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 
 /* Tabs (1 Nov 2026): as the Move in | Move out switch above them — a white pill strip, and one blue
    thumb behind the selected tab that slides to the next (TabStrip places it, measuring the tab).
-   The words cross-fade from navy to white with it. Still for anyone who asks for less motion. */
-.sp-page .tab-strip {
+   The words cross-fade from navy to white with it. Still for anyone who asks for less motion.
+   Any other page gets the same tabs with .tab-strip--pill on its TabStrip (Carton Stock, owner 2 Jan 2027). */
+.sp-page .tab-strip, .tab-strip.tab-strip--pill {
   position: relative; display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; flex-shrink: 0;
   background: var(--white); border: 0; border-radius: 26px; box-shadow: var(--sp-mode-shadow);
 }
-.sp-page .tab-strip-thumb {
+.sp-page .tab-strip-thumb, .tab-strip--pill .tab-strip-thumb {
   display: block; position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
   width: var(--tab-thumb-w, 0); height: var(--tab-thumb-h, 0);
   transform: translate(var(--tab-thumb-x, 0), var(--tab-thumb-y, 0));
   border-radius: 999px; background: linear-gradient(90deg, var(--sp-mode-on-start), var(--sp-mode-on-end));
   box-shadow: var(--sp-mode-on-shadow);
 }
-.sp-page .tab-strip-thumb[data-shown="false"] { opacity: 0; }
-.sp-page .tab-strip-thumb[data-ready="true"] { transition: transform var(--sp-slide), width var(--sp-slide), height var(--sp-slide), opacity 200ms ease; }
-.sp-page .tab-strip-btn {
+.sp-page .tab-strip-thumb[data-shown="false"], .tab-strip--pill .tab-strip-thumb[data-shown="false"] { opacity: 0; }
+.sp-page .tab-strip-thumb[data-ready="true"], .tab-strip--pill .tab-strip-thumb[data-ready="true"] { transition: transform var(--sp-slide), width var(--sp-slide), height var(--sp-slide), opacity 200ms ease; }
+.sp-page .tab-strip-btn, .tab-strip--pill .tab-strip-btn {
   position: relative; z-index: 1; min-height: 42px; padding: 8px 18px; border: 0; border-radius: 999px;
   background: transparent; color: var(--sp-mode-off-text); font-size: 14px; font-weight: 600; box-shadow: none;
   transition: color var(--sp-slide), background-color 160ms ease;
 }
-.sp-page .tab-strip-btn:not(.is-active):hover { background: var(--sp-sky-bottom); color: var(--sp-mode-on-start); }
-.sp-page .tab-strip-btn.is-active { background: transparent; color: var(--white); font-weight: 700; box-shadow: none; }
-.sp-page .tab-strip-btn:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
-.sp-page .tab-strip-btn.is-active .tab-strip-badge { background: rgba(255, 255, 255, 0.2); color: var(--white); }
+.sp-page .tab-strip-btn:not(.is-active):hover, .tab-strip--pill .tab-strip-btn:not(.is-active):hover { background: var(--sp-sky-bottom); color: var(--sp-mode-on-start); }
+.sp-page .tab-strip-btn.is-active, .tab-strip--pill .tab-strip-btn.is-active { background: transparent; color: var(--white); font-weight: 700; box-shadow: none; }
+.sp-page .tab-strip-btn:focus-visible, .tab-strip--pill .tab-strip-btn:focus-visible { outline: 3px solid var(--sp-navy-2); outline-offset: 2px; }
+.sp-page .tab-strip-btn.is-active .tab-strip-badge, .tab-strip--pill .tab-strip-btn.is-active .tab-strip-badge { background: rgba(255, 255, 255, 0.2); color: var(--white); }
 @media (prefers-reduced-motion: reduce) {
-  .sp-page .tab-strip-thumb[data-ready="true"], .sp-page .tab-strip-btn { transition: none; }
+  .sp-page .tab-strip-thumb[data-ready="true"], .sp-page .tab-strip-btn,
+  .tab-strip--pill .tab-strip-thumb[data-ready="true"], .tab-strip--pill .tab-strip-btn { transition: none; }
 }
+/* After the shared pill, so these win. Carton Stock's one row of tabs (owner, 2 Jan 2027: "like the Store's Move in / Move out"): the pill strip at that
+   switch's size, every place an equal share of it, the name large and bold. */
+.cs-tabs.tab-strip--pill { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-self: stretch; width: min(100%, 980px); padding: 0; gap: 0; border-radius: 999px; }
+.cs-tabs.tab-strip--pill .tab-strip-btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 56px; padding: 0 14px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+@media (max-width: 720px) { .cs-tabs.tab-strip--pill { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 26px; } }
 
 /* Inputs and selects. */
 .sp-page .form-input, .sp-page select {
@@ -12173,42 +12193,25 @@ tr.has-error .gp-qty-stepper input { color: var(--err); }
 /* Dana Stock's Print sits in the stock toolbar, as tall as the search beside it. */
 .kind-stock-page .stock-toolbar .pd-pdf-button { min-height: 48px; }
 
-/* THE DANA STOCK SHEET ON SCREEN (features/kindStock/StockSheetView, 17 Dec 2026): the printed sheet's layout. A blue
-   heading per article, its kinds side by side, each a small right-to-left table of colour and quantity with a TOTAL row;
-   two articles to a row from 1100 px, one below; the plain stocks at the end; each kind's total and the grand total last.
-   The headings are .dss-sheet-scoped so .page h3 / h4 (colour, size, tracking) do not win. */
-.dss-sheet { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); color: var(--sheet-ink); }
+/* A STOCK SHEET ON SCREEN (features/kindStock/StockSheetView; 2 Jan 2027 the store's own PDFs are the look): each
+   article a navy bar, a pale row of headings, white rows with soft lines, a navy TABLE TOTAL row (or a GROUP TOTAL bar),
+   the articles flowing in columns as wide as their kinds need; a navy GRAND TOTAL bar last.
+   The headings are .dss-sheet-scoped so .page h3 (colour, size, tracking) does not win. */
+.dss-sheet { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-card); background: var(--white); box-shadow: var(--sp-card-shadow); color: var(--sheet-text); }
 .dss-sheet.is-refreshing { opacity: 0.85; }
-/* Owner, 1 Jan 2027 ("too much empty space"): the articles fill as many columns as the screen holds, each column packed
-   top to bottom, so a short article leaves no hole beside a long one. A column is as wide as an article needs: a
-   table of about 180px for each kind on the sheet (EVA and EVR for dana, one for cartons). Paper keeps its two. */
-.dss-articles { columns: calc(var(--dss-kinds, 2) * 180px); column-gap: var(--space-6); }
-.dss-article { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; break-inside: avoid; margin-bottom: var(--space-6); }
-.dss-sheet .dss-article-head { margin: 0; padding: 8px 12px; border-radius: var(--sp-radius-tab); background: var(--sheet-blue); color: var(--white); text-align: center; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; overflow-wrap: anywhere; }
-.dss-kinds { display: grid; grid-template-columns: repeat(var(--dss-kinds, 2), minmax(0, 1fr)); gap: var(--space-2); align-items: start; }
-.dss-kind { min-width: 0; }
-.dss-sheet .dss-kind-head { margin: 0; padding: 4px 8px; border-radius: 6px 6px 0 0; background: var(--sheet-deep); color: var(--white); text-align: center; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.12em; overflow-wrap: anywhere; }
+.dss-articles { columns: calc(var(--dss-kinds, 1) * 130px + 160px); column-gap: var(--space-5); }
+.dss-article { display: flex; flex-direction: column; min-width: 0; break-inside: avoid; margin-bottom: var(--space-5); }
+.dss-sheet .dss-bar { margin: 0; padding: 10px 12px; background: var(--sheet-navy); color: var(--white); text-align: center; font-size: 1rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; overflow-wrap: anywhere; }
 .dss-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.95rem; }
-.dss-table th, .dss-table td { padding: 3px 8px; border: 1px solid var(--sheet-line); text-align: center; }
-.dss-table th:first-child, .dss-table td:first-child { width: 62%; }
-.dss-table thead th { background: var(--sheet-tint); color: var(--sheet-deep); font-family: var(--font-urdu); font-size: 0.9rem; font-weight: 700; line-height: 1.9; }
-.dss-colour { font-family: var(--font-urdu); line-height: 1.9; overflow-wrap: anywhere; }
-.dss-table .dss-colour { text-align: right; }
-.dss-table .dss-part { text-align: left; font-family: var(--sp-font); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; }
-.dss-size { margin-inline-start: 6px; font-family: var(--sp-font); font-size: 0.8rem; direction: ltr; unicode-bidi: isolate; }
-.dss-qty { font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
+.dss-table th, .dss-table td { padding: 8px 10px; border: 1px solid var(--sheet-grid); text-align: center; font-weight: 700; }
+.dss-table thead th { background: var(--sheet-head); color: var(--sheet-navy); font-size: 0.8rem; letter-spacing: 0.04em; }
+.dss-name { text-transform: uppercase; overflow-wrap: anywhere; }
+.dss-ur { font-family: var(--font-urdu); font-weight: 600; line-height: 1.8; text-transform: none; }
+.dss-size { margin-inline-start: 6px; font-family: var(--sp-font); font-size: 0.8rem; font-weight: 400; direction: ltr; unicode-bidi: isolate; }
+.dss-qty { font-variant-numeric: tabular-nums; direction: ltr; }
 .dss-muted { color: var(--sp-faint); }
-.dss-total th, .dss-total td { background: var(--sheet-tint); font-weight: 800; }
-.dss-total th { background: var(--sheet-deep); color: var(--white); font-size: 0.75rem; letter-spacing: 0.1em; }
-.dss-end { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-4); align-items: start; }
-.dss-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
-.dss-kind-totals { border-collapse: collapse; }
-.dss-kind-totals th, .dss-kind-totals td { padding: 6px 14px; border: 1px solid var(--sheet-line); }
-.dss-kind-totals th { background: var(--sheet-tint); color: var(--sheet-deep); font-weight: 800; letter-spacing: 0.06em; text-align: left; }
-.dss-kind-totals td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.dss-grand { display: flex; overflow: hidden; border: 2px solid var(--sheet-deep); border-radius: var(--sp-radius-control); }
-.dss-grand-figure { min-width: 120px; padding: 10px 20px; color: var(--sheet-deep); font-size: 1.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
-.dss-grand-label { display: flex; align-items: center; padding: 10px 22px; background: var(--sheet-deep); color: var(--white); font-size: 1.3rem; font-weight: 800; letter-spacing: 0.14em; }
+.dss-table .dss-total th, .dss-table .dss-total td { background: var(--sheet-navy); border-color: var(--sheet-navy); color: var(--white); font-weight: 800; }
+.dss-sheet .dss-grand { margin: 0; padding: 14px; background: var(--sheet-navy); color: var(--white); text-align: center; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.03em; }
 .dss-bone-head { display: block; height: 40px; border-radius: var(--sp-radius-tab); }
 .dss-bone-table { display: block; height: 260px; border-radius: var(--sp-radius-tab); }
 

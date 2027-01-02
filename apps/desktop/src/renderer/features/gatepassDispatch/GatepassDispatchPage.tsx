@@ -7,7 +7,7 @@ import { loadLogoDataUrl, openPrintDocumentAsync } from "../../platform/print";
 import { useNotifications } from "../../state/NotificationsContext";
 import { formatReportDate, renderDailyReportHtml } from "../reports/dailyReport";
 import { toIsoDate } from "../../utils/dates";
-import { ArticleTable, GatepassTable } from "./DispatchTables";
+import { ArticleTable, GatepassTable, TransferTable } from "./DispatchTables";
 import { groupsOf, searchDay, shiftDay, totalsOf } from "./dispatchDay";
 import { useGatepassDispatchDay } from "./useGatepassDispatchDay";
 
@@ -63,13 +63,14 @@ export const GatepassDispatchPage: React.FC<GatepassDispatchPageProps> = ({ toke
   // The tables, narrowed by the search; a table with nothing left is not drawn.
   const results = () => {
     if (!shown) return null;
-    if (shown.gatepasses.length === 0 && shownGroups.length === 0) {
+    if (shown.gatepasses.length === 0 && shown.transfers.length === 0 && shownGroups.length === 0) {
       return <StateView kind="empty" title={words.noMatchTitle(search.trim())} hint={words.noMatchHint} />;
     }
-    const shownCartons = totalsOf(shown).cartons;
+    const shownTotals = totalsOf(shown);
     return (
       <>
-        {shown.gatepasses.length > 0 ? <GatepassTable gatepasses={shown.gatepasses} totalCartons={shownCartons} onOpen={onOpenGatepass} /> : null}
+        {shown.gatepasses.length > 0 ? <GatepassTable gatepasses={shown.gatepasses} totalCartons={shownTotals.gatepassCartons} onOpen={onOpenGatepass} /> : null}
+        {shown.transfers.length > 0 ? <TransferTable transfers={shown.transfers} totalCartons={shownTotals.showroomCartons} /> : null}
         {shownGroups.length > 0 ? <ArticleTable groups={shownGroups} /> : null}
       </>
     );
@@ -78,7 +79,7 @@ export const GatepassDispatchPage: React.FC<GatepassDispatchPageProps> = ({ toke
   const body = () => {
     if (state.error && !state.day) return <StateView kind="error" message={state.error} onRetry={state.reload} />;
     if (!state.day || !totals) return <StateView kind="loading" />;
-    if (totals.gatepasses === 0) return <StateView kind="empty" title={words.emptyTitle(formatReportDate(date))} hint={words.emptyHint} />;
+    if (totals.gatepasses === 0 && totals.transfers === 0) return <StateView kind="empty" title={words.emptyTitle(formatReportDate(date))} hint={words.emptyHint} />;
     return (
       <>
         <dl className="gd-figures">
@@ -86,6 +87,7 @@ export const GatepassDispatchPage: React.FC<GatepassDispatchPageProps> = ({ toke
           <div className="card gd-figure"><dt>{words.gatepasses}</dt><dd>{totals.gatepasses}</dd></div>
           <div className="card gd-figure"><dt>{words.parties}</dt><dd>{totals.parties}</dd></div>
           <div className="card gd-figure"><dt>{words.billedLabel}</dt><dd>{words.billedOf(totals.billed, totals.gatepasses)}</dd></div>
+          {totals.transfers > 0 ? <div className="card gd-figure"><dt>{words.toShowroom}</dt><dd>{formatDozens(totals.showroomCartons)} <small>{words.dz}</small></dd></div> : null}
         </dl>
         <SearchField value={search} onChange={setSearch} label={words.searchLabel} placeholder={words.searchPlaceholder} clearLabel={words.searchClear}
           shortcutHint={words.searchShortcut} inputRef={searchRef} />
@@ -99,7 +101,7 @@ export const GatepassDispatchPage: React.FC<GatepassDispatchPageProps> = ({ toke
       <header className="cl-head">
         <div className="cl-head-title gd-title"><h1>{words.title}</h1><DayBar date={date} onDate={setDate} /></div>
         <div className="cl-head-actions">
-          <button type="button" className="btn btn-secondary" disabled={!totals || totals.gatepasses === 0} onClick={print}>{words.print}</button>
+          <button type="button" className="btn btn-secondary" disabled={!totals || (totals.gatepasses === 0 && totals.transfers === 0)} onClick={print}>{words.print}</button>
         </div>
       </header>
       <div className="gd-body" aria-busy={state.loading || undefined}>{body()}</div>

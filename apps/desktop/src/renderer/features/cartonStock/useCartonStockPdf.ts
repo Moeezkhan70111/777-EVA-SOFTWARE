@@ -45,6 +45,7 @@ export const useCartonStockPdf = () => {
           unitNote: text.carton.unitNote,
           partNote: articles.length < articleCount ? text.partNote(articles.length, articleCount) : undefined,
           articles: articles.map(asReportArticle),
+          grandTotal: text.carton.articleTotal(dozenFigure(totalCartons)),
           logoDataUrl: await loadLogoDataUrl(),
           printedAt,
         });

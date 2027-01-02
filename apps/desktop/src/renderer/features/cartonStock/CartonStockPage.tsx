@@ -1,10 +1,10 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CARTON_STOCK_PAGE_SIZE, SITE, STOCK_VIEW, type CartonStockMatrix, type Site, type StockView } from "@erp/domain";
 import { SearchField } from "../../components/shared/SearchField";
 import { TabStrip, type TabStripItem } from "../../components/shared/TabStrip";
 import { StateView } from "../../components/shared/StateView";
 import { KpiCard } from "../../components/dashboard/KpiCard";
-import { PdfDownloadButton } from "../../components/shared/PdfDownloadButton";
+import { ActionMenu } from "../../components/shared/ActionMenu";
 import { copy } from "../../config/copy";
 import { useDesktopApi } from "../../hooks/useDesktopApi";
 import { DATA_KIND } from "../../../shared/dataChange";
@@ -42,10 +42,19 @@ const CARTON_CHANGES = [DATA_KIND.CARTONS, DATA_KIND.PRODUCTS] as const;
 const NOTHING_HELD = { articles: 0, cartons: 0 };
 
 /**
- * All | Factory | Showroom | In transit (docs/65 phases 2-3). It opens on Factory: the cartons a gatepass here can take.
- * A showroom computer, or a person given only Showroom, sees Showroom | In transit (showroomMode.stockViewsFor).
+ * ONE ROW OF TABS (owner, 2 Jan 2027: "too many tabs and hierarchy, all messy"): where the cartons are, and B maal, side
+ * by side, never a row of tabs inside another. Factory first (the cartons a gatepass here can take), then Showroom,
+ * In transit, All, and B Maal last. A showroom computer, or a person given only Showroom, sees Showroom | In transit
+ * (showroomMode.stockViewsFor), and no B maal (it is the factory's, 29 Dec 2026).
  */
-const viewTabs = (views: readonly StockView[]) => views.map((view) => ({ id: view, label: text.views[view] }));
+type Place = StockView | "B";
+const B_MAAL: Place = "B";
+const VIEW_ORDER: readonly StockView[] = [STOCK_VIEW.FACTORY, STOCK_VIEW.SHOWROOM, STOCK_VIEW.TRANSIT, STOCK_VIEW.ALL];
+
+const placeTabs = (views: readonly StockView[], withB: boolean): TabStripItem<Place>[] => [
+  ...VIEW_ORDER.filter((view) => views.includes(view)).map((view) => ({ id: view, label: text.views[view] })),
+  ...(withB ? [{ id: B_MAAL, label: text.tabB }] : []),
+];
 
 interface MatricesProps {
   data: CartonStockMatrix;
@@ -77,15 +86,11 @@ const Matrices: React.FC<MatricesProps> = ({ data, view, refreshing, filtered, l
   );
 };
 
-/** Every colour but B, one matrix per article. toolbarEnd: the side-by-side button (StockSplitView). */
-/** site: this computer's (the page reads it once, for both tabs). */
-const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> = ({ toolbarEnd = null, site }) => {
+/** Every colour but B, one matrix per article, at the place the page's tab chose. toolbarEnd: the side-by-side button. */
+const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site; view: StockView }> = ({ toolbarEnd = null, site, view }) => {
   const api = useDesktopApi();
   const [series, setSeries] = useState("");
   const { isAdmin } = useSession();
-  const views = stockViewsFor(site, isAdmin);
-  const [chosenView, setView] = useState<StockView>(STOCK_VIEW.FACTORY);
-  const view = views.includes(chosenView) ? chosenView : views[0];
   const searchRef = useRef<HTMLInputElement>(null);
   const read = useCallback<StockRead<CartonStockMatrix>>(
     // The hook's page counts the parts loaded so far: page 3 shows the first 60 articles.
@@ -101,11 +106,11 @@ const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> =
     setSeries(value);
     stock.setPage(1);
   };
-  const chooseView = (value: StockView) => {
-    setView(value);
-    stock.setPage(1);
-  };
+  // Another place starts again from its first articles.
+  const { setPage } = stock;
+  useEffect(() => { setPage(1); }, [view, setPage]);
 
+  const nothingToExport = !stock.data || stock.data.articleCount === 0;
   const shown = stock.data?.articles.length ?? 0;
   const hasMore = shown < (stock.data?.articleCount ?? 0);
   const loadingMore = stock.loading && hasMore && stock.page * CARTON_STOCK_PAGE_SIZE > shown;
@@ -123,7 +128,6 @@ const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> =
 
   return (
       <div className="cs-panel">
-        <TabStrip items={viewTabs(views)} active={view} onSelect={chooseView} label={text.viewsLabel} className="cs-views" />
         {/* The total and today's production first (owner, 16 Nov 2026), then the search and series under them. */}
         <div className="cs-overview">
           {stock.data && !stock.error ? (
@@ -138,10 +142,11 @@ const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> =
           <SearchField value={stock.search} onChange={stock.setSearch} label={text.searchLabel} placeholder={text.searchPlaceholder}
             clearLabel={copy.kindStock.searchClear} shortcutHint={copy.kindStock.searchShortcut} inputRef={searchRef} />
           <SeriesPicker value={series} options={stock.data?.seriesOptions ?? []} allSeries={stock.data?.allSeries ?? NOTHING_HELD} onChange={chooseSeries} />
-          <PdfDownloadButton label={copy.stockPdf.button} ariaLabel={copy.stockPdf.carton.buttonLabel} busy={pdf.making}
-            disabled={pdf.making || !stock.data || stock.data.articleCount === 0} onClick={() => void pdf.download(stock.search, series, view)} />
-          <PdfDownloadButton label={copy.stockExport.button} ariaLabel={copy.stockExport.buttonLabel(copy.stockPdf.carton.title)} busy={excel.making}
-            disabled={excel.making || !stock.data || stock.data.articleCount === 0} onClick={() => void excel.download(stock.search, series, view)} />
+          {/* PDF and Excel in one menu (Hick): both are what the search, series and tab show. */}
+          <ActionMenu label={text.exportMenu} groups={[{ label: "", items: [
+            { id: "pdf", label: copy.stockPdf.button, disabled: nothingToExport || pdf.making, onSelect: () => void pdf.download(stock.search, series, view) },
+            { id: "excel", label: copy.stockExport.button, disabled: nothingToExport || excel.making, onSelect: () => void excel.download(stock.search, series, view) },
+          ] }]} />
           {toolbarEnd}
         </div>
         {body()}
@@ -149,24 +154,22 @@ const ColourStockPanel: React.FC<{ toolbarEnd?: React.ReactNode; site: Site }> =
   );
 };
 
-type StockTab = "colours" | "b";
-const TABS: TabStripItem<StockTab>[] = [
-  { id: "colours", label: text.tabColours },
-  { id: "b", label: text.tabB },
-];
 
 /** Carton Stock: the colours, and B maal on a tab of its own (owner, 29 Dec 2026). */
 /** token: the session, for Add B's article list (the main process authorises it). */
 // B maal is the factory's (owner, 29 Dec 2026): a showroom computer shows the colours only, with no B tab.
 export const CartonStockPage: React.FC<{ toolbarEnd?: React.ReactNode; token?: string }> = ({ toolbarEnd = null, token = "" }) => {
-  const [tab, setTab] = useState<StockTab>("colours");
-  const { user } = useSession();
+  const { user, isAdmin } = useSession();
   const site = useOwnSite(user?.id);
-  const onShowroom = site === SITE.SHOWROOM;
+  const views = stockViewsFor(site, isAdmin);
+  const tabs = placeTabs(views, site !== SITE.SHOWROOM);
+  const [chosen, setChosen] = useState<Place>(STOCK_VIEW.FACTORY);
+  // A tab this computer or person does not have falls back to the first one it does.
+  const place = tabs.some((tab) => tab.id === chosen) ? chosen : (tabs[0]?.id ?? STOCK_VIEW.SHOWROOM);
   return (
     <div className="page-stack carton-stock-page">
-      {onShowroom ? null : <TabStrip items={TABS} active={tab} onSelect={setTab} label={text.tabsLabel} className="cs-tabs" />}
-      {tab === "b" && !onShowroom ? <BStockPanel toolbarEnd={toolbarEnd} token={token} /> : <ColourStockPanel toolbarEnd={toolbarEnd} site={site} />}
+      <TabStrip items={tabs} active={place} onSelect={setChosen} label={text.tabsLabel} className="cs-tabs tab-strip--pill" />
+      {place === B_MAAL ? <BStockPanel toolbarEnd={toolbarEnd} token={token} /> : <ColourStockPanel toolbarEnd={toolbarEnd} site={site} view={place} />}
     </div>
   );
 };

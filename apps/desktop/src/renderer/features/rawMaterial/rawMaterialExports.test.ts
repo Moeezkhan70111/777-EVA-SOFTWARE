@@ -3,7 +3,8 @@ import type { RawMaterialMovementConfigRow } from "../../types/desktopApi";
 import { toCsv } from "../../utils/exportFile";
 import { buildReportHtml } from "../../utils/reportDocument";
 import { parseDelimitedText } from "../../utils/importFile";
-import { buildMaterialsSheet, buildStockReport } from "./rawMaterialExports";
+import { buildMaterialsSheet } from "./rawMaterialExports";
+import { buildStoreStockHtml } from "./storeStockPrint";
 import type { CategoryRow, InventoryItemRow } from "./rawMaterial";
 
 // The two things worth pinning down about an export: it carries the figures the screen was
@@ -107,39 +108,27 @@ describe("buildMaterialsSheet", () => {
   });
 });
 
-describe("buildStockReport", () => {
-  it("is a narrower page than the spreadsheet — no cost, no setup flags", () => {
-    const report = buildStockReport(ITEMS, CONFIG, [], [{ unitCode: "DZN", quantity: 148 }]);
-    const labels = report.columns.map((column) => column.label);
+describe("buildStoreStockHtml (the store PDFs' look, 2 Jan 2027)", () => {
+  const html = (filters: Array<{ label: string; value: string }> = []) =>
+    buildStoreStockHtml({ items: ITEMS, configByItem: CONFIG, filters, totalsByUnit: [{ unitCode: "DZN", quantity: 148 }], logoDataUrl: "", takenAt: new Date("2027-01-02T08:00:00Z") });
 
-    expect(labels).toEqual(["Material", "Code", "In store", "Total qty"]);
-    expect(labels).not.toContain("Cost");
+  it("is a table per category under its navy bar: material, packets, quantity, unit; no cost", () => {
+    const page = html();
+    expect(page).toContain(`<div class="bar">RUBBER UPPER</div>`);
+    expect(page).toContain("<th>PACKETS</th><th>QUANTITY</th><th>UNIT</th>");
+    expect(page).not.toContain("420");
+    expect(page).toContain(`<td class="name">SK6 — RED</td><td>30 PACKETS</td><td>148</td><td>DZN</td>`);
   });
 
-  it("still lists a material that has no packing yet", () => {
-    const report = buildStockReport(ITEMS, CONFIG, [], []);
-    expect(report.rows).toHaveLength(2);
+  it("still lists a material with no packets, a dash in its packets", () => {
+    expect(html().match(/<td class="name">/g)).toHaveLength(2);
+    expect(html()).toContain(`<td class="blank">—</td>`);
   });
 
-  it("leads with packs — what somebody walking the store actually counts", () => {
-    const report = buildStockReport(ITEMS, CONFIG, [], []);
-    // The labelled packets standing in the store, beside the measured total.
-    expect(report.rows[0][2]).toBe("30 PACKETS");
-    expect(report.rows[0][3]).toBe("148 DZN");
-    // No labelled packets: there is no packet count, so it shows the measured figure.
-    expect(report.rows[1][2]).toBe("0 MTR");
-  });
-
-  it("totals only what is on the page, and names the filters it was taken under", () => {
-    const report = buildStockReport(ITEMS, CONFIG, [{ label: "Category", value: "RUBBER UPPER" }], [
-      { unitCode: "DZN", quantity: 148 },
-    ]);
-
-    expect(report.totals).toEqual([
-      { label: "Materials", value: "2" },
-      { label: "DZN", value: "148" },
-    ]);
-    expect(report.filters).toEqual([{ label: "Category", value: "RUBBER UPPER" }]);
+  it("ends with the data layer's grand total, and names the filters it was taken under", () => {
+    const page = html([{ label: "Category", value: "RUBBER UPPER" }]);
+    expect(page).toContain(`<div class="grand">GRAND TOTAL: 148 DZN</div>`);
+    expect(page).toContain("Shown: Category: RUBBER UPPER · 2 materials");
   });
 });
 

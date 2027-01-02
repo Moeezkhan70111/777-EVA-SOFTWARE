@@ -99,7 +99,8 @@ describe("stock by site", () => {
   it("shows only Showroom and In transit on a showroom computer, opening on Showroom, with no production box", async () => {
     api.getOwnSite.mockResolvedValue("SHOWROOM");
     show();
-    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
+    const tabs = await screen.findByRole("tablist", { name: text.tabsLabel });
+    // One row of tabs, and no B maal on the showroom's computer.
     await waitFor(() => expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.SHOWROOM, text.views.TRANSIT]));
     await waitFor(() => expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "SHOWROOM" })));
     expect(screen.queryByText(copy.productionDay.notAdded)).not.toBeInTheDocument();
@@ -108,14 +109,15 @@ describe("stock by site", () => {
   it("shows a person given only Showroom the showroom's views on a factory computer too", async () => {
     person = SHOWROOM_CLERK;
     show();
-    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
-    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.SHOWROOM, text.views.TRANSIT]);
+    const tabs = await screen.findByRole("tablist", { name: text.tabsLabel });
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.SHOWROOM, text.views.TRANSIT, text.tabB]);
   });
 
-  it("opens on the factory's cartons, and shows All or the showroom's on request", async () => {
+  it("opens on the factory's cartons in ONE row of tabs (owner, 2 Jan 2027), and shows All or the showroom's on request", async () => {
     show();
-    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
-    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.ALL, text.views.FACTORY, text.views.SHOWROOM, text.views.TRANSIT]);
+    const tabs = await screen.findByRole("tablist", { name: text.tabsLabel });
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([text.views.FACTORY, text.views.SHOWROOM, text.views.TRANSIT, text.views.ALL, text.tabB]);
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
     expect(within(tabs).getByRole("tab", { name: text.views.FACTORY })).toHaveAttribute("aria-selected", "true");
     await screen.findByRole("region", { name: "SK6 cartons in store" });
     expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith(expect.objectContaining({ view: "FACTORY" }));
@@ -135,7 +137,7 @@ describe("worth at showroom", () => {
   // docs/65 decisions: the showroom's stock at the Product List's rates, for the owner on a factory computer.
   it("shows an administrator on a factory computer what the showroom holds is worth, and what has no rate", async () => {
     show();
-    const tabs = await screen.findByRole("tablist", { name: text.viewsLabel });
+    const tabs = await screen.findByRole("tablist", { name: text.tabsLabel });
     expect(screen.queryByText(text.worthLabel)).not.toBeInTheDocument();
     await userEvent.click(within(tabs).getByRole("tab", { name: text.views.SHOWROOM }));
     expect(await screen.findByText("Rs 19,800")).toBeInTheDocument();
@@ -146,7 +148,7 @@ describe("worth at showroom", () => {
   it("says so when the worth cannot be read", async () => {
     api.getShowroomWorth.mockResolvedValue({ accepted: false, reason: "Only an administrator sees what the showroom's stock is worth." });
     show();
-    await userEvent.click(within(await screen.findByRole("tablist", { name: text.viewsLabel })).getByRole("tab", { name: text.views.SHOWROOM }));
+    await userEvent.click(within(await screen.findByRole("tablist", { name: text.tabsLabel })).getByRole("tab", { name: text.views.SHOWROOM }));
     expect(await screen.findByText("Only an administrator sees what the showroom's stock is worth.")).toBeInTheDocument();
   });
 
@@ -202,13 +204,16 @@ describe("the stock matrix", () => {
     expect(screen.getAllByRole("combobox")).toHaveLength(1);
   });
 
-  it("shows B maal on its own tab: article, size, dozens and cartons, no colour, a minus in red (owner, 29 Dec 2026)", async () => {
+  it("shows B maal on its own tab grouped by article: its total, then its sizes, no colour, a minus in red (owner, 29 Dec 2026, 1 Jan 2027)", async () => {
     api.getBStock.mockReset().mockResolvedValue({ accepted: true, totalCartons: 6, rows: [{ article: "SK12", size: "7/10", cartons: 10 }, { article: "SK6", size: "4/6", cartons: -4 }] });
     show();
     await userEvent.click(await screen.findByRole("tab", { name: text.tabB }));
     const table = await screen.findByTestId("b-stock-table");
     const rows = within(table).getAllByRole("row").slice(1).map((row) => row.textContent);
-    expect(rows).toEqual(["SK127/10510", "SK64/6-2-4"]);
+    // Each article's row (name, dozens, cartons), then its sizes; the article is said again to a screen reader only.
+    // Articles in number order: SK6 before SK12.
+    expect(rows).toEqual(["SK6-2-4", "SK64/6-2-4", "SK12510", "SK127/10510"]);
+    expect(within(table).getAllByRole("row")[1]).toHaveClass("is-minus");
     expect(within(table).getAllByRole("row")[2]).toHaveClass("is-minus");
     expect(document.querySelector(".cs-summary")).toHaveTextContent(text.b.totalLabel);
     await userEvent.type(screen.getByRole("searchbox", { name: text.b.searchLabel }), "sk6");
@@ -476,7 +481,8 @@ describe("Carton Stock, Export PDF", () => {
     await screen.findByText("SK6");
     await pickSeries("SKECHERS");
     await waitFor(() => expect(names()).toEqual(["SK6", "SK12"]));
-    await userEvent.click(screen.getByRole("button", { name: copy.stockPdf.carton.buttonLabel }));
+    await userEvent.click(screen.getByRole("button", { name: text.exportMenu }));
+    await userEvent.click(screen.getByRole("menuitem", { name: copy.stockPdf.button }));
     await waitFor(() => expect(api.savePdfDocument).toHaveBeenCalledTimes(1));
     expect(api.getCartonStockMatrix).toHaveBeenLastCalledWith({ search: "", series: "SKECHERS", shown: 2000, view: "FACTORY" });
     const saved = api.savePdfDocument.mock.calls[0]?.[0] as { html: string; fileName: string; landscape: boolean };

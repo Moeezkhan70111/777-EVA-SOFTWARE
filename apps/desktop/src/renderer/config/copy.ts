@@ -168,7 +168,12 @@ export const copy = {
     billedOf: (billed: number, of: number) => `${billed} of ${of}`,
     gatepassesTitle: "Gatepasses",
     articlesTitle: "By article",
-    columns: { gatepass: "Gatepass", party: "Party", articles: "Articles", dozens: "Dozens", bill: "Bill", article: "Article · size", colours: "Colours (dozens)" },
+    columns: { gatepass: "Gatepass", party: "Party", articles: "Articles", dozens: "Dozens", bill: "Bill", article: "Article · size", colours: "Colours (dozens)", transfer: "Transfer", status: "Status" },
+    // Cartons sent to the showroom that day (owner, 1 Jan 2027): they leave the factory too.
+    transfersTitle: "To showroom",
+    toShowroom: "To showroom",
+    received: "Received",
+    inTransit: "In transit",
     openGatepass: (code: string) => `Open ${code}`,
     billed: (number: string) => `Bill ${number}`,
     notBilled: "Not billed yet",
@@ -177,7 +182,7 @@ export const copy = {
     emptyHint: "Pick another day, or make a gatepass and it shows here.",
     failed: "The day's dispatch could not be read. Try again.",
     searchLabel: "Search the day's dispatch",
-    searchPlaceholder: "Gatepass, party, city, article or bill",
+    searchPlaceholder: "Gatepass, transfer, party, city, article or bill",
     searchClear: "Clear search",
     searchShortcut: "Press / or Ctrl+F to search",
     noMatchTitle: (search: string) => `Nothing on this day matches “${search}”`,
@@ -3314,6 +3319,31 @@ export const copy = {
     done: "Excel file saved",
   },
 
+  // The Store page's Stock report (features/rawMaterial/storeStockPrint.ts), in the store PDFs' look (2 Jan 2027).
+  // Renaming a material in the store (features/rawMaterial/MaterialRename.tsx, owner 2 Jan 2027).
+  materialRename: {
+    edit: "Edit name",
+    editFor: (name: string) => `Edit the name of ${name}`,
+    save: "Save name",
+    saving: "Saving…",
+    cancel: "Cancel",
+    preview: "New name",
+    help: "Change the article, colour or any other part of the name. Its code, stock and history stay as they are.",
+    locked: "🔒 QR labels are printed with this name, so it cannot be changed.",
+    savedTitle: "✓ Name changed",
+    failedTitle: "⚠ Name not changed",
+  },
+  storeStockPdf: {
+    title: "STORE STOCK",
+    material: "MATERIAL",
+    packets: "PACKETS",
+    quantity: "QUANTITY",
+    unit: "UNIT",
+    noCategory: "OTHER",
+    shown: (filters: string) => `Shown: ${filters}`,
+    materials: (count: number) => `${count.toLocaleString()} ${count === 1 ? "material" : "materials"}`,
+    empty: "No raw materials matched these filters.",
+  },
   stockPdf: {
     button: "Export PDF",
     size: "Size",
@@ -5114,7 +5144,6 @@ export const copy = {
       printing: "Printing…",
       printFailed: (reason: string) => `Not printed: ${reason}`,
     },
-    sheetKindTotals: "Each kind's total",
     /** A kind's card beside the total (EVA, EVR): how many materials of it are in the store. */
     kindMaterials: (count: number) => `${count.toLocaleString()} ${count === 1 ? "material" : "materials"}`,
     // The article filter (ArticlePicker.tsx), the shared searchable picker as Carton Stock's series.
@@ -5124,12 +5153,13 @@ export const copy = {
     articleNone: "No article matches",
     sheetTitle: "DANA STOCK SHEET",
     sheetDate: "DATE",
-    sheetColour: "رنگ",
-    sheetSize: "سائز",
-    sheetQuantity: "تعداد",
-    sheetTotal: "ٹوٹل",
-    /** On the sheet's dark total cells, as on the store's paper sheet (2 Dec 2026). */
-    sheetTotalLabel: "TOTAL",
+    // The headings as the store's own PDFs have them (owner, 2 Jan 2027); a dana's colours stay in Urdu.
+    sheetColour: "COLOUR",
+    sheetSize: "SIZE",
+    sheetQuantity: "IN STORE",
+    sheetTableTotal: "TABLE TOTAL",
+    sheetGroupTotal: (total: string) => `GROUP TOTAL: ${total}`,
+    sheetGrandTotal: (total: string) => `GRAND TOTAL: ${total}`,
     /** The section of materials with no article: still counted, never left off. */
     sheetUnclassified: "UNCLASSIFIED",
     sheetEmpty: "No dana is set up in the store yet.",
@@ -5191,6 +5221,8 @@ export const copy = {
     worthFailed: "The showroom's worth could not be worked out.",
     tabsLabel: "Carton stock sections",
     tabColours: "Colours",
+    // PDF and Excel under one button (owner, 2 Jan 2027).
+    exportMenu: "Export",
     tabB: "B Maal",
     // The B Maal tab (owner, 29 Dec 2026): B goods have no colour, one figure per article + size.
     b: {

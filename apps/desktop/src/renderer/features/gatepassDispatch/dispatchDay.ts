@@ -1,3 +1,4 @@
+import { formatStockTransferCode } from "@erp/domain";
 import type { ArticleSizeGroup } from "../reports/dailyReport";
 import type { GatepassDispatchDay } from "../../types/desktopApi";
 
@@ -19,14 +20,23 @@ export const groupsOf = (lines: GatepassDispatchDay["lines"]): ArticleSizeGroup[
 };
 
 export interface DayTotals {
+  /** Everything that left the factory: the gatepasses' cartons and those sent to the showroom. */
   readonly cartons: number;
+  readonly gatepassCartons: number;
+  readonly showroomCartons: number;
+  readonly transfers: number;
   readonly gatepasses: number;
   readonly parties: number;
   readonly billed: number;
 }
 
-export const totalsOf = (day: GatepassDispatchDay): DayTotals => ({
-  cartons: day.gatepasses.reduce((sum, gatepass) => sum + gatepass.cartons, 0),
+export const totalsOf = (day: GatepassDispatchDay): DayTotals => {
+  const gatepassCartons = day.gatepasses.reduce((sum, gatepass) => sum + gatepass.cartons, 0);
+  const showroomCartons = day.transfers.reduce((sum, transfer) => sum + transfer.cartons, 0);
+  return { cartons: gatepassCartons + showroomCartons, gatepassCartons, showroomCartons, transfers: day.transfers.length, ...gatepassFigures(day) };
+};
+
+const gatepassFigures = (day: GatepassDispatchDay): Pick<DayTotals, "gatepasses" | "parties" | "billed"> => ({
   gatepasses: day.gatepasses.length,
   parties: new Set(day.gatepasses.map((gatepass) => gatepass.partyName)).size,
   billed: day.gatepasses.filter((gatepass) => gatepass.billNumber !== null).length,
@@ -56,6 +66,7 @@ export const searchDay = (day: GatepassDispatchDay, search: string): GatepassDis
     date: day.date,
     gatepasses: day.gatepasses.filter((gatepass) =>
       matches(text, [gatepassCode(gatepass.gatepassNumber), gatepass.partyName, gatepass.city, gatepass.billNumber, ...gatepass.articles])),
+    transfers: day.transfers.filter((transfer) => matches(text, [formatStockTransferCode(transfer.transferNumber), ...transfer.articles])),
     lines: day.lines.filter((line) => matches(text, [line.article, line.size, line.color])),
   };
 };

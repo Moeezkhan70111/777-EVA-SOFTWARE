@@ -44,6 +44,7 @@ import { machineProgramRatesMethods, type MachineProgramRatesMethods } from "./d
 import { stockCorrectionsMethods, type StockCorrectionsMethods } from "./database/stockCorrections.js";
 import { removalRequestsMethods, type RemovalRequestsMethods } from "./database/removalRequests.js";
 import { inventoryMovesMethods, type InventoryMovesMethods } from "./database/inventoryMoves.js";
+import { itemRenameMethods, type ItemRenameMethods } from "./database/itemRename.js";
 import { itemUnitLadderMethods, type ItemUnitLadderMethods } from "./database/itemUnitLadder.js";
 import { rawMaterialHandMoveMethods, type RawMaterialHandMoveMethods } from "./database/rawMaterialHandMove.js";
 import { inventoryImportMethods, type InventoryImportMethods } from "./database/inventoryImport.js";
@@ -1759,6 +1760,7 @@ export interface SqliteDatabase
     StockCorrectionsMethods,
     RemovalRequestsMethods,
     InventoryMovesMethods,
+    ItemRenameMethods,
     ItemUnitLadderMethods,
     RawMaterialHandMoveMethods,
     InventoryImportMethods,
@@ -1837,6 +1839,7 @@ Object.assign(
   stockCorrectionsMethods,
   removalRequestsMethods,
   inventoryMovesMethods,
+  itemRenameMethods,
   itemUnitLadderMethods,
   rawMaterialHandMoveMethods,
   inventoryImportMethods,

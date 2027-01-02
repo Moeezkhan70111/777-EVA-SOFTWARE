@@ -132,7 +132,7 @@ const byName = (a: string, b: string): number => a.localeCompare(b, "en");
 /** A colour's rows A to Z; a material with no colour after them. */
 const byColourOnly = (a: StockSheetRow, b: StockSheetRow): number => (a.colour ? (b.colour ? byName(a.colour, b.colour) : -1) : b.colour ? 1 : 0);
 /** Colours A to Z, then the article's parts (REDUCER, EXPANDER). */
-const byColour = (a: StockSheetRow, b: StockSheetRow): number => Number(Boolean(a.part)) - Number(Boolean(b.part)) || byColourOnly(a, b);
+export const byColour = (a: StockSheetRow, b: StockSheetRow): number => Number(Boolean(a.part)) - Number(Boolean(b.part)) || byColourOnly(a, b);
 
 /** How a table's rows are ordered: by colour (dana), or by size (cartons, kindStock.ts compareSizeRows). */
 export type RowOrder = (a: StockSheetRow, b: StockSheetRow) => number;

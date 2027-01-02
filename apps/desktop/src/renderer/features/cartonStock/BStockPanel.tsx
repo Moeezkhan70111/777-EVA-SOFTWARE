@@ -8,7 +8,7 @@ import { DATA_KIND } from "../../../shared/dataChange";
 import { useStockList, type StockRead } from "../kindStock/useStockList";
 import { CartonStockSkeleton } from "./CartonStockSkeleton";
 import { dozenFigure } from "./CartonMatrix";
-import { parseBStockReply, type BStock, type BStockRow } from "./bStockData";
+import { bArticleGroups, parseBStockReply, type BArticleGroup, type BStock, type BStockRow } from "./bStockData";
 import { AddBDialog } from "./AddBDialog";
 
 // B MAAL (owner, 29 Dec 2026): B goods are mixed colours, so their stock is one figure per article + size, no colour.
@@ -17,6 +17,25 @@ import { AddBDialog } from "./AddBDialog";
 
 const text = copy.cartonStock.b;
 const CARTON_CHANGES = [DATA_KIND.CARTONS, DATA_KIND.PRODUCTS, DATA_KIND.BILLING] as const;
+
+/** One article: a heading row with its name and total, then its sizes under it (owner, 1 Jan 2027). */
+const ArticleRows: React.FC<{ group: BArticleGroup }> = ({ group }) => (
+  <tbody className="b-stock-group">
+    <tr className={group.cartons < 0 ? "b-stock-group-head is-minus" : "b-stock-group-head"}>
+      <th scope="rowgroup" colSpan={2} className="b-stock-article">{group.article}</th>
+      <td className="num b-stock-figure">{dozenFigure(group.cartons)}</td>
+      <td className="num">{group.cartons.toLocaleString()}</td>
+    </tr>
+    {group.rows.map((row) => (
+      <tr key={row.size} className={row.cartons < 0 ? "is-minus" : undefined}>
+        <td><span className="sr-only">{group.article}</span></td>
+        <td><span className="b-option-size">{row.size}</span></td>
+        <td className="num b-stock-figure">{dozenFigure(row.cartons)}</td>
+        <td className="num">{row.cartons.toLocaleString()}</td>
+      </tr>
+    ))}
+  </tbody>
+);
 
 const BStockTable: React.FC<{ rows: BStockRow[]; refreshing: boolean }> = ({ rows, refreshing }) => (
   <div className={refreshing ? "stock-results is-refreshing" : "stock-results"} aria-busy={refreshing || undefined}>
@@ -29,16 +48,7 @@ const BStockTable: React.FC<{ rows: BStockRow[]; refreshing: boolean }> = ({ row
           <th scope="col" className="num">{text.cartons}</th>
         </tr>
       </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={`${row.article}\u0000${row.size}`} className={row.cartons < 0 ? "is-minus" : undefined}>
-            <td className="b-stock-article">{row.article}</td>
-            <td><span className="b-option-size">{row.size}</span></td>
-            <td className="num b-stock-figure">{dozenFigure(row.cartons)}</td>
-            <td className="num">{row.cartons.toLocaleString()}</td>
-          </tr>
-        ))}
-      </tbody>
+      {bArticleGroups(rows).map((group) => <ArticleRows key={group.article} group={group} />)}
     </table>
   </div>
 );

@@ -20,4 +20,9 @@ export const BRAND_PRINT_COLOURS = {
   tint: "#E2F2FE",
   line: "#7DB9E3",
   ink: "#0B2A40",
+  /** The store's own stock PDFs (owner, 2 Jan 2027): navy bars with white words, a pale head row, soft grey-blue lines. */
+  navy: "#245A8E",
+  head: "#EAF1F8",
+  grid: "#C9D6E3",
+  text: "#243447",
 } as const;

@@ -16,8 +16,9 @@ import { useDataChanged } from "../../hooks/useDataChanged";
 import { DATA_KIND } from "../../../shared/dataChange";
 import { downloadCsv, exportFileName } from "../../utils/exportFile";
 import type { ItemUnitLadderStep } from "../../types/desktopApi";
-import { openReport } from "../../utils/reportDocument";
-import { buildMaterialsSheet, buildStockReport } from "./rawMaterialExports";
+import { loadLogoDataUrl, openPrintDocumentAsync } from "../../platform/print";
+import { buildMaterialsSheet } from "./rawMaterialExports";
+import { buildStoreStockHtml } from "./storeStockPrint";
 import { CategoryFilterBar } from "./CategoryFilterBar";
 import { StockList } from "./StockList";
 import { categoryCounts, groupStockPage, sortForStock } from "./stockGroups";
@@ -240,7 +241,10 @@ export const StockTab: React.FC<StockTabProps> = ({
   const printStockReport = () => {
     const shown = new Set(visible.map((item) => String(item.unit_code ?? "")));
     const totals = (summary?.totalsByUnit ?? []).filter((total) => shown.has(total.unitCode));
-    if (!openReport(buildStockReport(visible, configByItem, appliedFilters, totals))) {
+    const html = loadLogoDataUrl().then((logoDataUrl) =>
+      buildStoreStockHtml({ items: visible, configByItem, filters: appliedFilters, totalsByUnit: totals, logoDataUrl, takenAt: new Date() })
+    );
+    if (!openPrintDocumentAsync(html)) {
       push("error", copy.toast.popupBlocked, copy.common.popupBlocked);
     }
   };

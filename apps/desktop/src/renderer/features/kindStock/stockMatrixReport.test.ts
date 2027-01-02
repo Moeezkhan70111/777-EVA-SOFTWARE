@@ -9,6 +9,7 @@ const input = (over: Partial<StockReportInput> = {}): StockReportInput => ({
   title: "Carton Stock",
   shown: ["Series SKECHERS"],
   figures: [{ label: "Total (dozen)", value: "4.5", main: true }, { label: "Articles", value: "1" }],
+  grandTotal: "4.5 dozen",
   unitNote: "All figures are in dozen.",
   articles: [{
     name: "SK6 <b>", total: "4.5 dozen", colours: ["BLACK", ""],
@@ -23,7 +24,7 @@ const input = (over: Partial<StockReportInput> = {}): StockReportInput => ({
 describe("stock PDF", () => {
   it("lays out the title, what was shown, the figures and each article's table, escaping the data", () => {
     const html = stockReportHtml(input());
-    expect(html).toContain("<h1>Carton Stock</h1>");
+    expect(html).toContain(`<div class="sheet-title">Carton Stock</div>`);
     expect(html).toContain("Series SKECHERS");
     expect(html).toContain("SK6 &lt;b&gt;");
     expect(html).not.toContain("SK6 <b>");
@@ -31,6 +32,7 @@ describe("stock PDF", () => {
     expect(html).toContain("<small>L</small>");
     expect(html).toContain("<tfoot>");
     expect(html).toContain("All figures are in dozen.");
+    expect(html).toContain(`<div class="grand">GRAND TOTAL: 4.5 dozen</div>`);
   });
 
   it("says when everything is shown, when nothing is in stock, and when the file holds only part", () => {

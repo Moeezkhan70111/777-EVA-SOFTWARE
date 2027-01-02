@@ -5,7 +5,6 @@ import type {
   RawMaterialQrBatchRow,
 } from "../../types/desktopApi";
 import type { CsvSheet } from "../../utils/exportFile";
-import type { ReportDocument } from "../../utils/reportDocument";
 import { formatDate, formatDateTime } from "../../utils/dates";
 import { formatWholeMoney } from "../../app/format";
 import {
@@ -89,48 +88,6 @@ export const buildMaterialsSheet = (
     }),
   };
 };
-
-/**
- * The printable stock report: what is on the shelf, under which filters, at which moment.
- *
- * Deliberately narrower than the spreadsheet — no cost price, no item codes, no setup flags.
- * A page somebody carries round the store wants the material, the count and the totals.
- */
-export const buildStockReport = (
-  items: InventoryItemRow[],
-  configByItem: Map<string, RawMaterialMovementConfigRow>,
-  filters: Array<{ label: string; value: string }>,
-  totalsByUnit: Array<{ unitCode: string; quantity: number }>
-): ReportDocument => ({
-  title: "Raw Material Stock Report",
-  filters,
-  columns: [
-    { label: "Material" },
-    { label: "Code" },
-    { label: "In store", numeric: true },
-    { label: "Total qty", numeric: true },
-  ],
-  rows: items.map((item) => {
-    const config = configByItem.get(String(item.id));
-    const onHand = Number(item.quantity_on_hand ?? 0);
-    const packs = packetsInStore(config);
-    return [
-      String(item.display_name ?? ""),
-      String(item.item_code ?? ""),
-      // Packs are what somebody walking the store counts; the measured total sits beside it.
-      packs == null ? `${formatQuantity(onHand)} ${String(item.unit_code ?? "")}`.trim() : packCountLabel(packs, config),
-      `${formatQuantity(onHand)} ${String(item.unit_code ?? "")}`.trim(),
-    ];
-  }),
-  totals: [
-    { label: "Materials", value: String(items.length) },
-    ...totalsByUnit.map((total) => ({ label: total.unitCode, value: formatQuantity(total.quantity) })),
-  ],
-  footnote:
-    "Counts are the store's current balance. Stock moves on Raw Material Input and Output scans; " +
-    "manual corrections are approved by an administrator and appear in each material's movement history.",
-  emptyMessage: "No raw materials matched these filters.",
-});
 
 /** One material's stock movements — the ledger behind its balance. */
 export const buildMovementSheet = (item: InventoryItemRow, events: InventoryStockEventRow[]): CsvSheet => ({

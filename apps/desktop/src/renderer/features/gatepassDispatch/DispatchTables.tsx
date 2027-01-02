@@ -2,7 +2,8 @@ import React from "react";
 import { formatDozens } from "../../app/format";
 import { copy } from "../../config/copy";
 import type { ArticleSizeGroup } from "../reports/dailyReport";
-import type { DispatchGatepass } from "../../types/desktopApi";
+import { formatStockTransferCode } from "@erp/domain";
+import type { DispatchGatepass, DispatchTransfer } from "../../types/desktopApi";
 import { gatepassCode as code } from "./dispatchDay";
 
 // The day's two tables, each in its own card (common region):
@@ -33,6 +34,29 @@ export const GatepassTable: React.FC<{ gatepasses: readonly DispatchGatepass[]; 
           ))}
         </tbody>
         <tfoot><tr><td colSpan={3}>{words.total}</td><td className="gd-num" data-testid="gd-total">{formatDozens(totalCartons)}</td><td /></tr></tfoot>
+      </table>
+    </div>
+  </section>
+);
+
+/** The day's cartons sent to the showroom (owner, 1 Jan 2027): not sales, so no party and no bill; received or in transit in words. */
+export const TransferTable: React.FC<{ transfers: readonly DispatchTransfer[]; totalCartons: number }> = ({ transfers, totalCartons }) => (
+  <section className="card gd-card" aria-labelledby="gd-transfers">
+    <h2 id="gd-transfers" className="gd-card-title">{words.transfersTitle}</h2>
+    <div className="gd-table-wrap">
+      <table className="gd-table">
+        <thead><tr><th>{words.columns.transfer}</th><th>{words.columns.articles}</th><th className="gd-num">{words.columns.dozens}</th><th>{words.columns.status}</th></tr></thead>
+        <tbody>
+          {transfers.map((transfer) => (
+            <tr key={transfer.id}>
+              <td>{formatStockTransferCode(transfer.transferNumber)}</td>
+              <td className="gd-articles">{transfer.articles.join(", ")}</td>
+              <td className="gd-num">{formatDozens(transfer.cartons)}</td>
+              <td>{transfer.received ? <span className="gd-bill is-billed">✓ {words.received}</span> : <span className="gd-bill">{words.inTransit}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><td colSpan={2}>{words.total}</td><td className="gd-num" data-testid="gd-transfer-total">{formatDozens(totalCartons)}</td><td /></tr></tfoot>
       </table>
     </div>
   </section>

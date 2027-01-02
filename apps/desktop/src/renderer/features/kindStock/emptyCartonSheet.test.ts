@@ -36,7 +36,10 @@ describe("the Khaali Carton sheet", () => {
     expect(html).toContain(copy.kindStock.cartonSheetTitle);
     expect(html).not.toContain(copy.kindStock.sheetTitle);
     expect(html).toContain(`>${copy.kindStock.sheetSize}<`);
-    expect(html).toContain(`<td class="colour part">7/<wbr>10</td>`);
+    expect(html).toContain(`<td class="name">7/<wbr>10</td>`);
+    expect(html).toContain(`<th>${copy.kindStock.sheetQuantity}</th>`);
+    expect(html).toContain(copy.kindStock.sheetGroupTotal("22 BUNDLE"));
+    expect(html).toContain(`<div class="groups two">`);
   });
 
   it("leaves Dana's sheet as it was: colours in Urdu under the colour heading", () => {
@@ -44,6 +47,6 @@ describe("the Khaali Carton sheet", () => {
     const html = buildStockSheetHtml({ sheet: buildKindSheet([{ ...carton("9", "VOTS", "BLACK", 5), path: ["EVA"] }], dana), colours: buildColorDictionary([]), takenAt: new Date() });
     expect(html).toContain(copy.kindStock.sheetTitle);
     expect(html).toContain(`>${copy.kindStock.sheetColour}<`);
-    expect(html).toContain(`class="colour ur"`);
+    expect(html).toContain(`class="name ur"`);
   });
 });

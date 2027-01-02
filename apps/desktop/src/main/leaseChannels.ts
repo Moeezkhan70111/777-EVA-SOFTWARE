@@ -93,6 +93,7 @@ export const LEASED_CHANNELS: Readonly<Record<string, readonly LeaseDomain[]>> =
   [IPC.removeInventoryCategory]: STORE,
   [IPC.setInventoryItemUnit]: STORE,
   [IPC.updateInventoryItemPrice]: STORE,
+  [IPC.renameInventoryItem]: STORE,
   // Parties are written on the accounts computer, PC1: their own lease, not MASTER_DATA (cloud 035, docs/51, docs/55).
   [IPC.createPartyGroup]: PARTIES,
   [IPC.createParty]: PARTIES,

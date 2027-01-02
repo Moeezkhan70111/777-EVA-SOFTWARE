@@ -42,10 +42,10 @@ describe("KindStockPage (Dana Stock)", () => {
     expect(listKindStockSheet).toHaveBeenCalledWith("DANA");
     expect(screen.getByRole("region", { name: "Dana Stock" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "FAST" })).toBeInTheDocument();
-    const eva = within(vots).getByRole("table", { name: "VOTS EVA" });
-    expect(within(eva).getByRole("row", { name: /TOTAL\s*40/ })).toBeInTheDocument();
-    expect(within(vots).getByRole("table", { name: "VOTS EVR" })).toHaveTextContent("12");
-    expect(screen.getByText("52", { selector: ".dss-grand-figure" })).toBeInTheDocument();
+    const table = within(vots).getByRole("table", { name: "VOTS" });
+    expect(within(table).getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["COLOUR", "EVA", "EVR"]);
+    expect(within(table).getByRole("row", { name: /TABLE TOTAL\s*40 BAG\s*12 BAG/ })).toBeInTheDocument();
+    expect(screen.getByText("GRAND TOTAL: 52 BAG", { selector: ".dss-grand" })).toBeInTheDocument();
     expect(screen.getByText("52 BAG", { selector: ".kpi-value" })).toBeInTheDocument();
   });
 
@@ -71,14 +71,14 @@ describe("KindStockPage (Dana Stock)", () => {
     await userEvent.click(screen.getByRole("option", { name: /^VOTS/ }));
     expect(screen.getByRole("region", { name: "VOTS" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "FAST" })).not.toBeInTheDocument();
-    expect(screen.getByText("52", { selector: ".dss-grand-figure" })).toBeInTheDocument();
+    expect(screen.getByText("GRAND TOTAL: 52 BAG", { selector: ".dss-grand" })).toBeInTheDocument();
   });
 
   it("says Empty in words for a colour with nothing in store, not only a blank", async () => {
     listKindStockSheet.mockResolvedValue(reply());
     render(<KindStockPage kind={RAW_MATERIAL_KIND.DANA} />);
-    const fast = await screen.findByRole("table", { name: "FAST EVA" });
-    expect(within(fast).getByText("Empty")).toHaveClass("sr-only");
+    const fast = await screen.findByRole("table", { name: "FAST" });
+    expect(within(fast).getAllByText("Empty")[0]).toHaveClass("sr-only");
   });
 
   it("shows the sheet's outline first, and says so when the store has none", async () => {

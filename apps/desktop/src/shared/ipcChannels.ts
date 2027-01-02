@@ -212,6 +212,7 @@ export const IPC = {
   adjustInventoryStock: "erp:adjust-inventory-stock",
   queryInventoryStock: "erp:query-inventory-stock",
   updateInventoryItemPrice: "erp:update-inventory-item-price",
+  renameInventoryItem: "erp:rename-inventory-item",
   setInventoryItemUnit: "erp:set-inventory-item-unit",
   deleteInventoryItem: "erp:delete-inventory-item",
   inventoryItemDeleteBlockers: "erp:inventory-item-delete-blockers",

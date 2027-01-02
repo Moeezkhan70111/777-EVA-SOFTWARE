@@ -3,7 +3,9 @@ import { buildColorDictionary } from "@erp/domain";
 import { BRAND_PRINT_COLOURS } from "../../config/branding";
 import { copy } from "../../config/copy";
 import { buildStockSheet, filterSheetByArticle, filterSheetRows, parseStockSheetReply, sheetColourName, type StockSheetRow } from "./stockSheet";
-import { buildStockSheetHtml, kindColumns } from "./stockSheetPrint";
+import { DEFAULT_SHEET_LAYOUT } from "./kindStock";
+import { sheetGroups } from "./sheetGroups";
+import { buildStockSheetHtml } from "./stockSheetPrint";
 
 // The Dana Stock Sheet (owner's paper sheet, 2 Dec 2026): a banner per ARTICLE found in the data, a table per kind
 // (EVA, EVR) under it, every material exactly once, checked before it is believed (R25), never adding units together.
@@ -92,43 +94,38 @@ describe("the sheet on paper", () => {
     expect(sheetColourName(row({ colour: "ZEBRA" }), colours)).toBe("ZEBRA");
   });
 
-  // Owner, 2 Dec 2026: the company logo, centred headings, a big heading per article with EVA and EVR side by side under
-  // it, each with its own table, the kind never written beside the colours; no size column.
-  it("carries the logo, the title and date in a head every page repeats, a heading per article, its kinds, and the grand total", () => {
+  // Owner, 2 Jan 2027: the store's own PDFs are the look. The logo and title centred, the date on the right; a navy bar
+  // per article, one table under it with a column per kind (COLOUR | EVA | EVR), a TABLE TOTAL row, a GRAND TOTAL bar.
+  it("carries the logo, the title and date in a head every page repeats, a bar per article, its kinds as columns, and the grand total", () => {
     const withLogo = buildStockSheetHtml({ sheet: buildStockSheet(rows, "DANA"), colours, takenAt: new Date(), logoDataUrl: "data:image/png;base64,AAAA" });
     expect(withLogo).toContain(`<img src="data:image/png;base64,AAAA"`);
-    for (const text of ["DANA STOCK SHEET", "02 Dec 2026", "<thead><tr><td>", `<div class="article-head">SPECIAL</div>`, `<div class="article-head">ZETA NEW</div>`, `<div class="kind-head">EVA</div>`, `<div class="kind-head">EVR</div>`, "رنگ", "تعداد", "سیاہ", ">TOTAL<", ">131<", ">43<", copy.kindStock.sheetUnclassified]) {
+    for (const text of ["DANA STOCK SHEET", "02 Dec 2026", "<thead><tr><td>", `<div class="bar">SPECIAL</div>`, `<div class="bar">ZETA NEW</div>`, "<th>COLOUR</th><th>EVA</th><th>EVR</th>", "سیاہ", ">TABLE TOTAL<", copy.kindStock.sheetGrandTotal("131 BAG"), copy.kindStock.sheetUnclassified]) {
       expect(html).toContain(text);
     }
     expect(html).not.toContain("SPECIAL EVA");
-    expect(html).not.toContain("سائز");
-    expect(html).not.toContain(" BAG");
     expect(html).not.toContain("print-actions\"><button");
   });
 
-  it("leaves an empty count blank, shows a dash for no colour, and writes a size after the colour when there is one", () => {
-    expect(buildStockSheetHtml({ sheet: buildStockSheet([row({ colour: "" })], "DANA"), colours, takenAt: new Date() })).toContain(`<td class="colour blank">—</td>`);
+  it("writes a dash for an empty count and for no colour, and a size after the colour when there is one", () => {
+    expect(buildStockSheetHtml({ sheet: buildStockSheet([row({ colour: "" })], "DANA"), colours, takenAt: new Date() })).toContain(`<td class="name blank">—</td>`);
     const withSize = buildStockSheetHtml({ sheet: buildStockSheet([row({ size: "1.65", quantity: 0 })], "DANA"), colours, takenAt: new Date() });
-    expect(withSize).toContain(`سیاہ<span class="size">1.65</span></td><td class="qty"></td>`);
+    expect(withSize).toContain(`سیاہ<span class="size">1.65</span></td><td class="qty blank">—</td>`);
   });
 
-  it("puts each kind in its own column under every article, empty where the article has none of it", () => {
-    const sheet = buildStockSheet(rows, "DANA");
-    const titles = (article: string) => kindColumns(sheet.sections.find((section) => section.banner === article)!, ["EVA", "EVR"]).map((table) => table?.title ?? null);
-    expect(titles("SPECIAL")).toEqual(["EVA", "EVR"]);
-    expect(titles("ZETA NEW")).toEqual([null, "EVR"]);
-    expect(titles("FAST")).toEqual(["EVA", null]);
+  it("makes one table per article, a column per kind of the whole sheet, a dash where the article has none of it", () => {
+    const groups = sheetGroups(buildStockSheet(rows, "DANA"), DEFAULT_SHEET_LAYOUT);
+    const filled = (title: string) => groups.find((group) => group.title === title)!.rows.map((found) => found.cells.map((cell) => cell !== null));
+    expect(groups.every((group) => group.columns.join() === "EVA,EVR")).toBe(true);
+    expect(filled("ZETA NEW").every(([eva, evr]) => !eva && evr)).toBe(true);
+    expect(filled("FAST").every(([eva, evr]) => eva && !evr)).toBe(true);
   });
 
-  it("sets two articles side by side, COMPOUND COLOR as a plain table at the end, in the logo's blue", () => {
+  it("sets COMPOUND COLOR after the articles, in the store PDFs' navy", () => {
     const sheet = buildStockSheet([...rows, row({ id: "z", article: "COMPOUND COLOR", colour: "BLACK", quantity: 281 })], "DANA");
     const page = buildStockSheetHtml({ sheet, colours, takenAt: new Date() });
-    expect(page.match(/<div class="pair[ "]/g)).toHaveLength(3); // FAST + SPECIAL, VOTS + ZETA NEW, UNCLASSIFIED + an empty place
-    expect(page).toContain(`<div class="end-tables"><section class="compact">`);
-    expect(page).not.toContain(`<div class="article-head">COMPOUND COLOR</div>`);
-    expect(page.indexOf(`<section class="compact">`)).toBeGreaterThan(page.indexOf(`<div class="article-head">ZETA NEW</div>`));
-    expect(page).toContain(BRAND_PRINT_COLOURS.blue);
-    expect(page).not.toContain("#2f2f2f");
+    expect(page.indexOf(`<div class="bar">COMPOUND COLOR</div>`)).toBeGreaterThan(page.indexOf(`<div class="bar">ZETA NEW</div>`));
+    expect(page).not.toContain(`<div class="groups two">`);
+    expect(page).toContain(BRAND_PRINT_COLOURS.navy);
   });
 
   it("escapes names, and carries no button of its own (it prints from the in-app preview)", () => {

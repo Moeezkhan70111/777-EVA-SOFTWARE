@@ -32,6 +32,9 @@ export const DANA_STOCK_ARTWORK_URL = "./assets/stock/dana-stock.png";
 /** The Carton Stock card: three 777 SEVEN cartons with slippers, from the owner's card design, cut the same way. */
 export const CARTON_STOCK_ARTWORK_URL = "./assets/stock/carton-stock.png";
 
+/** The Khaali Carton card (2 Jan 2027): open cartons with nothing inside and a stack of flat ones, drawn as a vector. */
+export const EMPTY_CARTON_ARTWORK_URL = "./assets/stock/empty-carton.svg";
+
 /**
  * The Daily Production card (14 Nov 2026): a production sheet with its day's bars, a machine and a finished 777
  * carton. Drawn as a vector (SVG) in the cards' sky palette, so it stays sharp; the card draws its cloud and sparks.

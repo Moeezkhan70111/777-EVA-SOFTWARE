@@ -241,6 +241,7 @@ contextBridge.exposeInMainWorld("desktop", {
     getInventoryImportColumns: (categoryId: string) => ipcRenderer.invoke(IPC.getInventoryImportColumns, categoryId),
     importInventoryItems: (input: Record<string, unknown>) => ipcRenderer.invoke(IPC.importInventoryItems, input),
     updateInventoryItemPrice: (itemId: string, costPrice: number | null) => ipcRenderer.invoke(IPC.updateInventoryItemPrice, itemId, costPrice),
+    renameInventoryItem: (itemId: string, values: Record<string, string>) => ipcRenderer.invoke(IPC.renameInventoryItem, itemId, values),
     setInventoryItemUnit: (itemId: string, unitId: string) => ipcRenderer.invoke(IPC.setInventoryItemUnit, itemId, unitId),
     listProducts: (query: Record<string, unknown>) => ipcRenderer.invoke(IPC.listProducts, query),
     getProduct: (id: string) => ipcRenderer.invoke(IPC.getProduct, id),

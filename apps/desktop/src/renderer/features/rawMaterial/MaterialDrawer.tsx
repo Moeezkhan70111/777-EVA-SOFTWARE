@@ -17,6 +17,7 @@ import { UnitLadderSection } from "./UnitLadderSection";
 import { downloadCsv, exportFileName } from "../../utils/exportFile";
 import { buildMovementSheet } from "./rawMaterialExports";
 import { colorValueInUrdu } from "../../utils/urdu";
+import { MaterialRename } from "./MaterialRename";
 import {
   STOCK_EVENT_LABELS,
   formatQuantity,
@@ -271,9 +272,7 @@ export const MaterialDrawer: React.FC<MaterialDrawerProps> = ({
                 })}
               </dl>
             )}
-            <p className="field-help">
-              These make up the material's identity, so they cannot be edited — a different combination is a different material.
-            </p>
+            <MaterialRename itemId={id} displayName={displayName} attributes={attributes} hasLabels={Boolean(item.has_labels)} onRenamed={onChanged} />
           </section>
 
           {/* ── Labels ─────────────────────────────────────────────── */}

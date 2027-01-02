@@ -1,3 +1,4 @@
+import { compareSizes } from "@erp/domain";
 import { copy } from "../../config/copy";
 import type { GatepassStockRow } from "../../types/desktopApi";
 import type { SelectOption } from "../gatepass/SearchSelect";
@@ -29,6 +30,26 @@ export const parseBStockReply = (reply: unknown): StockReply<BStock> => {
   if (reply.accepted !== true) return { ok: false, reason: typeof reply.reason === "string" ? reply.reason : failed };
   const { rows, totalCartons } = reply;
   return Array.isArray(rows) && rows.every(isRow) && isNumber(totalCartons) ? { ok: true, data: { rows, totalCartons } } : { ok: false, reason: failed };
+};
+
+/** One article on the B Maal tab (owner, 1 Jan 2027: "group by article name"): its sizes and what they add up to. */
+export interface BArticleGroup {
+  article: string;
+  rows: BStockRow[];
+  cartons: number;
+}
+
+/** The rows grouped by article, A to Z, each article's sizes in the store's size order (10/12, 7/10, 4/6, 1/3, ...). */
+export const bArticleGroups = (rows: readonly BStockRow[]): BArticleGroup[] => {
+  const groups = new Map<string, BStockRow[]>();
+  for (const row of rows) groups.set(row.article, [...(groups.get(row.article) ?? []), row]);
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([article, held]) => ({
+      article,
+      rows: [...held].sort((a, b) => compareSizes(a.size, b.size)),
+      cartons: held.reduce((sum, row) => sum + row.cartons, 0),
+    }));
 };
 
 export interface BArticleOption extends SelectOption {

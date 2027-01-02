@@ -1,104 +1,59 @@
 import type { ColorDictionary } from "@erp/domain";
-import { BRAND_PRINT_COLOURS as C } from "../../config/branding";
 import { copy } from "../../config/copy";
 import { formatDate } from "../../utils/dates";
 import { escapeHtml as e } from "../../utils/html";
 import { formatQuantity } from "../rawMaterial/rawMaterial";
 import { DEFAULT_SHEET_LAYOUT, sheetRowName, type KindSheetLayout } from "./kindStock";
-import { type SheetSection, type SheetTable, type SheetTotal, type StockSheet, type StockSheetRow } from "./stockSheet";
+import { sheetGroups, type GroupRow, type SheetGroup } from "./sheetGroups";
+import { STOCK_PRINT_CSS, stockPrintHead } from "./stockPrintLook";
+import { type SheetTotal, type StockSheet, type StockSheetRow } from "./stockSheet";
 
-// THE DANA STOCK SHEET ON PAPER, after the store's own sheet (owner, 2 Dec 2026: the company logo, centred headings, a
-// big heading per article and under it EVA and EVR side by side, each with its own table; no size column; 3 Dec 2026:
-// TWO articles side by side, narrow colour columns, in the logo's blue, COMPOUND COLOR a plain table at the end),
-// A4 portrait. Since 17 Dec 2026 the Dana Stock page draws the same sheet on screen (StockSheetView.tsx, with these
-// figures) and prints this page from the in-app preview. Drawn here one article wide for clarity; on paper two articles share each row:
+// A STOCK SHEET ON PAPER, as the store's own PDFs are (owner, 2 Jan 2027: their Dana, Khaali Carton, Dye and Chemical
+// sheets are the look for every stock sheet), A4 portrait:
 //
-//                                  [ 777 logo ]                                  repeated on every page
-//   ────────────────────────────────────────────────────────────────────────────
-//                               DANA STOCK SHEET
-//                              DATE 02 Dec 2026
-//   ────────────────────────────────────────────────────────────────────────────
-//   ████████████████████████████████ VOTS ████████████████████████████████████   the article, big
-//   ┌─────────── EVA ───────────┐      ┌─────────── EVR ───────────┐              a column per kind, always in the
-//   │   تعداد   │        رنگ    │      │   تعداد   │        رنگ    │              same place; empty when the article
-//   │     30    │       سیاہ    │      │     32    │       سیاہ    │              has none of that kind
-//   │     38    │ ███ TOTAL ███ │      │     78    │ ███ TOTAL ███ │
+//                                  [ 777 logo ]                              01 Jan 2027     repeated on every page
+//                                DANA STOCK SHEET
+//   ██████████████████████████████████ FAST ██████████████████████████████████   the article on a navy bar
+//     COLOUR                         EVA                    EVR                   a pale row of headings
+//     سیاہ                          46 BAG                 36 BAG                 a dana's colour in Urdu
+//     EXPENDER — NATURAL              7 BAG                   —
+//   ██ TABLE TOTAL ████████████████ 211 BAG ███████████████ 160 BAG ████████████   each kind's total
 //   …
-//   EVA 1,020 · EVR 705                     [ 1,725 ][█ TOTAL █]                  each kind, then the grand total
+//   ████████████████████████ GRAND TOTAL: 1,789 BAG ████████████████████████████
 //
-// Every article, kind and colour comes from the sheet (stockSheet.ts); nothing is named here. A material with nothing
-// in store keeps its row with a blank count, so the sheet can still be written on. A size, should a material ever have
-// one, is written after its colour. Units are never added together; a count carries its unit only when the sheet holds
-// more than one. Standalone HTML for the PDF writer and the print window alike, so its colours are the logo's, from
-// config/branding.ts (BRAND_PRINT_COLOURS). Urdu is the app's bundled Nastaliq (urduFontFaceCss), shaped and set right to left by the browser.
+// A sheet of one kind (Khaali Carton: SIZE | IN STORE) sets its articles two to a row and ends each with
+// "GROUP TOTAL: 50 BUNDLE". Every article, kind and colour comes from the sheet (stockSheet.ts, sheetGroups.ts); nothing
+// is named here. A count always carries its unit; units are never added together. Standalone HTML for the PDF writer and
+// the print window alike, so its colours are config/branding.ts's. Urdu is the app's bundled Nastaliq (urduFontFaceCss).
 
 const URDU_FONT_STACK = `"Noto Nastaliq Urdu", "Noto Naskh Arabic", Tahoma, sans-serif`;
 
 const STYLES = `
-  * { box-sizing: border-box; }
+  ${STOCK_PRINT_CSS}
   @page { size: A4 portrait; margin: 10mm 9mm 12mm; }
-  html, body { margin: 0; }
-  body { font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: ${C.ink}; font-size: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .page { width: 100%; border-collapse: collapse; }
   .page > thead > tr > td, .page > tbody > tr > td { padding: 0; border: 0; }
-  .head { padding-bottom: 8px; text-align: center; }
-  .rule { border-top: 1.5px solid ${C.blue}; }
-  .logo { padding: 2px 0 6px; }
-  .logo img { height: 46px; width: auto; }
-  .logo .brand { font-size: 20px; font-weight: 800; letter-spacing: .14em; color: ${C.blue}; }
-  .sheet-title { padding: 5px 0 4px; }
-  .sheet-title b { display: block; font-size: 13px; font-weight: 800; letter-spacing: .14em; color: ${C.deep}; }
-  .sheet-title span { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; }
-  /* Two articles to a row, each half the page; a row stays on one page unless a table in it is too tall for that. */
-  .pair { display: flex; gap: 14px; align-items: flex-start; margin-top: 9px; break-inside: avoid; }
-  .pair.split { break-inside: auto; }
-  .article { flex: 1 1 0; min-width: 0; }
-  .article-head { padding: 6px 8px; background: ${C.blue}; color: #fff; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; overflow-wrap: anywhere; break-after: avoid; }
-  .kinds { display: flex; gap: 6px; align-items: flex-start; margin-top: 5px; }
-  .kind-col { flex: 1 1 0; min-width: 0; }
-  .kind-head { padding: 3px 6px; background: ${C.deep}; color: #fff; text-align: center; font-size: 9.5px; font-weight: 800; letter-spacing: .12em; break-after: avoid; }
-  table.kind { width: 100%; border-collapse: collapse; direction: rtl; break-inside: avoid; table-layout: fixed; }
-  table.kind.tall { break-inside: auto; }
-  table.kind tr { break-inside: avoid; }
-  table.kind th, table.kind td { border: .6px solid ${C.line}; padding: 0 4px; text-align: center; height: 16px; }
-  table.kind th.col { background: ${C.tint}; color: ${C.deep}; font-size: 8.5px; font-weight: 700; }
-  table.kind col.colour { width: 62%; }
-  table.kind col.qty { width: 38%; }
-  table.kind td.qty { font-weight: 700; font-variant-numeric: tabular-nums; direction: ltr; }
-  table.kind td.colour { text-align: right; overflow-wrap: anywhere; }
-  table.kind td.colour.part { font-size: 8px; font-weight: 700; letter-spacing: .04em; direction: ltr; text-align: left; }
-  table.kind td.colour .size { margin-right: 6px; font-family: "Segoe UI", Arial, sans-serif; font-size: 8.5px; direction: ltr; unicode-bidi: isolate; }
-  /* The total is the table's last row, not a table foot: a foot would be drawn again under every page the table runs over. */
-  table.kind tr.total td { font-weight: 800; background: ${C.tint}; }
-  table.kind tr.total td.label { background: ${C.deep}; color: #fff; font-size: 8px; letter-spacing: .1em; direction: ltr; }
-  /* A stock that is not a shoe article (COMPOUND COLOR): a plain table the width of one kind's column, at the end. */
-  .end-tables { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; break-inside: avoid; }
-  .compact { width: calc((100% - 14px - 12px) / 4); }
-  .compact .kind-head { background: ${C.blue}; }
-  .ur { font-family: ${URDU_FONT_STACK}; font-size: 9px; line-height: 1.85; }
-  .blank { color: #8aa3b5; }
-  .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 12px; break-inside: avoid; }
-  .kinds-summary { border-collapse: collapse; }
-  .kinds-summary th, .kinds-summary td { border: .6px solid ${C.line}; padding: 4px 10px; font-size: 10px; text-align: left; }
-  .kinds-summary th { background: ${C.tint}; color: ${C.deep}; font-weight: 800; letter-spacing: .06em; }
-  .kinds-summary td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .grand { display: flex; border: 1.5px solid ${C.blue}; }
-  .grand .figure { min-width: 110px; padding: 9px 18px; font-size: 20px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; color: ${C.deep}; }
-  .grand .label { padding: 9px 22px; background: ${C.blue}; color: #fff; font-size: 17px; font-weight: 800; letter-spacing: .14em; }
-  .empty { padding: 24px; text-align: center; color: #555; border: 1px dashed ${C.line}; margin-top: 14px; }
+  .groups { column-gap: 12px; }
+  .groups.two { columns: 2; }
+  .group { break-inside: avoid; margin-bottom: 12px; }
+  .group.tall { break-inside: auto; }
+  .group > .bar:first-child { break-after: avoid; }
+  table.grid td.name { text-transform: uppercase; overflow-wrap: anywhere; }
+  table.grid .size { margin-left: 6px; font-size: 8.5px; font-weight: 400; direction: ltr; unicode-bidi: isolate; }
+  .ur { font-family: ${URDU_FONT_STACK}; font-size: 10px; line-height: 1.8; }
 `;
 
-/** "40", "1,200.5"; blank for nothing in store, so the sheet can still be written on. */
+/** "40", "1,200.5"; "" for nothing in store. */
 export const sheetFigure = (quantity: number): string => (quantity === 0 ? "" : Number(formatQuantity(quantity)).toLocaleString("en-US"));
 
-/** A count, with its unit only when the sheet holds more than one unit (they are never added together). */
-export const sheetCount = (quantity: number, unitCode: string, showUnit: boolean): string => {
+/** A count with its unit, "46 BAG"; "" for nothing in store. */
+export const sheetCount = (quantity: number, unitCode: string, showUnit = true): string => {
   const shown = sheetFigure(quantity);
   return showUnit && shown ? `${shown} ${unitCode}` : shown;
 };
 
 /** A table's, article's or sheet's total: "0" for nothing, each unit on its own ("40 BAG + 12 KG"). */
-export const sheetTotalText = (totals: readonly SheetTotal[], showUnit: boolean): string =>
+export const sheetTotalText = (totals: readonly SheetTotal[], showUnit = true): string =>
   totals.length === 0 ? "0" : totals.map((total) => sheetCount(total.quantity, total.unitCode, showUnit) || "0").join(" + ");
 
 const words = copy.kindStock;
@@ -112,95 +67,49 @@ interface Look {
   layout: KindSheetLayout;
 }
 
-const rowHtml = (row: StockSheetRow, look: Look, showUnit: boolean): string => {
-  // A carton's row is its size, in English; a dana's is its colour, in Urdu.
-  const colour = row.colour ? sheetRowName(row, look.colours, look.layout) : "";
+/** A row's name: a dana's colour in Urdu; a part (REDUCER) or a carton's size in English; "—" for no colour. */
+const nameCell = (row: StockSheetRow, look: Look): string => {
   const size = row.size ? `<span class="size">${e(row.size)}</span>` : "";
-  // A part of the article (REDUCER, EXPANDER), and a carton's size, are English, left to right.
-  const cellClass = row.part || look.layout.rowsAreSizes ? "colour part" : "colour ur";
-  const colourCell = colour ? `<td class="${cellClass}">${wrapAtSlash(e(colour))}${size}</td>` : `<td class="colour blank">—${size}</td>`;
-  return `<tr>${colourCell}<td class="qty">${e(sheetCount(row.quantity, row.unitCode, showUnit))}</td></tr>`;
+  if (!row.colour) return `<td class="name blank">—${size}</td>`;
+  if (row.part || look.layout.rowsAreSizes) return `<td class="name">${wrapAtSlash(e(row.colour))}${size}</td>`;
+  return `<td class="name ur" dir="rtl">${wrapAtSlash(e(sheetRowName(row, look.colours, look.layout)))}${size}</td>`;
 };
 
-/** Rows past this run over a page anyway: such a table starts where it is and goes on over the page, its head repeated. */
+const countCell = (cell: StockSheetRow | null): string => {
+  const shown = cell ? sheetCount(cell.quantity, cell.unitCode) : "";
+  return shown ? `<td class="qty">${e(shown)}</td>` : `<td class="qty blank">—</td>`;
+};
+
+const rowHtml = (row: GroupRow, look: Look): string => `<tr>${nameCell(row.row, look)}${row.cells.map(countCell).join("")}</tr>`;
+
+/** Rows past this run over a page anyway: such a table starts where it is and goes on over the page. */
 const TALL_TABLE_ROWS = 28;
 
-/** One kind's column under an article: its small heading and its table. */
-const kindHtml = (table: SheetTable, look: Look, showUnit: boolean): string => `
-  <div class="kind-col">
-    <div class="kind-head">${e(table.title)}</div>
-    <table class="kind${table.rows.length > TALL_TABLE_ROWS ? " tall" : ""}">
-      <colgroup><col class="colour" /><col class="qty" /></colgroup>
-      <thead><tr><th class="col ur">${e(look.layout.rowHeading)}</th><th class="col ur">${e(words.sheetQuantity)}</th></tr></thead>
-      <tbody>${table.rows.map((row) => rowHtml(row, look, showUnit)).join("")}
-        <tr class="total"><td class="label">${e(words.sheetTotalLabel)}</td><td class="qty">${e(sheetTotalText(table.totals, showUnit))}</td></tr>
-      </tbody>
-    </table>
-  </div>`;
+/** One column's heading: the kind (EVA), or IN STORE when the sheet has one kind. */
+const columnHeads = (group: SheetGroup): string[] => (group.columns.length > 1 ? group.columns : [words.sheetQuantity]);
 
-/**
- * An article's tables in the sheet's kind columns (EVA, EVR, A to Z across the whole sheet), each kind always in the same
- * place; null where the article has none of a kind, so that column stays empty.
- */
-export const kindColumns = (section: SheetSection, kinds: readonly string[]): Array<SheetTable | null> =>
-  kinds.map((kind) => section.tables.find((table) => table.title === kind) ?? null);
+/** Several kinds: a TABLE TOTAL row with each kind's total. One kind: a GROUP TOTAL bar under the table. */
+const totalRowHtml = (group: SheetGroup): string =>
+  group.columns.length > 1
+    ? `<tr class="total"><td>${e(words.sheetTableTotal)}</td>${group.columnTotals.map((totals) => `<td class="qty">${e(sheetTotalText(totals))}</td>`).join("")}</tr>`
+    : "";
 
-const isTall = (section: SheetSection): boolean => section.tables.some((table) => table.rows.length > TALL_TABLE_ROWS);
-
-/** The article's big heading, and its kinds side by side under it. */
-const articleHtml = (section: SheetSection, kinds: readonly string[], look: Look, showUnit: boolean): string => {
-  const columns = kindColumns(section, kinds).map((table) => (table ? kindHtml(table, look, showUnit) : `<div class="kind-col"></div>`));
-  return `<section class="article"><div class="article-head">${e(section.banner)}</div><div class="kinds">${columns.join("")}</div></section>`;
+const groupHtml = (group: SheetGroup, look: Look): string => {
+  const heads = [look.layout.rowHeading, ...columnHeads(group)].map((head) => `<th>${e(head)}</th>`).join("");
+  const foot = group.columns.length > 1 ? "" : `<div class="bar">${e(words.sheetGroupTotal(sheetTotalText(group.totals)))}</div>`;
+  return `<section class="group${group.rows.length > TALL_TABLE_ROWS ? " tall" : ""}">
+    <div class="bar">${e(group.title)}</div>
+    <table class="grid"><thead><tr>${heads}</tr></thead><tbody>${group.rows.map((row) => rowHtml(row, look)).join("")}${totalRowHtml(group)}</tbody></table>
+    ${foot}
+  </section>`;
 };
-
-/** Two articles to a row, the second place left empty when the count is odd. */
-const pairsHtml = (sections: readonly SheetSection[], kinds: readonly string[], look: Look, showUnit: boolean): string => {
-  const rows: string[] = [];
-  for (let index = 0; index < sections.length; index += 2) {
-    const pair = sections.slice(index, index + 2);
-    const cells = pair.map((section) => articleHtml(section, kinds, look, showUnit));
-    if (cells.length === 1) cells.push(`<section class="article"></section>`);
-    rows.push(`<div class="pair${pair.some(isTall) ? " split" : ""}">${cells.join("")}</div>`);
-  }
-  return rows.join("");
-};
-
-/** A stock that is not a shoe article: each of its kinds a plain table headed with its name, one column wide. */
-const compactHtml = (section: SheetSection, look: Look, showUnit: boolean): string =>
-  section.tables
-    .map((table) => {
-      const title = section.tables.length > 1 ? `${section.banner} — ${table.title}` : section.banner;
-      return `<section class="compact">${kindHtml({ ...table, title }, look, showUnit)}</section>`;
-    })
-    .join("");
-
-const rowsHtml = (sheet: StockSheet, look: Look, showUnit: boolean): string => {
-  const kinds = sheet.kindTotals.map((kind) => kind.title);
-  const plain = sheet.sections.filter((section) => section.compact);
-  const end = plain.length > 0 ? `<div class="end-tables">${plain.map((section) => compactHtml(section, look, showUnit)).join("")}</div>` : "";
-  return `${pairsHtml(sheet.sections.filter((section) => !section.compact), kinds, look, showUnit)}${end}`;
-};
-
-/** Each kind across every article, then the grand total: the last thing on the sheet. */
-const footHtml = (sheet: StockSheet, showUnit: boolean): string => `
-  <div class="foot">
-    <table class="kinds-summary"><tbody>${sheet.kindTotals.map((kind) => `<tr><th>${e(kind.title)}</th><td>${e(sheetTotalText(kind.totals, showUnit))}</td></tr>`).join("")}</tbody></table>
-    <div class="grand"><div class="figure">${e(sheetTotalText(sheet.totals, showUnit))}</div><div class="label">${e(words.sheetTotalLabel)}</div></div>
-  </div>`;
-
-/** The company logo (its name in words when the logo cannot be read), then the sheet's title and date, all centred. */
-const headHtml = (takenAt: Date, logoDataUrl: string, title: string): string => `
-  <div class="head">
-    <div class="logo">${logoDataUrl ? `<img src="${logoDataUrl}" alt="${e(copy.app.brandLine)}" />` : `<span class="brand">${e(copy.app.brandLine)}</span>`}</div>
-    <div class="rule"></div>
-    <div class="sheet-title"><b>${e(title)}</b><span>${e(words.sheetDate)} ${e(formatDate(takenAt))}</span></div>
-    <div class="rule"></div>
-  </div>`;
 
 const bodyHtml = (sheet: StockSheet, look: Look): string => {
   if (sheet.sections.length === 0) return `<div class="empty">${e(words.sheetEmpty)}</div>`;
-  const showUnit = sheet.totals.length > 1;
-  return `${rowsHtml(sheet, look, showUnit)}${footHtml(sheet, showUnit)}`;
+  const groups = sheetGroups(sheet, look.layout);
+  const twoUp = sheet.kindTotals.length <= 1;
+  return `<div class="groups${twoUp ? " two" : ""}">${groups.map((group) => groupHtml(group, look)).join("")}</div>
+    <div class="grand">${e(words.sheetGrandTotal(sheetTotalText(sheet.totals)))}</div>`;
 };
 
 export interface StockSheetDocument {
@@ -224,8 +133,7 @@ export const buildStockSheetHtml = ({ sheet, colours, takenAt, logoDataUrl = "",
 <html lang="en"><head><meta charset="UTF-8" /><title>${e(layout.sheetTitle)}</title><style>${urduFontCss}${STYLES}</style></head>
 <body>
   <table class="page">
-    <thead><tr><td>${headHtml(takenAt, logoDataUrl, layout.sheetTitle)}</td></tr></thead>
+    <thead><tr><td>${stockPrintHead(logoDataUrl, layout.sheetTitle, formatDate(takenAt))}</td></tr></thead>
     <tbody><tr><td>${bodyHtml(sheet, { colours, layout })}</td></tr></tbody>
   </table>
 </body></html>`;
-

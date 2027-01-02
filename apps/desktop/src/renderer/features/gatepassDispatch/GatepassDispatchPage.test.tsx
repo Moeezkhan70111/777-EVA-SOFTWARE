@@ -16,6 +16,7 @@ const DAY: GatepassDispatchDay = {
     { id: "g1", gatepassNumber: 41, status: "CREATED", partyName: "MAMA CHAPPAL", city: "Karachi", cartons: 24, articles: ["SK6"], billNumber: null },
     { id: "g2", gatepassNumber: 42, status: "BILLED", partyName: "ALI TRADERS", city: "Lahore", cartons: 6, articles: ["SK6", "SK12"], billNumber: "200004" },
   ],
+  transfers: [],
   lines: [
     { article: "SK6", size: "7/10", color: "BLACK", cartons: 26 },
     { article: "SK6", size: "7/10", color: "NAVY", cartons: 4 },
@@ -44,7 +45,7 @@ describe("Gatepass Dispatch", () => {
   });
 
   it("steps to the day before, and says so when a day had no gatepass", async () => {
-    const { api } = show({ date: "", gatepasses: [], lines: [] });
+    const { api } = show({ date: "", gatepasses: [], transfers: [], lines: [] });
     expect(await screen.findByText(/No gatepass on/)).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: words.previousDay })); });
     const asked = api.getGatepassDispatchDay.mock.calls.map((call) => call[0]);
@@ -75,6 +76,35 @@ describe("Gatepass Dispatch search (owner, 21 Dec 2026)", () => {
     expect(searchDay(DAY, "41").gatepasses.map((g) => g.id)).toEqual(["g1"]);
     expect(searchDay(DAY, "navy").lines.map((l) => l.color)).toEqual(["NAVY"]);
     expect(searchDay(DAY, "  ")).toBe(DAY);
+  });
+});
+
+describe("Gatepass Dispatch with cartons sent to the showroom (owner, 1 Jan 2027)", () => {
+  const WITH_TRANSFERS: GatepassDispatchDay = {
+    ...DAY,
+    transfers: [
+      { id: "t1", transferNumber: 2, cartons: 10, articles: ["SK6"], received: true },
+      { id: "t2", transferNumber: 3, cartons: 4, articles: ["SK12"], received: false },
+    ],
+  };
+
+  it("lists them in their own table, in dozens, received or in transit in words, and counts them in what left", async () => {
+    show(WITH_TRANSFERS);
+    // 24 + 6 gatepass cartons and 10 + 4 to the showroom: 44 cartons, 22 dozen.
+    expect(await screen.findByTestId("gd-dispatched")).toHaveTextContent("22");
+    const table = screen.getByRole("region", { name: words.transfersTitle });
+    expect(within(table).getByText("ST-000002")).toBeInTheDocument();
+    expect(within(table).getByText(`✓ ${words.received}`)).toBeInTheDocument();
+    expect(within(table).getByText(words.inTransit)).toBeInTheDocument();
+    expect(within(table).getByTestId("gd-transfer-total")).toHaveTextContent("7");
+    expect(within(screen.getByRole("region", { name: words.gatepassesTitle })).getByTestId("gd-total")).toHaveTextContent("15");
+  });
+
+  it("shows a day with only a transfer, not the empty day, and finds a transfer by its number", async () => {
+    show({ date: "", gatepasses: [], transfers: WITH_TRANSFERS.transfers, lines: [] });
+    expect(await screen.findByRole("region", { name: words.transfersTitle })).toBeInTheDocument();
+    expect(screen.queryByText(/No gatepass on/)).not.toBeInTheDocument();
+    expect(searchDay(WITH_TRANSFERS, "ST-000003").transfers.map((t) => t.id)).toEqual(["t2"]);
   });
 });
 

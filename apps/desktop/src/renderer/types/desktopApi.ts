@@ -1940,10 +1940,21 @@ export interface DispatchGatepass {
   billNumber: string | null;
 }
 
-/** One day's dispatch by gatepass. */
+/** A Stock Transfer to the showroom sent on the day (owner, 1 Jan 2027). Cartons. */
+export interface DispatchTransfer {
+  id: string;
+  transferNumber: number;
+  cartons: number;
+  articles: string[];
+  /** Received at the showroom; otherwise in transit. */
+  received: boolean;
+}
+
+/** One day's dispatch by gatepass, and the cartons sent to the showroom that day. */
 export interface GatepassDispatchDay {
   date: string;
   gatepasses: DispatchGatepass[];
+  transfers: DispatchTransfer[];
   lines: Array<{ article: string; size: string; color: string; cartons: number }>;
 }
 
@@ -2646,6 +2657,8 @@ export interface DesktopApi {
   getInventoryImportColumns(categoryId: string): Promise<{ accepted: boolean; columns?: InventoryImportColumn[]; reason?: string }>;
   importInventoryItems(input: Record<string, unknown>): Promise<{ accepted: boolean; result?: InventoryImportResult; reason?: string }>;
   updateInventoryItemPrice(itemId: string, costPrice: number | null): Promise<{ accepted: boolean; reason?: string }>;
+  /** Renames a material by changing its attribute answers (not once QR labels exist); says its new name. */
+  renameInventoryItem(itemId: string, values: Record<string, string>): Promise<{ accepted: boolean; displayName?: string; reason?: string }>;
   /** Only while the material has no stock, movement or label yet — see setInventoryItemUnit. */
   setInventoryItemUnit(itemId: string, unitId: string): Promise<{ accepted: boolean; reason?: string }>;
   listProducts(query: Record<string, unknown>): Promise<PagedResult<ProductRow>>;

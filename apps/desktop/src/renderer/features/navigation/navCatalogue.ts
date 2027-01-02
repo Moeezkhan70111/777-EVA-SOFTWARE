@@ -2,6 +2,7 @@ import type { AppRoute } from "../../app/routes";
 import { isRouteActive } from "../../app/visibleSections";
 import {
   CARTON_STOCK_ARTWORK_URL,
+  EMPTY_CARTON_ARTWORK_URL,
   CREATE_GATEPASS_ARTWORK_URL,
   DAILY_PRODUCTION_ARTWORK_URL,
   DANA_STOCK_ARTWORK_URL,
@@ -216,7 +217,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       // The empty cartons in the store, drawn as Dana Stock is (owner, 1 Jan 2027): a Dashboard card right after it.
       {
         ...item("empty-carton", t.emptyCarton, "stock"),
-        feature: { artwork: CARTON_STOCK_ARTWORK_URL, theme: "sky", tint: "mint", artworkHasScene: true, badge: "stock", onDashboard: true, pageTone: "carton" },
+        feature: { artwork: EMPTY_CARTON_ARTWORK_URL, theme: "sky", tint: "mint", artworkHasScene: true, badge: "stock", onDashboard: true, pageTone: "carton" },
       },
       item("raw-material", t.rawMaterial, "stock", ["raw-material-qr-generator"]),
       item("history", t.stockHistory, "history", ["stock-history"]),

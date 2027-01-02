@@ -1,11 +1,13 @@
 import { copy } from "../../config/copy";
 import { formatDateTime, formatTime, toIsoDate } from "../../utils/dates";
 import { escapeHtml as e } from "../../utils/html";
-import { LETTERHEAD_CSS, letterheadHtml } from "../../utils/printLetterhead";
+import { BRAND_PRINT_COLOURS as C } from "../../config/branding";
+import { STOCK_PRINT_CSS, stockPrintHead } from "./stockPrintLook";
 
 // A STOCK PDF (owner, 2 Dec 2026: "add a pdf button in carton and upper stock to download the stock"), one layout for
-// Carton Stock and Upper Stock (R1): the company letterhead, the title and when it was printed, what was shown (search,
-// series or kind), the total, then one table per article, Size down the side, its colours across, a Total column:
+// Carton Stock and Upper Stock (R1), in the store PDFs' look (stockPrintLook.ts, 2 Jan 2027): the logo and title, what
+// was shown (search, series or kind), the total, then one table per article under its navy bar, Size down the side, its
+// colours across, a Total column, a navy Total row (or a GROUP TOTAL bar), and the GRAND TOTAL bar last:
 //
 //   [letterhead ──────────────────────────────────────────────────────────────────────────────]
 //   CARTON STOCK                                                     As of 2 Dec 2026, 5:10 PM
@@ -49,53 +51,51 @@ export interface StockReportInput {
   /** When more articles hold stock than one PDF takes, says how many are in it. */
   partNote?: string;
   articles: readonly StockReportArticle[];
+  /** The GRAND TOTAL bar at the end ("1,234.5 dozen"), when the page adds its stock up. */
+  grandTotal?: string;
   logoDataUrl: string | null;
   printedAt: Date;
 }
 
 const STYLES = `
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Segoe UI", Helvetica, Arial, sans-serif; color: #111; font-size: 11px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  ${LETTERHEAD_CSS}
-  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin: 14px 0 6px; }
-  .head h1 { margin: 0; font-size: 19px; letter-spacing: .14em; text-transform: uppercase; color: #17365d; }
-  .head .when { font-size: 12px; font-weight: 700; color: #333; }
-  .summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
-  .shown { font-size: 11px; color: #444; }
-  .shown b { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: #555; margin-right: 6px; }
+  ${STOCK_PRINT_CSS}
+  body { font-size: 11px; }
+  .summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .shown { font-size: 11px; }
+  .shown b { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; margin-right: 6px; color: ${C.navy}; }
   .figures { display: flex; gap: 8px; }
-  .figure { border: 1px solid #c9d3e0; border-radius: 6px; padding: 6px 12px; min-width: 120px; }
-  .figure span { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: #555; }
-  .figure strong { font-size: 16px; font-variant-numeric: tabular-nums; }
-  .figure.main { border-color: #17365d; background: #eef2f7; }
+  .figure { border: 1px solid ${C.grid}; padding: 6px 12px; min-width: 120px; }
+  .figure span { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: ${C.navy}; }
+  .figure strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .figure.main { border-color: ${C.navy}; background: ${C.head}; }
   .article { break-inside: avoid; page-break-inside: avoid; margin-bottom: 12px; }
-  .article h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 5px; padding-bottom: 3px; font-size: 13px; color: #17365d; border-bottom: 1px solid #c9d3e0; break-after: avoid; page-break-after: avoid; }
-  .article h2 .tag { font-size: 10px; font-weight: 600; color: #555; letter-spacing: .04em; margin-left: 8px; }
-  .article h2 .held { font-size: 12px; font-variant-numeric: tabular-nums; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th, td { border: 1px solid #9aa5b4; padding: 4px 5px; text-align: center; font-variant-numeric: tabular-nums; }
-  thead th { background: #eef2f7; color: #17365d; font-size: 9px; text-transform: uppercase; letter-spacing: .03em; word-break: break-word; }
-  th.size { width: 12%; text-align: left; }
-  th.total, td.total { width: 10%; background: #f5f7fa; font-weight: 800; }
-  tbody th { text-align: left; font-weight: 700; }
-  tbody th small { display: block; font-weight: 500; color: #555; }
-  tfoot th, tfoot td { background: #f5f7fa; font-weight: 800; }
-  tfoot th { text-align: left; }
-  .foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 6px; border-top: 1px solid #c9d3e0; font-size: 10px; color: #555; }
-  .empty { margin: 30px 0; text-align: center; color: #555; font-size: 13px; }
+  .article > .bar:first-child { break-after: avoid; page-break-after: avoid; }
+  .bar .tag { margin-left: 8px; font-size: 9.5px; font-weight: 600; opacity: .85; }
+  table.grid thead th { word-break: break-word; }
+  table.grid th.size { width: 12%; }
+  table.grid th.total, table.grid td.total { width: 10%; background: ${C.head}; font-weight: 800; }
+  table.grid tbody th { background: #fff; }
+  table.grid tbody th small { display: block; font-weight: 500; }
+  table.grid tfoot th, table.grid tfoot td, table.grid tfoot td.total { background: ${C.navy}; color: #fff; border-color: ${C.navy}; }
+  .foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: #555; }
 `;
+
+/** A figure, or "—" where the article holds none of that colour and size. */
+const cellHtml = (cell: string): string => (cell ? `<td>${e(cell)}</td>` : `<td class="blank">—</td>`);
 
 const articleTable = (article: StockReportArticle): string => {
   const head = `<tr><th class="size">${e(text.size)}</th>${article.colours.map((colour) => `<th>${e(colour || text.noColour)}</th>`).join("")}<th class="total">${e(text.total)}</th></tr>`;
   const rows = article.rows
-    .map((row) => `<tr><th>${e(row.label)}${row.detail ? `<small>${e(row.detail)}</small>` : ""}</th>${row.cells.map((cell) => `<td>${e(cell)}</td>`).join("")}<td class="total">${e(row.total)}</td></tr>`)
+    .map((row) => `<tr><th>${e(row.label)}${row.detail ? `<small>${e(row.detail)}</small>` : ""}</th>${row.cells.map(cellHtml).join("")}<td class="total">${e(row.total)}</td></tr>`)
     .join("");
   const foot = article.footer
     ? `<tfoot><tr><th>${e(text.total)}</th>${article.footer.cells.map((cell) => `<td>${e(cell)}</td>`).join("")}<td class="total">${e(article.footer.total)}</td></tr></tfoot>`
     : "";
+  const groupTotal = article.footer ? "" : `<div class="bar">${e(copy.kindStock.sheetGroupTotal(article.total))}</div>`;
   return `<section class="article">
-    <h2><span>${e(article.name)}${article.tag ? `<span class="tag">${e(article.tag)}</span>` : ""}</span><span class="held">${e(article.total)}</span></h2>
-    <table><thead>${head}</thead><tbody>${rows}</tbody>${foot}</table>
+    <div class="bar">${e(article.name)}${article.tag ? `<span class="tag">${e(article.tag)}</span>` : ""}</div>
+    <table class="grid"><thead>${head}</thead><tbody>${rows}</tbody>${foot}</table>
+    ${groupTotal}
   </section>`;
 };
 
@@ -106,11 +106,12 @@ export function stockReportHtml(input: StockReportInput): string {
   const figures = input.figures.map((figure) => `<div class="figure${figure.main ? " main" : ""}"><span>${e(figure.label)}</span><strong>${e(figure.value)}</strong></div>`).join("");
   const body = input.articles.length > 0 ? input.articles.map(articleTable).join("") : `<p class="empty">${e(text.empty)}</p>`;
   const notes = [input.unitNote, input.partNote].filter(Boolean).map((note) => e(note ?? "")).join(" · ");
+  const grand = input.grandTotal && input.articles.length > 0 ? `<div class="grand">${e(copy.kindStock.sheetGrandTotal(input.grandTotal))}</div>` : "";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${e(input.title)}</title><style>${STYLES}</style></head><body>
-    ${letterheadHtml(input.logoDataUrl)}
-    <div class="head"><h1>${e(input.title)}</h1><span class="when">${e(text.asOf(when))}</span></div>
+    ${stockPrintHead(input.logoDataUrl, input.title, text.asOf(when))}
     <div class="summary"><div class="shown"><b>${e(text.shownLabel)}</b>${e(shown)}</div><div class="figures">${figures}</div></div>
     ${body}
+    ${grand}
     <div class="foot"><span>${notes}</span><span>${e(text.printed(when))}</span></div>
   </body></html>`;
 }
